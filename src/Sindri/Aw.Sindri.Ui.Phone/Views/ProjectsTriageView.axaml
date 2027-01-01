@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:Aw.Sindri.Ui.Phone.Projects"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ProjectsTriageView"
+             x:DataType="p:PhoneTriageViewModel">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel.actions > Button.phone"><Setter Property="Margin" Value="0,0,8,8" /></Style>
+    <Style Selector="WrapPanel.actions > Button.phone.small"><Setter Property="HorizontalAlignment" Value="Left" /></Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="12">
+    <TextBlock Classes="phone-text" Text="{Binding Said}" IsVisible="{Binding Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+    <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-text" Text="{Binding Problem}" AutomationProperties.LiveSetting="Polite" />
+        <Button Classes="phone small" HorizontalAlignment="Left" Content="Try again" Command="{Binding Retry}" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+    <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <v:TitleText Classes="phone-heading" Text="{Binding Empty}" />
+      <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Button Classes="phone small" HorizontalAlignment="Left" Content="Clear search" Click="OnClearSearch" IsVisible="{Binding IsNoMatch}" />
+    </StackPanel>
+    <ItemsControl x:Name="Issues" ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="p:PhoneTriageRow">
+          <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+              <v:TitleText Classes="phone-strong fits" Text="{Binding Title}" AutomationProperties.HeadingLevel="2" />
+              <v:ProjectChipsView ItemsSource="{Binding Chips}" />
+              <TextBlock Classes="phone-caption" Text="{Binding Summary}" />
+              <WrapPanel Classes="actions" IsEnabled="{Binding IsReady}" IsVisible="{Binding !IsAskingDecline}">
+                <Button Classes="phone small primary" Content="Send to board" Command="{Binding SendToBoard}" AutomationProperties.Name="{Binding SendToBoardName}" />
+                <Button Classes="phone small" Content="Accept" Command="{Binding Accept}" AutomationProperties.Name="{Binding AcceptName}" />
+                <Button Classes="phone small" Content="Snooze" Command="{Binding Snooze}" AutomationProperties.Name="{Binding SnoozeName}" />
+                <Button Classes="phone small danger" Content="Decline…" Command="{Binding AskDecline}" AutomationProperties.Name="{Binding DeclineName}" />
+              </WrapPanel>
+              <StackPanel Spacing="8" IsEnabled="{Binding IsReady}" IsVisible="{Binding IsAskingDecline}">
+                <TextBlock Classes="phone-text" Text="{Binding DeclineQuestion}" AutomationProperties.LiveSetting="Assertive" />
+                <Button Classes="phone small primary" HorizontalAlignment="Left" Content="Keep in triage" Command="{Binding Keep}" AutomationProperties.Name="{Binding KeepName}" />
+                <Border Height="1" Background="{DynamicResource Brush.HairlineStrong}" Margin="0,4" />
+                <Button Classes="phone small danger" HorizontalAlignment="Left" Content="Decline" Command="{Binding Decline}" AutomationProperties.Name="{Binding DeclineName}" />
+              </StackPanel>
+              <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="phone-caption" Text="{Binding Snoozed}" IsVisible="{Binding Snoozed, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <!-- It changes the computer's settings, so it stands after the day's work. -->
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasOnCall}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-strong" Text="{Binding OnCallTitle}" AutomationProperties.HeadingLevel="2" />
+        <TextBlock Classes="phone-text" Text="{Binding OnCallHint}" />
+        <Button Classes="phone small" HorizontalAlignment="Left" Content="{Binding SwitchLabel}" Command="{Binding SwitchOnCall}" IsEnabled="{Binding CanSwitch}" AutomationProperties.HelpText="{Binding SwitchHint}" />
+        <TextBlock Classes="phone-caption" Text="{Binding SwitchHint}" />
+        <TextBlock Classes="phone-problem" Margin="0" Text="{Binding OnCallProblem}" IsVisible="{Binding OnCallProblem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -8,16 +8,19 @@ internal static class AgentWipPlan
     /// <summary>What holds <paramref name="card"/> back, after the cards before it took their slots.</summary>
     /// <param name="queue">The waiting cards, first come first.</param>
     /// <param name="card">The card that asks. It is in the queue.</param>
-    /// <param name="taken">The slots taken on each board.</param>
-    /// <param name="host">The limit of the whole computer, or null.</param>
-    internal static AgentWipStop Of(IReadOnlyList<AgentWipWaiting> queue, BoardCardId card, IReadOnlyDictionary<BoardId, int> taken, int? host)
+    /// <param name="taken">What is taken now.</param>
+    /// <param name="limits">The limits of the whole computer; each waiting card brings its own board's.</param>
+    internal static AgentWipStop Of(IReadOnlyList<AgentWipWaiting> queue, BoardCardId card, AgentWipTaken taken, AgentWipLimits limits)
     {
-        var onBoard = new Dictionary<BoardId, int>(taken);
-        var all = taken.Values.Sum();
+        var onBoard = new Dictionary<BoardId, int>(taken.Working);
+        var all = taken.Working.Values.Sum();
+        var open = taken.Open;
         foreach (var next in queue)
         {
             var here = onBoard.GetValueOrDefault(next.Board);
-            var stop = here >= next.BoardLimit ? AgentWipStop.Board : all >= host ? AgentWipStop.Host : AgentWipStop.None;
+            var stop = here >= next.BoardLimit ? AgentWipStop.Board
+                : all >= limits.Host ? AgentWipStop.Host
+                : open >= limits.Open ? AgentWipStop.Open : AgentWipStop.None;
             if (next.Card == card)
             {
                 return stop;
@@ -27,6 +30,7 @@ internal static class AgentWipPlan
             {
                 onBoard[next.Board] = here + 1;
                 all++;
+                open++;
             }
         }
 

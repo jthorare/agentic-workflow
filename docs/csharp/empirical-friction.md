@@ -59,7 +59,7 @@ The heavy-wait count covers the whole repo. It is the same number on every clust
 
 ## WAL-safe SQLite snapshots
 
-Sindri writes `views.db` in SQLite WAL mode. The collector never copies database files directly. Instead, it creates a private temp directory, runs `sqlite3 -noinit -cmd ".timeout 2000" <views.db> ".backup snap.db"`, queries `snap.db` with `PRAGMA query_only = ON`, and removes the temp directory in a `finally` block.
+Sindri writes `views.db` in SQLite WAL mode. The collector never copies database files directly. Instead, it creates a private temp directory, runs `sqlite3 -init /dev/null -cmd ".timeout 2000" <views.db> ".backup snap.db"`, queries `snap.db` with `PRAGMA query_only = ON`, and removes the temp directory in a `finally` block.
 
 The query reads `json_extract(row_json, '$.status')` and `json_extract(row_json, '$.error')` from `view_workflow_runs`. It discards raw error text and keeps only regex-extracted `SND-[A-Z0-9-]+` and `GRAPH-[A-Z0-9-]+` codes. When `views.db` or `view_workflow_runs` is absent, `workflowSource` is `"skipped"`.
 

@@ -26,6 +26,9 @@ internal interface IPhoneTab : INotifyPropertyChanged
     {
     }
 
+    /// <summary>Gets the command that presents the start form on the Wall tab.</summary>
+    public PhoneCommand? StartAgent => null;
+
     /// <summary>Gets the buttons that stand on the row of the page's name, or null. Raise a change of 'Tools' when they change.</summary>
     public object? Tools => null;
 

@@ -134,7 +134,8 @@ internal static class JobScenarios
 
     /// <summary>
     /// The run's job events are appended by the runner after the POST has answered, so one catch-up can stop short of the last of them (cursor 7, not 8).
-    /// Catches up again, for at most <see cref="JobHost.Hang"/> of real time, until the 'stuck' row names its job and the projection has reached a ledger head that did not move meanwhile.
+    /// Catches up again, for at most <see cref="JobHost.Hang"/> of real time, until the 'stuck' row names its job and the projection has reached the job's first line ('job.progress'),
+    /// the last event of the run, at a ledger head that did not move meanwhile.
     /// </summary>
     private static async Task CatchUpToRunningJob(GoldenHost host, CancellationToken ct)
     {
@@ -148,8 +149,9 @@ internal static class JobScenarios
             var named = body.RootElement.GetProperty("services").EnumerateArray().Any(static s =>
                 s.GetProperty("name").GetString() == "stuck" && s.GetProperty("job").ValueKind == JsonValueKind.String);
             var cursor = body.RootElement.GetProperty("asOf").GetProperty("cursor").GetInt64();
+            var line = (await ledger.Latest(EventTypes.JobProgress, ct)).Value;
             var after = (await ledger.Head(ct)).Value;
-            if (named && cursor == before && before == after)
+            if (named && line is not null && line.Sequence <= cursor && cursor == before && before == after)
             {
                 return;
             }
