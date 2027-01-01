@@ -194,6 +194,45 @@ test_every_surface_states_the_worktree_rule() {
   echo "PASS: test_every_surface_states_the_worktree_rule"
 }
 
+# The shell rule (#5510): the aw:shell-hygiene block in CLAUDE.md, AGENTS.md and GEMINI.md, and two rule files for Cursor.
+test_every_provider_gets_the_shell_rule() {
+  setup_env
+  unset ANTIGRAVITY_RULES_FILE ANTIGRAVITY_CONFIG_DIR
+  source "$ROOT/providers/claude/install.sh"
+  source "$ROOT/providers/codex/install.sh"
+  source "$ROOT/providers/cursor/install.sh"
+  source "$ROOT/providers/antigravity/install.sh"
+  export AW_USER_NAME=Ann
+  local f rules="$HOME/.cursor/rules" size
+  size="$(wc -c < "$ROOT/config/shell-hygiene.md" | tr -d ' ')"
+  [ "$size" -le 600 ] || fail "config/shell-hygiene.md is $size bytes; every session loads it, keep it <= 600"
+  mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini" "$rules"
+  for f in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do printf 'my own rules\n' > "$f"; done
+  printf 'mine\n' > "$rules/mine.mdc"
+  AW_DRY_RUN=1 cursor_install_voice | has -F "would write aw-gh-elevated.mdc" || fail "shell rule: cursor's dry run should name the files"
+  [ "$(ls "$rules")" = mine.mdc ] || fail "shell rule: cursor's dry run wrote a file"
+  for _ in 1 2; do
+    claude_install_voice >/dev/null
+    codex_install_voice >/dev/null
+    antigravity_install_voice >/dev/null
+    cursor_install_voice >/dev/null
+  done
+  for f in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.gemini/GEMINI.md"; do
+    [ "$(count '<!-- aw:shell-hygiene:start -->' "$f")" = 1 ] || fail "shell rule: $f should have one aw:shell-hygiene block"
+    [ "$(sed -n 1p "$f")" = "my own rules" ] || fail "shell rule: $f lost the user's text"
+    has -F 'bash -c' < "$f" || fail "shell rule: $f doesn't name bash -c"
+  done
+  for f in aw-gh-elevated.mdc aw-shell-hygiene.mdc; do
+    [ "$(sed -n 1p "$rules/$f")" = "---" ] || fail "shell rule: $f should open with frontmatter"
+    [ "$(sed -n 3,4p "$rules/$f")" = "$(printf 'alwaysApply: true\n---')" ] || fail "shell rule: $f should be alwaysApply"
+  done
+  has -F 'required_permissions: ["all"]' < "$rules/aw-gh-elevated.mdc" || fail "shell rule: aw-gh-elevated.mdc doesn't name the permission"
+  has -F 'bash -c' < "$rules/aw-shell-hygiene.mdc" || fail "shell rule: aw-shell-hygiene.mdc doesn't name bash -c"
+  [ "$(cat "$rules/mine.mdc")" = mine ] || fail "shell rule: the user's own Cursor rule changed"
+  teardown_env
+  echo "PASS: test_every_provider_gets_the_shell_rule"
+}
+
 test_source_names_no_one() {
   ! has -w "Joi" "$ROOT/config/voice/reply.md" "$ROOT/config/voice/reply-examples.md" "$ROOT/skills/_preamble.md" ||
     fail "the voice should name the user through {{user}}, not a fixed name"
@@ -387,6 +426,7 @@ test_file_without_trailing_newline_stays_idempotent
 test_end_marker_before_start_is_refused
 test_dry_run_writes_nothing
 test_providers_install_the_voice
+test_every_provider_gets_the_shell_rule
 test_source_names_no_one
 test_user_name_matcher
 test_render_replaces_every_placeholder_literally

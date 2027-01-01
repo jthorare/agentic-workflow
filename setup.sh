@@ -758,7 +758,8 @@ fi
 # --- Claude memories for the other tools (opt-in: ./setup.sh --with-memory-sync): mirrors Claude's memory files to
 # ~/.agentic-workflow/memory/ and writes an index of them into codex (AGENTS.md block), antigravity (GEMINI.md block) and cursor
 # (~/.cursor/rules/aw-memory.mdc). Only for the selected providers that are not claude. Once per setup run, one-way. Memories
-# can hold work details, so it never runs by default. Fail-open: a failure warns and setup goes on. ---
+# can hold work details, so it never runs by default. The index stays within 2048 bytes. Each project's MEMORY.md size is printed;
+# setup never rewrites that file (sync-memories.sh --compact-claude-memory does). Fail-open: a failure warns and setup goes on. ---
 echo ""
 echo "=== Claude memories for other tools ==="
 if [ "$WITH_MEMORY_SYNC" = "1" ]; then
@@ -766,9 +767,9 @@ if [ "$WITH_MEMORY_SYNC" = "1" ]; then
   if [ -z "$_mem_targets" ]; then
     echo "  skipped: no provider besides claude selected"
   elif aw_dry; then
-    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --dry-run --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
+    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --dry-run --pointer-budget 2048 --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
   else
-    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
+    bash "$SCRIPT_DIR/scripts/sync-memories.sh" --pointer-budget 2048 --providers "$_mem_targets" || echo "  WARN: memory sync: sync-memories.sh failed (non-fatal)"
   fi
 else
   echo "  skipped (opt-in: --with-memory-sync)"
