@@ -166,7 +166,8 @@ internal sealed partial class GraphAgentLoop
     {
         AgentSessionEnd.Lost => "lost: the session stopped heartbeating before the skill wrote a finished result",
         AgentSessionEnd.Interrupted => "interrupted: Sindri stopped before the skill wrote a finished result",
-        AgentSessionEnd.Idle => "idle: the agent sat idle at its prompt with no finished result",
+        AgentSessionEnd.Idle or AgentSessionEnd.Stalled => "idle: the agent sat idle at its prompt with no finished result",
+        AgentSessionEnd.QuotaUnknown => Core.SindriErrors.QuotaUnknown.Code,
         AgentSessionEnd.UsageLimit => "usage limit: the agent stopped on its usage limit before the skill wrote a finished result",
         AgentSessionEnd.SwitchRequested => "switch: the session was closed for a switch before the skill wrote a finished result",
         AgentSessionEnd.Exit or AgentSessionEnd.Limit or null or _ => "exit: the agent exited without a finished result in its result file",

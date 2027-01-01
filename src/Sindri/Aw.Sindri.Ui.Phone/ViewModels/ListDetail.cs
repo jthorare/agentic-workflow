@@ -125,15 +125,24 @@ internal sealed class ListDetail : ObservableObject
     {
         var page = _opened && !IsWide;
         Place(page);
-        (IsSplit, IsPage) = (IsWide && _items.Count > 0, page);
+        Side(IsWide && _items.Count > 0, page);
+        Stacked = IsWide || _pages ? [] : _items;
+        Draw(ShowsItem ? Picked : null);
+        List(IsSplit || _pages ? _items : [], IsSplit ? Picked : null);
+    }
+
+    private void Side(bool split, bool page)
+    {
+        if ((split, page) == (IsSplit, IsPage))
+        {
+            return;
+        }
+
+        (IsSplit, IsPage) = (split, page);
         foreach (var name in (string[])[nameof(ListSpan), nameof(ShowsRows), nameof(ShowsItem), nameof(ItemColumn)])
         {
             OnChanged(name);
         }
-
-        Stacked = IsWide || _pages ? [] : _items;
-        Draw(ShowsItem ? Picked : null);
-        List(IsSplit || _pages ? _items : [], IsSplit ? Picked : null);
     }
 
     // Finds the picked item again. What showed until now decides whether a person had it in front of them.
@@ -147,7 +156,11 @@ internal sealed class ListDetail : ObservableObject
     // why: new rows are new buttons, and one replaced between a finger's press and its lift loses the tap
     private void List(IReadOnlyList<IListed> items, IListed? picked)
     {
-        _rows.Follow([.. items.Select(i => new ListRow(i.Id, new PhoneCommand(() => Pick(i.Id))))], static r => r.Id);
+        _rows.Follow(items, static r => r.Id, static i => i.Id, i =>
+        {
+            var id = i.Id;   // why: the row outlives this read's item, and must not keep it
+            return new ListRow(id, new PhoneCommand(() => Pick(id)));
+        });
         foreach (var (row, item) in _rows.Zip(items))
         {
             row.Show(item, ReferenceEquals(item, picked));

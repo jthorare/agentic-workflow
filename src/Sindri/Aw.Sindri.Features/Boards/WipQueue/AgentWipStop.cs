@@ -11,4 +11,10 @@ internal enum AgentWipStop
 
     /// <summary>The board's own limit.</summary>
     Board,
+
+    /// <summary>The profile's 'boards.maxOpenAgents'.</summary>
+    Open,
+
+    /// <summary>The computer is short of memory, CPU or build slots.</summary>
+    Pressure,
 }

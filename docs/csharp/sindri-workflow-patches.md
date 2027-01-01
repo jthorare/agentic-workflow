@@ -5,6 +5,9 @@ The ledger had no queued, running or waiting rows in `workflow_run`.
 Visibility returned 162 retained `GraphWorkflow` histories (oldest start 2026-12-30) and no `GraphIteration` histories.
 These counts cover one installation. Other workers can still replay older histories.
 
+After the audit, `multi-sub-turn-bounded-1` keeps the single continuation for existing histories. New runs can continue up to four times.
+The marker `agent-quota-pause-1` gates the new owner question when a launch exhausts its quota.
+
 ## Decisions
 
 The adapter had 25 literal patch IDs and three additional calls that build an ID per node and item.
