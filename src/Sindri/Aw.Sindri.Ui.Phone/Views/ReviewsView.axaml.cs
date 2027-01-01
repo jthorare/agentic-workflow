@@ -20,7 +20,7 @@ internal sealed partial class ReviewsView : UserControl
         InitializeComponent();
         Beside.ItemTemplate = new FuncDataTemplate<PhoneReviewDetailViewModel>(static (_, _) => new ReviewDetailView());
         // why: each part of a pull request scrolls by itself and each has a view of its own, so there is no scroller to take back to the top
-        PickList.Follow(this, Rows, new ScrollViewer(), Beside, () => (DataContext as ReviewsViewModel)?.Panes);
+        PickList.Follow(this, new PickListParts(Rows, Rows, new ScrollViewer(), Beside), () => (DataContext as ReviewsViewModel)?.Panes);
         DataContextChanged += (_, _) => Follow(DataContext as ReviewsViewModel);
     }
 
