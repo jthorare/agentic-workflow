@@ -413,9 +413,9 @@ function ruleGlobs(text) {
   return [...block.matchAll(/^\s+-\s*["']?(.+?)["']?\s*$/gm)].map((m) => m[1]);
 }
 
-// firstHalf is null when the review archive starts after the first half: no data is not zero findings.
-function ruleHealth(guidance, touches, findings, middle) {
-  const knownFirstHalf = findings.some((f) => f.at < middle);
+// firstHalf is null when the review archive covers less than half of it: a few hours of data against 15 days looks like a steep rise.
+function ruleHealth(guidance, touches, findings, windowStart, middle) {
+  const knownFirstHalf = findings.some((f) => f.at < (windowStart + middle) / 2);
   const rules = [];
   const allTouches = sum([...touches.values()]);
   const overall = allTouches > 0 ? (100 * findings.length) / allTouches : 0;
@@ -715,7 +715,7 @@ async function collect(opts) {
       oversized: { count: over.length, top: over.slice(0, TOP * 2) },
       topGrowth: growers,
       unreferencedSkills: unreferenced && { count: unreferenced.length, names: unreferenced.slice(0, TOP * 2).map((n) => clip(scrubText(n), 60)) },
-      rules: review && commits ? ruleHealth(guidanceNow, touches, findings, middle).slice(0, 15) : null,
+      rules: review && commits ? ruleHealth(guidanceNow, touches, findings, windowStart, middle).slice(0, 15) : null,
     };
   }
 
