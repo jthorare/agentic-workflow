@@ -131,7 +131,7 @@ public sealed class ProjectsTests
         var (window, _, _) = Show(fixture, Closed);
         var text = window.GetVisualDescendants().OfType<TextBlock>().First(t => string.Equals(t.Text, words, StringComparison.Ordinal));
         Assert.True(window.TryFindResource("Brush.Link", window.ActualThemeVariant, out var link));
-        Assert.Equal(((ISolidColorBrush)link!).Color, Assert.IsAssignableFrom<ISolidColorBrush>(text.Foreground).Color);
+        Assert.Equal(((ISolidColorBrush)link!).Color, Assert.IsType<ISolidColorBrush>(text.Foreground, exactMatch: false).Color);
         window.Close();
     });
 
