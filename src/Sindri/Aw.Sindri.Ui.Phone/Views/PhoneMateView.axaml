@@ -20,6 +20,10 @@
     <Style Selector="ScrollViewer.head.empty > StackPanel > v|MateButtonsView">
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
+    <Style Selector="Button.phone.small.chip">
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Padding" Value="10,0" />
+    </Style>
     <Style Selector="Button.news">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" />
       <Setter Property="Background" Value="{DynamicResource Brush.AttentionSoft}" />

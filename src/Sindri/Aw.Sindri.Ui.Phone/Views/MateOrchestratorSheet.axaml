@@ -9,6 +9,7 @@
   <!-- What runs as the Mate, and what its owner can change. The two that stop something stand apart, under the rest. -->
   <UserControl.Styles>
     <Style Selector="Button.danger TextBlock.phone-body"><Setter Property="Foreground" Value="{DynamicResource Brush.Error}" /></Style>
+    <Style Selector="Button.row TextBlock.phone-caption"><Setter Property="FontWeight" Value="Normal" /></Style>
   </UserControl.Styles>
   <StackPanel Margin="0,8" Spacing="16">
     <StackPanel Spacing="4">

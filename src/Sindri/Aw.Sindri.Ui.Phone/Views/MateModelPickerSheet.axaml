@@ -12,8 +12,9 @@
   </UserControl.Styles>
   <DockPanel>
     <Button DockPanel.Dock="Bottom" Classes="phone primary" Margin="0,8" Content="Switch" Command="{Binding Picker.Switch}" IsEnabled="{Binding Picker.CanSwitch}" />
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="12" Margin="0,0,0,8">
+    <!-- The scroll bar stands beside the cards, not on them. -->
+    <ScrollViewer Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12" Margin="0,0,16,8">
         <Button Classes="phone nav" Content="Back" Command="{Binding Back}" AutomationProperties.Name="Back to Orchestrator" />
         <TextBlock Classes="phone-text" Text="{Binding Picker.Status}" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Picker.Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ProgressBar IsIndeterminate="True" Width="160" MinWidth="0" Foreground="{DynamicResource Brush.Link}" IsVisible="{Binding Picker.IsLoading}" AutomationProperties.Name="Reading the models" />

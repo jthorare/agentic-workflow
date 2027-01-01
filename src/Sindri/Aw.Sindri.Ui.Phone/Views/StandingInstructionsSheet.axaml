@@ -36,8 +36,9 @@
         </v:AnswerRow>
       </StackPanel>
     </Panel>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Spacing="8" Margin="0,0,0,8">
+    <!-- The scroll bar stands beside the cards, not on them. -->
+    <ScrollViewer Margin="0,0,-16,0" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="8" Margin="0,0,16,8">
         <Button Classes="phone nav" Content="Back" Command="{Binding Back}" AutomationProperties.Name="Back to Orchestrator" />
         <Button Classes="phone small" Content="{Binding Instructions.ScopeName}" Command="{Binding Instructions.ToggleScopes}" AutomationProperties.HelpText="Changes whom the text is for" />
         <Border Classes="phone-card" IsVisible="{Binding Instructions.ShowsScopes}">

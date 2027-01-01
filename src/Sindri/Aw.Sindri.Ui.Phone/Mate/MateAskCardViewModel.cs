@@ -23,7 +23,7 @@ internal sealed class MateAskCardViewModel : ObservableObject
     {
         (_ports, Id, _answered) = (ports, ask.Id, answered);
         Question = UntrustedText.Block(ask.Question);
-        From = $"{VisibleText.Clean(ask.AskedBy)} · {ask.AskedAt.ToLocalTime().ToString("t", CultureInfo.CurrentCulture)}";
+        From = $"{VisibleText.Clean(ask.AskedBy)} · {PhoneTime.Of(ports.Clock).Past(ask.AskedAt)}";
         Send = new PhoneCommand(Answer);
     }
 

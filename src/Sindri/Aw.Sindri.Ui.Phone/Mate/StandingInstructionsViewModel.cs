@@ -61,8 +61,8 @@ internal sealed partial class StandingInstructionsViewModel : ObservableObject
     /// <summary>Gets whom the text is for.</summary>
     public string Scope => _board is { } board ? NameOf(board) : EveryAgent;
 
-    /// <summary>Gets what a screen reader calls the button that changes it.</summary>
-    public string ScopeName => $"For {Scope}";
+    /// <summary>Gets the words of the button that changes it.</summary>
+    public string ScopeName => $"For {(_board is null ? "every agent" : Scope)} · change";
 
     /// <summary>Gets whom a text can be for.</summary>
     public IReadOnlyList<PhoneChoice> Scopes { get; private set => Set(ref field, value); } = [];

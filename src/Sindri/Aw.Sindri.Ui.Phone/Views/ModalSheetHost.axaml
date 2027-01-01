@@ -1,8 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Aw.Sindri.Ui.Phone.Views.ModalSheetHost"
-             Background="{DynamicResource Brush.Canvas}" IsVisible="False"
+             Background="{DynamicResource Brush.Canvas}" IsVisible="False" Margin="{DynamicResource Edge.Tabs.Bleed}"
              KeyboardNavigation.TabNavigation="Cycle">
+  <!-- The tab bar under it paints to the screen's edges, so the sheet covers those too and keeps its words clear of them. -->
+  <Border Padding="{DynamicResource Edge.Tabs.Inset}">
   <DockPanel Margin="16,8">
     <DockPanel DockPanel.Dock="Top">
       <Button DockPanel.Dock="Right" Classes="phone nav" Click="Cancel" Content="Close" />
@@ -12,4 +14,5 @@
       <ContentControl x:Name="Body" HorizontalContentAlignment="Stretch" />
     </ScrollViewer>
   </DockPanel>
+  </Border>
 </UserControl>

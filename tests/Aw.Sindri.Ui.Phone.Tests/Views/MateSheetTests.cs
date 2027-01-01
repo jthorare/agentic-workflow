@@ -76,13 +76,26 @@ public sealed class MateSheetTests
         view.Fit(default, height * Keyboard);
         Dispatcher.UIThread.RunJobs();
         box.Text += "\nAsk first.";
-        box.CaretIndex = box.Text!.Length;
+        box.CaretIndex = box.Text.Length;
         Dispatcher.UIThread.RunJobs();
 
         var save = In(window, "Save");
         Assert.True(save.IsEffectivelyEnabled);
         Assert.InRange(Area(save, window).Bottom, 0, height * (1 - Keyboard));
         Assert.InRange(Area(box, window).Top, 0, Area(save, window).Top - 44);
+        window.Close();
+    });
+
+    // why: seen on the Duo: the tab bar paints over the safe area, and a strip of it showed beside the sheet
+    [Fact]
+    public Task The_sheet_covers_the_tab_bar_to_the_screens_edges_and_its_words_stay_inside_them() => OnUi(1, () =>
+    {
+        var (window, view) = Open("9w-mate-orchestrator-sheet", 466);
+        view.Fit(new Thickness(0, 0, 85, 34), 0);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new Rect(0, 0, 466, 678), Area(Sheet(window), window));
+        Assert.InRange(Area(In(window, "Close"), window).Right, 0, 466 - 85);
         window.Close();
     });
 
