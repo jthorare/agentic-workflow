@@ -52,6 +52,11 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
         {
             var cause = resolution.FailOpenCause ?? FailOpenCauses.HookScriptMissing;
             _observability.WriteFailOpen(new FailOpenRecord($"{ProviderKindNames.ToWireName(provider)}-adapter", cause, provider));
+            if (request.Options.CostWrapper)
+            {
+                return new EncodedHookOutput(127, "", resolution.ErrorMessage ?? "");
+            }
+
             var errMsg = provider == ProviderKind.Codex ? (resolution.ErrorMessage ?? string.Empty) : string.Empty;
             var fallback = codec.EncodeFailOpen(envelope.Event, envelope.RawEventName);
             return fallback with { Stderr = errMsg };
@@ -69,7 +74,9 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
     {
         var hookName = ResolveHookName(request.Options.HookTag, resolvedPath);
         var scriptBase = ExtractFileName(resolvedPath);
-        var callTag = _observability.CreateCallTag(envelope.SessionId);
+        // During migration a script installation without the cost library runs unmetered.
+        var record = !request.Options.CostWrapper || _files.ResolveHookScript("lib/hook-cost.sh").Allowed;
+        var callTag = record ? _observability.CreateCallTag(envelope.SessionId) : null;
         var budgetCheck = new HookBudgetCheck(
             hookName,
             HookEventKindNames.ToCanonicalName(envelope.Event),
@@ -77,13 +84,23 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             envelope.Provider,
             callTag);
 
-        if (_observability.ShouldSkipBudget(budgetCheck))
+        if (record && _observability.ShouldSkipBudget(budgetCheck))
         {
             return codec.Encode(envelope, HookDecision.NeutralAllow(), scriptBase);
         }
 
         var startTick = _observability.GetTimestamp();
-        var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request.ScriptArguments, envelope, callTag), ct).ConfigureAwait(false);
+        var run = await _runner.RunAsync(BuildRunRequest(resolvedPath, request, envelope, callTag), ct).ConfigureAwait(false);
+        if (record)
+        {
+            _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
+        }
+
+        if (request.Options.CostWrapper)
+        {
+            return new EncodedHookOutput(run.ExitCode, run.Stdout, run.Stderr);
+        }
+
         var decision = ScriptDecisionParser.Parse(run, _json);
         if (decision.IsFailOpen && decision.FailOpenCause is not null)
         {
@@ -91,13 +108,12 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             _observability.WriteFailOpen(new FailOpenRecord(adapterHook, decision.FailOpenCause, envelope.Provider, callTag));
         }
 
-        _observability.RecordExecCost(envelope, hookName, callTag, run, startTick);
         return codec.Encode(envelope, decision, scriptBase);
     }
 
     private ProcessRunRequest BuildRunRequest(
         string resolvedPath,
-        IReadOnlyList<string> scriptArgs,
+        ExecHookRequest request,
         HookEnvelope envelope,
         string? callTag)
     {
@@ -113,6 +129,7 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             env["AW_FAILOPEN_INPUT_LOGGED"] = "1";
         }
 
+        var scriptArgs = request.ScriptArguments;
         var args = new List<string>(1 + scriptArgs.Count) { resolvedPath };
         args.AddRange(scriptArgs);
         var cwd = _files.DirectoryExists(envelope.WorkingDirectory) ? envelope.WorkingDirectory : null;
@@ -122,8 +139,9 @@ public sealed class ExecHookService : IService<ExecHookRequest, EncodedHookOutpu
             FileName = "bash",
             Arguments = args,
             WorkingDirectory = cwd,
-            StdinText = envelope.CanonicalJson,
+            StdinText = request.Options.CostWrapper ? request.RawStdin : envelope.CanonicalJson,
             EnvironmentVariables = env,
+            ForwardHostSignals = request.Options.CostWrapper,
         };
     }
 
