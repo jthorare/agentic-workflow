@@ -22,6 +22,9 @@ WORKTREE_HASH="$(_hash_path "$REPO_PATH")"
 CONTAINER_NAME="serena-${REPO_NAME}-${WORKTREE_HASH}" # stable per worktree; enables pre-flight eviction on restart
 BASE_VERSION="v2"                                     # bump to invalidate cached serena-local:* images in setup.sh
 MAX_CONTAINERS=4                                      # cap concurrent Serena containers across worktrees
+# A container nobody asked anything for this many seconds is stopped; the next tool call starts it again (#7566). 0: never.
+IDLE_SECONDS="${AW_SERENA_IDLE_SECONDS:-900}"
+case "$IDLE_SECONDS" in ""|*[!0-9]*) IDLE_SECONDS=900 ;; esac
 
 # Select image based on repo's declared languages in .serena/project.yml
 # Repos with 'csharp' in their languages list use the C# extension image
@@ -177,8 +180,102 @@ if [ -n "${SOCKET_PATH}" ]; then
   DOCKER_OPTS+=("-v" "${SOCKET_PATH}:/tmp/sourcekit-lsp.sock")
 fi
 
-docker run "${DOCKER_OPTS[@]}" \
-  "${IMAGE}" \
-  serena start-mcp-server \
-  --context claude-code \
-  --project "/workspaces/projects/${REPO_NAME}"
+RUN=(docker run "${DOCKER_OPTS[@]}"
+  "${IMAGE}"
+  serena start-mcp-server
+  --context claude-code
+  --project "/workspaces/projects/${REPO_NAME}")
+
+if [ "$IDLE_SECONDS" -eq 0 ] || ! command -v perl >/dev/null 2>&1; then
+  "${RUN[@]}"
+  exit $?
+fi
+
+# Stands between the MCP client and the container, so the container can go while the client's connection stays.
+# 'docker pause' would keep the memory, and a plain 'docker stop' would end the connection for the rest of the session.
+# After a stop, the first request starts a new container, sends it the client's own 'initialize' again and drops that answer.
+read -r -d '' PARK <<'PERL' || true
+use strict; use warnings;
+use IPC::Open2; use IO::Select; use JSON::PP;
+
+my ($idle, $name, $max, @run) = @ARGV;
+my ($pid, $to, $from);                  # the container's 'docker run'; $pid is undef while it is parked
+my ($hello, $hello_id, $ready);         # the client's initialize and initialized lines
+my ($replay, @held) = (0);              # a new container has not answered initialize yet; the lines that wait for it
+my (%open, %buffer);                    # requests without an answer yet; the unfinished line of each side
+my $asked = time;
+$| = 1;
+$SIG{PIPE} = 'IGNORE';
+$SIG{$_} = sub { park() if $pid; exit 143 } for qw(TERM INT HUP);
+
+sub note { print STDERR "serena-docker: $_[0]\n" }
+sub start { $pid = open2($from, $to, @run); $buffer{box} = '' }
+sub ended { waitpid $pid, 0; undef $pid; return $? & 127 ? 128 + ($? & 127) : $? >> 8 }
+sub park {
+  # stdout is the client's: docker's own output must not reach it
+  system 'sh', '-c', 'docker stop -t 5 "$1" >/dev/null 2>&1', 'sh', $name;
+  close $to; close $from; ended();
+}
+sub others { my @names = grep { chomp; length && $_ ne $name } qx(docker ps --filter name=^/serena- --format '{{.Names}}' 2>/dev/null); return scalar @names }
+sub answer { my ($id, %with) = @_; print encode_json({ jsonrpc => '2.0', id => $id, %with }), "\n" }
+sub parsed { my $message = eval { decode_json($_[0]) }; return ref $message eq 'HASH' ? $message : {} }
+
+sub from_client {
+  my ($line) = @_;
+  my $message = parsed($line);
+  my ($method, $id) = ($message->{method} // '', $message->{id});
+  my $request = $method ne '' && defined $id;
+  ($hello, $hello_id) = ($line, $id) if $method eq 'initialize';
+  $ready = $line if $method eq 'notifications/initialized';
+  $asked = time unless $method eq 'ping';
+  if (!$pid) {
+    return answer($id, result => {}) if $request && $method eq 'ping';
+    return unless $request;             # a notification is about a container that is gone
+    my $others = others();
+    return answer($id, error => { code => -32000, message => "Serena was stopped while idle, and $others other Serena containers run now (at most $max). Try again later." }) if $others >= $max;
+    note('starting again');
+    start();
+    $replay = 1;
+    print $to $hello;
+  }
+  $open{$id} = 1 if $request;
+  if ($replay) { push @held, $line } else { print $to $line }
+}
+
+sub from_box {
+  my ($line) = @_;
+  my $message = parsed($line);
+  my $id = exists $message->{method} ? undef : $message->{id};
+  if ($replay) {
+    return unless defined $id && $id eq $hello_id;
+    $replay = 0;
+    print $to $_ for grep { defined } $ready, splice @held;
+    return;
+  }
+  delete $open{$id} if defined $id;
+  $asked = time;
+  print $line;
+}
+
+sub lines {                             # false at the end of the stream
+  my ($side, $handle, $each) = @_;
+  sysread($handle, $buffer{$side}, 65536, length $buffer{$side}) or return 0;
+  $each->($1) while $buffer{$side} =~ s/\A([^\n]*\n)//;
+  return 1;
+}
+
+$buffer{client} = '';
+start();
+my $client = 1;
+while ($client || $pid) {
+  my $may_park = $client && $pid && $hello && !$replay && !%open;
+  my $left = $may_park ? $idle - (time - $asked) : undef;
+  if (defined $left && $left <= 0) { note("stopped after ${idle}s without a request"); park(); next }
+  for my $handle (IO::Select->new($client ? \*STDIN : (), $pid ? $from : ())->can_read($left)) {
+    if ($pid && $handle == $from) { exit ended() unless lines('box', $from, \&from_box) }
+    elsif (!lines('client', \*STDIN, \&from_client)) { $client = 0; close $to if $pid }
+  }
+}
+PERL
+
+perl -e "$PARK" -- "$IDLE_SECONDS" "$CONTAINER_NAME" "$MAX_CONTAINERS" "${RUN[@]}"
