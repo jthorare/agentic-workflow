@@ -10,7 +10,7 @@ public enum StepStatus
     [JsonStringEnumMemberName("passed")]
     Passed,
 
-    /// <summary>The action ran but the expected state did not hold: a behaviour failure, never repaired.</summary>
+    /// <summary>The action ran but the expected state did not hold, or an expect-visible's text did not show: a behaviour failure, never repaired.</summary>
     [JsonStringEnumMemberName("failed")]
     Failed,
 

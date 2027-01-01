@@ -214,16 +214,16 @@ public sealed class StepRunnerTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(StepAction.ExpectVisible, "Missing")]
-    [InlineData(StepAction.Goto, "//evil.example")]
-    public async Task Only_click_and_fill_are_ever_repaired(StepAction action, string target)
+    [InlineData(StepAction.ExpectVisible, "Missing", StepStatus.Failed)]
+    [InlineData(StepAction.Goto, "//evil.example", StepStatus.Broken)]
+    public async Task Only_click_and_fill_are_ever_repaired(StepAction action, string target, StepStatus expected)
     {
         var judge = new FakeJudge().Repairs(Choose(0));
         var session = Session(static p => p.Candidates.Add(new Candidate(0, "a", "x", TestId: null, "x")));
 
         var (status, _) = await Run(session, new ScriptStep(action, target, new TextVisible("x")), judge);
 
-        Assert.Equal(StepStatus.Broken, status);
+        Assert.Equal(expected, status);
         Assert.Empty(judge.RepairRequests);
         Assert.DoesNotContain(session.Calls, static c => c.StartsWith("goto", StringComparison.Ordinal));
     }

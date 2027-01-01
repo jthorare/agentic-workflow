@@ -134,7 +134,7 @@ MCP tool takes a verdict.
 | can't tell | A run says nothing. The reason names the commit and the step. |
 
 A run says nothing when the app doesn't start, when a step can't be made, when the `goto` misses its page, or when a model had to
-guess a step's target. It also says nothing when a page answers with an error status, or crashes and shows nothing. Sindri stops at the first such run.
+guess a step's target. An `expect-visible` text that is not there is a step that was made: it counts as a fail. It also says nothing when a page answers with an error status, or crashes and shows nothing. Sindri stops at the first such run.
 
 The card shows what was checked, how often, and which two commits.
 
