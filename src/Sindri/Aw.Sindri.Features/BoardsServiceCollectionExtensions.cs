@@ -126,6 +126,11 @@ internal static class BoardsServiceCollectionExtensions
             .AddCommand<SetBoardBindingStateRequest, BoardBindingResponse, SetBoardBindingStateService>()
             .AddScoped<IValidator<SetBoardSettingsRequest>, AcceptAllValidator<SetBoardSettingsRequest>>()
             .AddCommand<SetBoardSettingsRequest, BoardSettingsResponse, SetBoardSettingsService>()
+            .AddScoped<BoardProofWorkflows>()
+            .AddScoped<BoardProofRules>()
+            .AddScoped<IValidator<EnableBoardProofGateRequest>, AcceptAllValidator<EnableBoardProofGateRequest>>()
+            // ungated: each of its steps is a command that takes the gate itself
+            .AddUngatedCommand<EnableBoardProofGateRequest, EnableBoardProofGateResponse, EnableBoardProofGateService>()
             .AddScoped<IValidator<ArchiveBoardRequest>, AcceptAllValidator<ArchiveBoardRequest>>()
             .AddCommand<ArchiveBoardRequest, ArchiveBoardResponse, ArchiveBoardService>()
             .AddScoped<IValidator<AnswerForOwnerRequest>, AcceptAllValidator<AnswerForOwnerRequest>>()

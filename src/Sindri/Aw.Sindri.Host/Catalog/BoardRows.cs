@@ -35,6 +35,10 @@ internal static class BoardRows
         Card("SetBoardBindingState", typeof(SetBoardBindingStateRequest), "/sindri/boards/{board}/bindings/{binding}/state", "sindri board binding state <board> <binding> [--paused] [--disabled]"),
         Card("SetBoardSettings", typeof(SetBoardSettingsRequest), "/sindri/boards/{board}/settings", "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>]"
             + " [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program>]"),
+        // why OwnerOnly: it turns on the workflow that merges
+        new(ActionId.From("EnableBoardProofGate"), typeof(EnableBoardProofGateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/boards/{board}/proof-gate", ShellRows.Form("sindri board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] [--proof-runner-mode <mode>] [--json] [--no-start] [--proof-runner-cmd <program>]"), "cli-only:owner") { OwnerOnly = true },
         new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),

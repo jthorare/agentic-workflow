@@ -4,7 +4,9 @@ using Aw.Sindri.Core.Text;
 using Aw.Sindri.Infrastructure.Evidence;
 using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -19,6 +21,9 @@ internal static class FixProofServiceCollectionExtensions
             .AddSingleton<IProofPacks, FileProofPacks>()
             .AddSingleton<IProofCommands>(static sp => new CheckoutProofCommands(sp.GetRequiredService<ISindriHome>(), new ProcessToolRunner()))
             .AddSingleton<IProofStore, FileProofStore>()
+            .AddSingleton<IProofImages>(sp => new ProofArtifactRetention(sp.GetRequiredService<ISindriHome>(),
+                BoxHostFacts.StateDir(environment, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                sp.GetRequiredService<ILogger<ProofArtifactRetention>>()))
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))
             .AddSingleton<IProofChecks>(sp =>
                 new UiEvidenceProofChecks(sp.GetRequiredService<ISindriHome>(), UiEvidenceBinary.Locate(environment, Environment.ProcessPath),

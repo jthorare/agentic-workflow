@@ -37,6 +37,25 @@ public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Col
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
 
+    /// <summary>The column where the board's proof command runs.</summary>
+    public const string ProofGateColumn = "Proof Gate";
+
+    /// <summary>The board's columns with one more: before 'Ready to merge' when the board has it, else before its completion column.</summary>
+    /// <param name="name">The column.</param>
+    /// <returns>The columns, or null when the board has it already.</returns>
+    public IReadOnlyList<string>? ColumnsWith(string name)
+    {
+        if (Columns.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var columns = Columns.ToList();
+        var merge = columns.FindIndex(static c => string.Equals(c, "Ready to merge", StringComparison.OrdinalIgnoreCase));
+        columns.Insert(merge >= 0 ? merge : Math.Max(0, columns.IndexOf(DoneColumn(Columns) ?? string.Empty)), name);
+        return columns;
+    }
+
     /// <summary>Finds the Done column or the final column on a custom board.</summary>
     /// <param name="columns">The board's columns in order.</param>
     /// <returns>The completion column, or null on an empty board.</returns>
@@ -53,6 +72,7 @@ public sealed record BoardRow(BoardId Id, string Name, IReadOnlyList<string> Col
         return this with
         {
             AutoMove = settings.AutoMove ?? AutoMove,
+            Columns = settings.Columns ?? Columns,
             MaxConcurrentAgents = settings.LimitAfter(MaxConcurrentAgents),
             AutoMergeProven = settings.AutoMergeProven ?? AutoMergeProven,
             ClosePolicy = settings.ClosePolicy ?? ClosePolicy,

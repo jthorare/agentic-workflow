@@ -21,6 +21,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         + " | board create <name> [--repo <repo>] [--project <key>] [--assigned-to-me] [--columns <names>] [--json] [--no-start]"
         + " | board archive <board> [--restore] [--json] [--no-start]"
         + " | " + BoardSettingsVerb.Usage
+        + " | " + BoardProofGateVerb.Usage
         + " | board assign <board> [--json] [--no-start]"
         + " | board sync <board> [--json] [--no-start]"
         + " | " + BoardNumbersVerb.Usage
@@ -67,6 +68,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         ["create", .. var rest] => await new BoardCreateVerb(client, output, ensureRunning).Run(rest, ct).ConfigureAwait(false),
         ["archive" or "delete", .. var archiveRest] => await new BoardArchiveVerb(client, output, ensureRunning).Run(archiveRest, ct).ConfigureAwait(false),
         ["settings", .. var settingsRest] => await new BoardSettingsVerb(client, output, ensureRunning).Run(settingsRest, ct).ConfigureAwait(false),
+        ["enable-proof-gate", .. var gateRest] => await new BoardProofGateVerb(client, output, ensureRunning).Run(gateRest, ct).ConfigureAwait(false),
         ["assign", .. var assignRest] => await new BoardSyncVerb(client, output, ensureRunning, assign: true).Run(assignRest, ct).ConfigureAwait(false),
         ["sync", .. var syncRest] => await new BoardSyncVerb(client, output, ensureRunning).Run(syncRest, ct).ConfigureAwait(false),
         ["wall", .. var wallRest] => await new BoardWallCommand(client, output, ensureRunning).Run(wallRest, ct).ConfigureAwait(false),
