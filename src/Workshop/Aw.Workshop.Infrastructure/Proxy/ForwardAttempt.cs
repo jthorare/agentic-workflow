@@ -1,0 +1,7 @@
+namespace Aw.Workshop.Infrastructure.Proxy;
+
+internal sealed record ForwardAttempt(
+    HttpRequestHead Head,
+    byte[] Body,
+    long StartedTimestamp,
+    string Traceparent);

@@ -1,5 +1,4 @@
 using Aw.Sindri.Core.Skills;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Infrastructure.Skills;
 

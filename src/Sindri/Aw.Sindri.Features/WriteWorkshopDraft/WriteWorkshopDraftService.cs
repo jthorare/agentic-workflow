@@ -1,8 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
-using Aw.Sindri.Core.Workshop;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Features.WriteWorkshopDraft;
 
@@ -10,7 +9,10 @@ namespace Aw.Sindri.Features.WriteWorkshopDraft;
 /// <param name="callers">The caller.</param>
 /// <param name="worktrees">Finds the checkout.</param>
 /// <param name="drafts">Drafts and writes.</param>
-internal sealed class WriteWorkshopDraftService(ICallerContextAccessor callers, WorkshopWorktrees worktrees, IWorkshopDrafts drafts) : IService<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse>
+internal sealed class WriteWorkshopDraftService(
+    ICallerContextAccessor callers,
+    IWorkshopWorktrees worktrees,
+    IWorkshopDrafts drafts) : IService<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse>
 {
     /// <inheritdoc />
     public async ValueTask<Result<WriteWorkshopDraftResponse>> Handle(WriteWorkshopDraftRequest request, CancellationToken cancellationToken)
@@ -35,7 +37,7 @@ internal sealed class WriteWorkshopDraftService(ICallerContextAccessor callers, 
 
         if (!string.Equals(draft.Value.Plan.Hash, request.Hash, StringComparison.Ordinal))
         {
-            return SindriErrors.WorkshopChanged.With("the draft is no longer the one you read (fix: sindri workshop draft)");
+            return WorkshopErrors.WorkshopChanged.With("the draft is no longer the one you read (fix: sindri workshop draft)");
         }
 
         var written = await drafts.Write(found.Value.Worktree, draft.Value.Plan, cancellationToken).ConfigureAwait(false);
