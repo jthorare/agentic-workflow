@@ -21,8 +21,8 @@ internal sealed partial class BoardHubViewModel
     private long _replyReads;
     private long _replyDetailRead;
 
-    // why: longer than a launch can take (its 60 s deadline and 20 s to stop one that was cut), so a slow start is not called stuck before its result is in
-    internal static readonly TimeSpan DefaultRailPatience = TimeSpan.FromSeconds(90);
+    // why: longer than a launch can take (5 min in the queue, its 120 s deadline and 20 s to stop one that was cut), so a slow start is not called stuck before its result is in
+    internal static readonly TimeSpan DefaultRailPatience = TimeSpan.FromSeconds(450);
 
     /// <summary>How long a started session may take to appear before the rail says so.</summary>
     internal TimeSpan RailPatience { get; set; } = DefaultRailPatience;

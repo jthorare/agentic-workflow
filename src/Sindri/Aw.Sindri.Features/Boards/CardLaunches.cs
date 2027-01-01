@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -38,6 +39,18 @@ internal sealed class CardLaunches
     /// <summary>The ids of the sessions each card links.</summary>
     public IReadOnlyDictionary<BoardCardId, HashSet<string>> Links { get; private init; } = new Dictionary<BoardCardId, HashSet<string>>();
 
+    /// <summary>When the newest start of the card failed, or null. A conversation that can't go on is no failed start: the card's own read says that.</summary>
+    public DateTimeOffset? StartFailedAt(BoardCardId card) =>
+        Links.TryGetValue(card, out var links)
+        && CardSessionLinks.Follow(Launches, links)
+            .Where(static l => l.Mode != LaunchMode.Attach)
+            .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
+            .FirstOrDefault() is { State: LaunchState.Failed } last
+        && string.IsNullOrEmpty(last.Step.Run)
+        && !string.Equals(last.Code, SindriErrors.LaunchNoSession.Code, StringComparison.Ordinal)
+            ? last.OutcomeAt ?? last.RequestedAt
+            : null;
+
     /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>.</summary>
     public static async ValueTask<Result<CardLaunches>> Read(IViewReader views, IReadOnlyList<BoardCardRow> cards, SessionSnapshot? scan, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -47,7 +60,8 @@ internal sealed class CardLaunches
         }
 
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
-        if (launches.IsError || (!launches.Value.Any(l => l.StartedProcess || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
+        if (launches.IsError
+            || (!launches.Value.Any(l => l.StartedProcess || l.State == LaunchState.Failed || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
         {
             return launches.IsError ? launches.Error : _none;
         }

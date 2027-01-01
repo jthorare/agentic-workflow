@@ -57,11 +57,13 @@ public void StartItem_parks_when_budget_is_exhausted() { … }
 Run a lane (xUnit v3 on Microsoft.Testing.Platform, which needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`):
 
 ```bash
-dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8
-dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+heavy --light dotnet test --project tests/Aw.<Pkg>.Tests --filter-trait "Lane=unit" --ignore-exit-code 8
+heavy --light dotnet test --project tests/Aw.<Pkg>.Tests --filter-not-trait "Lane=heavy" --ignore-exit-code 8
 ```
 
 Each test assembly has one Avalonia UI thread, so its frame tests run one after another. `Aw.Sindri.Ui.Frames.*.Tests` are four assemblies because a CI runner has four cores. Put a new frame suite in the one that holds its page, and don't add a fifth.
+
+CI runs every lane but `heavy` over the whole solution.
 
 A test that uses the headless Avalonia session (`HeadlessUnitTestSession`, or a helper that dispatches on it) is an `integration` test in `Aw.Sindri.Ui.Tests`: it waits for the UI thread while other tests have it, and the wait counts as its own time (`UiSessionLaneTests` names one in the unit lane).
 
