@@ -3,6 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
@@ -76,12 +77,14 @@ public sealed class RunTokenTotalTests
         Assert.Equal(80L, (await Page(rig, started.RunId)).Used);   // the first answer and the repair
     }
 
-    [Fact]
-    public async Task A_run_agent_nodes_measured_tokens_count_toward_the_budget_of_the_next_step()
+    [Theory]
+    [InlineData(false, 100)]
+    [InlineData(true, 200)]
+    public async Task A_run_agent_nodes_measured_tokens_count_toward_the_budget_of_the_next_step(bool switchAgent, int budget)
     {
-        var runtime = new FakeAgentNodeRuntime();
+        var runtime = new FakeAgentNodeRuntime { HistoryLimit = 1 };
         await using var rig = await GraphRig.StartAsync(runtime);
-        rig.Budgets.Tokens = 100;   // the fake session measures 100 tokens
+        rig.Budgets.Tokens = budget;   // each fake session measures 100 tokens
         var spec = GraphRig.Spec("unlimited",
             [GraphRig.Node("start", "manual"), GraphRig.Node("agent", "run_agent", config: new JsonObject { ["repo"] = "web", ["prompt"] = "check it", ["outputs"] = JsonNode.Parse("{}") }),
                 GraphRig.Node("ask", "prompt", config: new JsonObject { ["prompt"] = "Say hi" })],
@@ -89,14 +92,20 @@ public sealed class RunTokenTotalTests
         var workflow = await rig.Define(spec);
         var run = (await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited)).RunId;
         await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        if (switchAgent)
+        {
+            runtime.End(new AgentSessionState(AgentSessionEnd.UsageLimit));
+            await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        }
+
         _ = await rig.Control.Report(run, new AgentNodeReport(AgentNodeRig.Agent, ItemIndex: 0, "{}", Human: false), Token);
 
         var final = await rig.Final(run, TimeSpan.FromMinutes(2));
         var rows = (await rig.Runs.NodeRuns(run, Token)).Value.ToDictionary(static r => r.NodeId.Value, StringComparer.Ordinal);
 
         Assert.Equal(WorkflowRunStatus.Failed, final.Status);
-        Assert.Equal(100L, NodeRunUsage.Tokens(rows["agent"].Usage));
-        Assert.StartsWith("SND-GRAPH-135: ", rows["ask"].Error, StringComparison.Ordinal);   // why: the agent's 100 reached the budget of 100, so the prompt after it did not start
+        Assert.Equal((long)budget, NodeRunUsage.Tokens(rows["agent"].Usage));
+        Assert.StartsWith("SND-GRAPH-135: ", rows["ask"].Error, StringComparison.Ordinal);
         Assert.Equal(0, rig.Model.Calls);
     }
 }

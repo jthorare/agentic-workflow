@@ -123,6 +123,12 @@ public sealed class DiffCoversHashedKeysCheckTests
         AssertDiffSees("worktrees.keep_after_run", _approved with { Worktrees = new WorktreeSettings { KeepAfterRun = "24h" } });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Setting_automatic_agent_switching_changes_the_diff(bool enabled) =>
+        AssertDiffSees("quota.autoPivotEnabled", _approved with { Quota = new QuotaSettings(enabled) });
+
     [Fact]
     public void Every_change_to_a_digest_key_changes_the_diff()
     {
