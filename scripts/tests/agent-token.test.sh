@@ -35,9 +35,8 @@ LEAK="ghs_leakyBodyToken9876543210zyxwvuZYXW"
 # run_tty <outfile> <cmd...>: run cmd with stdout+stderr on a fresh pty (stdin
 # /dev/null), copy what it printed to <outfile>, return its exit code. Unlike
 # script(1), it waits for the child however stdin behaves. It keeps its own side
-# of the pty open until the output is read: if the child's exit were the last
-# close, what it had just written might be dropped (suspected on macOS, not
-# reproduced, #7632).
+# of the pty open until the output is read: after the last close, macOS waits
+# 0.6 s for a reader and then drops what is unread (XNU ptsclose; #7632).
 run_tty() {
   python3 - "$@" <<'PY'
 import os, select, subprocess, sys
@@ -131,6 +130,10 @@ n_before="$(wc -l <"$SRV/requests.jsonl" | tr -d ' ')"
 check "TTY stdout: refused before calling the API" "$n_before" "3"
 run_tty "$WORK/tty2.out" bash "$SCRIPT" --force-tty || true
 check "--force-tty prints to the terminal" "$(grep -c "$CANNED" "$WORK/tty2.out")" "1"
+rc=0; run_tty "$WORK/tty3.out" sh -c 'echo early; sleep 1; exit 3' || rc=$?
+check "run_tty: a command that prints, then stays, is read and waited for" "$rc:$(tr -d '\r' <"$WORK/tty3.out")" "3:early"
+rc=0; run_tty "$WORK/tty4.out" sh -c 'sleep 1' || rc=$?
+check "run_tty: a command that prints nothing" "$rc:$(wc -c <"$WORK/tty4.out" | tr -d ' ')" "0:0"
 
 # --- API error: status + message only, body redacted ---
 start_server err
