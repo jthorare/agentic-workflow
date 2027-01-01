@@ -117,6 +117,52 @@ public sealed class WorkshopPortTests
         Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"http://[::1]:{ready.Steps[0].Port}/"), ready.Url);
     }
 
+    [Fact]
+    public async Task A_listener_that_nobody_owns_and_that_is_gone_at_the_next_look_does_not_stop_the_start()
+    {
+        await using var rig = new RunnerRig();
+        var processes = new ShadowListener(rig.Processes, static (_, before) => before == 0);
+        var runner = rig.Runner(processes: processes);
+        var run = rig.Start(runner, RunnerRig.Server());
+
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready, WorkshopRunState.Failed);
+
+        Assert.Equal((WorkshopRunState.Ready, (int?)processes.Ports[0]), (ready.State, ready.Steps[0].Port));
+    }
+
+    [Fact]
+    public async Task A_picked_port_that_stays_taken_by_nobody_is_left_for_another()
+    {
+        await using var rig = new RunnerRig();
+        var first = 0;
+        var processes = new ShadowListener(rig.Processes, (port, before) => port == (before == 0 ? first = port : first));
+        var runner = rig.Runner(processes: processes);
+        var run = rig.Start(runner, RunnerRig.Server());
+
+        var ready = await RunnerRig.Until(runner, run.Id, WorkshopRunState.Ready, WorkshopRunState.Failed);
+
+        Assert.Equal(WorkshopRunState.Ready, ready.State);
+        Assert.Equal(2, processes.Ports.Count);
+        Assert.Equal(processes.Ports[1], ready.Steps[0].Port);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{processes.Ports[1]}/"), ready.Url);
+    }
+
+    [Fact]
+    public async Task After_three_ports_that_stay_taken_the_step_fails_and_the_server_does_not_start()
+    {
+        await using var rig = new RunnerRig();
+        var processes = new ShadowListener(rig.Processes, static (_, _) => true);
+        var runner = rig.Runner(processes: processes);
+        var run = rig.Start(runner, RunnerRig.Server(first: "open('started', 'w').close()"));
+
+        var over = await RunnerRig.Over(runner, run.Id);
+
+        Assert.Equal(WorkshopRunState.Failed, over.State);
+        Assert.Equal(3, processes.Ports.Count);
+        Assert.StartsWith(string.Create(CultureInfo.InvariantCulture, $"step 'web': its port {processes.Ports[2]} is taken by a program that Sindri can't tell"), over.Detail, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(rig.Worktree, "started")));
+    }
+
     private static async Task<int> Started(WorkshopRunner runner, WorkshopRun run) =>
         (await RunnerRig.Until(runner, run.Id, static r => r.Steps[0].State == WorkshopStepState.Running)).Steps[0].Port ?? 0;
 }
