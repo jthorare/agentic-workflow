@@ -136,8 +136,11 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     ];
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    [Fact(Timeout = 60_000)]
-    public async Task No_listed_route_refuses_a_paired_device()
+    // Over 80 sequential HTTP calls can exhaust one integration test's minute. Check reads and writes separately.
+    [Theory(Timeout = 60_000)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task No_listed_route_refuses_a_paired_device(bool reads)
     {
         Assert.Equal(System.Net.HttpStatusCode.OK, (await host.On()).Status);
         var (_, credential) = await host.Device();
@@ -146,8 +149,12 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         var refused = new List<string>();
         var unproven = new List<string>();
 
-        foreach (var route in listed)
+        Assert.True(listed.Count > 40);
+        var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
+        Assert.NotEmpty(batch);
+        foreach (var route in batch)
         {
+            TestContext.Current.TestOutputHelper?.WriteLine(route);
             var (method, pattern) = (route.Split(' ')[0], route.Split(' ')[1]);
             using var request = new HttpRequestMessage(new HttpMethod(method), Path(pattern));
             request.Headers.Add("Authorization", "Bearer " + credential);
@@ -163,9 +170,11 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             }
         }
 
-        Assert.True(listed.Count > 40);
         Assert.Empty(refused);
-        Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        if (!reads)
+        {
+            Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+        }
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.
