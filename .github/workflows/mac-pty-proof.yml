@@ -1,0 +1,20 @@
+# Temporary proof for #7632 and #7631. Never merged; the branch is deleted after the answer.
+name: Mac pty proof
+on:
+  push:
+    branches: [linux/agent-token-mac-proof]
+permissions:
+  contents: read
+jobs:
+  pty:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lost lines by reader
+        run: python3 scripts/tests/mac-pty-lost.tmp.py scripts/agent-token.sh
+      - name: The repaired suite
+        if: always()
+        run: bash scripts/tests/agent-token.test.sh
