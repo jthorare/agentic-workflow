@@ -165,6 +165,11 @@ internal sealed partial class GraphRig : IAsyncDisposable
     /// <returns>The started rig.</returns>
     public static Task<GraphRig> StartAsync(IAgentNodeRuntime agents, Action<TemporalWorkerOptions> moreActivities) => StartAsync(agents, forEachLimits: null, moreActivities: moreActivities);
 
+    /// <summary>A rig whose worker has options of the test's own.</summary>
+    /// <param name="options">Changes the worker's options.</param>
+    /// <returns>The started rig.</returns>
+    public static Task<GraphRig> StartWithWorkerOptions(Action<TemporalWorkerOptions> options) => StartAsync(agents: null, forEachLimits: null, moreActivities: options);
+
     private static TemporalWorkerOptions With(TemporalWorkerOptions options, Action<TemporalWorkerOptions>? more)
     {
         more?.Invoke(options);
@@ -173,6 +178,13 @@ internal sealed partial class GraphRig : IAsyncDisposable
 
     /// <summary>Stops the worker and starts a new one on the same queue, as a restart of serve does.</summary>
     public async Task RestartWorker()
+    {
+        await StopWorker();
+        StartWorker();
+    }
+
+    /// <summary>Stops the worker: what reaches a run from now on waits for <see cref="StartWorker"/>.</summary>
+    public async Task StopWorker()
     {
         await _stop.CancelAsync();
         try
@@ -184,6 +196,11 @@ internal sealed partial class GraphRig : IAsyncDisposable
             // the stop
         }
 
+    }
+
+    /// <summary>Starts a new worker on the queue that <see cref="StopWorker"/> left.</summary>
+    public void StartWorker()
+    {
         _worker.Dispose();
         _stop.Dispose();
         _stop = new CancellationTokenSource();

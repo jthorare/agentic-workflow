@@ -114,25 +114,41 @@ public sealed partial class GraphWorkflowParkingTests
         Assert.Equal(NodeRunStatus.Skipped, nodes["other"]);
     }
 
-    // why: whether the answer or the timer wins here depends on timing and may differ between runs; what must hold either way is that exactly one outcome stands and the node row says which:
-    // an update the workflow accepted is the answer (answeredBy is who gave it), a refused one means the timeout (answeredBy 'timeout'), and only that branch ran
+    // why: the answer and the time-out in one workflow task (issue 6997). Sent side by side they met only by chance, and the clock skip ran while the answer was
+    // in flight. Here the time-out fires while no worker is there, the answer follows it, and one worker then finds both
     [Fact]
-    public async Task An_answer_at_the_moment_of_the_timeout_gives_one_outcome_and_the_row_says_which()
+    public async Task An_answer_and_a_timeout_in_one_workflow_task_give_one_outcome_and_the_row_says_which()
     {
-        await using var rig = await GraphRig.StartAsync();
+        // why: with a sticky queue the tasks would stay with the stopped worker
+        await using var rig = await GraphRig.StartWithWorkerOptions(static options => options.MaxCachedWorkflows = 0);
         var workflow = await rig.Define(AskSpec());
         var started = await rig.Trigger(workflow, occurrence: 1, GraphConcurrency.Unlimited);
+        await WaitUntilTimerStarted(rig, started.RunId.Value);
 
-        await WaitUntilTimerStarted(rig, started.RunId.Value);   // the question is parked: what comes next is only the answer and the time-out, together
+        await rig.StopWorker();
+        var skipped = rig.Environment.DelayAsync(TimeSpan.FromMinutes(61));
+        await WaitUntilTimerFired(rig, started.RunId.Value);
         var accepted = TryAnswer(rig, started.RunId, new GraphAnswerInput("ask", Text: null, Choice: "yes", "owner"));
-        await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(61));
+        await Task.Delay(TimeSpan.FromSeconds(1), Token);   // lets the answer reach the server first; a later one is refused, which the asserts allow
+        rig.StartWorker();
+        await skipped;
         var answered = await accepted;
+        await SkipUntilEnded(rig, started.RunId, TimeSpan.FromMinutes(61));
         var result = await Result(rig, started.RunId);
         var output = await AskOutput(rig, started.RunId);
 
         Assert.Equal(WorkflowRunStatus.Succeeded, result.Status);
         Assert.Equal(answered ? ("yes", "owner") : ("no", "timeout"), output);
         Assert.Equal([$"{rig.Slug}@1:1/{(answered ? "yes" : "no")}"], rig.Blocks.Log);
+    }
+
+    private static async Task WaitUntilTimerFired(GraphRig rig, string workflowId)
+    {
+        using var limit = Limit();
+        while (!(await rig.Client.GetWorkflowHandle(workflowId).FetchHistoryAsync()).Events.Any(static e => e.TimerFiredEventAttributes != null))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), limit.Token);
+        }
     }
 
     // why: true when the workflow accepted the answer; false when it refused because the question had ended, which is told from the ask node no longer running
