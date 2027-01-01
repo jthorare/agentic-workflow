@@ -32,6 +32,9 @@ public sealed class EnableBoardProofGateTests
     private const string Body = """{"autoMergeProven":true,"requireSweeps":true,"requireLiveAppPack":true,"proofRunner":{"command":["bash","prove.sh"],"mode":"cliStdout"}}""";
     private static readonly BoardId _board = BoardId.From("brd_0123456789abcdef0123456789abcdef");
 
+    // why not the host's client: the first call compiles the checks of five workflows, which a busy computer can't do in its 10 s
+    private static readonly HttpClient _patient = new() { Timeout = TimeSpan.FromSeconds(90) };
+
     private static readonly Dictionary<string, string> _skills = new(StringComparer.Ordinal) { ["AW_SINDRI_SKILLS_DIR"] = Path.Combine(MissionExampleTests.RepoRoot(), "skills") };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -147,9 +150,8 @@ public sealed class EnableBoardProofGateTests
     private static async Task<string> Enable(GoldenHost host)
     {
         // the command waits for the views between its steps, and this host moves them only when asked
-        // why its own client: the first call compiles the checks of five workflows, which a busy computer can't do in the host client's 10 s
-        using var http = new HttpClient { BaseAddress = host.Http.BaseAddress, Timeout = TimeSpan.FromSeconds(90) };
-        var asked = http.Ask(Post(Route, Body, JobHost.Human(host)));
+        var asked = _patient.Ask(Post(new Uri(host.Http.BaseAddress!, Route).AbsoluteUri,   // why: a started host has an address
+            Body, JobHost.Human(host)));
         while (!asked.IsCompleted)
         {
             await ViewScenarios.CatchUp(host, Token);
