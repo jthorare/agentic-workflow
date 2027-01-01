@@ -36,7 +36,14 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Reload = new PhoneCommand(Load);
+        _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
     }
+
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Boards(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
@@ -210,11 +217,20 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         foreach (var (card, says) in _cards.Zip(facts))
         {
             card.Show(says);
-            card.ShowWaiting(_doors.NeedsYou.Find(says.Run, says.Decisions));
+        }
+
+        ShowWaiting();
+    }
+
+    private void ShowWaiting()
+    {
+        foreach (var card in _cards)
+        {
+            card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
         }
     }
 
-    private Task Pick(string board)
+    internal Task Pick(string board)
     {
         _requestedCard = null;
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);

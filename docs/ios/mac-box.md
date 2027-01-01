@@ -167,3 +167,28 @@ The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only
 - The launchd agent: start at login, restart after a crash, and a clean stop.
 
 `selftest` checks the sandbox and the simulator on your Mac.
+
+## Siri and Shortcuts
+
+The iOS host needs Xcode's `swiftc` and `appintentsmetadataprocessor`. Select the same Xcode for both tools and the .NET iOS workload.
+The Mac box and the release job compile a small AppIntents import inside Seatbelt. The full build keeps module caches
+under the runtime-specific intermediate directory. No new signing rights are required.
+
+From the repository root, check the callbacks and the bundled metadata on a Mac.
+
+```bash
+host=src/Sindri/Aw.Sindri.Ui.iOS.Host
+mkdir -p artifacts
+heavy --light xcrun swiftc -swift-version 6 -parse-as-library "$host/Intents/Swift/SindriBridge.swift" scripts/tests/ios/BridgeTests.swift -o artifacts/bridge-tests
+heavy --light artifacts/bridge-tests
+heavy --light bash scripts/ios-sim.sh --device "iPhone Duo" --screen L4-siri-shortcuts
+. scripts/mac/common.sh
+app=$(aw_built_app "$PWD" "$IOS_PROJECT_DEFAULT" Debug iossimulator-arm64)
+plutil -p "$app/Metadata.appintents/extract.actionsdata"
+heavy --light python3 scripts/tests/ios/check-intents.py "$app"
+```
+
+Open Computers → Lock → Siri Shortcuts. Tap a phrase to copy it. With a test computer paired, quit Sindri and run
+Check Needs You from Shortcuts. Repeat with an active link. Try Tell Mate with the app lock on and cancel the foreground prompt.
+No message should arrive. Start Agent should open the form after the owner check and leave submission to the user.
+Check the app's `.intents` subsystem and `siri` category in Console for durations. Messages and work titles stay out of the log.

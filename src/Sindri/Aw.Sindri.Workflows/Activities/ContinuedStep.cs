@@ -77,7 +77,7 @@ internal sealed record ContinuedStep(NodeRunAddress Origin, string Previous)
         return request with
         {
             Continues = Origin,
-            EarlierSessions = Sessions.Count > 0 ? Sessions : [Origin.Launch(), Origin.PivotLaunch()],
+            EarlierSessions = Sessions.Count > 0 ? Sessions : [.. Origin.Launches()],
             Worktree = worktree,
             Step = step is null ? null : step with { Brief = step.Brief + note, Policy = step.Policy is { } policy ? policy with { WritablePath = worktree } : null },
             Task = request.Task is { } task ? task with { Brief = task.Brief + note } : null,

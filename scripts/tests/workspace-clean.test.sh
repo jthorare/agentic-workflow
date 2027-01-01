@@ -90,7 +90,7 @@ removes() { # --- what goes, and that a dry run removes nothing ---
   check "--apply: mode, exit code, paths" "$rc $(jq -r .mode <<< "$out") $(removed)" "0 apply $residue"
   check "what is on no list stays" "$(there "$R/artifacts/a") $(there "$R/tests/Aw.X.Tests/TestResults/keep.trx") $(there "$R/tests/Aw.X.Tests/TestResults/new.diag") $(there "$R/.claude/worktrees/open") $(git -C "$R" status --porcelain)" "yes yes yes yes "
   run --apply --json; check "a second run finds nothing" "$rc $(removed)" "0 "
-  out="$(cd "$R/.claude/worktrees/open" && bash "$SCRIPT" --root . --json)"
+  out="$(cd "$R/.claude/worktrees/open" && bash "$SCRIPT" --root . --json; :)" # why: the `; :` keeps a shell in the folder; bash 5 would exec the last command
   check "a linked worktree as --root stands for the main checkout" "$(reason "$R/.claude/worktrees/open")" "in use by a process"
 }
 

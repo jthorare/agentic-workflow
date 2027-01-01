@@ -13,4 +13,7 @@ internal sealed record AgentWipWaiting(BoardCardId Card, BoardId Board, string C
 {
     /// <summary>What held it back when it last asked.</summary>
     internal AgentWipStop Stop { get; init; }
+
+    /// <summary>What the computer was short of, for <see cref="AgentWipStop.Pressure"/>.</summary>
+    internal string? Reason { get; init; }
 }
