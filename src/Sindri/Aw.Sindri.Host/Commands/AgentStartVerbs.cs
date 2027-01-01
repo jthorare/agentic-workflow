@@ -53,7 +53,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
 
     internal async Task<int> RemoveWorktree(string[] args, bool json, CancellationToken ct)
     {
-        if (args is not [{ Length: > 0 } actText] || !ActId.TryFrom(actText, out var actId))
+        if (args is not [{ Length: > 0 } actText] || !Core.Ids.ActId.TryFrom(actText, out var actId))
         {
             _ = await output.Error(SindriErrors.InvalidInput.With("the one argument is the act id of the start (" + RemoveUsage + ")")).ConfigureAwait(false);
             return 2;
@@ -114,14 +114,15 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return SindriErrors.InvalidInput.With($"'{repo}' is not a repo name");
         }
 
-        if (!AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
+        if (!Core.Launch.AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
         {
             return SindriErrors.InvalidInput.With($"'{agent}' is not an agent id");
         }
 
         var actText = values.GetValueOrDefault("--act-id") ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6));
-        return ActId.TryFrom(actText, out var act)
-            ? new StartSessionRequest(Contracts.Ids.RepoName.From(repoName.Value), agentId, values.GetValueOrDefault("--prompt"), worktree, act)
+        return Core.Ids.ActId.TryFrom(actText, out var act)
+            ? new StartSessionRequest(Contracts.Ids.RepoName.From(repoName.Value), AgentId.From(agentId.Value),
+                values.GetValueOrDefault("--prompt"), worktree, ActId.From(act.Value))
             : SindriErrors.InvalidInput.With($"'{actText}' is not an act id");
     }
 }

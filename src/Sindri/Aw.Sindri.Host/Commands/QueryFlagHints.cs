@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using ContextErrors = Aw.Context.Core.ContextErrors;
-using QueryRules = Aw.Context.Core.Engine.QueryRules;
+using Aw.Sindri.Host.Commands.Context;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -17,10 +17,10 @@ internal static class QueryFlagHints
 
         return error.Message switch
         {
-            var m when m.StartsWith(QueryRules.DepthMessage, StringComparison.Ordinal) => error with { Message = m + " (fix: --depth 2)" },
-            var m when m == QueryRules.ShapeMessage => error with { Message = m + " (CLI: text, --node, --item or --symbol)" },
-            var m when m == QueryRules.NodeMessage => error with { Message = m + " (CLI: --node)" },
-            var m when m == QueryRules.ConceptMessage => error with { Message = m + " (CLI: --concept billing)" },
+            var m when m.StartsWith(ContextQueryFlags.DepthMessage, StringComparison.Ordinal) => error with { Message = m + " (fix: --depth 2)" },
+            var m when m == ContextQueryFlags.ShapeMessage => error with { Message = m + " (CLI: text, --node, --item or --symbol)" },
+            var m when m == ContextQueryFlags.NodeMessage => error with { Message = m + " (CLI: --node)" },
+            var m when m == ContextQueryFlags.ConceptMessage => error with { Message = m + " (CLI: --concept billing)" },
             _ => error,
         };
     }

@@ -1,8 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
-using ContextErrors = Aw.Context.Core.ContextErrors;
-using PageId = Aw.Sindri.Contracts.Ids.PageId;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 using PagePinId = Aw.Sindri.Contracts.Ids.PagePinId;
 using ProfileHash = Aw.Sindri.Contracts.Ids.ProfileHash;
 
@@ -168,12 +167,12 @@ internal static class ContextPageArguments
 
     private static Error? TakeHash(Parsed parsed, string value)
     {
-        if (!ProfileHash.TryFrom(value, out var hash))
+        if (!Core.Ids.ProfileHash.TryFrom(value, out var hash))
         {
             return SindriErrors.InvalidInput.With($"'{value}' is not a profile hash (64 hex digits)");
         }
 
-        parsed.IfHash = hash;
+        parsed.IfHash = ProfileHash.From(hash.Value);
         return null;
     }
 
@@ -199,7 +198,9 @@ internal static class ContextPageArguments
     }
 
     // The shape the build and the profile reader give a page id; PagePinId alone only bounds the length.
-    private static bool IsId(string value) => PageId.TryFrom(value, out _);
+    private static bool IsId(string value) => value.Length is > 0 and <= 64
+        && value[0] is not ('.' or '-')
+        && value.All(static c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '.' or '-');
 
     private static bool PageFlagsGiven(Parsed parsed) => parsed.Id is not null || parsed.Repo is not null || parsed.Surface is not null || parsed.Actions.Count > 0;
 

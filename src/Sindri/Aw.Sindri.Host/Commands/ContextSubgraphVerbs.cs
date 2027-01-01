@@ -1,6 +1,5 @@
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Host.Commands.Context;
-using QueryRules = Aw.Context.Core.Engine.QueryRules;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -25,7 +24,8 @@ internal sealed class ContextSubgraphVerbs(ControlPlaneClient client, Output out
 
         var o = parsed.Value;
         var answer = o.UseBody
-            ? await client.Query<GetContextSubgraphRequest, SubgraphView>(Route, new GetContextSubgraphRequest(o.Keys, QueryRules.ParseDepth(o.Depth).Value, o.MapVersion), ct).ConfigureAwait(false)
+            ? await client.Query<GetContextSubgraphRequest, SubgraphView>(Route,
+                new GetContextSubgraphRequest(o.Keys, ContextQueryFlags.ParseDepth(o.Depth).Value, o.MapVersion), ct).ConfigureAwait(false)
             : await client.Get<SubgraphView>(Route + o.QueryString, ct).ConfigureAwait(false);
         return answer.IsError ? ContextExit.For(answer.Error, await output.Error(answer.Error).ConfigureAwait(false))
             : o.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)

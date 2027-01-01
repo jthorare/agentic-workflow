@@ -26,7 +26,9 @@ public sealed class HeldRefreshLinksTests
     [Fact, Trait("Lane", "unit")]
     public void The_summaries_the_jobs_write_are_the_ones_the_link_reads()
     {
-        var link = HeldRefreshLinks.Publish(Refresh(summary: MapJobSummaries.Held(14)), HeldRefreshLinks.HeldVersion(CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(summary: MapJobSummaries.Held(14)))) ?? -1, [CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(2, MapJobSummaries.Promoted(14, "IndexReady"), minutes: 6))]);
+        var refresh = CliPayload<Contracts.Jobs.Http.JobView>.Read(Refresh(summary: MapJobSummaries.Held(14)));
+        var publish = CliPayload<Contracts.Jobs.Http.JobSummary>.Read(Publish(2, MapJobSummaries.Promoted(14, "IndexReady"), minutes: 6));
+        var link = HeldRefreshLinks.Publish(refresh, HeldRefreshLinks.HeldVersion(refresh) ?? -1, [publish]);
 
         Assert.Equal($"publish: {Job(2).Value} map v14 promoted · IndexReady (sindri jobs show {Job(2).Value})\n", link);
     }

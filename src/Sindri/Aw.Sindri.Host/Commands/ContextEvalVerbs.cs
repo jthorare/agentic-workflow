@@ -5,7 +5,9 @@ using Aw.Context.Core.Eval.MapQuality;
 using Aw.Context.Core.Facade;
 using Aw.Context.Core.Results;
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Sindri.Core;
+using Aw.Sindri.Host.Commands.Context;
 using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Host.Commands;
@@ -26,21 +28,10 @@ internal sealed class ContextEvalVerbs(ControlPlaneClient client, Output output,
     internal Task<int> Run(string[] args, CancellationToken ct) => args switch
     {
         ["probes", .. var rest] when Options(rest) is { } o => Probes(o.File, o.Json, ct),
-        ["map", .. var rest] when rest is [] or ["--json"] => Map(rest.Length == 1, ct),
+        ["map", .. var rest] when rest is [] or ["--json"] => new ContextEvalClient(client, output).Map(rest.Length == 1, ct),
         ["purge", .. var rest] when rest is [] or ["--all"] => Purge(rest.Length == 1, ct),
         _ => output.Error(SindriErrors.UnknownVerb.With($"'context eval {string.Join(' ', args)}' is not an eval command: context eval probes [--file <probes.json>] [--json] | map [--json] | purge [--all] | backtest [--arms a,b|all] [--since D] [--until D] [--limit N] [--detach] [--json]")),
     };
-
-    private async Task<int> Map(bool json, CancellationToken ct)
-    {
-        var run = await client.Get<MapQualityRun>("/sindri/context/eval/map", ct).ConfigureAwait(false);
-        if (run.IsError)
-        {
-            return await Failed(run.Error).ConfigureAwait(false);
-        }
-
-        return json ? await output.Raw(run.Value.Body, 0).ConfigureAwait(false) : await output.Text(ContextEvalText.Map(run.Value.Value), 0).ConfigureAwait(false);
-    }
 
     /// <summary>Runs in this process (as 'eval probes' does): it deletes report files under $AW_SINDRI_HOME, so it needs no route. For whoever runs it, a session included.</summary>
     private async Task<int> Purge(bool all, CancellationToken ct)
@@ -71,8 +62,9 @@ internal sealed class ContextEvalVerbs(ControlPlaneClient client, Output output,
 
     private async ValueTask<Result<ContextResult>> Ask(ProbeCase probe, CancellationToken ct)
     {
-        var answer = await client.Get<ContextResult>("/sindri/context/query?q=" + Uri.EscapeDataString(probe.Question), ct).ConfigureAwait(false);
-        return answer.IsError ? answer.Error : answer.Value.Value;
+        var answer = await ContextEvalClient.Ask(client, probe.Question, ct).ConfigureAwait(false);
+        // The local scoring engine consumes its own domain result from the same answer.
+        return answer.IsError ? answer.Error : AwJson.Deserialize<ContextResult>(answer.Value.Body.Span, SindriJson.CreateOptions());
     }
 
     private async Task<int> Failed(Error error)

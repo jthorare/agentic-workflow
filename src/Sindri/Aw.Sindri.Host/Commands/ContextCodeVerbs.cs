@@ -1,7 +1,7 @@
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Host.Commands.Context;
-using ContextErrors = Aw.Context.Core.ContextErrors;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Host.Commands;
 

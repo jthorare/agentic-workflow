@@ -16,7 +16,6 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Context.Http.ContextCaller))]
 [JsonSerializable(typeof(Context.Http.ContextResult))]
 [JsonSerializable(typeof(Context.Http.ContextScope))]
-[JsonSerializable(typeof(Context.Http.DiffRange))]
 [JsonSerializable(typeof(Context.Http.EvalPurgeRequest))]
 [JsonSerializable(typeof(Context.Http.FileMapView))]
 [JsonSerializable(typeof(Context.Http.FindSymbolsAnswer))]

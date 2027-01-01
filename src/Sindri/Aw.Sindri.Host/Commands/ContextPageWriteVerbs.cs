@@ -6,7 +6,7 @@ using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Profile;
-using ContextErrors = Aw.Context.Core.ContextErrors;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;

@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using ContextErrors = Aw.Context.Core.ContextErrors;
-using QueryRules = Aw.Context.Core.Engine.QueryRules;
+using Aw.Sindri.Host.Commands.Context;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -15,7 +15,8 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed record ContextSubgraphArguments(IReadOnlyList<string> Keys, string? Depth, string? MapVersion, bool Json)
 {
     /// <summary>Whether the question needs a body: more than 20 keys, or keys that together pass the encoded-text cap once percent-encoded.</summary>
-    internal bool UseBody => QueryRules.CheckSubgraphGet(Keys) is not null || Keys.Sum(static k => Uri.EscapeDataString(k).Length) > QueryRules.MaxEncodedText;
+    internal bool UseBody => Keys.Distinct(StringComparer.Ordinal).Skip(ContextQueryFlags.MaxSubgraphGet).Any()
+        || Keys.Sum(static k => Uri.EscapeDataString(k).Length) > ContextQueryFlags.MaxEncodedText;
 
     /// <summary>The query string of the GET.</summary>
     internal string QueryString => "?" + string.Join('&', Keys.Select(static k => "nodes=" + Uri.EscapeDataString(k)))
@@ -73,7 +74,7 @@ internal sealed record ContextSubgraphArguments(IReadOnlyList<string> Keys, stri
             keys.AddRange(Lines(text.Value));
         }
 
-        var parsedDepth = QueryRules.ParseDepth(flags.Depth);
+        var parsedDepth = ContextQueryFlags.ParseDepth(flags.Depth);
         if (parsedDepth.IsError)
         {
             return QueryFlagHints.Add(parsedDepth.Error);

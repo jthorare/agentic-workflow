@@ -167,12 +167,12 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
     // the run first, then the flags in any order
     private static Arguments? Parse(string[] args)
     {
-        if (args is not [var first, ..] || !WorkflowRunId.TryFrom(first, out var run))
+        if (args is not [var first, ..] || !Core.Graph.Ids.WorkflowRunId.TryFrom(first, out var run))
         {
             return null;
         }
 
-        Arguments? wanted = new(run, 300, After: null, Json: false);
+        Arguments? wanted = new(WorkflowRunId.From(run.Value), 300, After: null, Json: false);
         for (var i = 1; i < args.Length && wanted is not null; i++)
         {
             var flag = args[i];

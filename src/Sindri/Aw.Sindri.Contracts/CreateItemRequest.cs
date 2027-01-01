@@ -5,4 +5,4 @@ namespace Aw.Sindri.Contracts;
 /// <param name="Repo">The repo, or null for the API's default.</param>
 /// <param name="Body">The body text, or null.</param>
 /// <param name="Link">A tracker record key, or null (the app's form doesn't set one).</param>
-public sealed record CreateItemRequest(string Title, string? Repo, string? Body, string? Link);
+public sealed record CreateItemRequest(string Title, string? Repo = null, string? Body = null, string? Link = null);
