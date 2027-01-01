@@ -82,9 +82,9 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
-    private static readonly string[] _answer400First =
+    private static readonly (string Route, string Reason)[] _answer400First =
     [
-        "POST /sindri/boards/cards/{}/reply/release",   // no such send is a 400 for every caller; CardReplyServiceTests.Release proves a paired phone may release one
+        ("POST /sindri/boards/cards/{}/reply/release", "reply_not_active: no send with that id"),   // no such send is a 400 for every caller; CardReplyServiceTests.Release proves a paired phone may release one
     ];
 
     private readonly RouteEndpoint[] _mapped = [.. host.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
@@ -181,8 +181,14 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Assert.True(notRun.Count == 0, string.Join('\n', notRun));
         if (!reads)
         {
-            Assert.True(_answer400First.SequenceEqual(unproven.Select(static u => u.Route), StringComparer.Ordinal), string.Join('\n', unproven));
+            OnlyTheKnown400s(unproven);
         }
+    }
+
+    private static void OnlyTheKnown400s(List<(string Route, string Body)> unproven)
+    {
+        Assert.True(_answer400First.Select(static e => e.Route).SequenceEqual(unproven.Select(static u => u.Route), StringComparer.Ordinal), string.Join('\n', unproven));
+        Assert.All(_answer400First.Zip(unproven), static pair => Assert.Contains(pair.First.Reason, pair.Second.Body, StringComparison.Ordinal));
     }
 
     // A device may read where the Linear connection stands; connecting an account happens on the computer.
