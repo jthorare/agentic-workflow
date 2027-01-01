@@ -231,6 +231,7 @@ public sealed class ColumnScopedMemoryTests
         using (mem.Callers.Enter(A.Caller().Launched().Build()))
         {
             Assert.Equal(SindriErrors.AuthRefused.Code, (await write.Handle(new WriteMemoryFactRequest(ReservedMemoryNames.EmpiricalResearch, "Poison", [], ExpiresAt: null, Provenance: null), Token)).Error.Code);
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await write.Handle(new WriteMemoryFactRequest(ReservedMemoryNames.StrategicEvolution, "Poison", [], ExpiresAt: null, Provenance: null), Token)).Error.Code);
             Assert.Equal(SindriErrors.AuthRefused.Code, (await write.Handle(new WriteMemoryFactRequest("column-notes", "Poison", [], ExpiresAt: null, Provenance: null), Token)).Error.Code);
             Assert.Equal(SindriErrors.AuthRefused.Code, (await forget.Handle(new ForgetMemoryFactRequest(ReservedMemoryNames.EmpiricalResearch, empKey, Tag: null, Expired: false), Token)).Error.Code);
             Assert.Equal(SindriErrors.AuthRefused.Code, (await forget.Handle(new ForgetMemoryFactRequest("column-notes", colKey, Tag: null, Expired: false), Token)).Error.Code);
