@@ -132,6 +132,8 @@ public sealed class ApiGoldenTests
         "sessions-id-last-message",   // why: only the owner reads what an ended session said (issue 7009)
         "workflow-runs-run-last-message",   // why: a session reads the steps of its own repo only, and these sessions name none (issue 6762)
         "workshop-approve",   // why: a person approves the steps that start an app; the golden workshop-approve/session holds the refusal (issue 7047)
+        "workshop-start",   // why: the owner in person starts an app; workshop-start/session holds the refusal (issue 7047)
+        "workshop-runs-id-stop",   // why: the same for stopping it
     };
 
     private static bool IsStillOwnerOnly(string slug) =>

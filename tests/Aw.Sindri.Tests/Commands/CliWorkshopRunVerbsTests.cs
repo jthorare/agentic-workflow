@@ -31,7 +31,7 @@ public sealed class CliWorkshopRunVerbsTests : IDisposable
 
         Assert.Equal(0, await Run(api, "start"));
 
-        Assert.Equal("""{"worktree":"/work/demo"}""", api.Calls[0].Body);
+        Assert.Equal("""{"repo":null,"worktree":"/work/demo"}""", api.Calls[0].Body);
         Assert.Equal($"{Id}  demo  ready  /work/demo\n  web  ready  port 4002\n  http://127.0.0.1:4002/\n", _out.ToString());
     }
 
@@ -78,12 +78,7 @@ public sealed class CliWorkshopRunVerbsTests : IDisposable
     private static WorkshopRun Run(WorkshopRunState state)
     {
         var failed = state == WorkshopRunState.Failed;
-        var step = state switch
-        {
-            WorkshopRunState.Ready => WorkshopStepState.Ready,
-            WorkshopRunState.Failed => WorkshopStepState.Failed,
-            _ => WorkshopStepState.Stopped,
-        };
+        var step = state == WorkshopRunState.Ready ? WorkshopStepState.Ready : failed ? WorkshopStepState.Failed : WorkshopStepState.Stopped;
         return new WorkshopRun(WorkshopRunId.From(Id), "demo", "/work/demo", state, failed ? "step 'web': it ended with 1" : null, state == WorkshopRunState.Ready ? "http://127.0.0.1:4002/" : null, DateTimeOffset.UnixEpoch, EndedAt: null,
             [new WorkshopRunStep("web", WorkshopStepKind.Server, step, 4002, failed ? 1 : null, failed ? ["no module named api"] : [])]);
     }

@@ -49,7 +49,7 @@ public sealed class CliWorkshopVerbsTests : IDisposable
         Assert.Equal(Printed + "Your yes covers these steps and settings files as they are now, not the scripts they start.\nApprove them? Type yes: ", _asked.ToString());
         Assert.Equal("approved for demo\n", _out.ToString().ReplaceLineEndings("\n"));
         Assert.EndsWith("worktree=%2Fwork%2Fdemo%2Fother", api.Calls[0].Query, StringComparison.Ordinal);
-        Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo"}""", api.Calls[^1].Body);
+        Assert.Equal("""{"hash":"abc","repo":"demo","worktree":"/work/demo","commit":null}""", api.Calls[^1].Body);
     }
 
     [Fact]

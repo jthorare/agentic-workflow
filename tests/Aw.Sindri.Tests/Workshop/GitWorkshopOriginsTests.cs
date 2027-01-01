@@ -15,7 +15,7 @@ public sealed class GitWorkshopOriginsTests
     {
         using var repo = await TempGitRepo.Create();
         _ = await repo.Git("remote", "add", "team", Url);
-        _ = await repo.Git("commit", "-q", "--allow-empty", "-m", "made here");
+        _ = await repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit", "-q", "--allow-empty", "-m", "made here");
 
         Assert.Null(await Doubt(repo));
     }
@@ -67,7 +67,7 @@ public sealed class GitWorkshopOriginsTests
     // a commit with the owner's own author name that git's log here never saw being made
     private static async Task<string> Fetched(TempGitRepo repo)
     {
-        var commit = (await repo.Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "fetched")).Trim();
+        var commit = (await repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "fetched")).Trim();
         _ = await repo.Git("reset", "-q", "--hard", commit);
         return commit;
     }

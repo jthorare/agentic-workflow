@@ -79,7 +79,7 @@ internal sealed class WorkshopRig : IDisposable
     /// <summary>Puts a commit into a worktree that nobody made or pushed here, as a fetch of a fork's branch does. It has the owner's own author name.</summary>
     internal async Task<string> Foreign(string worktree)
     {
-        var commit = (await Repo.Git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "from a fork")).Trim();
+        var commit = (await Repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "from a fork")).Trim();
         _ = await Repo.Git("-C", worktree, "reset", "-q", "--hard", commit);
         return commit;
     }

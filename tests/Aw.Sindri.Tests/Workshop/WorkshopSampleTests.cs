@@ -57,7 +57,7 @@ public sealed class WorkshopSampleTests
 
     private static void Copy(string from, string to)
     {
-        foreach (var file in Directory.EnumerateFiles(from, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+        foreach (var file in Directory.EnumerateFiles(from, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.None }))
         {
             var target = Path.Combine(to, Path.GetRelativePath(from, file));
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target) ?? to);

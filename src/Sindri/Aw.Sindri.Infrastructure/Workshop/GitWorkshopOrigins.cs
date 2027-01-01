@@ -38,15 +38,20 @@ internal sealed partial class GitWorkshopOrigins : IWorkshopOrigins
         }
 
         var own = remotes.Count == 1 ? remotes[0] : remotes.FirstOrDefault(static r => string.Equals(r, "origin", StringComparison.Ordinal));
-        if (own is null || !Plain().IsMatch(own) || await Git(worktree, ct, "remote", "get-url", own).ConfigureAwait(false) is not [var url] || GitForgeRepos.Parse(url) is null)
+        if (own is null || !Plain.IsMatch(own) || await Git(worktree, ct, "remote", "get-url", own).ConfigureAwait(false) is not [var url] || GitForgeRepos.Parse(url) is null)
         {
             return (null, "Sindri can't tell which remote is the repo's own");
         }
 
-        var fetched = await Git(worktree, ct, "config", "--get-regexp", @"^remote\..*\.fetch$").ConfigureAwait(false) ?? [];
-        return fetched.Where(line => line.Contains($":refs/remotes/{own}/", StringComparison.Ordinal)).All(line => line.StartsWith($"remote.{own}.fetch ", StringComparison.Ordinal) && Heads().IsMatch(line))
+        return await FetchesOnlyBranches(worktree, own, ct).ConfigureAwait(false)
             ? (own, null)
             : (null, $"the remote '{own}' also fetches what isn't a branch of the repo");   // such as every pull request, a fork's too
+    }
+
+    private static async Task<bool> FetchesOnlyBranches(string worktree, string own, CancellationToken ct)
+    {
+        var fetched = await Git(worktree, ct, "config", "--get-regexp", @"^remote\..*\.fetch$").ConfigureAwait(false) ?? [];
+        return fetched.Where(line => line.Contains($":refs/remotes/{own}/", StringComparison.Ordinal)).All(line => line.StartsWith($"remote.{own}.fetch ", StringComparison.Ordinal) && Heads.IsMatch(line));
     }
 
     private static async Task<string?> Foreign(string worktree, string commit, string? remote, CancellationToken ct)
@@ -64,7 +69,7 @@ internal sealed partial class GitWorkshopOrigins : IWorkshopOrigins
         }
 
         var log = await Git(worktree, ct, "log", "--walk-reflogs", "--format=%H %gs", "--branches", "HEAD", "--").ConfigureAwait(false) ?? [];
-        var made = log.Where(static line => Made().IsMatch(line)).Select(static line => line[..40]).ToHashSet(StringComparer.Ordinal);
+        var made = log.Where(static line => Made.IsMatch(line)).Select(static line => line[..40]).ToHashSet(StringComparer.Ordinal);
         return rest.FirstOrDefault(c => !made.Contains(c)) is { } other ? $"commit {other[..10]} is on no branch of the repo's own remote and wasn't made here, so it may come from a fork" : null;
     }
 
@@ -75,11 +80,11 @@ internal sealed partial class GitWorkshopOrigins : IWorkshopOrigins
     }
 
     [GeneratedRegex(@"^[\w.-]+$", RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex Plain();
+    private static partial Regex Plain { get; }
 
     [GeneratedRegex(@"^\S+ \+?refs/heads/[^:]+:", RegexOptions.CultureInvariant, 1000)]
-    private static partial Regex Heads();
+    private static partial Regex Heads { get; }
 
     [GeneratedRegex(@"^[0-9a-f]{40} (commit(?: \((?:initial|merge)\))?: |merge [^:]+: Merge made by )", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, 1000)]
-    private static partial Regex Made();
+    private static partial Regex Made { get; }
 }

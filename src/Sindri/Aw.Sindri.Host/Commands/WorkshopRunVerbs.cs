@@ -39,7 +39,7 @@ internal sealed class WorkshopRunVerbs(ControlPlaneClient client, Output output,
         while (!line.NoWait && answer.IsSuccess && answer.Value.Value.State is WorkshopRunState.Starting or WorkshopRunState.Stopping)
         {
             await Task.Delay(_look, clock, ct).ConfigureAwait(false);
-            answer = await client.Get<WorkshopRun>($"{Runs}/{answer.Value.Value.Id}", ct).ConfigureAwait(false);
+            answer = await client.Get<WorkshopRun>($"{Runs}/{answer.Value.Value.Id.Value}", ct).ConfigureAwait(false);
         }
 
         return await Show(answer, line.Json).ConfigureAwait(false);

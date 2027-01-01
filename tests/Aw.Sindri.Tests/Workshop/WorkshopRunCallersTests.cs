@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Features.StopWorkshop;
 using Aw.Sindri.Host.Server;
@@ -36,6 +37,31 @@ public sealed class WorkshopRunCallersTests
 
         Assert.True((await new ListWorkshopRunsService(callers, runner).Handle(new ListWorkshopRunsRequest(), ct)).IsSuccess);
         Assert.Equal(SindriErrors.AuthRefused.Code, (await new StopWorkshopService(callers, runner).Handle(new StopWorkshopRequest(new string('a', 32)), ct)).Error.Code);
+        Assert.Empty(runner.Calls);
+    }
+
+    [Theory]
+    [InlineData("session")]
+    [InlineData("mate")]
+    [InlineData("phone")]
+    public async Task Only_the_owner_in_person_starts_and_stops(string who)
+    {
+        using var rig = await WorkshopRig.Create();
+        _ = (await rig.Approve((await rig.Get()).Value.Hash)).Value;
+        var builder = new CallerContextBuilder().InRepo("demo");
+        var caller = who switch
+        {
+            "session" => builder.Session().Build(),
+            "mate" => builder.Mate().Build(),
+            _ => CallerContext.Remote(DeviceId.From("dev_" + new string('1', 32)), new SequentialIdGenerator()),
+        };
+        var runner = new WorkshopStartsTests.SeenRunner();
+
+        var start = await rig.StartAs(caller, runner);
+        var stop = await new StopWorkshopService(new FixedCallerContextAccessor(caller), runner).Handle(new StopWorkshopRequest(new string('a', 32)), TestContext.Current.CancellationToken);
+
+        Assert.Equal((SindriErrors.AuthRefused.Code, SindriErrors.AuthRefused.Code), (start.Error.Code, stop.Error.Code));
+        Assert.Null(runner.Started);
         Assert.Empty(runner.Calls);
     }
 

@@ -49,6 +49,7 @@ Sindri refuses a field it doesn't know and a character that a reader can't see. 
 - Sindri asks again when the commits of a worktree may come from a fork. That yes counts for this worktree and its current commit only.
 - A commit is the repo's own when a branch of the repo's own remote has it, or when it was made on this computer. The author's name counts for nothing. In doubt Sindri asks.
 - The repo's own remote is the only one, or the one with the name `origin`.
+- When the steps are not approved, `GET /sindri/workshop` also returns `previous`: the steps of the newest approval for this repo.
 - When the file changed after `show`, `approve` is refused with `SND-WORKSHOP-003`.
 - A person approves at the keyboard. An agent session can read the steps.
 - The approval covers the steps and settings files, not the files they run. A script that a step names can change without a new approval.
