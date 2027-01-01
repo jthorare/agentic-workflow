@@ -82,7 +82,10 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     };
 
     // Posts that still answer 400 here, so this test doesn't prove that their owner check lets a device through.
-    private static readonly string[] _answer400First = [];
+    private static readonly string[] _answer400First =
+    [
+        "POST /sindri/boards/cards/{}/reply/release",   // no such send is a 400 for every caller; CardReplyServiceTests.Release proves a paired phone may release one
+    ];
 
     private readonly RouteEndpoint[] _mapped = [.. host.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
         .Where(static e => e.RoutePattern.RawText?.StartsWith("/sindri/test/", StringComparison.Ordinal) != true)];
@@ -136,7 +139,6 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     ];
 
     // A route on the list whose own service refuses a paired device is a dead route: the phone gets 403 for something the list promises.
-    // Over 80 sequential HTTP calls can exhaust one integration test's minute. Check reads and writes separately.
     [Theory(Timeout = 60_000)]
     [InlineData(true)]
     [InlineData(false)]
@@ -148,7 +150,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Except(_skipped, StringComparer.Ordinal).ToList();
         var refused = new List<string>();
         var notRun = new List<string>();
-        var unproven = new List<string>();
+        var unproven = new List<(string Route, string Body)>();
 
         Assert.True(listed.Count > 40);
         var batch = listed.Where(route => route.StartsWith("GET ", StringComparison.Ordinal) == reads).ToList();
@@ -171,7 +173,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
             }
             else if (answer.StatusCode == System.Net.HttpStatusCode.BadRequest && method == "POST")
             {
-                unproven.Add(route + " " + await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+                unproven.Add((route, await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)));
             }
         }
 
@@ -179,7 +181,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         Assert.True(notRun.Count == 0, string.Join('\n', notRun));
         if (!reads)
         {
-            Assert.True(_answer400First.SequenceEqual(unproven, StringComparer.Ordinal), string.Join('\n', unproven));
+            Assert.True(_answer400First.SequenceEqual(unproven.Select(static u => u.Route), StringComparer.Ordinal), string.Join('\n', unproven));
         }
     }
 
