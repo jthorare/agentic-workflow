@@ -56,6 +56,9 @@ for kind in needs-you high-risk pr-ready mate; do calls_reset; sim --push "$kind
 calls_reset; sim --push nope; expect "an unknown kind of notification is usage, before any build" 2 "usage"; check "and builds nothing" test ! -e "$MAC/calls/dotnet"
 echo x86_64 >"$F/arch"; calls_reset; sim; check "an Intel Mac builds x64" called dotnet "iossimulator-x64"; echo arm64 >"$F/arch"
 
+calls_reset; sim --install; expect "--install prints what it installed and where" 0 "OLD-PRO	iPhone 17 Pro	com.example.fixture"
+check_not "--install opens no app" called xcrun "simctl launch"; check_not "nor the simulator's window" test -s "$MAC/calls/open"
+
 echo "== a failed build"
 echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected [/x/p.csproj]" >"$F/build.out"
 calls_reset; sim; expect "names the error and the log" 1 "error CS1002" "log:"

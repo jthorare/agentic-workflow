@@ -132,8 +132,8 @@ internal sealed class TerminalTyping
 
     private void BuildQuestion()
     {
-        var yes = new Button { Content = "Paste", MinHeight = 44, Margin = new(0, 0, 8, 0) };
-        var no = new Button { Content = "Cancel", MinHeight = 44, Margin = new(0, 0, 16, 0) };
+        var yes = new Button { Content = "Paste", Classes = { "phone", "tool", "primary" }, MinHeight = 44, Margin = new(0, 0, 8, 0) };
+        var no = new Button { Content = "Cancel", Classes = { "phone", "tool" }, MinHeight = 44, Margin = new(0, 0, 16, 0) };
         AutomationProperties.SetName(yes, "Paste the lines");
         AutomationProperties.SetName(no, "Cancel the paste");
         (yes.Focusable, no.Focusable) = (false, false);

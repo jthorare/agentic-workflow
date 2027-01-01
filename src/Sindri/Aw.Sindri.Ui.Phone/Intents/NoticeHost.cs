@@ -139,7 +139,7 @@ internal sealed class NoticeHost : IDisposable
     private static void Go(PhoneViewModel phone, PendingNavigation target) => new PhoneCommand(() => phone.Navigate(target)).Execute(parameter: null);
 
     // One computer can be saved twice, under its name at home and on a VPN: the entry in use wins, then the last used one.
-    private async Task<ComputerId?> ComputerOf(InstallId install)
+    internal async Task<ComputerId?> ComputerOf(InstallId install)
     {
         List<SavedComputer> paired = [];
         foreach (var saved in Book.Data.Computers)

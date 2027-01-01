@@ -25,8 +25,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # no git call here reads your git config: a job of the Mac box can write it, and it can send a fetch somewhere else
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
-# every right (entitlement) a released app may hold. The project's file for the phone build must name exactly these, or nothing
-RIGHTS='{"aps-environment": "production"}'
+# every right (entitlement) a released app and its widget may hold; @BUNDLE_ID@ is release.conf's. The project's templates must name
+# exactly these, or nothing
+RIGHTS='{"aps-environment": "production", "com.apple.security.application-groups": ["group.@BUNDLE_ID@"]}'
+WIDGET_RIGHTS='{"com.apple.security.application-groups": ["group.@BUNDLE_ID@"]}'
+WIDGET=PlugIns/SindriWidget.appex WIDGET_TEMPLATE=../Aw.Sindri.Ui.iOS.Widget/SindriWidget.entitlements.template   # from the project's folder
 CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
 dry="" force="" build=""
 usage() { sed -n '4,7p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-release.sh [--dry-run | [--force] [--build N]]" >&2; exit 2; }
@@ -67,10 +70,10 @@ failed() {
 # quiet: a real run that found nothing to do ends a row of failures
 quiet() { [ -n "$dry" ] || rm -f "$STATE/failed-runs"; }
 
-# rights_check PLIST [APP_ID TEAM_ID]: fails and says what differs from RIGHTS. With the ids it reads an exported app: Apple puts
-# them in every store build, so they must be there and be this app's
+# rights_check RIGHTS PLIST [APP_ID TEAM_ID]: fails and says what differs from RIGHTS. With the ids it reads an exported app: Apple
+# puts them in every store build, so they must be there and be this app's
 rights_check() {
-  python3 -I - "$RIGHTS" "$@" <<'PY'
+  python3 -I - "$@" <<'PY'
 import json, plistlib, re, sys
 want = json.loads(sys.argv[1])
 try:
@@ -259,7 +262,15 @@ rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentif
 rights=$(printf %s "$rights" | tr -d '\r\n')
 if [ -n "$rights" ]; then
   file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
-  m=$(rights_check "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
+  m=$(rights_check "$RIGHTS" "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
+fi
+# the widget has a template of its own, and an app without the app's rights can't share a folder with it
+widget=""
+if [ -e "$(dirname "$project")/$WIDGET_TEMPLATE" ]; then
+  widget=1
+  [ -n "$rights" ] || failed "the phone app has a widget but names no entitlements, so the two would share nothing"
+  m=$(rights_check "$WIDGET_RIGHTS" "$(dirname "$project")/$WIDGET_TEMPLATE" 2>&1) \
+    || failed "the widget's entitlements are not the ones this release signs, $m. The list is WIDGET_RIGHTS in scripts/ios-release.sh"
 fi
 aw_swift_probe under "$PROFILE" || failed "Seatbelt cannot compile Swift App Intents"
 echo "building (unsigned)"
@@ -300,8 +311,21 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
 # a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
 [ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
-# only the main app's rights are signed and read, so an extension, a watch app or an app clip inside it would go up unchecked
-[ -z "$(find "$app" \( -name PlugIns -o -name '*.appex' -o -name Watch -o -name AppClips \) -print 2>/dev/null | head -n 1)" ] || failed "the built app has an extension, a watch app or an app clip (PlugIns, .appex, Watch or AppClips), and this release reads the main app's rights only: not uploaded"
+# only the app's and the widget's rights are signed and read, so any other bundle inside would go up unchecked. Frameworks may only
+# be in the app itself
+extra=$(find "$app" -mindepth 1 \( -name PlugIns -o -name Extensions -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' -o -name Watch -o -name AppClips -o -path "$app/PlugIns/*" -type d -name Frameworks \) -print 2>/dev/null \
+  | sed "s#^$app/##" | if [ -n "$widget" ]; then grep -vx -e PlugIns -e "$WIDGET"; else cat; fi | head -n 1)
+[ -z "$extra" ] || failed "the built app has an extension, a watch app or an app clip that this release doesn't know ($extra): not uploaded"
+if [ -n "$widget" ]; then
+  other=$(find "$app/PlugIns" -mindepth 1 -maxdepth 1 ! -name "$(basename "$WIDGET")" -print 2>/dev/null | head -n 1)
+  [ -z "$other" ] || failed "the built app has something beside its widget in PlugIns ($(basename "$other")): not uploaded"
+  [ -d "$app/$WIDGET" ] || failed "the built app has no $WIDGET, and the project has a widget: not uploaded"
+  for pair in "NSExtension.NSExtensionPointIdentifier=com.apple.widgetkit-extension" "CFBundleIdentifier=$bundle.widget" "CFBundleVersion=$build" \
+    "CFBundleShortVersionString=$(aw_plist_value "$app/Info.plist" CFBundleShortVersionString)"; do
+    got=$(aw_plist_value "$app/$WIDGET/Info.plist" "${pair%%=*}")
+    [ "$got" = "${pair#*=}" ] || failed "the widget's ${pair%%=*} is \"$got\" and not \"${pair#*=}\": not uploaded"
+  done
+fi
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
@@ -341,15 +365,21 @@ with open(archive + "/Info.plist", "wb") as f:
     plistlib.dump({"ApplicationProperties": props, "ArchiveVersion": 2, "CreationDate": datetime.datetime.now(), "Name": "Phone", "SchemeName": "Phone"}, f)
 PY
 if [ -n "$rights" ]; then
-  python3 -I -c 'import json,plistlib,sys; plistlib.dump(json.loads(sys.argv[1]), open(sys.argv[2], "wb"))' "$RIGHTS" "$logs/rights.plist" \
-    || failed "could not write the list of rights"
+  # write_rights RIGHTS FILE: the list with the real bundle id
+  write_rights() { python3 -I -c 'import json,plistlib,sys; plistlib.dump(json.loads(sys.argv[1]), open(sys.argv[2], "wb"))' "${1//@BUNDLE_ID@/$bundle}" "$2"; }
+  write_rights "$RIGHTS" "$logs/app-rights.plist" && write_rights "$WIDGET_RIGHTS" "$logs/widget-rights.plist" || failed "could not write the list of rights"
   # a local signature, no certificate: the export signs again and takes the rights from it. Nested code goes first
   signed=$archive/Products/Applications/$(basename "$app")
   for d in "$signed"/Frameworks/*; do
     [ ! -e "$d" ] || codesign --force --sign - "$d" >>"$logs/sign.log" 2>&1 || failed "could not sign $(basename "$d") ($logs/sign.log)"
   done
-  codesign --force --sign - --entitlements "$logs/rights.plist" --generate-entitlement-der "$signed" >>"$logs/sign.log" 2>&1 \
+  if [ -n "$widget" ]; then
+    codesign --force --sign - --entitlements "$logs/widget-rights.plist" --generate-entitlement-der "$signed/$WIDGET" >>"$logs/sign.log" 2>&1 \
+      || failed "could not sign the widget with its rights ($logs/sign.log)"
+  fi
+  codesign --force --sign - --entitlements "$logs/app-rights.plist" --generate-entitlement-der "$signed" >>"$logs/sign.log" 2>&1 \
     || failed "could not sign the app with its rights ($logs/sign.log)"
+  codesign --verify --deep --strict "$signed" >>"$logs/sign.log" 2>&1 || failed "the signed app does not verify ($logs/sign.log)"
 fi
 options=$logs/ExportOptions.plist
 # write_options DESTINATION: "upload" sends the app to Apple, "export" leaves an .ipa here
@@ -380,9 +410,15 @@ if [ -n "$rights" ]; then
   export_archive "$check" "$logs/export-check.log" \
     || failed "the local export failed, nothing is uploaded ($logs/export-check.log): $(grep -m 1 -i 'error' "$logs/export-check.log")"
   unzip -q "$check"/*.ipa -d "$check/app" 2>/dev/null || failed "the local export left no .ipa to read: nothing is uploaded"
-  codesign -d --entitlements - --xml "$check"/app/Payload/*.app >"$check/rights.plist" 2>/dev/null \
-    || failed "could not read the rights of the exported app: nothing is uploaded"
-  m=$(rights_check "$check/rights.plist" "$team.$bundle" "$team" 2>&1) || failed "the exported app does not have the listed rights, $m. Nothing is uploaded"
+  exported=$(echo "$check"/app/Payload/*.app)
+  codesign --verify --deep --strict "$exported" >>"$logs/sign.log" 2>&1 || failed "the exported app does not verify ($logs/sign.log): nothing is uploaded"
+  # exported_rights NAME BUNDLE RIGHTS ID
+  exported_rights() {
+    codesign -d --entitlements - --xml "$2" >"$check/rights.plist" 2>/dev/null || failed "could not read the rights of the exported $1: nothing is uploaded"
+    m=$(rights_check "${3//@BUNDLE_ID@/$bundle}" "$check/rights.plist" "$team.$4" "$team" 2>&1) || failed "the exported $1 does not have the listed rights, $m. Nothing is uploaded"
+  }
+  exported_rights app "$exported" "$RIGHTS" "$bundle"
+  [ -z "$widget" ] || exported_rights widget "$exported/$WIDGET" "$WIDGET_RIGHTS" "$bundle.widget"
 fi
 write_options upload
 echo "signing and uploading"

@@ -96,7 +96,8 @@ If the last reply's fate is not known, tap **Release**, then **Yes, release**. L
 
 A paste of more than one line asks you first. Tap **Paste** to send it.
 
-The terminal keeps its size on the computer until you tap **Fit to phone**. Swipe down to read older lines.
+The terminal takes the phone's size while you watch it. Tap **Fit to phone** to turn that off: it then keeps the computer's size, and you pan it.
+Swipe down to read older lines. A session you leave on the Wall stays connected for 30 seconds, so switching back shows it at once.
 
 ## Start an agent
 
@@ -162,6 +163,23 @@ The installed build needs Apple's permission for notifications. Without it a swi
 | **Has no Apple key yet. Run 'sindri doctor' on it for the steps.** | Run `sindri doctor` on the computer. |
 | **Its Sindri is too old for notifications. Update Sindri on it.** | Update Sindri on the computer. |
 | **iPhone blocks notifications for Sindri** | Tap **Open Settings** and allow them. |
+
+## Widgets
+
+A widget shows what waits for you without opening the app. Add one like any other widget: hold an empty place on the Home Screen, tap **Edit**, then **Add Widget** and choose Sindri.
+
+| Size | Shows | Tap |
+|---|---|---|
+| Small | How many questions wait and how many reviews | The number opens **Needs You** |
+| Medium | The number and the first question or two | A row opens its page. The speech bubble opens the Mate |
+| Large | **Needs You**, **Reviews** or **Boards**, up to five rows | The three numbers switch the list. **Mate**, **Reviews** and **Refresh** open the app |
+| Lock Screen | The number, with or without the first question | Opens the app |
+
+- Tap the computer's name for the next computer. **All computers** counts them together. Every widget shows the same choice.
+- **Read 10:20** means the rows are more than 15 minutes old. **Offline** means the last try didn't reach the computer. The rows are then from the time it shows.
+- A widget changes when you use the app, when you leave it and, with **Notifications** on, when something changes on the computer. iOS can hold such a change back. **Refresh** reads every computer now.
+- A locked phone shows the numbers and hides the titles. To show them, allow it in iPhone **Settings**, at the passcode page's **Allow Access When Locked**.
+- A computer that you remove leaves the widgets at once.
 
 ## Lock with Face ID
 
