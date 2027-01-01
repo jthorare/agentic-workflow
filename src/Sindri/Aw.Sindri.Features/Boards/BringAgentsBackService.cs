@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Keeps one message for each card whose agent ended with the others; the delivery pass brings the agents back a few at a time (<see cref="TogetherPace"/>) and types it in.
 /// The message's id comes from the launch that ended, so a second press sends nothing.
 /// </summary>
+[AwCommand]
 internal sealed class BringAgentsBackService(EndedAgentCards cards, ICardWakes wakes, ICallerContextAccessor callers) : IService<BringAgentsBackRequest, BringAgentsBackResponse>
 {
     public async ValueTask<Result<BringAgentsBackResponse>> Handle(BringAgentsBackRequest request, CancellationToken cancellationToken)

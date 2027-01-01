@@ -1,9 +1,11 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Says that many agents ended together (issue 7063).</summary>
+[AwQuery]
 internal sealed class GetEndedAgentsService(EndedAgentCards cards) : IService<GetEndedAgentsRequest, GetEndedAgentsResponse>
 {
     public async ValueTask<Result<GetEndedAgentsResponse>> Handle(GetEndedAgentsRequest request, CancellationToken cancellationToken)
