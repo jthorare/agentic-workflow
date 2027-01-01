@@ -89,6 +89,18 @@ public sealed class IosRunTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task An_approved_frame_that_cannot_be_read_stops_the_run_unjudged()
+    {
+        var harness = new IosRunHarness(new FakeJudge().Critiques(IosRunHarness.Says(VisualDecision.LooksRight))) { Shows = static (_, pose) => Marked(pose) };
+        _ = harness.Files.Broken.Add(IosRunHarness.Approved("6-home", IosPose.Closed));
+
+        var summary = (await harness.Run()).Value.Summary;
+
+        Assert.Equal((4, EvidenceErrors.FileUnavailable.Code), (summary.ExitCode(), summary.Error?.Code));
+        Assert.DoesNotContain(harness.Judge.CritiqueRequests, static r => r.AfterScreenshot == Home);
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_layout_finding_fails_a_frame_whose_pixels_are_unchanged()
     {
         var harness = new IosRunHarness { Shows = static (_, pose) => (Phone.Blank(pose), Phone.Tree(pose, buttonHeight: 30)) };
