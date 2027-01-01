@@ -40,7 +40,7 @@ public sealed class CardMateRefusalTests : IDisposable
     [InlineData("SND-WAKE-010", HttpStatusCode.Conflict, "Nothing was sent, because the card's agent is out of usage.")]
     [InlineData("SND-WAKE-011", HttpStatusCode.Conflict, "Nothing was sent, because three tries on this card failed. Look at the card on the computer.")]
     [InlineData("SND-WAKE-012", HttpStatusCode.Forbidden, "Nothing was sent, because Sindri doesn't take this phone as the owner's. Pair it again.")]
-    [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent: made-up detail (fix: made-up fix)")]
+    [InlineData("SND-WAKE-099", HttpStatusCode.ServiceUnavailable, "Nothing was sent: made-up detail.")]
     [InlineData("SND-BOARD-003", HttpStatusCode.Forbidden, "Nothing was sent, because the card is hands-off or was removed.")]
     [InlineData("SND-API-010", HttpStatusCode.ServiceUnavailable, "Nothing was sent, because Sindri is catching up. Try again in a moment.")]
     [InlineData("SND-WAKE-777", HttpStatusCode.Conflict, "Nothing was sent: made-up detail (fix: made-up fix)")]

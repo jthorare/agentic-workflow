@@ -109,7 +109,7 @@ public sealed class CardMateGateTests : IDisposable
         await _talk.Read();
         _talk.Draft = "go on";
         await Send();
-        Assert.Equal(("go on", "Nothing was sent: " + NotBuilt, true), (_talk.Draft, _talk.Note, _talk.CanSend));
+        Assert.Equal(("go on", "Nothing was sent: Waking a card's agent is not built yet; nothing was sent or started.", true), (_talk.Draft, _talk.Note, _talk.CanSend));
 
         _sindri.On(SeatJson.Wake, SeatJson.Woke("started"));
         await Send();

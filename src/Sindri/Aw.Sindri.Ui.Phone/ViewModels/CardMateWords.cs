@@ -76,8 +76,12 @@ internal static class CardMateWords
 
     private static string Ended(string sentence) => sentence.EndsWith('.') ? sentence : sentence + ".";
 
+    // why: Sindri's "(fix: ...)" names a command, which a phone can't run
+    private static string ForAPerson(string detail) => detail.IndexOf(" (fix:", StringComparison.Ordinal) is var hint and >= 0 ? detail[..hint] : detail;
+
     private static string Reason(string code, string detail) => code switch
     {
+        NotBuilt => Ended(": " + ForAPerson(detail)),
         "SND-WAKE-001" => ", because " + Unreachable,
         "SND-WAKE-004" => ", because another agent took over on this card. Check your text and send it again.",
         "SND-WAKE-006" => ", because too many messages already wait for this card's agent. Send yours when they went in.",

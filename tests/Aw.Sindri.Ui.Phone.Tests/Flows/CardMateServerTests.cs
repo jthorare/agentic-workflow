@@ -41,7 +41,7 @@ public sealed class CardMateServerTests : IDisposable
         _talk.Draft = Typed;
 
         await Send();
-        Assert.Equal((Typed, "Nothing was sent: made-up detail (fix: made-up fix)"), (_talk.Draft, _talk.Note));
+        Assert.Equal((Typed, "Nothing was sent: made-up detail."), (_talk.Draft, _talk.Note));
         await Send();
         await Send();
         await Send();
