@@ -31,7 +31,12 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         var removedPaths = new List<string>();
         var worktrees = new DamageAfterFirstRemove(registry, removedPaths);
         var caller = new CallerContextBuilder().Human().InRepo("demo").Build();
-        var access = new WorktreeAccess(new FixedCallerContextAccessor(caller), new FixedProfile());
+        var profiles = new InMemoryProfiles
+        {
+            Live = new LoadedProfile(
+                new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", "/repos/demo")]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml"),
+        };
+        var access = new WorktreeAccess(new FixedCallerContextAccessor(caller), profiles);
         var inspector = new AllReclaimableInspector();
         var tracking = new NoOpTracking();
         using var gate = new Features.Commands.CommandGateLock();
@@ -104,13 +109,5 @@ public sealed class FakeWorktreeRegistryContractTests : WorktreeRegistryContract
         public ValueTask Track(ManagedWorktree worktree, CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask Release(ManagedWorktree worktree, CancellationToken cancellationToken) => ValueTask.CompletedTask;
-    }
-
-    private sealed class FixedProfile : IApprovedProfile
-    {
-        private static readonly LoadedProfile _profile = new(
-            new SindriProfile(1, "thor", Repos: [new RepoEntry("demo", "/repos/demo")]), ProfileHash.From(new string('a', 64)), "/home/profile.yaml");
-
-        public ValueTask<Result<LoadedProfile?>> Latest(CancellationToken cancellationToken) => ValueTask.FromResult<Result<LoadedProfile?>>(_profile);
     }
 }

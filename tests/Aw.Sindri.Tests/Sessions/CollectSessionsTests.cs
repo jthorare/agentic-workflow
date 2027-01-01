@@ -151,6 +151,22 @@ public sealed class CollectSessionsTests
         Assert.Equal(["claude-code/pid-10-100"], _c.Snapshot.Current!.Sessions.Select(static s => s.Ref.ToString()), StringComparer.Ordinal);
     }
 
+    // why: Claude Code writes a record for `claude -p` too, with kind 'interactive' and entrypoint 'sdk-cli' (issue 7581)
+    [Fact, Trait("Lane", "unit")]
+    public async Task Pass_skips_the_toolkits_own_claude_p_calls_that_have_a_claude_record()
+    {
+        ClaudeRuns();
+        _ = _c.Fake.With(Proc(11, 10, "claude", argv0: "claude", tty: 0, ticks: 101), Env(("AW_JUDGE_CHILD", "1")))   // under a session, as a hook starts it
+            .With(Proc(12, 1, "claude", argv0: "claude", tty: 0, ticks: 102), Env(("AW_JUDGE_CHILD", "1")));   // and with no claude above it
+        _ = _c.Records.With(LiveRecord())
+            .With(new ClaudeRecord(11, "101") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000011"), Kind = "interactive", Entrypoint = "sdk-cli", Cwd = "/w/api" })
+            .With(new ClaudeRecord(12, "102") { Session = SessionId.From("aaaaaaaa-0000-4000-8000-000000000012"), Kind = "interactive", Entrypoint = "sdk-cli", Cwd = "/w/api" });
+
+        _ = await _c.Pass();
+
+        Assert.Equal([$"claude-code/{Id}"], _c.Snapshot.Current!.Sessions.Select(static s => s.Ref.ToString()), StringComparer.Ordinal);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task Pass_takes_launch_and_lane_from_the_allowlisted_environment_only()
     {

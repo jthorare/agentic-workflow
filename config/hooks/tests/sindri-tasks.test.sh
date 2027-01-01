@@ -145,6 +145,10 @@ now_ms() { local t; t="$(date +%s%3N 2> /dev/null)"; case "$t" in *[!0-9]* | '')
 SLOW="$WORK/slowbin"; mkdir -p "$SLOW"
 REAL_JQ="$(command -v jq)"
 printf '#!/bin/sh\n/bin/sleep 0.5\nexec "%s" "$@"\n' "$REAL_JQ" > "$SLOW/jq"; chmod +x "$SLOW/jq"
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
+  # Native code parses JSON locally. Delay both git calls to exercise the same total budget.
+  printf '#!/bin/sh\n/bin/sleep 0.5\nexec "%s" "$@"\n' "$(command -v git)" > "$SLOW/git"; chmod +x "$SLOW/git"
+fi
 find "$AW_STATE_DIR/logs" -delete 2> /dev/null
 t0="$(now_ms)"
 OUT="$(cd "$REPO" && printf '{"session_id":"slow1","prompt":"hi"}' | PATH="$SLOW:/usr/bin:/bin" AW_SINDRI_TASKS_BUDGET_MS=600 bash "$HOOK")"; RC=$?
