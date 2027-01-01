@@ -44,7 +44,7 @@ public sealed class PhoneLimitsTests : IDisposable
         Assert.False(tab.Reload.CanExecute(parameter: null));
 
         _clock.Advance(TimeSpan.FromSeconds(1));
-        await reading.WaitAsync(TestContext.Current.CancellationToken);
+        await reading.WaitAsync(TimeSpan.FromSeconds(5), TimeProvider.System, TestContext.Current.CancellationToken);
 
         Assert.NotNull(tab.Problem);
         Assert.True(tab.Reload.CanExecute(parameter: null));
