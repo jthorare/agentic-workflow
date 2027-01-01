@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:r="using:Aw.Sindri.Ui.Phone.Reviews"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ReviewMergeSheet"
+             x:DataType="r:ReviewMergeSheetViewModel"
+             Classes="column">
+  <StackPanel Spacing="12" Margin="0,8,0,16">
+    <TextBlock Classes="phone-caption" Text="Asking Sindri…" IsVisible="{Binding IsBusy}" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock Classes="phone-body" Text="{Binding Question}" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock Classes="phone-text" Text="{Binding Blocker}" IsVisible="{Binding Blocker, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Classes="phone-text" Text="{Binding Said}" IsVisible="{Binding Said, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <StackPanel Spacing="8" IsVisible="{Binding CanMerge}">
+      <Button Classes="phone primary" Content="Merge" Command="{Binding Merge}" />
+      <TextBlock Classes="phone-caption" Text="{Binding OwnerHint}" />
+    </StackPanel>
+    <Button Classes="phone" Content="Check again" Command="{Binding Check}" IsVisible="{Binding CanCheck}" />
+  </StackPanel>
+</UserControl>

@@ -25,4 +25,13 @@ see Use passcode
 shot locked
 screen 6-home
 shot home
+screen R1-reviews-queue
+see Retry the order export
+shot reviews
+screen R4-review-diff
+see Retry.cs
+shot review-diff
+screen R5-review-submit
+wait Review text
+shot review-submit
 # Boards and Needs You join here once the app has them.

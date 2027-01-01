@@ -24,7 +24,7 @@ internal sealed class ChatFile : IChatMemory
     /// <param name="clock">Knows the time.</param>
     internal ChatFile(string root, string computer, string chat, TimeProvider clock)
     {
-        _folder = Path.Combine(root, Hash(computer));
+        _folder = FolderOf(root, computer);
         _path = Path.Combine(_folder, Hash(chat) + ".json");
         DropOld(root, clock.GetUtcNow() - _keptFor);
     }
@@ -41,7 +41,7 @@ internal sealed class ChatFile : IChatMemory
 
         try
         {
-            var folder = Path.Combine(root, Hash(computer));
+            var folder = FolderOf(root, computer);
             if (Directory.Exists(folder))
             {
                 Directory.Delete(folder, recursive: true);
@@ -52,6 +52,12 @@ internal sealed class ChatFile : IChatMemory
             // why: the computer is removed either way, and its files go after 30 days
         }
     }
+
+    /// <summary>Where one computer's files are.</summary>
+    /// <param name="root">The folder of all of them.</param>
+    /// <param name="computer">The computer's id.</param>
+    /// <returns>Its folder.</returns>
+    internal static string FolderOf(string root, string computer) => Path.Combine(root, Hash(computer));
 
     private static string Hash(string name) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
 

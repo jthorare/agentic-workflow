@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:r="using:Aw.Sindri.Ui.Phone.Reviews"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ReviewsView"
+             x:DataType="r:ReviewsViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Pill" x:DataType="vm:PhoneChoice">
+      <Button Classes="phone pill choice" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding Open}" AutomationProperties.Name="{Binding Said}" />
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="Wrap"><WrapPanel /></ItemsPanelTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Button.phone.choice">
+      <Setter Property="MinWidth" Value="{DynamicResource Phone.Tap}" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+      <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+    <Style Selector="Button.phone.choice.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
+    <Style Selector="Button.phone.row.review">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.LG}" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style Selector="Button.phone.row.review.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
+    <!-- A button's own weight is for its words; the facts under a name stay quiet. -->
+    <Style Selector="Button.phone.row TextBlock.phone-caption"><Setter Property="FontWeight" Value="Normal" /></Style>
+  </UserControl.Styles>
+  <Panel>
+    <!-- Under the sheet the page is gone, so that neither VoiceOver nor a tap reaches what is covered. -->
+    <Grid x:Name="Page" ColumnDefinitions="2*,3*" ColumnSpacing="8" IsVisible="{Binding !#SheetHost.IsVisible}">
+      <ScrollViewer x:Name="ListSide" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
+        <StackPanel Margin="16,0,16,16" Spacing="8">
+          <StackPanel Spacing="8" IsVisible="{Binding AsksLogin}">
+            <v:TitleText Classes="phone-heading" Text="Your GitHub login" AutomationProperties.HeadingLevel="1" />
+            <TextBlock Classes="phone-text" Text="{Binding Login.Text}" />
+            <TextBlock Classes="phone-label" Text="GitHub login" />
+            <TextBox Classes="phone" Text="{Binding Login.Login}" AutomationProperties.Name="GitHub login" TextInputOptions.AutoCapitalization="False" TextInputOptions.ShowSuggestions="False" />
+            <TextBlock Classes="phone-caption" Text="{Binding Login.Hint}" />
+            <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Login.Problem}" IsVisible="{Binding Login.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+            <Button Classes="phone primary" Content="Save" Command="{Binding Login.Save}" IsEnabled="{Binding Login.CanSave}" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding !AsksLogin}">
+            <ItemsControl ItemsSource="{Binding Queues}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource Pill}" AutomationProperties.Name="Parts of Reviews" />
+            <ItemsControl ItemsSource="{Binding Repos}" ItemsPanel="{StaticResource Wrap}" ItemTemplate="{StaticResource Pill}" IsVisible="{Binding Repos.Count}" AutomationProperties.Name="Repos" />
+          </StackPanel>
+          <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+          <StackPanel Margin="8,24,8,0" Spacing="10" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <v:TitleText Classes="phone-heading" Text="{Binding Empty}" />
+            <TextBlock Classes="phone-text" Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+          <ItemsControl x:Name="Rows" ItemsSource="{Binding Lines}">
+            <ItemsControl.DataTemplates>
+              <DataTemplate x:DataType="r:ReviewHeading">
+                <TextBlock Classes="phone-caption" FontWeight="SemiBold" Margin="0,8" Text="{Binding Text}" AutomationProperties.HeadingLevel="2" />
+              </DataTemplate>
+              <DataTemplate x:DataType="r:PhoneReviewRow">
+                <Button Classes="phone row review" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+                  <StackPanel Spacing="6">
+                    <v:TitleText Classes="phone-strong fits" Text="{Binding Title}" />
+                    <v:ReviewChipsView ItemsSource="{Binding Chips}" />
+                    <TextBlock Classes="phone-caption" Text="{Binding Summary}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.DataTemplates>
+          </ItemsControl>
+          <TextBlock Classes="phone-caption" Text="{Binding Missing}" IsVisible="{Binding Missing, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <!-- Under the rows, so that none moves under a finger when a read fails. -->
+          <Border Classes="phone-card alarm" Padding="12" Classes.shown="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-text" Text="{Binding Problem}" AutomationProperties.LiveSetting="Polite" />
+              <Button Classes="phone small" HorizontalAlignment="Left" Content="Try again" Command="{Binding Reload}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+      <!-- No scroller here: the diff draws only what is in view, and for that it must be its page's only one. -->
+      <Panel Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsItem}">
+        <StackPanel Margin="16,0" Spacing="8" IsVisible="{Binding Panes.IsGone}">
+          <Button Classes="phone nav" HorizontalAlignment="Left" Content="Back to Reviews" Command="{Binding Panes.Back}" IsVisible="{Binding Panes.IsPage}" />
+          <TextBlock Classes="phone-text" Text="This pull request isn't in this list any more." AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><Panel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </Panel>
+    </Grid>
+    <v:ModalSheetHost x:Name="SheetHost" />
+  </Panel>
+</UserControl>

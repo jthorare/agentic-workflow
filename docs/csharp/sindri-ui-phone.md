@@ -9,3 +9,13 @@ On the Wall, each pane keeps one line between the session's name and its termina
 ## How fast typing is
 
 `scripts/phone-key-times.sh` taps one key 100 times in the `sindri-mac Duo` simulator, into a pane that runs `cat`. It prints p50 and p95 from the key to the picture and to the paint. It uses the desktop app's probe (`AW_SINDRI_TERMINAL_LATENCY`, `TerminalLatency`). The phone adds a second file, `<file>.frame`, with the times to the picture (`KeyTimes`). Neither file holds the typed text.
+
+## The Reviews tab (`Reviews/`)
+
+`ReviewsViewModel` reads `GET /sindri/reviews` and keeps one `PhoneReviewDetailViewModel` per pull request, so a typed review outlives a read, a fold and a dropped link. A page shows Sindri's kept copy first, then the newest. An answer that a later read overtook is dropped.
+
+The diff (`PhoneDiffViewModel`) is one flat list of groups, files and blocks of 40 lines. `ReviewPatchView` is its page's only scroller, so it draws only the rows in view. A file shows 200 lines at a time. Each block scrolls sideways unless **Wrap** is on, and starts 24 points from the left edge, which iOS uses for its swipe back.
+
+`ViewedFilesStore` keeps the viewed marks per pull request and commit, for the 50 commits marked last. The file is in the computer's folder beside its unsent texts.
+
+A review, a comment on GitHub, a merge and the GitHub login go through `BiometricGate`. Each fixes the pull request, the commit and the text before the phone asks. `SND-REVIEW-011` keeps the text and holds the send until the person went back to the page. A merge goes through the board card that holds the pull request. The phone never calls `RunReviewAction`, which runs scripts on the computer.
