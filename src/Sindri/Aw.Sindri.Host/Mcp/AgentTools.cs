@@ -30,7 +30,7 @@ internal static class AgentTools
             new JsonObject
             {
                 ["repo"] = ContextTools.Property("string", "A repo of the profile"),
-                ["agent"] = ContextTools.Property("string", "claude-code or codex"),
+                ["agent"] = ContextTools.Property("string", "claude-code, codex or antigravity"),
                 ["prompt"] = ContextTools.Property("string", "The first message, at most 8,000 characters; leave out to start the agent at its own prompt"),
                 ["worktree"] = ContextTools.Property("boolean", "True runs the agent in a new worktree of the repo"),
                 ["actId"] = ContextTools.Property("string", "8 to 32 characters of a-z and 0-9; a replay of a started one answers the first result"),
