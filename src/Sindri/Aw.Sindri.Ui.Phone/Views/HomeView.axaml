@@ -178,6 +178,7 @@
     </Button>
     </Panel>
   </DockPanel>
-  <v:ModalSheetHost x:Name="Overflow" />
+  <!-- It reaches over the safe area as the tab bar does, or a strip of that bar shows under it. -->
+  <v:ModalSheetHost x:Name="Overflow" Margin="{DynamicResource Edge.Tabs.Bleed}" Padding="{DynamicResource Edge.Tabs.Inset}" />
   </Panel>
 </UserControl>
