@@ -184,7 +184,7 @@ One node run is one skill block's session (`skills/<name>/block.yaml`), launched
 
 **Ending without a pull request.** A node with `reportVersion: 1` also reads the result's `report` object (`skills/_shared/output-contract.md`, "`report`"). Without it the result is read as before, so a graph saved earlier behaves as it did.
 
-- `done` finishes the step with outcome `no_code`. The node takes no handle, so nothing after it runs. The run succeeds, and a board binding records `done-without-code` instead of moving the card.
+- `done` finishes the step with outcome `no_code`. The node follows none of its exits, so nothing after it runs. The run succeeds, and a board binding records `done-without-code` instead of moving the card.
 - A `done` over uncommitted or unpushed changes does not finish the step. The step fails with `waiting: ready to publish, not finished` and names the branch.
 - A `done` inside a called workflow holds the caller's card too.
 - `waiting`, `blocked` and `ready_local` are owner questions that carry the reason, shown on the card while the session lives. The node's timeout still runs.
