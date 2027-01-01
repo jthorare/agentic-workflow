@@ -109,7 +109,7 @@ internal sealed class RerunContinuation(IWorkflowRunStore runs, IContinuationGua
         foreach (var run in all.Value.Where(r => RerunTrigger.Continues(r, origin, node.Value)).Select(static r => r.Id).Append(origin).Append(source.Id).Distinct())
         {
             var address = NodeRunAddress.Of(run, node);
-            launches.AddRange([address.Launch(), address.PivotLaunch()]);
+            launches.AddRange(address.Launches());
             if (timers is null)
             {
                 continue;

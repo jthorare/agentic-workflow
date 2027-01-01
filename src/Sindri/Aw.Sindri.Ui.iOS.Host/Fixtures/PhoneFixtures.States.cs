@@ -73,4 +73,9 @@ internal static partial class PhoneFixtures
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
             : Answer(path);
     }
+
+    private sealed class NoClipboard : IClipboard
+    {
+        public Task<bool> SetText(string text, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
 }

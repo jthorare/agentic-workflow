@@ -24,7 +24,7 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
     /// <summary>True when the workflow watches the session's permission prompt; false for a history that predates it.</summary>
     public bool Asks { get; set; }
 
-    private int _sequence;
+    internal int Sequence { get; set; }
     private string? _last;
     private string? _state;
     private string? _waitingOn;
@@ -84,9 +84,9 @@ internal sealed class NodeAgentRecorder(WorkflowRunId run, NodeId node, int item
         _last = shape;
         _state = state;
         _waitingOn = waitingOn;
-        _sequence++;
+        Sequence++;
         var payload = new WorkflowNodeAgentChangedPayload(run, node, itemIndex, state, waitingOn, _tool, _toolAt, _launch, _branch, _deadline, GraphMirror.By);
-        var record = new GraphNodeAgent(payload, _sequence);
+        var record = new GraphNodeAgent(payload, Sequence);
         await Workflow.ExecuteActivityAsync((GraphRunActivities a) => a.RecordNodeAgentAsync(record), options).ConfigureAwait(true);
     }
 

@@ -19,6 +19,9 @@
     </Style>
   </UserControl.Styles>
   <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
+    <!-- Only the rows near the screen are made: half a screen on each side, so that VoiceOver finds the next one. The scroll viewer around the list is
+         the one it scrolls in. -->
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
         <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">

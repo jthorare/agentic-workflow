@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -11,8 +12,20 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// and stops the session; 'HoldAgentNode' tells the idle sweep a person holds the session.
 /// </summary>
 /// <param name="runtime">What the activities do.</param>
-internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime)
+/// <param name="questions">Posts an included-quota pause to Needs you.</param>
+internal sealed class AgentNodeActivities(IAgentNodeRuntime runtime, IQuestionPort? questions = null)
 {
+    [Activity("AskNodeQuota")]
+    public async Task AskQuotaAsync(QuestionAsk ask)
+    {
+        if (questions is null)
+        {
+            throw new Temporalio.Exceptions.ApplicationFailureException("No question port for the quota pause", nonRetryable: true);
+        }
+
+        _ = GraphFailures.Value(await questions.Post(ask, ActivityExecutionContext.Current.CancellationToken).ConfigureAwait(false));
+    }
+
     /// <summary>Starts the node run's session.</summary>
     /// <param name="node">The node run.</param>
     /// <returns>Where it runs, or why it did not start.</returns>

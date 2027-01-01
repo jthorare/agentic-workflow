@@ -70,7 +70,7 @@ internal sealed partial class PhoneTerminal : IWallTerminal
         DockPanel.SetDock(_typing.Question, Dock.Bottom);
         layout.Children.Add(_typing.Question);
         var touched = new Panel { Background = Brushes.Transparent, Children = { _pane } };   // why: the pane feels a finger only where it draws
-        _scroll = new ScrollViewer { Content = touched, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        _scroll = TerminalViewport(touched);
         _history = new TerminalHistory(touched, _scroll, () => _pane.CellSize.Height, _typing.Send, SayOfHistory, () => _follow = true, _clock);
         _scroll.ScrollChanged += (_, e) => Scrolled(e);
         layout.Children.Add(ScreenWithStatus());
@@ -98,6 +98,14 @@ internal sealed partial class PhoneTerminal : IWallTerminal
     }
 
     public Control View { get; }
+
+    private static ScrollViewer TerminalViewport(Panel content)
+    {
+        var scroll = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The terminal keeps light ink in both appearances, including cells without a background of their own.
+        _ = scroll.Bind(TemplatedControl.BackgroundProperty, scroll.GetResourceObservable("Brush.Terminal.Canvas"));
+        return scroll;
+    }
 
     /// <inheritdoc />
     public Control TakeTools()

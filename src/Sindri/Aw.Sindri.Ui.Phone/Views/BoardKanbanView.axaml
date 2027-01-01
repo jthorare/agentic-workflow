@@ -27,7 +27,8 @@
         <Button Classes="phone small" Content="Try again" Command="{Binding ReloadRules}" />
       </StackPanel>
     </Border>
-    <ScrollViewer x:Name="Across" Classes="across" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+    <Panel>
+    <ScrollViewer x:Name="Across" Classes="across" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Kanban}" Margin="16,0,16,0">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
@@ -40,7 +41,7 @@
                 </Grid>
               </StackPanel>
               <ScrollViewer Classes="down" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel>
+                <StackPanel Margin="0,0,0,32">
                 <ItemsControl ItemsSource="{Binding Rules}" Margin="4,0,4,8" IsVisible="{Binding !!Rules.Count}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sys:String"><TextBlock Classes="phone-caption" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
@@ -50,7 +51,7 @@
                   <TextBlock Classes="phone-caption" Margin="4,12" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" />
                   <!-- Only the cards in view are drawn: a board can hold hundreds. -->
                   <ItemsControl Classes="cards" ItemsSource="{Binding Cards}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:PhoneKanbanCard">
                         <Button Classes="phone row placed" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
@@ -81,5 +82,7 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </ScrollViewer>
+    <Border Classes="list-fade" />
+    </Panel>
   </DockPanel>
 </UserControl>

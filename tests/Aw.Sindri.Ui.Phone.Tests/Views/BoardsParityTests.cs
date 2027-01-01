@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -59,6 +61,28 @@ public sealed class BoardsParityTests : IDisposable
 
         Assert.Equal("302", _rig.Tab.Kanban[0].Count);
         Assert.InRange(Shown<Button>(window).Count(static b => b.DataContext is PhoneKanbanCard), 4, 40);
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_columns_show_no_scroll_bar_and_their_last_card_ends_clear_of_the_fade() => OnUi(async () =>
+    {
+        var more = string.Concat(Enumerable.Range(100, 30).Select(static n => $$$"""{"card":{"id":"card_{{{n.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}","column":"To Do","title":"One of many","version":1}},"""));
+        _rig.Sindri.On(BusyBoardRig.Board, BusyBoardRig.Said("/sindri/boards/brd_1").Replace("\"cards\":[", "\"cards\":[" + more, StringComparison.Ordinal));
+        var window = await Show(Open);
+        Tap(window, "Columns view");
+
+        var column = Shown<ScrollViewer>(window).First(static s => s.Classes.Contains("down"));
+        column.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+        column.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(column.Offset.Y > 0);
+        Assert.DoesNotContain(Shown<ScrollBar>(window), b => Kanban(window).IsVisualAncestorOf(b));
+        var fade = Assert.Single(Kanban(window).GetVisualDescendants().OfType<Border>(), static b => b.Classes.Contains("list-fade"));
+        var last = column.GetVisualDescendants().OfType<Button>().Where(static b => b.DataContext is PhoneKanbanCard).Max(b => b.TranslatePoint(new Point(0, b.Bounds.Height), window)!.Value.Y);
+        Assert.InRange(last, 0, fade.TranslatePoint(default, window)!.Value.Y + 0.5);
         window.Close();
     });
 
