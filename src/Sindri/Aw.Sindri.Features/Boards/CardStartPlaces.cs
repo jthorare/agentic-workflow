@@ -1,6 +1,8 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Features.Boards.WipQueue;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What a start needs free: the card's own seat, which a workflow step may hold, and a slot of the limit on agents at a time.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed record CardStartPlaces(CardSeatHolder? Seat = null, AgentWipLimiter? Slots = null);

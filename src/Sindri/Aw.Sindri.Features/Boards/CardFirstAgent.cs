@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Starts the first agent of a card (issue 6086), under the card's lock: an open of a work item in a worktree of its own, with the card's text as its
 /// first message. It is the card's Mate of docs/teams/linux/seams.md section 3.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardFirstAgent(CardFirstLook look, CardFirstPlace places, CardFirstReadiness readiness, CardFirstRequest requests, IBoardCards cards, ICardWakes wakes, CardOldSession old)
 {
     private const string Fresh = "The earlier conversation of the card's agent can't be continued, so a new agent started.";

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="time">Paces the wait for the views after the move.</param>
 /// <param name="dispatcher">Optional column-to-workflow binding dispatcher.</param>
 /// <param name="runs">Optional runs of a card: a move drops the ones that still wait for their turn.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardMover(
     IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate, TimeProvider time, IBoardBindingDispatcher? dispatcher = null, ICardRuns? runs = null)
 {

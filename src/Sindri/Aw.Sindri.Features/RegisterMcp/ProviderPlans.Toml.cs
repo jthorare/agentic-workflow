@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Aw.Sindri.Core.Mcp;
 
 namespace Aw.Sindri.Features.RegisterMcp;
 
@@ -70,7 +71,7 @@ internal static partial class ProviderPlans
     {
         "" => RootServers.IsMatch(line),
         "mcp_servers" => SindriKey.IsMatch(line),
-        CodexTable => line.StartsWith("http_headers.", StringComparison.Ordinal),
+        CodexTable => UnsafeKey.IsMatch(line),
         _ => string.Equals(table, CodexTable + ".http_headers", StringComparison.Ordinal),
     };
 
@@ -93,28 +94,7 @@ internal static partial class ProviderPlans
 
     /// <summary>A table header's dotted key, its quotes and any trailing comment dropped.</summary>
     private static string TableKey(string header) =>
-        string.Join('.', StripComment(header).Trim('[', ']').Split('.').Select(part => part.Trim().Trim('"', '\'')));
-
-    /// <summary>The line up to a '#' that isn't inside a quoted string.</summary>
-    private static string StripComment(string line)
-    {
-        var quote = '\0';
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (quote == '\0' && c == '#')
-            {
-                return line[..i].TrimEnd();
-            }
-
-            if (c is '"' or '\'')
-            {
-                quote = quote == '\0' ? c : (quote == c ? '\0' : quote);
-            }
-        }
-
-        return line;
-    }
+        string.Join('.', CodexToml.Uncommented(header).TrimEnd().Trim('[', ']').Split('.').Select(part => part.Trim().Trim('"', '\'')));
 
     [GeneratedRegex("""^mcp_servers\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RootServers { get; }
@@ -122,7 +102,12 @@ internal static partial class ProviderPlans
     [GeneratedRegex("""^["']?sindri["']?\s*[.=]""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SindriKey { get; }
 
-    [GeneratedRegex("""^(url|http_headers)\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // TOML decodes escapes in double-quoted keys. Never insert a second spelling of the
+    // same setting, or replace a dotted header with an inline table.
+    [GeneratedRegex("""^(?:"[^"\\]*\\|["']?http_headers["']?\s*\.)""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnsafeKey { get; }
+
+    [GeneratedRegex("""^["']?(url|http_headers|command|args)["']?\s*=""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodexSetting { get; }
 
     /// <summary>What a pass over a Codex config found: the lines kept, the sindri table's url and http_headers lines, where they go back, and any problem.</summary>
@@ -136,6 +121,26 @@ internal static partial class ProviderPlans
 
         public string? Problem { get; set; }
 
+        private static string? UnsupportedSetting(string line)
+        {
+            if (line[0] is '"' or '\'')
+            {
+                return "has quoted sindri transport keys that cannot be rewritten safely";
+            }
+
+            if (line.Contains("\"\"\"", StringComparison.Ordinal) || line.Contains("'''", StringComparison.Ordinal))
+            {
+                return "has multiline sindri transport settings";
+            }
+
+            if (line.StartsWith("args", StringComparison.Ordinal) && !CodexToml.Uncommented(line).TrimEnd().EndsWith(']'))
+            {
+                return "has multiline or unsupported sindri arguments";
+            }
+
+            return null;
+        }
+
         public void Take(string raw, string line, string table)
         {
             var sindri = string.Equals(table, CodexTable, StringComparison.Ordinal);
@@ -146,6 +151,7 @@ internal static partial class ProviderPlans
             }
             else if (sindri && CodexSetting.IsMatch(line))
             {
+                Problem ??= UnsupportedSetting(line);
                 Settings.Add(line);
             }
             else

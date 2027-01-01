@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Boards;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Launch;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Hands one claimed reply to its destination.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardReplySender(QuestionDelivery questions, CardTerminal terminal, CardBriefing? briefing = null)
 {
     /// <summary>Sends once. Sent and Refused are proven; Unknown keeps the reservation. A Refused send names why.</summary>
