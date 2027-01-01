@@ -9,6 +9,9 @@ namespace Aw.Sindri.Core.Mate;
 /// </summary>
 public static class ChatOnce
 {
+    /// <summary>The word for a message that stands in the box without Enter. No caller reads it: the Mate's chat answers with a sentence.</summary>
+    public const string NotEntered = "not-entered";
+
     /// <summary>Looks the id up.</summary>
     /// <param name="receipts">The receipts.</param>
     /// <param name="message">The id.</param>
@@ -64,10 +67,16 @@ public static class ChatOnce
 
     /// <summary>The word of an outcome.</summary>
     /// <param name="outcome">The outcome; null while it is typed.</param>
-    /// <returns>'delivered', 'sent' or 'uncertain'.</returns>
+    /// <returns>'delivered', 'sent', 'uncertain' or <see cref="NotEntered"/>.</returns>
     public static string Word(MateSend? outcome)
     {
-        var typed = outcome == MateSend.Sent ? "sent" : "uncertain";
-        return outcome == MateSend.Delivered ? "delivered" : typed;
+        return outcome switch
+        {
+            MateSend.Delivered => "delivered",
+            MateSend.Sent => "sent",
+            MateSend.NotEntered => NotEntered,
+            null or MateSend.Uncertain or MateSend.Refused or MateSend.Asking or MateSend.Starting or MateSend.Draft or MateSend.NoLetters or MateSend.Unreadable => "uncertain",
+            _ => "uncertain",
+        };
     }
 }

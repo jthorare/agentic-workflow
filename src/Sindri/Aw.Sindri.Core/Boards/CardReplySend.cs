@@ -23,4 +23,7 @@ public enum CardReplySend
 
     /// <summary>Nothing was typed: the prompt reads letters as commands (vim keys), and it did not go back to text.</summary>
     NoLetters,
+
+    /// <summary>The line stands in the input box and Enter was not pressed: nothing tells the box from a question, which Enter would answer.</summary>
+    NotEntered,
 }

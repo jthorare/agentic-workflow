@@ -44,7 +44,7 @@ internal sealed partial class CardWakeDelivery
         // A first hook may arrive during the pass. Keep a terminal-only launch busy so a later wake cannot overtake this one.
         if (!CanCheckTurn(launch, row, columnSkill))
         {
-            return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : WithoutHooks(launch);
+            return CardAgents.OnlyInTerminal(reportsTurnEnds: false, row?.Target.Value) ? null : await WithoutHooks(launch, cancellationToken).ConfigureAwait(false);
         }
 
         if (await targets.IdleTurn(launch, row, cancellationToken).ConfigureAwait(false) is not { } turn)
@@ -59,16 +59,18 @@ internal sealed partial class CardWakeDelivery
         }
 
         // the message before began no turn that was reported, so only an empty box says that the agent waits for text
-        var takes = turns.Took(launch, turn)
-            ? await targets.EmptyAfterSend(launch, row, turn, cancellationToken).ConfigureAwait(false)
+        // why: a text that got no Enter stands in the box, and the next one must not run into it (issue 7127)
+        var takes = turns.HoldsText(launch) ? await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false)
+            : turns.Took(launch, turn) ? await targets.EmptyAfterSend(launch, row, turn, cancellationToken).ConfigureAwait(false)
             : await Drawn(launch, turn, row, cancellationToken).ConfigureAwait(false);
         return takes ? turn : null;
     }
 
-    private DateTimeOffset? WithoutHooks(LaunchId launch)
+    private async ValueTask<DateTimeOffset?> WithoutHooks(LaunchId launch, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        return ports.Files.Started(launch) && turns.Due(launch, now, now) ? now : null;
+        return ports.Files.Started(launch) && turns.Due(launch, now, now)
+            && (!turns.HoldsText(launch) || await ports.Terminal.HasEmptyBox(launch, cancellationToken).ConfigureAwait(false)) ? now : null;
     }
 
     // why: a resumed Claude Code reports the end of a turn before it has drawn its conversation, and a long one takes seconds. Text typed until then can get

@@ -61,21 +61,6 @@ internal sealed partial class CardWakeDelivery
             return unknown.IsError ? unknown.Error : SindriErrors.WakeUncertainEarlier.With("Typing a card's message failed (fix: look at the terminal, then release it): " + e.Message);
         }
 
-        if (typed is CardReplySend.Refused or CardReplySend.Asking)
-        {
-            ports.Briefing?.Refused(at.Launch, wake.Payload, brief);
-            turns.Refused(at.Launch, clock.GetUtcNow());
-            return await NotTyped(wake.Request, again).ConfigureAwait(false);
-        }
-
-        turns.Sent(at.Launch, at.Turn, clock.GetUtcNow());
-        await Remember(wake, at.Launch, typed).ConfigureAwait(false);
-        if (ports.Briefing is { } briefing && typed is CardReplySend.Sent or CardReplySend.Unchecked)
-        {
-            await briefing.Went(wake.Card, at.Launch, brief).ConfigureAwait(false);
-        }
-
-        var settled = await ports.Wakes.Settle(wake.Request, proven: typed == CardReplySend.Sent, CancellationToken.None).ConfigureAwait(false);
-        return settled.IsError || typed != CardReplySend.Sent ? settled : await RecordDelivered(CancellationToken.None).ConfigureAwait(false);
+        return await AfterTyped(wake, at, brief, typed, again).ConfigureAwait(false);
     }
 }

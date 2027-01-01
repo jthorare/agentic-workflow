@@ -29,4 +29,7 @@ public enum MateSend
 
     /// <summary>Nothing was typed: the screen can't be read (the chat with any other session, issue 7040).</summary>
     Unreadable,
+
+    /// <summary>The message stands in the input box and Enter was not pressed: nothing tells the box from a question, which Enter would answer.</summary>
+    NotEntered,
 }

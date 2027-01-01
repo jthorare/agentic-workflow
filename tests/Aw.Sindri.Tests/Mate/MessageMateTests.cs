@@ -30,6 +30,22 @@ public sealed class MessageMateTests
     }
 
     [Fact]
+    public async Task A_text_that_got_no_enter_says_where_it_stands_and_is_never_typed_again()
+    {
+        _world.Terminal.Answer = MateSend.NotEntered;
+
+        var first = await Send(1, "hello");
+        var again = await Send(1, "hello");
+        _world.Terminal.Answer = MateSend.Delivered;
+        var next = await Send(2, "and this");
+
+        Assert.Equal("Your text stands in the Mate's input box. Sindri did not press Enter, because it can't tell the box from a question. Open the Mate's terminal and press Enter yourself.", first.Error.Message);
+        Assert.Equal(first.Error.Message, again.Error.Message);
+        Assert.Equal("delivered", next.Value.Outcome);
+        Assert.Equal(["hello", "and this"], _world.Terminal.Typed.Select(static t => t.Line), StringComparer.Ordinal);
+    }
+
+    [Fact]
     public async Task Two_calls_at_once_with_one_id_type_once()
     {
         var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Send(1, "hello"), Token)));

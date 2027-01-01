@@ -938,7 +938,7 @@ public sealed partial class CardReplyServiceTests
             var auto = new CardSwitchAuto(Views, World.Ledger, slice.Events, Cards, Gate, World.Wakes, history, resume, own, proof, readiness, World.Files, slice.Profiles, new PassThroughScrubber(), Terminal: new PaneTail(PaneTails));
             var swap = Swap(look, first, proof, turns, auto);
             var starts = new CardAgentStarts(resume, World.Wakes, new PassThroughScrubber(), first, held, new CardStartPlaces(Holder, Slots), swap);
-            var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets), briefing, swap);
+            var ports = new CardWakePorts(World.Wakes, history, Cards, World.Files, new CardTerminal(World.Terminal, targets, turns), briefing, swap);
             var rule = new CardColumnRule(Views, new ColumnSkillLine(new Reported(Outputs), Skilled, Views, repos, new CardFirstPlace(Views, repos, new OpenRequests(slice.Clock), slice.Clock), Scrubber, World.Files), World.Ledger, slice.Events, slice.Held);
             var lines = new CardColumnLines(Gate, new CardHistoryEntries(), ports, Views, rule, slice.Profiles, new CardColumnStarts(targets, starts, turns));
             var delivery = new CardWakeDelivery(ports, targets, turns, slice.Clock, new CardOpenedMessages(look, World.Wakes), lines);

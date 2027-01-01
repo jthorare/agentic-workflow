@@ -15,7 +15,7 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
     private const int Since = 38;   // migrations card_wake_delivery, card_wake_at and card_wake_typed; an older file lacks the columns read here
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
-    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed FROM card_wake ";
+    private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,recorded,typed FROM card_wake ";
 
     public ValueTask<Result<CardWakeAdded>> Add(NewCardWake wake, CancellationToken cancellationToken)
     {
@@ -68,6 +68,9 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 c => c.Bind("$state", proven ? "delivered" : "uncertain").Bind("$request", request)), ct).ConfigureAwait(false);
             return ended.IsError ? ended.Error : Unit.Value;
         }, cancellationToken);
+
+    public ValueTask<Result<Unit>> LeaveUnentered(string request, CancellationToken cancellationToken) =>
+        Write("UPDATE card_wake SET state=$value, recorded=1 WHERE request_id=$request AND state='dispatched'", request, "cancelled", cancellationToken);
 
     public ValueTask<Result<Unit>> Requeue(string request, CancellationToken cancellationToken) =>
         RecipeSessions.Write(database, async ValueTask<Result<Unit>> (session, ct) =>
@@ -164,6 +167,8 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
             {
                 case null:
                     return SindriErrors.WakeUnknownMessage.With("No message with that request id");
+                case { NotEntered: true }:
+                    return SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered);
                 case { State: CardWakeState.Cancelled }:
                     return found.Value;
                 case { State: not CardWakeState.Waiting }:
@@ -262,7 +267,8 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 Source = reader.GetString(8),
                 At = Time(reader, 9),
                 EventKey = reader.IsDBNull(10) ? null : reader.GetString(10),
-                Typed = Time(reader, 11),
+                NotEntered = reader.GetInt32(11) != 0 && string.Equals(reader.GetString(4), "cancelled", StringComparison.Ordinal),   // why: only this one ends cancelled with its history line written
+                Typed = Time(reader, 12),
             };
 
         private static DateTimeOffset? Time(SqliteDataReader reader, int column) =>

@@ -188,6 +188,11 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
     // 'Seat' is the agent a new message goes to; a message that was sent names its own launch
     private async ValueTask<Result<CardAgentTold>> Answer(CardWake wake, (LaunchId? Seat, string Waits) at, CancellationToken cancellationToken)
     {
+        if (wake.NotEntered)
+        {
+            return SindriErrors.WakeNotEntered.With(CardReplyRefusals.NotEntered);
+        }
+
         var launch = wake.Launch ?? at.Seat?.Value;
         var row = launch is null ? Results.Success<LaunchRow?>(value: null) : await views.Get<LaunchRow>(ViewNames.Launches, launch, cancellationToken).ConfigureAwait(false);
         if (row.IsError)
@@ -202,13 +207,17 @@ internal sealed class CardLiveAgent(CardReplyTargets targets, ICardWakes wakes, 
         }
 
         var provider = row.Value?.Target.Value;
-        var note = wake.State switch
+        var note = Note(wake.State, at.Seat, waits.Value, provider);
+        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = provider };
+    }
+
+    // what the person reads beside a kept message
+    private string? Note(CardWakeState state, LaunchId? seat, string waits, string? provider) =>
+        state switch
         {
-            CardWakeState.Waiting or CardWakeState.Dispatched => waits.Value,
-            CardWakeState.Delivered when at.Seat is { } typed && !CardAgents.ReportsTurns(files, typed, provider) => Unseen,
+            CardWakeState.Waiting or CardWakeState.Dispatched => waits,
+            CardWakeState.Delivered when seat is { } typed && !CardAgents.ReportsTurns(files, typed, provider) => Unseen,
             CardWakeState.Delivered or CardWakeState.Uncertain or CardWakeState.Cancelled or CardWakeState.Released => null,
             _ => null,
         };
-        return new CardAgentTold(wake, launch, row.Value?.Step.Run, row.Value?.Step.Node, note) { Provider = provider };
-    }
 }

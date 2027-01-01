@@ -33,7 +33,7 @@ internal static class AgentPrompt
         if (screen.Typed is not { } draft)
         {
             var occupied = AgentInputBox.HoldsCodexDraft(screen.Text, PromptScreen.Undimmed(styled));
-            return new(occupied ? CardReplySend.Draft : null, Boxed: false);
+            return new(occupied ? CardReplySend.Draft : null, Boxed: false, screen.Text);
         }
 
         return new(draft.Length > 0 ? CardReplySend.Draft : await TakesLetters(terminal, screen.Mode).ConfigureAwait(false), Boxed: true);
@@ -43,8 +43,9 @@ internal static class AgentPrompt
     /// <param name="terminal">The agent's terminal.</param>
     /// <param name="line">The line that was typed.</param>
     /// <param name="boxed">Whether Claude Code's input box showed before the line was typed.</param>
+    /// <param name="before">The screen's text before the line was typed, which tells a box without a frame from a list.</param>
     /// <returns>True when it shows, false when the box doesn't show it or the mark stands on something else, null when the agent has no box that can be read.</returns>
-    internal static async ValueTask<bool?> Shows(PromptTerminal terminal, string line, bool boxed = false)
+    internal static async ValueTask<bool?> Shows(PromptTerminal terminal, string line, bool boxed = false, string? before = null)
     {
         bool? shows = null;
         for (var look = 0; look < Looks && shows != true; look++)
@@ -61,7 +62,8 @@ internal static class AgentPrompt
                 return false;
             }
 
-            shows = terminal.Careful is { } careful ? careful.Shows(styled, line) : AgentInputBox.Holds(screen, line);
+            // why: nothing says here which agent it is, and no readable box means Enter, so every box without a frame is checked like Codex's
+            shows = terminal.Careful is { } careful ? careful.Shows(styled, line) : AgentInputBox.Shows(screen, before, line, codex: true);
             if (shows is null && !boxed)
             {
                 return null;
@@ -70,6 +72,16 @@ internal static class AgentPrompt
 
         return boxed || terminal.Careful is not null ? shows == true : shows;   // why: the careful way needs a box that shows the line
     }
+
+    /// <summary>What became of a line that got no Enter, because the box did not surely show it.</summary>
+    /// <param name="terminal">The agent's terminal.</param>
+    /// <param name="line">The line that was typed.</param>
+    /// <param name="boxed">Whether Claude Code's input box showed before the line was typed.</param>
+    /// <returns>NotEntered when the line stands there and only the proof is missing that it is a box. Unknown otherwise, and for the careful way, which has its own words.</returns>
+    internal static async ValueTask<CardReplySend> Unentered(PromptTerminal terminal, string line, bool boxed) =>
+        !boxed && terminal.Careful is null && await terminal.Screen().ConfigureAwait(false) is { } styled && AgentInputBox.StandsUnframed(PromptScreen.Read(styled).Text, line)
+            ? CardReplySend.NotEntered
+            : CardReplySend.Unknown;
 
     // null when letters are text now and the box is empty
     private static async ValueTask<CardReplySend?> TakesLetters(PromptTerminal terminal, PromptMode mode)

@@ -108,6 +108,7 @@ public sealed class AnswerQuestionServiceTests
     [Theory]
     [InlineData(CardReplySend.Unchecked, true)]
     [InlineData(CardReplySend.Unknown, false)]
+    [InlineData(CardReplySend.NotEntered, false)]
     public async Task A_send_that_cannot_be_confirmed_is_never_typed_twice(CardReplySend typed, bool answers)
     {
         var grant = await _h.HoldLease();

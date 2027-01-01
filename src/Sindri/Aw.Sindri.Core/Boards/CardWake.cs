@@ -22,6 +22,9 @@ public sealed record CardWake(BoardCardId Card, string Request, string Hash, str
     /// <summary>Whether it was refused too often: it is not sent any more, and stays for a person with its text.</summary>
     public bool Failed => State == CardWakeState.Waiting && Tries >= MaxTries;
 
+    /// <summary>Whether Sindri typed it and did not press Enter: it stands in the agent's input box, is never typed again and holds nothing back.</summary>
+    public bool NotEntered { get; init; }
+
     /// <summary>Where it came from: 'owner', 'phone' or the caller's id.</summary>
     public string Source { get; init; } = string.Empty;
 

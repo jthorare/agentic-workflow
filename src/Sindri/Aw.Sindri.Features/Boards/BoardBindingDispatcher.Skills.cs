@@ -21,6 +21,7 @@ internal sealed partial class BoardBindingDispatcher
         [SindriErrors.WakeTriesUsed.Code] = CardRefusalWords.TriesUsed,
         [SindriErrors.WakeNoRepo.Code] = CardRefusalWords.ChooseRepository,
         [SindriErrors.WakeSkillValue.Code] = CardRefusalWords.SkillValueMissing,
+        [SindriErrors.WakeNotEntered.Code] = CardRefusalWords.NotEntered,
     };
 
     // why: a move Sindri made itself sends the column's skill and starts no workflow
