@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Evaluates bindings inside <see cref="ICardAutomationGate.Automated"/> and releases the non-reentrant per-card lock before invoking
 /// <see cref="IGraphRunStarter.Start"/> (which acquires the same gate via <c language="text">GraphRunStarter.WithCard</c>).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class BoardBindingDispatcher(
     BoardBindings store,
     IGraphRunStarter starter,

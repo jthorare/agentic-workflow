@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The agents that ended at once (issue 7063), each with where it stands: the button brings it back, it was asked, or why it stays. A finished or merged card, a hands-off card,
 /// an agent that comes back only by its own card's button and one that can't be resumed are left alone, and the person reads why.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class EndedAgentCards(IViewReader views, CardEndedAgents ended, BoardPullReads pulls, ICardWakes wakes, ISessionSnapshot sessions, TimeProvider clock)
 {
     /// <summary>The groups a person has something to read about: first those the button is not done with, newest first.</summary>

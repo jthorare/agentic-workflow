@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Sends a column's skill line to the card's agent (issue 6782), under the card's lock. The request id comes from the card and the event key, so one
 /// key is one message across repeats and a restart. A refusal comes before the message is kept, so it uses up no key.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped, typeof(IColumnSkills))]
 internal sealed class ColumnSkills(IBoardCards cards, ICardAutomationGate gate, ICardWakes wakes, ICardLiveAgent live, CardColumnLines lines, ColumnSkillLine skillLine) : IColumnSkills
 {
     private const int KeyMax = 200;

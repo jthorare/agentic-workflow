@@ -1,9 +1,11 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The card's stay in its column from what the board records: the last time it was added, moved, reopened or put back.</summary>
+[AwService(AwServiceLifetime.Singleton, typeof(ICardColumnEntry))]
 internal sealed class CardHistoryEntries : ICardColumnEntry
 {
     public ValueTask<Result<CardColumnEntry>> Current(BoardCardDetail card, CancellationToken cancellationToken)

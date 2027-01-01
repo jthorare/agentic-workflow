@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="ledger">Appends the events.</param>
 /// <param name="events">Builds the entries.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorktreeEvents(ILedgerStore ledger, EventFactory events)
 {
     /// <summary>Records 'worktree.tracked'.</summary>
