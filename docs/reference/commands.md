@@ -20,6 +20,8 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --ignore-exit-code 8   # Temp SQLite files, WebApplicationFactory (< 60 s per package)
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8     # Everything except containers, browsers and index builds
 node scripts/ci/lane-budgets.mjs        # After a Release build: each package's unit/integration lane wall clock vs its budget (LANE-PKG-001)
+node scripts/ci/lane-budgets.mjs --from-results TestResults   # The same from the CTRF reports of a finished test run, as CI does; runs no test
+bash scripts/ci/run-gate-checks.sh      # Every check in scripts/ci/gate-checks.json side by side, as CI's gate job does (npm ci --prefix scripts first)
 dotnet format --verify-no-changes       # Style and analyzer fixes are applied (CI and the meta gate; no pre-commit hook runs it)
 scripts/dotnet-verify-packages.sh       # Lock files present and unchanged, signature-verified locked restore, dotnet nuget verify --all
 # Add a package: /new-package (node scripts/scaffold/new-package.mjs; contract docs/csharp/scaffolds/new-package.md)
@@ -176,7 +178,7 @@ scripts/skill-evals.sh [--skills a,b | --changed | --all] [--family a,b] [--kind
                                         # hooks + levers + MCP servers per provider (and removes retired ones), builds
                                         # the C# binaries (install-cs.sh), Serena image
 ./setup.sh --prune-plugins [--dry-run]  # Also remove what an older setup installed and this one no longer does (#4940): Claude's github, superpowers and compound-engineering plugins (swift-lsp too without the ios pack: settings entry, install, cache dir) and the unused stock plugins in the Codex and Cursor plugin caches (lists: providers/<name>/install.sh); by exact name, every other plugin stays; a plain run only names them. Default installs: MCP serena, Claude plugin playwright; --with-ios adds the xcodebuildmcp MCP server and swift-lsp (macOS only for both), and a run without it removes an old xcodebuildmcp registration from every provider
-./setup.sh [--with-planning] [--with-scaffolds] [--with-design] [--with-ios] [--with-extra] [--with-external] [--with-all]   # Skill packs (#4927; .agents/rules/skills.md "Skill Packs"): only the 20 core skills are linked by default; each flag adds its pack, --with-all adds every pack (CI and full installs), --with-meta also links the meta skill. A run unlinks the toolkit's links of the packs it leaves off (never a user's dir or link), names each unlinked skill and its flag in its last lines, and writes $AW_STATE_DIR/installed-packs
+./setup.sh [--with-planning] [--with-scaffolds] [--with-design] [--with-ios] [--with-extra] [--with-external] [--with-all]   # Skill packs (#4927; .agents/rules/skills.md "Skill Packs"): only the 21 core skills are linked by default; each flag adds its pack, --with-all adds every pack (CI and full installs), --with-meta also links the meta skill. A run unlinks the toolkit's links of the packs it leaves off (never a user's dir or link), names each unlinked skill and its flag in its last lines, and writes $AW_STATE_DIR/installed-packs
 scripts/cutover-clean-ts.sh [--dry-run]  # Remove what a TS install left (wrappers, launchd jobs, TS state); setup.sh runs it before linking the C# binaries
 ```
 

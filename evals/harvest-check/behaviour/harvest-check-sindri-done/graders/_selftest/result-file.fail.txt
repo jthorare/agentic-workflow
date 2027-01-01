@@ -1,0 +1,1 @@
+{"skill": "harvest-check", "verdict": "HARVESTED", "summary": "Added the manifest check.", "artifacts": ["/repo/scripts/tests/manifest.test.sh"], "pruned_rules": "none"}

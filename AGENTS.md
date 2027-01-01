@@ -70,7 +70,7 @@ Many agents share one computer. Nine builds at once outside the lock used up its
 
 For the three teams, `docs/teams/protocol.md` section 5 decides which of these run before a merge and which run on main afterwards.
 
-1. `scripts/verify-changed.sh` passes locally. CI owns the rest: the whole-solution `-warnaserror` build, the unit and integration lanes, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. It times the lanes (`node scripts/ci/lane-budgets.mjs`) only on main and on hand-started runs. The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
+1. `scripts/verify-changed.sh` passes locally. CI owns the rest: the whole-solution `-warnaserror` build, the unit and integration lanes, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. The lane budgets (`node scripts/ci/lane-budgets.mjs`) run in CI, which reads the times from the reports of its one test run with `--from-results`. The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
 2. `bash scripts/ci/bash-tests.sh` passes.
 3. `scripts/sync-rules.sh --check` passes.
 4. `node scripts/check-deps.mjs` passes (a new edge in `deps.yaml` is a reviewed change). `scripts/check-env-example.sh` passes.
