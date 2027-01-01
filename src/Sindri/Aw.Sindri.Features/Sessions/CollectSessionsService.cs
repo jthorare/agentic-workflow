@@ -112,8 +112,7 @@ internal sealed partial class CollectSessionsService(
 
     /// <summary>
     /// A process that couldn't be classified this pass (its environment was unreadable) keeps the row last pass showed, whichever path built it this time: no 'gone',
-    /// no 'appeared', no lost lane or launch. Its state is published as unknown. One never shown before is listed only when a Claude record says it is a session; any other
-    /// stays out until a pass can read it. A reused pid (other start ticks) inherits nothing.
+    /// no 'appeared', no lost lane or launch. Its state is published as unknown. One never shown before stays out until a pass can read it. A reused pid (other start ticks) inherits nothing.
     /// </summary>
     private List<ObservedSession> KeepUnknown(List<ObservedSession> sessions, IReadOnlyCollection<(int Pid, long StartTicks)> unknown)
     {
@@ -123,8 +122,7 @@ internal sealed partial class CollectSessionsService(
         }
 
         var kept = memory.Previous.Values.Where(p => unknown.Contains((p.Pid, p.StartTicks))).ToList();
-        var replaced = kept.Select(static p => (p.Pid, p.StartTicks)).ToHashSet();
-        return [.. sessions.Where(s => !replaced.Contains((s.Pid, s.StartTicks))).Concat(kept).DistinctBy(static s => s.Ref).OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)];
+        return [.. sessions.Where(s => !unknown.Contains((s.Pid, s.StartTicks))).Concat(kept).OrderBy(static s => s.Ref.ToString(), StringComparer.Ordinal)];
     }
 
     // why: a state that was not read this pass is not a read one, and the idle sweep reminds and ends a session on it (issue 6649). Only the published

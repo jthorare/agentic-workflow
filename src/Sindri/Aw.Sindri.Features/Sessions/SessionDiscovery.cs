@@ -97,7 +97,8 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var candidates = new List<Candidate>();
         if (agents.Find(static a => a.Id.Equals(_claude)) is { } claudeAgent)
         {
-            // why: Claude Code writes a record for `claude -p` too, so the judge's calls arrive here. One whose environment was never read stays: a record is never hidden on a guess.
+            // why: Claude Code writes a record for `claude -p` too, so the judge's calls arrive here. An unread one passes this filter and `unknown` decides it:
+            // shown before it is kept, never shown it waits for a pass that can read it.
             var recorded = live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, reads));
             candidates.AddRange(recorded.Where(static c => !c.Environment.ContainsKey(JudgeChild)));
         }
@@ -130,7 +131,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
     /// <summary>This home's launch records, read once per pass and only under scope 'own'.</summary>
     private IReadOnlySet<LaunchId> OwnLaunches() => settings.Scope == SessionScope.All ? new HashSet<LaunchId>() : hosts.OwnLaunches();
 
-    /// <summary>A process whose environment can't be read is unknown, never "not a judge child": its previous state is kept, and without a Claude record it is left out of this pass.</summary>
+    /// <summary>A process whose environment can't be read is unknown, never "not a judge child": it is left out of this pass and its previous state is kept.</summary>
     private bool IsJudgeChild(ProcessEntry process, SourcePass pass, HashSet<(int Pid, long StartTicks)> unknown)
     {
         var pid = process.Pid;
@@ -142,7 +143,7 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
 
         pass.Note("environment", outcome == SourceOutcome.Done ? SourceOutcome.Failed : outcome);
         _ = unknown.Add((pid, process.StartTicks));
-        return true;   // not found by the process table this pass; the service keeps what it showed before
+        return true;   // left out of this pass either way; the service keeps what it showed before
     }
 
     /// <summary>Completes when every abandoned read has returned (tests).</summary>
