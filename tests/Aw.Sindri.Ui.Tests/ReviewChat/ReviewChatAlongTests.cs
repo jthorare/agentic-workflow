@@ -25,7 +25,7 @@ public sealed class ReviewChatAlongTests
 
         Assert.Equal(ReviewChatState.Live, chat.State);
         Assert.Contains("came along from acme/demo#7", chat.AlongText, StringComparison.Ordinal);
-        Assert.Empty(_terminal.Sent.Where(static m => m.Contains("We are now on", StringComparison.Ordinal)));
+        Assert.DoesNotContain(_terminal.Sent, static m => m.Contains("We are now on", StringComparison.Ordinal));
 
         await Send(chat, "is this safe?");
 
