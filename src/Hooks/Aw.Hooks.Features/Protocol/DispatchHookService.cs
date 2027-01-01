@@ -38,6 +38,10 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         _observability = observability;
     }
 
+    private static bool InterruptedGuard(HookExecutionOptions options, HookDecision decision) =>
+        options.Provider == ProviderKind.Claude && decision.FailOpenCause == FailOpenCauses.HostTerm
+        && options.Only is { Count: 1 } selected && selected.Overlaps(["send-gate", "scope-gate", "external-write-guard", "outbox-flush"]);
+
     /// <inheritdoc />
     public async ValueTask<Result<EncodedHookOutput>> Handle(DispatchHookRequest request, CancellationToken cancellationToken)
     {
@@ -46,14 +50,19 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         var codec = _codecs.Get(request.Options.Provider);
         _files.CaptureRawPayload(request.Options.Provider, request.RawStdin);
 
-        var envelope = codec.Decode(request.RawStdin, request.Options);
+        // Standalone session-start commands can run without a host payload.
+        var emptyContext = request.RawStdin.Length == 0 && request.Options.Only is { Count: 1 } selected
+            && (selected.Contains("git-context") || selected.Contains("judge-health") || selected.Contains("sindri-nudge"));
+        var envelope = codec.Decode(emptyContext ? "{}" : request.RawStdin, request.Options);
         if (envelope.ShortCircuit)
         {
             return codec.Encode(envelope, HookDecision.NeutralAllow(), "aw-hook");
         }
 
         var decision = await _policy.ExecutePipelineAsync(_handlers, envelope, request.Options, cancellationToken).ConfigureAwait(false);
-        var encoded = codec.Encode(envelope, decision, "aw-hook");
+        var encoded = InterruptedGuard(request.Options, decision)
+            ? new EncodedHookOutput(143, "", "")
+            : codec.Encode(envelope, decision, "aw-hook");
         _observability.RecordDispatchCost(envelope, encoded, startTick);
         return encoded;
     }
