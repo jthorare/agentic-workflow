@@ -29,7 +29,6 @@ namespace Aw.Evidence.Host;
 [JsonSerializable(typeof(DesktopSummary))]
 [JsonSerializable(typeof(IosManifest))]
 [JsonSerializable(typeof(IosSummary))]
-[JsonSerializable(typeof(PhoneTree))]
 [JsonSerializable(typeof(RunSummary))]
 [JsonSerializable(typeof(ParitySummary))]
 [JsonSerializable(typeof(VerdictCache))]

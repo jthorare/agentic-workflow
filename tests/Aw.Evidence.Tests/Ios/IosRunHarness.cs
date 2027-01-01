@@ -62,7 +62,7 @@ internal sealed class IosRunHarness
         var service = new ValidatingService<IosRunRequest, IosRunResponse>(
             new IosRunService(
                 new DataRunFiles(Files, new FakeTextScrubber(), TestJson.Options), Files, Locks, new IosCapture(Commands, Scratch, Files),
-                new IosJudging(Files, Codec, new VisualGate(Files, Codec, Judge, clock, TestJson.Options), Judge, new FakeEvidenceSettings(), new SequentialIds(), TestJson.Options), clock, TestJson.Options),
+                new IosJudging(Files, Codec, new VisualGate(Files, Codec, Judge, clock, TestJson.Options), Judge, new FakeEvidenceSettings(), new SequentialIds()), clock, TestJson.Options),
             new IosRunValidator());
         return service.Handle(request ?? Request(), TestContext.Current.CancellationToken);
     }

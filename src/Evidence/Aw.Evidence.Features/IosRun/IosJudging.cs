@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Aw.Evidence.Core;
 using Aw.Evidence.Core.Files;
 using Aw.Evidence.Core.Ids;
@@ -10,7 +9,6 @@ using Aw.Evidence.Core.Usage;
 using Aw.Evidence.Core.Visual;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
-using Aw.Kernel.Json;
 
 namespace Aw.Evidence.Features.IosRun;
 
@@ -18,7 +16,7 @@ namespace Aw.Evidence.Features.IosRun;
 /// Judges the captured frames: the layout rules over the app's element tree and the picture, then the visual gate (the approved frame pixel by pixel, and one
 /// critique when pixels differ or nothing is approved yet). A frame passes only without a layout finding and with the verdict unchanged or looks-right.
 /// </summary>
-internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate gate, IJudge judge, IEvidenceSettings settings, IIdGenerator ids, JsonSerializerOptions json)
+internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate gate, IJudge judge, IEvidenceSettings settings, IIdGenerator ids)
 {
     private const int AtOnce = 4;   // critiques are model calls: a run without approved frames would wait for dozens in a row
 
@@ -59,7 +57,7 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         var picture = await files.ReadAsync(frame.Files.Frame, cancellationToken).ConfigureAwait(false);
         var tree = await files.ReadAsync(frame.Files.Tree, cancellationToken).ConfigureAwait(false);
         var image = picture.Bind(b => codec.Decode(b));
-        var read = tree.Bind(b => AwJson.Deserialize<PhoneTree>(b, json));
+        var read = tree.Bind(b => PhoneTreeReader.Read(b));
         if (image.IsError || read.IsError)
         {
             return (Unjudged(frame, $"the capture can't be read: {(image.IsError ? image.Error : read.Error).Message}"), calls);
@@ -71,7 +69,7 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
             return (baseline.Error, calls);
         }
 
-        var found = PhoneLayout.Check(read.Value.Root, image.Value, frame.Screen, frame.Pose).ToLookup(PhoneLayout.IsAdvice);
+        var found = PhoneLayout.Check(read.Value, image.Value, frame.Screen, frame.Pose).ToLookup(PhoneLayout.IsAdvice);
         var visual = await gate.DecideAsync(Input(frame, baseline.Value), calls, cancellationToken).ConfigureAwait(false);
         var passed = !found[false].Any() && visual.Verdict is Verdict.Unchanged or Verdict.LooksRight;
         return (
