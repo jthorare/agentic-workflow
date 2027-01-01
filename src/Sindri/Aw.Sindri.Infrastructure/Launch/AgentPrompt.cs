@@ -32,15 +32,12 @@ internal static class AgentPrompt
 
         if (screen.Typed is not { } draft)
         {
-            return new(DraftsInCodex(screen.Text, styled) ? CardReplySend.Draft : null, Boxed: false, screen.Text);
+            var occupied = AgentInputBox.HoldsCodexDraft(screen.Text, PromptScreen.Undimmed(styled));
+            return new(occupied ? CardReplySend.Draft : null, Boxed: false, screen.Text);
         }
 
         return new(draft.Length > 0 ? CardReplySend.Draft : await TakesLetters(terminal, screen.Mode).ConfigureAwait(false), Boxed: true);
     }
-
-    // why: what was already said has the same mark as Codex's box, so a box must show first
-    private static bool DraftsInCodex(string screen, string styled) =>
-        AgentInputBox.ShowsBox(screen) && AgentInputBox.HoldsCodexDraft(screen, PromptScreen.Undimmed(styled));
 
     /// <summary>Waits until the input box shows the line.</summary>
     /// <param name="terminal">The agent's terminal.</param>

@@ -372,9 +372,10 @@ public sealed partial class CardReplyServiceTests : IDisposable
             var targets = new CardReplyTargets(views, null!, reader, slice.Events, terminal, hooks);
             var briefs = new SaidBrief();
             var briefing = new CardBriefing(briefs, targets, hooks, new CardBriefRecords(ledger, slice.Events, slice.Held, Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefRecords>.Instance), new OneCard(session), new PassThroughScrubber(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardBriefing>.Instance);
+            var turns = new CardWakeTurns(slice.Clock);
             var replies = new ReplyToCardService(new OneCard(session), targets, new CardReplySender(null!, new CardTerminal(terminal, targets, turns), briefing), records, slice.Callers, wakes, new CardReplyQueue(wakes, hooks, slice.Callers, targets, new HidesOnePassword()));
             var cards = new OneCard(session);
-            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets, turns)), targets, new CardWakeTurns(slice.Clock), slice.Clock);
+            var delivery = new CardWakeDelivery(new CardWakePorts(wakes, new CardWakeHistory(ledger, slice.Events, new PassThroughScrubber(), slice.Held), cards, hooks, new CardTerminal(terminal, targets, turns)), targets, turns, slice.Clock);
             return new World(slice, ledger, terminal, targets, replies, new ReleaseCardReplyService(records, wakes, slice.Callers), wakes, files, delivery) { Views = views, Cards = cards, LedgerReader = reader, Briefs = briefs, Briefing = briefing };
         }
 

@@ -117,14 +117,24 @@ public sealed class UnframedPromptTests : IDisposable
         Assert.Empty(Keys());
     }
 
-    // why: what was already said has the same mark as the box; with no box on the screen, a reply goes in as before
+    // why: a draft of two paragraphs in a box without a frame has more filled rows under its first blank row than a box can show
     [Fact]
-    public async Task An_old_message_is_no_draft()
+    public async Task A_two_paragraph_draft_in_codex_gets_no_keys()
+    {
+        var drafted = Codex("first paragraph", "  second paragraph\n  with two rows\n" + Narrow + Silent);
+
+        Assert.Equal(CardReplySend.Draft, await Reply("hello", drafted, drafted));
+        Assert.Empty(Keys());
+    }
+
+    // why: what was already said has the same mark as the box; with no box on the screen, main (#7538) counts that mark as a draft and sends no Enter
+    [Fact]
+    public async Task An_old_message_with_no_box_is_a_draft_and_gets_no_keys()
     {
         const string said = "\u203a an old message\n\n\u2022 Done.\n";
 
-        _ = await Reply("hello", said, said);
-        Assert.Equal(2, Keys().Length);
+        Assert.Equal(CardReplySend.Draft, await Reply("hello", said, said));
+        Assert.Empty(Keys());
     }
 
     [Theory]
