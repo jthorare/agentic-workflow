@@ -46,30 +46,31 @@ bash scripts/aw-commands.sh search <words>   # the same before ./setup.sh has ru
 The daily ones (`heavy` is explained below):
 
 ```bash
-heavy dotnet build -warnaserror                               # whole solution, zero warnings
-heavy dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8   # or Lane=integration
+bash scripts/verify-changed.sh                                # before each push: format, prose, affected tests
+heavy --light dotnet build <project.csproj> -warnaserror      # one project
 heavy --light dotnet test --project tests/Aw.<Pkg>.Tests      # one package
-heavy dotnet format --verify-no-changes                       # style and analyzer fixes are applied
 bash scripts/ci/bash-tests.sh                                 # every bash suite (docs/testing/bash-suites.md)
 ./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # print every change, write nothing
 ```
 
-An unfiltered `dotnet test --solution AgenticWorkflow.slnx` runs all lanes, the heavy one too. Exit 8 means no test matched the filter; ignore it only in filtered runs. Pull requests and issues go through the `gh` CLI. Scaffolds: `/new-package`, `/new-slice`, `/new-toolkit`. After installing for Codex, run `/hooks` in `codex` to trust the `aw:*` hooks.
+CI builds the whole solution, tests it and checks its format for each pull request with a .NET change. Don't do that locally. Only a held change (`docs/teams/protocol.md` section 5) or a repair of main needs it.
+
+Test exit 8 means no test matched the filter; ignore it only in filtered runs. Pull requests and issues go through the `gh` CLI. Scaffolds: `/new-package`, `/new-slice`, `/new-toolkit`. After installing for Codex, run `/hooks` in `codex` to trust the `aw:*` hooks.
 
 ## Builds and tests go through the heavy lock
 
 Many agents share one computer. Nine builds at once outside the lock used up its memory (#6050).
 
 - `./setup.sh` links the lock script as `~/.agentic-workflow/bin-r1b/heavy`. `heavy` means that path. Without the link, use `bash scripts/heavy.sh`.
-- Put `heavy` in front of every command that builds, tests or publishes, also for one test class. One project: `heavy --light <command>`. The whole solution: `heavy <command>`, which takes a slot the whole computer shares.
-- Run `./setup.sh` and `scripts/install-cs.sh` without `heavy`. They take the lock themselves.
+- Put `heavy --light` in front of every command that builds or tests a project, also for one test class. A publish or a whole-solution command takes plain `heavy`: one slot for the whole computer.
+- Run `./setup.sh`, `scripts/install-cs.sh` and `scripts/verify-changed.sh` without `heavy`. They take the lock themselves.
 - Let it wait for its slot. Don't start the command again without `heavy`.
 
 ## Merge Gate
 
 For the three teams, `docs/teams/protocol.md` section 5 decides which of these run before a merge and which run on main afterwards.
 
-1. `dotnet build -warnaserror` has zero warnings. The unit and integration lanes pass within budget (`node scripts/ci/lane-budgets.mjs`; CI times them on main and on hand-started runs, not on pull requests). The heavy lane runs only by hand, never on CI. `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh` pass. The ratchet baseline at the end of `.editorconfig` didn't grow.
+1. `scripts/verify-changed.sh` passes locally. CI owns the rest: the whole-solution `-warnaserror` build, the unit and integration lanes, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. It times the lanes (`node scripts/ci/lane-budgets.mjs`) only on main and on hand-started runs. The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
 2. `bash scripts/ci/bash-tests.sh` passes.
 3. `scripts/sync-rules.sh --check` passes.
 4. `node scripts/check-deps.mjs` passes (a new edge in `deps.yaml` is a reviewed change). `scripts/check-env-example.sh` passes.

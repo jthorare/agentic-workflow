@@ -324,7 +324,7 @@
     },
     {
       "id": "dotnet-build",
-      "purpose": "Build the whole C# solution with zero warnings",
+      "purpose": "Build the whole C# solution with zero warnings. CI does this for each pull request: locally use dotnet-build-project",
       "terms": [
         "build",
         "compile",
