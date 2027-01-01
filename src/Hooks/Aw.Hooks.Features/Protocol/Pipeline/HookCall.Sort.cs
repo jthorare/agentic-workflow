@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Hooks.Core.Model;
 
@@ -67,6 +66,6 @@ internal sealed partial class HookCall
 
         var shown = new JsonObject { ["id"] = entry["id"]?.DeepClone(), ["run"] = entry["run"]?.DeepClone(), ["effects"] = entry["effects"]?.DeepClone() };
         var text = shown.ToJsonString();
-        return text.Length <= 1200 ? string.Create(CultureInfo.InvariantCulture, $"{context}\nCatalog entry: {text}") : context;
+        return text.Length <= 1200 ? $"{context}\nCatalog entry: {text}" : context;
     }
 }

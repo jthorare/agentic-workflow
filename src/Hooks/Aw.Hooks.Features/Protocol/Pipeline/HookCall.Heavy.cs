@@ -51,7 +51,7 @@ internal sealed partial class HookCall
         return type switch
         {
             HeavyCommands.SharedPool => SharedPoolAdvice(words),
-            "dotnet-build" => string.Create(CultureInfo.InvariantCulture, $"run this under `heavy <cmd>` (or `heavy --type dotnet-build <cmd>`) instead of invoking dotnet directly (applies the slot cap, -m:{cap}, and MSBUILDDISABLENODEREUSE=1)."),
+            "dotnet-build" => string.Create(CultureInfo.InvariantCulture, $"run this under `heavy <cmd>` (or `heavy --type dotnet-build <cmd>`) instead of invoking dotnet directly (applies the slot cap, -m:{MaxCpuCap()}, and MSBUILDDISABLENODEREUSE=1)."),
             "dotnet-test" => "run this under `heavy <cmd>` (or `heavy --type dotnet-test <cmd>`) instead of invoking dotnet test directly (applies the dotnet-test slot cap and CPU/timeout limits).",
             "xcodebuild" or "ios-sim" => $"run this under `heavy --type {type} <cmd>` (or `heavy <cmd>`) instead of invoking {type} directly (applies {type} lock isolation).",
             "playwright" or "ui-evidence" => $"run this under `heavy --type {type} <cmd>` (or `heavy <cmd>`) instead of invoking {type} directly (applies the {type} concurrency cap).",
@@ -64,7 +64,7 @@ internal sealed partial class HookCall
         HeavyCommands.Name(words[0]) != "dotnet" ? null : words[1] switch
         {
             "build" or "msbuild" or "publish" or "pack" or "restore" =>
-                string.Create(CultureInfo.InvariantCulture, $"run this under `heavy <cmd>` instead of invoking dotnet directly (applies the box-wide memory-guarded lock, -m:{cap}, and MSBUILDDISABLENODEREUSE=1)."),
+                string.Create(CultureInfo.InvariantCulture, $"run this under `heavy <cmd>` instead of invoking dotnet directly (applies the box-wide memory-guarded lock, -m:{MaxCpuCap()}, and MSBUILDDISABLENODEREUSE=1)."),
             "test" => "run this under `heavy <cmd>` instead of invoking dotnet test directly (applies the heavy lock, CPU, and timeout limits).",
             "format" => "run this under `heavy <cmd>` instead of invoking dotnet format directly (applies the box-wide memory-guarded lock and CPU limits).",
             _ => null,
