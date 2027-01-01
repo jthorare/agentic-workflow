@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="index">Which PRs a stored record says closed, and whether they merged.</param>
 /// <param name="cards">The card writer.</param>
 /// <param name="views">The card history.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardRevertWatch(IOpenPrHeads heads, IOpenPrIndex index, IBoardCards cards, IViewReader views)
 {
     internal const string FromPrefix = "revert of ";

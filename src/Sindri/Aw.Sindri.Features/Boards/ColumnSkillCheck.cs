@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Text;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Refuses to save a column's skill that the board's repo does not have, so a wrong name shows at the save and not at the first card, and fixed arguments that hold a secret.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class ColumnSkillCheck(BoardBindings bindings, BoardRepos repos, IAgentSkills skills, ITextScrubber scrubber)
 {
     private static readonly string _agents = string.Join(", ", CardAgents.WithSkills.SkipLast(1).Select(CardAgents.Name)) + " and " + CardAgents.Name(CardAgents.WithSkills[^1]);

@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:r="using:Aw.Sindri.Ui.Phone.Reviews"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             xmlns:d="using:Aw.Sindri.Ui.ViewModels.Reviews"
+             x:Class="Aw.Sindri.Ui.Phone.Views.ReviewPatchView"
+             x:DataType="r:PhoneDiffViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.row">
+      <Setter Property="Padding" Value="16,6" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.phone.row TextBlock.phone-caption"><Setter Property="FontWeight" Value="Normal" /></Style>
+    <Style Selector="TextBlock.link"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+    <Style Selector="Button.phone.pill">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    </Style>
+    <Style Selector="Button.phone.pill.on">
+      <Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+    </Style>
+    <Style Selector="Path.fold">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.InkMuted}" />
+      <Setter Property="StrokeThickness" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Path.fold.open"><Setter Property="RenderTransform" Value="rotate(90deg)" /></Style>
+    <Style Selector="Border.box">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.MD}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.InkMuted}" />
+    </Style>
+    <Style Selector="Path.viewed">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />
+      <Setter Property="StrokeThickness" Value="2.5" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- The sign says what the tint says, so no line relies on its colour. -->
+    <Style Selector="Border.line"><Setter Property="Background" Value="Transparent" /></Style>
+    <Style Selector="Border.line.added"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
+    <Style Selector="Border.line.removed"><Setter Property="Background" Value="{DynamicResource Brush.ErrorSoft}" /></Style>
+    <Style Selector="Border.line TextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource Font.Mono}" />
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style Selector="ScrollViewer.wraps Border.line TextBlock.code"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    <Style Selector="Border.line TextBlock.gutter"><Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" /></Style>
+    <Style Selector="ScrollViewer.side"><Setter Property="HorizontalScrollBarVisibility" Value="Hidden" /></Style>
+    <Style Selector="ScrollViewer.side.wraps"><Setter Property="HorizontalScrollBarVisibility" Value="Disabled" /></Style>
+    <Style Selector="ScrollViewer.wraps Border.line TextBlock.code"><Setter Property="Margin" Value="0,0,16,0" /></Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="16,0,16,4">
+      <Button DockPanel.Dock="Right" Classes="phone pill" Classes.on="{Binding Wraps}" Content="Wrap" Command="{Binding ToggleWrap}" AutomationProperties.Name="{Binding WrapSpoken}" />
+      <TextBlock Classes="phone-caption" VerticalAlignment="Center" Text="{Binding Count}" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Top" Classes="phone-caption" Margin="16,0,16,8" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <ScrollViewer x:Name="Scroll">
+      <ItemsControl x:Name="List" ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.DataTemplates>
+          <DataTemplate x:DataType="r:DiffGroupRow">
+            <Button Classes="phone row" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Spoken}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Path Classes="fold" Classes.open="{Binding IsOpen}" Data="M1,1 L6,6 L1,11" />
+                <TextBlock Grid.Column="1" Classes="phone-caption" VerticalAlignment="Center" Text="{Binding Text}" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+          <DataTemplate x:DataType="r:DiffFileRow">
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Brush.HairlineStrong}" Background="{DynamicResource Brush.Surface1}">
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Classes="phone row" BorderThickness="0" Command="{Binding Toggle}" AutomationProperties.Name="{Binding Spoken}">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <Path Classes="fold" Classes.open="{Binding IsOpen}" Data="M1,1 L6,6 L1,11" />
+                    <StackPanel Grid.Column="1">
+                      <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
+                      <v:TitleText Classes="phone-caption" Text="{Binding Detail}" />
+                    </StackPanel>
+                  </Grid>
+                </Button>
+                <Button Grid.Column="1" Classes="phone nav" Padding="0" Width="56" HorizontalContentAlignment="Center" Command="{Binding Mark}" AutomationProperties.Name="{Binding MarkSpoken}">
+                  <Border Classes="box"><Path Classes="viewed" IsVisible="{Binding IsViewed}" Data="M1,6 L5,10 L12,1" /></Border>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+          <DataTemplate x:DataType="r:DiffNoteRow">
+            <TextBlock Classes="phone-text" Margin="24,8,16,16" Text="{Binding Text}" />
+          </DataTemplate>
+          <DataTemplate x:DataType="r:DiffHunkRow">
+            <Button Classes="phone row" Command="{Binding Comment}" AutomationProperties.Name="{Binding Spoken}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Classes="phone-caption" VerticalAlignment="Center" Text="{Binding Text}" />
+                <TextBlock Grid.Column="1" Classes="phone-caption link" VerticalAlignment="Center" Text="Comment" />
+              </Grid>
+            </Button>
+          </DataTemplate>
+          <DataTemplate x:DataType="r:DiffBlockRow">
+            <!-- The 24 points on the left belong to the phone's own swipe back. -->
+            <ScrollViewer Classes="side" Classes.wraps="{Binding Wraps}" VerticalScrollBarVisibility="Disabled" Margin="24,0,0,0" Tapped="OnTapped">
+              <ItemsControl ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="d:ReviewDiffLineViewModel">
+                    <Border Classes="line" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}" Padding="0,1">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <TextBlock Classes="gutter" Text="{Binding Converter={x:Static v:ReviewPatchView.Gutter}}" AutomationProperties.AccessibilityView="Raw" />
+                        <v:DiffLineText Grid.Column="1" Classes="code" Text="{Binding Text}" AutomationProperties.Name="{Binding AutomationName}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DataTemplate>
+          <DataTemplate x:DataType="r:DiffMoreRow">
+            <Button Classes="phone row" Command="{Binding Show}"><TextBlock Classes="phone-caption link" Text="{Binding Text}" /></Button>
+          </DataTemplate>
+        </ItemsControl.DataTemplates>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

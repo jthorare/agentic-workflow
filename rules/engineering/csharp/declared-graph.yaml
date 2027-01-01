@@ -51,7 +51,7 @@ checks:
     id: "DEPS-KIND-004"
     status: active
   - type: ci
-    id: "deps.yaml matches the code"
+    id: "Every check script and zizmor, side by side"
     ref: .github/workflows/ci.yml
     status: active
 gap: partial

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="receipts">The review receipts.</param>
 /// <param name="views">The boards.</param>
 /// <param name="seats">Where a card's open question shows.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipts, IViewReader views, ICardSeats seats)
 {
     /// <summary>The card's one open pull request; with none open, the one that merged at <paramref name="head"/>.</summary>

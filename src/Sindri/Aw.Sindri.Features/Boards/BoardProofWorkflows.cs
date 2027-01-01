@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Templates;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="workflows">The workflows.</param>
 /// <param name="maker">Makes one.</param>
 /// <param name="switcher">Turns one on, as the owner who asked.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardProofWorkflows(IWorkflowStore workflows, IWorkflowMaker maker, IWorkflowSwitch switcher)
 {
     private const int IdLength = 8;

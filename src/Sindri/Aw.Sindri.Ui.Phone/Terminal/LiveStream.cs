@@ -93,17 +93,17 @@ internal static class LiveStream
         {
             try
             {
-                await foreach (var message in Heard(link, events.Clock, cancellationToken).ConfigureAwait(true))
+                await foreach (var (message, picture) in Hear(link, events.Clock, cancellationToken).ConfigureAwait(true))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (message.Kind == TerminalServerKind.Ready)
                     {
                         (readOnly, resizable) = (message.ReadOnly, message.Resizable != false);   // an older Sindri does not say
                     }
-                    else if (message.Kind == TerminalServerKind.Frame)
+                    else if (picture is not null)
                     {
                         drawn = true;
-                        events.Frame(TerminalFrameParser.Parse(message.Rows, message.Status), message.Status.Hist);
+                        events.Frame(picture, message.Status.Hist);
                         events.Live(readOnly ? null : link, resizable);
                     }
                     else if (message.Kind == TerminalServerKind.Ping)
@@ -124,15 +124,19 @@ internal static class LiveStream
     }
 
     // why: a network that hangs leaves the socket open, the picture looking live and the keys piling up
-    private static async IAsyncEnumerable<TerminalServerMessage> Heard(ITerminalLink link, TimeProvider clock, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private static async IAsyncEnumerable<Heard> Hear(ITerminalLink link, TimeProvider clock, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         using var silent = new CancellationTokenSource(Timeout.InfiniteTimeSpan, clock);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, silent.Token);
         silent.CancelAfter(_silence);
-        await foreach (var message in link.Read(either.Token).ConfigureAwait(true))
+        var messages = link.Read(either.Token).GetAsyncEnumerator(either.Token);
+        await using (messages.ConfigureAwait(true))
         {
-            silent.CancelAfter(_silence);
-            yield return message;
+            while (await Heard.Next(messages).ConfigureAwait(true) is { } heard)
+            {
+                silent.CancelAfter(_silence);
+                yield return heard;
+            }
         }
     }
 

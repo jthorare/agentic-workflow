@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">Caller context accessor.</param>
 /// <param name="cardGate">Per-card automation gate.</param>
 /// <param name="authority">Whether the owner turned the workflow on.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate, OwnerWorkflowAuthority authority)
 {
     /// <summary>Links onto a card when its automation gate permits.</summary>

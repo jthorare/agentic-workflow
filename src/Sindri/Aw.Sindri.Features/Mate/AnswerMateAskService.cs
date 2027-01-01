@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.PhonePush;
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Records the home Mate's or owner's answer to a card agent's question and wakes waiting callers (issue 6109).</summary>
+[AwCommand]
 internal sealed class AnswerMateAskService(MateAskGate gate, MateAskRights rights, IPhoneSends phones) : IService<AnswerMateAskRequest, MateAskView>
 {
     private const int AnswerMax = 16_000;

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Templates;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="bindings">The board's rules.</param>
 /// <param name="save">Saves one.</param>
 /// <param name="progress">Waits until the new column shows.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardProofRules(BoardBindings bindings, IService<SaveBoardBindingRequest, BoardBindingResponse> save, IProjectorStatus progress)
 {
     internal const string MergeColumn = "Ready to merge";

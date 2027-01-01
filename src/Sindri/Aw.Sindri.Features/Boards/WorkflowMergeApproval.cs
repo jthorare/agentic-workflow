@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ledger">The answers.</param>
 /// <param name="events">Reads the events.</param>
 /// <param name="clock">Times the wait.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowMergeApproval(ILedgerReader ledger, EventFactory events, TimeProvider clock)
 {
     private const int Tries = 40;

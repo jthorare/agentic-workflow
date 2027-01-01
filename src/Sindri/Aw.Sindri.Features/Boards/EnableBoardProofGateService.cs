@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -19,6 +20,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="workflows">Makes the workflows.</param>
 /// <param name="settings">Saves the settings and the column.</param>
 /// <param name="rules">Binds the columns.</param>
+// why ungated: each of its steps is a command that takes the gate itself
+[AwUngatedCommand]
 internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers, IViewReader views, BoardRepos repos, BoardProofWorkflows workflows,
     IService<SetBoardSettingsRequest, BoardSettingsResponse> settings, BoardProofRules rules) : IService<EnableBoardProofGateRequest, EnableBoardProofGateResponse>
 {

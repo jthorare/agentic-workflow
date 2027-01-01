@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Features.BindAgent;
 /// <summary>Finds the live session a REX_BLOCK belongs to, for <see cref="BindAgentService"/> when the caller is a session Sindri did not launch.</summary>
 /// <param name="fleet">The hook's state files.</param>
 /// <param name="processes">The process table a state file's agent is looked up in.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class RexBlockSessions(IFleetStates fleet, IProcessTable processes)
 {
     /// <summary>

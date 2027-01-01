@@ -1,0 +1,71 @@
+# Cutover proof: scripts/cutover-prove.sh installs the C# build into a scratch box (a guarded temp AW_STATE_DIR and CLAUDE_LOCAL_BIN,
+# never the runner's real ones), drives the installed binaries and the removal script, and fails if anything installed still points
+# at a TypeScript build (cutover spec §12 P2). The switch is done, so it runs once a week and by hand, not on every pull request.
+# Same workflow rules as ci.yml, with one exception: the alert job may write issues, and it runs no code of the repo.
+name: Cutover proof
+
+on:
+  schedule:
+    - cron: "0 4 * * 0" # Sundays at 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cutover-prove
+  cancel-in-progress: false
+
+jobs:
+  prove:
+    name: Install end to end
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: Fetch the pinned Temporal binaries
+        run: scripts/binaries-lock.sh fetch temporal
+      - name: Install end to end
+        run: bash scripts/cutover-prove.sh
+
+  alert:
+    name: Open an issue
+    needs: prove
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # No checkout and no action: nothing from the repo runs beside a token that can write.
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or add the run to the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The weekly cutover proof failed on main"
+          body="scripts/cutover-prove.sh failed: $RUN_URL"
+          open="$(gh issue list --state open --limit 200 --json number,title,author \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t and .author.is_bot)][0].number // empty')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
