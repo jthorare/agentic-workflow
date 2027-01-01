@@ -179,10 +179,11 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         var issueKey = card.IssueKey?.Trim();
         if (_cards.TryGetValue(id, out var existing))
         {
-            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal) || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal);
+            var changed = !string.Equals(existing.Title, title, StringComparison.Ordinal) || !string.Equals(existing.IssueKey, issueKey, StringComparison.Ordinal)
+                || (card.Notes is not null && !string.Equals(existing.Notes, card.Notes, StringComparison.Ordinal));
             if (changed)
             {
-                existing = existing with { Title = title, IssueKey = issueKey };
+                existing = existing with { Title = title, IssueKey = issueKey, Notes = card.Notes ?? existing.Notes };
                 _cards[id] = existing;
             }
 
@@ -196,11 +197,11 @@ public sealed class FakeBoardWritePort : IBoardWritePort
             return Results.Failure<BoardCardMade>(SindriErrors.InvalidInput.With($"no column '{card.Column}'"));
         }
 
-        var created = new CardState(column, title, issueKey, Version: 1);
+        var created = new CardState(column, title, issueKey, Version: 1, Notes: card.Notes);
         _cards[id] = created;
         _cardCalls.Add(card);
         return Results.Success(new BoardCardMade(id, card.Board, column, created.Version, Changed: true));
     }
 
-    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null);
+    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null, string? Notes = null);
 }

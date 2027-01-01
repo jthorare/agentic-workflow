@@ -11,6 +11,7 @@ Adds a card to a Sindri board or updates the existing card for the same work (id
 | `issueKey` | text, optional | Display issue key (`AW-12`). |
 | `workspace` | text, optional | Linear workspace slug for display. |
 | `localKey` | text, optional | Stable caller key for local work without a Linear issue (cannot be combined with `linearIssue`). |
+| `notes` | text, optional | Text that replaces the card's notes, also notes a person wrote. Left out or blank, the notes stay as they are. Cut at 8,000 characters. |
 
 | Output | Type | Meaning |
 |---|---|---|

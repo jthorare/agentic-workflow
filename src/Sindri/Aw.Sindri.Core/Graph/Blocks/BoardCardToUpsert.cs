@@ -10,6 +10,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="IssueKey">Display issue key ('AW-12'), or null.</param>
 /// <param name="Workspace">Linear workspace slug for display, or null.</param>
 /// <param name="LocalKey">Stable key for local work without a Linear issue, or null.</param>
+/// <param name="Notes">Text that replaces the card's notes, or null to leave them as they are.</param>
 public sealed record BoardCardToUpsert(
     BoardId Board,
     string Title,
@@ -17,4 +18,5 @@ public sealed record BoardCardToUpsert(
     string? LinearIssue = null,
     string? IssueKey = null,
     string? Workspace = null,
-    string? LocalKey = null);
+    string? LocalKey = null,
+    string? Notes = null);

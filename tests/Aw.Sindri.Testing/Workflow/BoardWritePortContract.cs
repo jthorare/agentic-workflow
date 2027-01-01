@@ -52,6 +52,24 @@ public abstract class BoardWritePortContract
     }
 
     [Fact]
+    public async Task Upsert_card_replaces_the_notes_only_when_it_carries_new_ones()
+    {
+        var (port, _) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Notes Board"), Token)).Value.BoardId;
+        var card = new BoardCardToUpsert(board, "Slow build", LocalKey: "notes-1");
+
+        var first = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var same = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var without = await port.UpsertCard(card, Token);
+        var still = await port.UpsertCard(card with { Notes = "Diagnosis one" }, Token);
+        var newer = await port.UpsertCard(card with { Notes = "Diagnosis two" }, Token);
+
+        Expect.True(first.IsSuccess, first.IsError ? first.Error.ToString() : "expected success");
+        Expect.Equal((true, false, false, false, true), (first.Value.Changed, same.Value.Changed, without.Value.Changed, still.Value.Changed, newer.Value.Changed));
+        Expect.Equal((first.Value.CardId, first.Value.Version), (newer.Value.CardId, newer.Value.Version));
+    }
+
+    [Fact]
     public async Task Upsert_card_refuses_to_mutate_a_hands_off_card_with_snd_board_003()
     {
         var (port, markHandsOff) = await Create();

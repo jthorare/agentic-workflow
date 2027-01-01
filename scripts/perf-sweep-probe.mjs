@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // node scripts/perf-sweep-probe.mjs --json [--state-dir DIR] [--sindri-home DIR]
 //   [--with-lane-budgets | --skip-lane-budgets]
+// "delivery" holds pull request cycle time, CI flake rate and token burn per merged pull request. They have no limit
+// yet, so they never add to "regressions", and a GitHub read that fails only sets that metric's status.
 // Regressions are data (exit 0). An incomplete probe takes command_gate's failed edge.
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
@@ -8,6 +10,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { collectPrMetrics } from "./lib/pr-metrics.mjs";
 
 const windowHours = 48;
 const scripts = fileURLToPath(new URL(".", import.meta.url));
@@ -108,12 +111,15 @@ try {
   const { longestWaits, ...waits } = heavyWaits(stateDir);
   step = "SQLite query plan";
   const { checked, scans } = queryPlans(home);
+  step = "pull request metrics";
+  const delivery = await collectPrMetrics({ repoDir: process.cwd(), sindriHome: home, windowHours });
   const budgets = values["with-lane-budgets"] ? laneBudgets() : null;
   const laneOverBudget = budgets?.count ?? 0;
   console.log(JSON.stringify({
     regressions: Number(waits.heavyWaitP95Sec > 120) + scans.length + laneOverBudget,
     windowHours, ...waits, laneOverBudget, fullTableScans: scans.length,
     sqliteStatus: checked.length ? "checked" : "skipped",
+    delivery,
     details: { longestWaits, checked, scans, lanes: budgets?.lanes ?? null },
   }));
 } catch (error) {
