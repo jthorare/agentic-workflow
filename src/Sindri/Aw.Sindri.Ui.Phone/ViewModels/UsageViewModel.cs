@@ -62,12 +62,29 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets what reads again.</summary>
     public PhoneCommand Reload { get; }
 
-    /// <summary>Reads who is out.</summary>
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Usage(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
+
+    /// <summary>Reads what is left and who is out, side by side: the one waits for nothing of the other.</summary>
     /// <returns>The task.</returns>
     internal async Task Load()
     {
         IsLoading = !_read;
-        var limitsProblem = await ReadLimits().ConfigureAwait(true);
+        var limits = ReadLimits();
+        var failed = await ReadStops().ConfigureAwait(true);
+        var limitsProblem = await limits.ConfigureAwait(true);
+        Problem = failed ?? limitsProblem;
+        ShowsProviders = failed is not null || Unseen is null || AnyKnown;
+    }
+
+    private bool AnyKnown => Providers.Any(static p => p.Unknown is null);
+
+    // Home gives its pages one after the other: each names the next.
+    private async Task<string?> ReadStops()
+    {
         var stops = new List<UsageStop>();
         HomeSourceHealthView? lanes = null;
         string? after = null;
@@ -76,9 +93,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
             var home = await _api.Home(_address(), after, CancellationToken.None).ConfigureAwait(true);
             if (home.IsError)
             {
-                (IsLoading, IsEmpty, Problem) = (false, false, home.Error.Message);
-                ShowsProviders = true;
-                return;
+                (IsLoading, IsEmpty) = (false, false);
+                return home.Error.Message;
             }
 
             stops.AddRange(home.Value.NeedsYou.Concat(home.Value.Moving)
@@ -90,8 +106,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
         _read = true;
         Show(stops, lanes, partial: after is not null);
-        Problem = limitsProblem;
-        ShowsProviders = Unseen is null || Providers.Any(static p => p.Unknown is null);
+        return null;
     }
 
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
@@ -106,6 +121,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
         _limits = read.IsError ? new([]) : read.Value;
         Providers = UsageCards.From(_limits, Clock);
+        ShowsProviders |= AnyKnown;   // the figures needn't wait for the agents
         return null;
     }
 
@@ -119,7 +135,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         Old = kept ? Kept(lanes) : Is(lanes, "stale") ? Since(lanes?.LastGoodRead) : null;
         (Unseen, UnseenNext) = kept ? (null, null) : Unseeable(lanes);
         Partial = partial ? "Only the first five pages of Home were checked. More agents may be out of usage." : null;
-        (IsLoading, IsEmpty, Problem) = (false, Is(lanes, "ok") && !partial && stops.Count == 0, null);
+        (IsLoading, IsEmpty) = (false, Is(lanes, "ok") && !partial && stops.Count == 0);
     }
 
     private static bool Is(HomeSourceHealthView? lanes, string state) => string.Equals(lanes?.State, state, StringComparison.Ordinal);

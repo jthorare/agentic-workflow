@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Graph.Blocks;
 
 namespace Aw.Sindri.Tests.Boards;
 
@@ -185,6 +187,79 @@ public sealed class StockWorkflowTemplatesWalkTests
             Assert.True(run.IsError, $"expected malformed payload {bad} to fail parse");
         }
     }
+
+    [Fact, Trait("Lane", "integration")]
+    public void Papercuts_skip_both_kinds_of_recent_decision_and_pass_only_the_first_unseen_finding()
+    {
+        var parse = PapercutConfig("parse");
+        var report = """{"candidates":[{"signatureHash":"a","sampleSummary":"first"},{"signatureHash":"b","sampleSummary":"second"},{"signatureHash":"c","sampleSummary":"third"}]}""";
+        JsonObject Pick(string facts)
+        {
+            var rendered = parse["input"]!.GetValue<string>()
+                .Replace("{{mine.stdout}}", report, StringComparison.Ordinal)
+                .Replace("{{seen.facts}}", facts, StringComparison.Ordinal);
+            return RunCode(parse["code"]!.GetValue<string>(), JsonValue.Create(rendered).ToJsonString());
+        }
+
+        var result = Pick("""["papercut-to-lint Drafted a","papercut-to-lint Skipped b","papercut-to-lint Skipped cc"]""");
+        Assert.Equal("c", result["topSignatureHash"]!.GetValue<string>());
+        Assert.Equal("third", result["topSignature"]!.GetValue<string>());
+        Assert.Equal("c", JsonNode.Parse(result["finding"]!.GetValue<string>())!["signatureHash"]!.GetValue<string>());
+        Assert.False(Pick("""["papercut-to-lint Drafted a","papercut-to-lint Skipped b","papercut-to-lint Drafted c"]""")["found"]!.GetValue<bool>());
+        Assert.Equal("a", Pick("[]")["topSignatureHash"]!.GetValue<string>());
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("human:cli", "open_draft", "true")]
+    [InlineData("human:cli", "skip", "false")]
+    [InlineData("human:mate", "open_draft", "false")]
+    [InlineData("session:launch:abc", "open_draft", "false")]
+    [InlineData("timeout", "open_draft", "false")]
+    public async Task Papercuts_require_a_person_to_choose_open_draft(string actor, string answer, string expected)
+    {
+        var approve = PapercutConfig("approve");
+        Assert.Equal("push", approve["action"]!.GetValue<string>());
+        Assert.False(string.IsNullOrWhiteSpace(approve["question"]!.GetValue<string>()));
+        var context = BlockFakes.Context(PapercutConfig("approved_by_human"), new(StringComparer.Ordinal)
+        {
+            ["approve.answer"] = answer,
+            ["approve.answeredBy"] = actor,
+        });
+        var result = await new ConditionBlock().Execute(context, TestContext.Current.CancellationToken);
+        Assert.True(result.IsSuccess);
+        Assert.Equal([expected], result.Value.Taken);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Only_an_approved_answer_reaches_the_draft_and_all_other_decisions_start_a_cooldown()
+    {
+        var spec = PapercutTemplate();
+        var edges = spec["edges"]!.AsArray();
+        string[] Incoming(string destination) => [.. edges
+            .Where(e => string.Equals(e!["to"]!.GetValue<string>(), destination, StringComparison.Ordinal))
+            .Select(static e => $"{e!["from"]}.{e["output"]}")
+            .Order(StringComparer.Ordinal)];
+
+        Assert.Equal(["harvest.harvested"], Incoming("approve"));
+        Assert.Equal(["approve.answered"], Incoming("approved_by_human"));
+        Assert.Equal(["approved_by_human.true"], Incoming("draft"));
+        Assert.Equal(["approve.timeout", "approved_by_human.false", "harvest.skipped"], Incoming("skipped"));
+        Assert.Equal(["draft."], Incoming("drafted"));
+        foreach (var id in new[] { "drafted", "skipped" })
+        {
+            var config = PapercutConfig(id);
+            Assert.Equal("papercut-to-lint", config["memory"]!.GetValue<string>());
+            Assert.Equal("30d", config["expires"]!.GetValue<string>());
+            Assert.Equal("{{parse.result.topSignatureHash}}", config["tags"]!.AsArray().Single()!.GetValue<string>());
+        }
+    }
+
+    private static JsonObject PapercutTemplate() =>
+        Templates().Single(static t => t.Name == "papercut-to-lint-v1.yaml").Spec;
+
+    private static JsonObject PapercutConfig(string id) =>
+        PapercutTemplate()["nodes"]!.AsArray()
+            .Single(n => string.Equals(n!["id"]!.GetValue<string>(), id, StringComparison.Ordinal))!["config"]!.AsObject();
 
     private static string MainHealthWatchParseCode() =>
         Templates().Single(static t => t.Name == "main-health-watch-v1.yaml").Spec["nodes"]!.AsArray()

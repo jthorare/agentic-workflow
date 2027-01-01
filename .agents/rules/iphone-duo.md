@@ -43,6 +43,8 @@ Read from the iPhone Duo simulator, iOS 27.1, Xcode 27.1, scale 3:
 - A form or a page of buttons gets the class `column` in `PhoneView.axaml`, which stops it at 600 points. A list, a board or a terminal takes the whole width.
 - `PhoneView.Fit` is the only place that keeps clear of the safe area. `TopLevel.AutoSafeAreaPadding` stays off: with both, the right column was taken off twice and the closed phone lost 85 points.
 
+When a tab reads, and for how long: `docs/ios/tab-reads.md`.
+
 ## Tests
 
 `ScreenTests` draws every fixture closed, open and upright, at normal and at 1.5x text. Add each new screen to `PhoneFixtures`: the tests and the Mac's screenshots both read that list. A headless test has no safe area, so only a simulator can prove the insets.
