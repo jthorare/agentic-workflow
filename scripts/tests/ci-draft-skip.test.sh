@@ -4,7 +4,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CI="$ROOT/.github/workflows/ci.yml"
-LONG="bash-tests dotnet dotnet-format dotnet-budgets scaffold tla"
+LONG="bash-tests dotnet dotnet-format scaffold tla"
 fails=0
 ok()   { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
