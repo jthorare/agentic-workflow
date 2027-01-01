@@ -6,6 +6,11 @@ internal static class PhoneIcons
     /// <summary>Three columns of different heights.</summary>
     internal const string Boards = "M 1,2 H 6 V 20 H 1 Z M 8.5,2 H 13.5 V 14 H 8.5 Z M 16,2 H 21 V 17 H 16 Z";
 
+    internal const string Projects = "M 2,5 H 9 L 11,7 H 20 V 18 H 2 Z M 2,10 H 20";
+
+    internal const string Reviews = "M 5,7 V 15 M 17,15 V 9 Q 17,5 13,5 H 10 M 13,2 L 10,5 L 13,8 "
+        + "M 3,5 A 2,2 0 1 1 7,5 A 2,2 0 1 1 3,5 M 3,17 A 2,2 0 1 1 7,17 A 2,2 0 1 1 3,17 M 15,17 A 2,2 0 1 1 19,17 A 2,2 0 1 1 15,17";
+
     /// <summary>A bell.</summary>
     internal const string NeedsYou = "M 3,16 H 19 L 17,13 V 8 C 17,4.5 14.3,2 11,2 C 7.7,2 5,4.5 5,8 V 13 Z M 9,19 C 9.5,20.3 12.5,20.3 13,19";
 

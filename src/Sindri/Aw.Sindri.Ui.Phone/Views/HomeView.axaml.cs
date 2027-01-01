@@ -4,6 +4,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
@@ -27,9 +28,37 @@ internal sealed partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => ResizeTabs();
         AttachedToVisualTree += (_, _) => Watch(DataContext as HomeViewModel);
         DetachedFromVisualTree += (_, _) => Watch(home: null);
         DataContextChanged += (_, _) => Watch(TopLevel.GetTopLevel(this) is null ? null : DataContext as HomeViewModel);
+    }
+
+    private void ResizeTabs() => _home?.IsWide = Bounds.Width >= 700;
+
+    private void OpenMore(object? sender, RoutedEventArgs e)
+    {
+        if (_home is not { } home)
+        {
+            return;
+        }
+
+        var list = new StackPanel();
+        foreach (var page in home.Secondary)
+        {
+            var button = new Button { Content = page.IsShown ? $"{page.Label} (selected)" : page.Label };
+            button.Classes.Add("phone");
+            button.Classes.Add("row");
+            button.Click += (_, _) =>
+            {
+                home.Tab = page.Label;
+                Overflow.Dismiss();
+            };
+            list.Children.Add(button);
+        }
+
+        Overflow.Present(More, "More", list, fallback: () => this.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(static b => b.IsEffectivelyVisible && b.Classes.Contains("tab") && b.Classes.Contains("on")));
     }
 
     private void Watch(HomeViewModel? home)
@@ -37,6 +66,7 @@ internal sealed partial class HomeView : UserControl
         _home?.PropertyChanged -= OnHomeChanged;
         Release();
         _home = home;
+        ResizeTabs();
         _live = home is { IsLive: true };
         home?.PropertyChanged += OnHomeChanged;
     }
