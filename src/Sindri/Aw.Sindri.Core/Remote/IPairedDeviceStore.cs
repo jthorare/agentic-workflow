@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.PhonePush;
 
 namespace Aw.Sindri.Core.Remote;
 
@@ -73,6 +74,34 @@ public interface IPairedDeviceStore
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The device as revoked (unchanged when it already was); SND-REMOTE-007 when there is none.</returns>
     public ValueTask<Result<PairedDevice>> Revoke(DeviceId id, string actor, CancellationToken cancellationToken);
+
+    /// <summary>Stores where Apple reaches a device, in place of the address it gave before.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="token">Apple's device token. Never logged, never printed.</param>
+    /// <param name="categories">The switches to change, if any.</param>
+    /// <param name="environment">Which of Apple's services made the token: 'sandbox' or 'production'.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>False when the device is revoked or unknown: nothing was stored.</returns>
+    public ValueTask<Result<bool>> SetPushAddress(DeviceId id, string token, string environment, PushCategoryChanges? categories,
+        CancellationToken cancellationToken);
+
+    /// <summary>Forgets a device's address, so it gets no notifications.</summary>
+    /// <param name="id">The device.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>False when the device is revoked or unknown (a revoke forgot the address already).</returns>
+    public ValueTask<Result<bool>> ForgetPushAddress(DeviceId id, CancellationToken cancellationToken);
+
+    /// <summary>Lists the devices that have an address, revoked ones excluded, the address given last first. Whether each is still live is the caller's test.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Each device with its address. The address is never logged or printed.</returns>
+    public ValueTask<Result<IReadOnlyList<(PairedDevice Device, PushAddress Address)>>> PushTargets(CancellationToken cancellationToken);
+
+    /// <summary>Forgets an address Apple no longer knows, on every device that holds it, unless the device gave it after Apple found it dead.</summary>
+    /// <param name="token">Apple's device token. Never logged, never printed.</param>
+    /// <param name="goneSince">When Apple found it dead; null forgets it whenever it was given.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>Success, or the ledger's error.</returns>
+    public ValueTask<Result<Unit>> ForgetGonePushAddress(string token, DateTimeOffset? goneSince, CancellationToken cancellationToken);
 
     /// <summary>Notes that a device made an authenticated request now.</summary>
     /// <param name="id">The device.</param>

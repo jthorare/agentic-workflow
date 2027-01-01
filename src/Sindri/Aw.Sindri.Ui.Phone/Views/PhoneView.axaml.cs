@@ -193,6 +193,7 @@ internal sealed partial class PhoneView : UserControl
     internal void Fit(Thickness edges, double keyboard)
     {
         // The keyboard covers the bottom edge, so the larger of the two counts, never their sum.
+        Notice.Margin = new Thickness(edges.Left, 0, edges.Right, 0);
         Slot.Margin = Cover.Margin = new Thickness(edges.Left, edges.Top, edges.Right, Math.Max(edges.Bottom, keyboard));
 
         // Home's banner and tab bar paint to the screen's edges, over that margin; what is on them stays inside it.
