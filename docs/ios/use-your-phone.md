@@ -91,16 +91,26 @@ Tap **Usage**. It shows the limits of Claude and Codex, the time they reset and 
 
 ## Notifications
 
-The app can tell you when a question waits. It is off at first.
+The app can tell you when a question waits, a pull request is ready or a card asks the Mate. It is off at first.
 
 1. Tap the computer's name, then **Computers** opens.
 2. Tap **Notifications**.
 3. Turn on the switch of a computer.
 4. Tap **Allow** if iOS asks.
 
-The notification says only how many questions wait. A question that you answer within 20 seconds sends nothing. Tap it to open **Needs You** on that computer.
+The switches **Needs You**, **PR ready** and **Mate** hold for every computer. A computer that isn't connected hears of a change at its next connect.
 
-The builds so far don't have Apple's permission for notifications. A switch that you turn on then says **Apple gave this phone no address for notifications.** The computer also needs an Apple key: run `sindri doctor` there.
+A notification names the card or the pull request. Sindri takes out passwords and keys first. A question that you answer within 20 seconds sends nothing. Tap a notification to open its page on the computer it came from. Reviews has no page on the phone yet, so a pull request's notification names it and you review it on the computer.
+
+**Who can read it.** iOS shows a notification's text on the locked phone unless you change that. The page warns you while it does. Tap **Open Settings**, then **Notifications** and **Show Previews**, and choose **When Unlocked**. The Lock Screen then says **Work waiting in Sindri**.
+
+**Answer without opening the app.** Hold the notification and tap **Reply**. The iPhone asks for you first.
+
+- Only a question that Sindri marks as low risk has **Reply**. Every other question opens the app.
+- **Reply to Mate** is there while the app's lock is off. With the lock on, turn on **Reply to Mate without opening Sindri** first.
+- If the computer didn't confirm your reply within 22 seconds, a notice says **Your reply may not have arrived**. Tap it: your text is back in the box. Check the question before you send it again.
+
+The installed build needs Apple's permission for notifications. Without it a switch that you turn on says **Apple gave this phone no address for notifications.** The computer also needs an Apple key: run `sindri doctor` there.
 
 | The row or the page says | Do this |
 |---|---|
@@ -166,8 +176,9 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **Commands that start with / or ! only work in the terminal.** | Type the command in the terminal. |
 | **Couldn't load older messages. Try again** | Tap it. |
 | **Can't reach Studio Mac. Tap it to try again.** | Tap the computer in the list. |
-| **A question waits on Studio Mac. Opening it drops the text you haven't sent on** another computer. | Send your text first. Then tap the computer. |
-| **That notification is from Studio Mac. It wasn't opened because this page is open.** | Finish the page. Then tap **Needs You**. |
+| **A notification is waiting. Send or clear your answer on** another computer**, then tap its name.** | Send or clear the text. Then tap the computer's name: the notification opens. |
+| **A notification is waiting. Finish this page and Sindri opens it.** | Finish the page or go back. |
+| **That notification is from a computer this phone isn't paired with.** | Add the computer again if you still use it. |
 | **Not sure it started.** | Look on the computer. Then tap **Check again**. |
 | **It may still be starting.** | Wait. Then tap **Check again**. |
 | **The computer couldn't start it. Check tmux and the repo there, then try again.** | Check both on the computer. |

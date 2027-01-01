@@ -61,9 +61,9 @@ By default a build goes to testers of your own team only. `INTERNAL_ONLY=0` in `
 
 ## The app's rights
 
-Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: today only `aps-environment` = `production`, for notifications. The app names no rights yet, so it ships as before.
+Apple calls a right inside the signed app an entitlement. The list of rights a release may hold is `RIGHTS` in `scripts/ios-release.sh`: only `aps-environment` = `production`, for notifications. The app names it in `Release.entitlements`.
 
-Turn the right on at Apple **before** the project names it:
+Turn the right on at Apple **before the next release**. Without it the release stops at the local export and uploads nothing:
 
 1. Open developer.apple.com > Account > Certificates, Identifiers & Profiles > Identifiers.
 2. Click the app's bundle id (`BUNDLE_ID` in `release.conf`).
@@ -76,6 +76,15 @@ The project names its rights in a `CodesignEntitlements` file for the phone buil
 2. It signs the app with the list, using a local signature and no certificate. It never signs with the project's file.
 3. It exports the app on your Mac, uploading nothing, and reads the rights of the result. A missing or added right stops the release, and so does another app's id or team id.
 4. It uploads.
+
+### Two keys that end in .p8
+
+Apple calls both of them an auth key. They don't replace each other.
+
+| Key | Made in | Kept in | What it does |
+|---|---|---|---|
+| `AuthKey.p8` | App Store Connect > Users and Access > Integrations | `~/.aw-ios-release/` on the Mac that releases | Uploads builds |
+| `key.p8` | developer.apple.com > Keys, with Apple Push Notifications service ticked | `$AW_SINDRI_HOME/apns/` on each computer that runs Sindri | Sends notifications ("Notifications to the phone" in `docs/sindri/remote.md`) |
 
 ## Every hour
 

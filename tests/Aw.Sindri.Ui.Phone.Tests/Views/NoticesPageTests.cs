@@ -21,10 +21,11 @@ public sealed class NoticesPageTests
     [Fact]
     public Task NoticesView_shows_Settings_CTA_when_denied_and_warns_when_ShowPreviews_is_Always() => Drawn(static show =>
     {
-        var denied = show(Page(refused: true, open: false));
+        var denied = show(Page(refused: true, open: true));
         Assert.Contains(Blocked, denied, StringComparer.Ordinal);
         Assert.Contains("Open Settings", denied, StringComparer.Ordinal);
         Assert.DoesNotContain(Private, denied, StringComparer.Ordinal);
+        Assert.DoesNotContain(Replies, denied, StringComparer.Ordinal);
 
         var shown = show(Page(refused: false, open: true));
         Assert.Contains(Private, shown, StringComparer.Ordinal);

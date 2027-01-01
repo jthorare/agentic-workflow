@@ -19,6 +19,15 @@
             <Button Classes="phone primary" Content="Open Settings" Command="{Binding OpenSettings}" />
           </StackPanel>
         </Border>
+        <Panel IsVisible="{Binding HasRows}">
+          <Border Classes="phone-card" IsVisible="{Binding ShowsWhenLocked}" AutomationProperties.LiveSetting="Polite">
+            <StackPanel Margin="16,12" Spacing="8">
+              <TextBlock Classes="phone-strong" TextWrapping="Wrap" Text="Anyone can read these on your Lock Screen" />
+              <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="Notifications name your cards and pull requests. In Settings, tap Notifications, then Show Previews, and choose When Unlocked." />
+              <Button Classes="phone" Content="Open Settings" Command="{Binding OpenSettings}" />
+            </StackPanel>
+          </Border>
+        </Panel>
         <Border Classes="phone-card" IsVisible="{Binding HasRows}">
           <ItemsControl ItemsSource="{Binding Rows}">
             <ItemsControl.ItemTemplate>
@@ -51,22 +60,17 @@
           </StackPanel>
         </Border>
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="These hold for every computer. One that isn't connected hears of a change at its next connect." />
-        <Border Classes="phone-card" IsVisible="{Binding ShowsWhenLocked}" AutomationProperties.LiveSetting="Polite">
-          <StackPanel Margin="16,12" Spacing="8">
-            <TextBlock Classes="phone-strong" TextWrapping="Wrap" Text="Anyone can read these on your Lock Screen" />
-            <TextBlock Classes="phone-text" TextWrapping="Wrap" Text="Notifications name your cards and pull requests. In Settings, tap Notifications, then Show Previews, and choose When Unlocked." />
-            <Button Classes="phone" Content="Open Settings" Command="{Binding OpenSettings}" />
-          </StackPanel>
-        </Border>
-        <Border Classes="phone-card" IsVisible="{Binding Choices.AsksReplies}">
-          <StackPanel>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,8">
-              <TextBlock Classes="phone-strong" TextWrapping="Wrap" VerticalAlignment="Center" Text="Reply to Mate without opening Sindri" />
-              <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding Choices.Replies, Mode=OneWay}" Command="{Binding Choices.ToggleReplies}" AutomationProperties.Name="Reply to Mate without opening Sindri" />
-            </Grid>
-          </StackPanel>
-        </Border>
-        <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding Choices.AsksReplies}" Text="The iPhone still asks for you first. A risky question always opens Sindri." />
+        <StackPanel Spacing="12" IsVisible="{Binding HasRows}">
+          <Border Classes="phone-card" IsVisible="{Binding Choices.AsksReplies}">
+            <StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,8">
+                <TextBlock Classes="phone-strong" TextWrapping="Wrap" VerticalAlignment="Center" Text="Reply to Mate without opening Sindri" />
+                <ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding Choices.Replies, Mode=OneWay}" Command="{Binding Choices.ToggleReplies}" AutomationProperties.Name="Reply to Mate without opening Sindri" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding Choices.AsksReplies}" Text="The iPhone still asks for you first. A risky question always opens Sindri." />
+        </StackPanel>
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="The text goes through Apple. Sindri takes out passwords and keys first. A question you answer within 20 seconds sends nothing." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding HasRows}" Text="A Focus mode can keep the phone silent, unless you allow Sindri in it. Needs You still lists what waits." />
         <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding IsEmpty}" Text="Add a computer to get notifications from it." />

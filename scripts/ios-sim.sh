@@ -77,8 +77,8 @@ if [ -n "$screen" ]; then export SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen"; fi
 xcrun simctl launch --terminate-running-process "$udid" "$bundle" >/dev/null || { echo "The app did not open. Crash reports: ~/Library/Logs/DiagnosticReports"; exit 1; }
 
 if [ -n "$payload" ]; then
-  printf '%s\n' "$payload" | xcrun simctl push "$udid" "$bundle" - || { echo "The simulator refused the notification."; exit 1; }
-  echo "Sent a made-up $push notification. iOS shows it only after you allow notifications for Sindri in the app."
+  printf '%s\n' "$payload" | xcrun simctl push "$udid" "$bundle" - || { echo "iOS refused the notification. In the app open Computers > Notifications, turn on a computer and tap Allow. Then run this again."; exit 1; }
+  echo "Sent a made-up $push notification."
 fi
 
 cat <<'LIST'

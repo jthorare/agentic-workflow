@@ -283,7 +283,7 @@ The `remote:push` row in `sindri doctor` reports the current state and correctiv
 
 Doctor never contacts Apple. Apple can report a wrong or revoked key only when Sindri tries to send a notification.
 
-The iPhone app is not signed with the Push Notifications capability yet. Apple gives an app without it no address, so no notification arrives on a real iPhone.
+A released iPhone app is signed with the Push Notifications right (`docs/ios/testflight.md`, "The app's rights"). Apple gives an older build no address, so no notification arrives there.
 
 ## Starting serve over ssh
 
