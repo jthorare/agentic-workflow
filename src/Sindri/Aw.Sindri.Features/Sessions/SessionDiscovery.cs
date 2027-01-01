@@ -97,8 +97,8 @@ internal sealed class SessionDiscovery(IProcessTable processes, IClaudeSessionRe
         var candidates = new List<Candidate>();
         if (agents.Find(static a => a.Id.Equals(_claude)) is { } claudeAgent)
         {
-            // why: Claude Code writes a record for `claude -p` too, so the judge's calls arrive here. An unread one passes this filter and `unknown` decides it:
-            // shown before it is kept, never shown it waits for a pass that can read it.
+            // why: `claude -p` writes a record too. If a first environment read fails, `unknown` holds the session back,
+            // except under another claude (`Find` never asks about that one): it is listed for the pass.
             var recorded = live.Values.Select(r => FromRecord(r, byPid[r.Pid], claudeAgent, hooks, reads));
             candidates.AddRange(recorded.Where(static c => !c.Environment.ContainsKey(JudgeChild)));
         }
