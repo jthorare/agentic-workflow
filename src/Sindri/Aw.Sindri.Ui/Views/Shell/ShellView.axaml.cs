@@ -131,7 +131,10 @@ internal sealed partial class ShellView : UserControl
     private double MateWidth(double width) =>
         Math.Min(Math.Clamp(width - Token("Size.PageMin"), Token("Size.MateMin"), Token("Size.Mate")), width);
 
-    private double Token(string key) => this.TryFindResource(key, out var value) && value is double size ? size : throw new InvalidOperationException($"{key} is not a size token.");
+    private double Token(string key) =>
+        this.TryFindResource(key, out var value) && value is double size
+            ? size
+            : throw new InvalidOperationException($"{key} is not a size token.");
 
     // Below Size.SheetCoversBelow the sheet covers the page, with a back affordance; otherwise it keeps its width. When
     // an open sheet starts or stops covering (the view narrowed or widened), focus left on the page it now disables
