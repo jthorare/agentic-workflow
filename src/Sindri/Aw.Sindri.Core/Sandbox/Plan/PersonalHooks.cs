@@ -37,6 +37,13 @@ public static partial class PersonalHooks
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(eventName);
+        if (NativeProgram(command) is { } binary)
+        {
+            // A missing guard must block the tool. The dispatcher is on the read-only C# stamp mount.
+            return $"[ -x {binary} ] || {{ echo 'aw-hook is missing from the sandbox mount' >&2; exit 2; }}; "
+                + command.Replace(" --provider ", $" --sandbox --exclude {HookInventory.NativeExclusions} --provider ", StringComparison.Ordinal);
+        }
+
         if (string.Equals(eventName, "WorktreeCreate", StringComparison.Ordinal) || !PlainCommand.IsMatch(command))
         {
             return command;
@@ -48,6 +55,21 @@ public static partial class PersonalHooks
             ? command
             : Prefix + program + Middle + command;
     }
+
+    private static string? NativeProgram(string command)
+    {
+        if (!command.Contains(" --provider ", StringComparison.Ordinal) || command.Contains(" --sandbox ", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var match = Dispatcher.Match(command);
+        return match.Success ? match.Value : null;
+    }
+
+    // setup uses jq @sh for absolute paths. The template uses a double-quoted HOME path.
+    [GeneratedRegex("""\A(?:'/(?:[^'\r\n]|'\\'')*/aw-hook'|"\$HOME/[A-Za-z0-9_./ -]+/aw-hook"|(?:/[A-Za-z0-9_./-]+/)?aw-hook)(?= )""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Dispatcher { get; }
 
     /// <summary>One line for each program that a checked hook needs and the session can't run. The line holds the program's name, never the command.</summary>
     /// <param name="settingsJson">The session's copy of the hook file.</param>
