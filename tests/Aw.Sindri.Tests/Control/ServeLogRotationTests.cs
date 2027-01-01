@@ -9,11 +9,15 @@ namespace Aw.Sindri.Tests.Control;
 /// <summary>serve.log within its limit (issue 7354).</summary>
 public sealed class ServeLogRotationTests : IDisposable
 {
+    private static readonly string[] _old = [".1", ".2", ".3"];
     private readonly TempHome _home = new();
 
     private string Log => Path.Combine(_home.Path, "logs", "serve.log");
 
-    public ServeLogRotationTests() => _ = Directory.CreateDirectory(Path.Combine(_home.Path, "logs"));
+    public ServeLogRotationTests()
+    {
+        _ = Directory.CreateDirectory(Path.Combine(_home.Path, "logs"));
+    }
 
     public void Dispose() => _home.Dispose();
 
@@ -55,7 +59,7 @@ public sealed class ServeLogRotationTests : IDisposable
         var rotated = Rotation(limit: 1, standard: [(int)output.DangerousGetHandle()]).Rotate();
 
         Assert.True(rotated);
-        Assert.Equal(["newest", "one", "two"], new[] { ".1", ".2", ".3" }.Select(n => File.ReadAllText(Log + n)));
+        Assert.Equal(["newest", "one", "two"], _old.Select(n => File.ReadAllText(Log + n)), StringComparer.Ordinal);
         Assert.False(File.Exists(Log + ".4"));
         Assert.Equal(0, RandomAccess.GetLength(output));   // the descriptor leads to the new file
     }
