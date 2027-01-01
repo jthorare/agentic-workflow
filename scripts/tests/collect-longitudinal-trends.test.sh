@@ -117,13 +117,16 @@ reader = sqlite3.connect(os.path.join(home, "views.db"), isolation_level=None)
 reader.execute("BEGIN"); reader.execute("SELECT count(*) FROM view_launches").fetchone()
 def put(table, key, **row):
     db.execute(f"INSERT INTO {table} VALUES(?, ?, 1)", (key, json.dumps(row)))
-def run(n, slug, status, start, end, error=None):
-    put("view_workflow_runs", f"{slug}@1:{n}", status=status, startedAt=iso(start), endedAt=None if end is None else iso(end), error=error)
+def run(n, slug, status, start, end, error=None, revision=1):
+    put("view_workflow_runs", f"{slug}@{revision}:{n}", revision=revision, status=status, startedAt=iso(start), endedAt=None if end is None else iso(end), error=error)
 n = 0
 for hours in (240, 200, 60, 4):                                        # survived more than 7 days
     n += 1; run(n, "build-gate", "failed", hours + 1, hours, f"SND-CODE-004 at {repo} me@corp.internal {secret}")
 for hours in (700, 300):                                               # long gone: not recurring any more
     n += 1; run(n, "old-flow", "failed", hours + 1, hours, "GRAPH-RUN-009")
+for hours in (230, 50):                                                # failed for 7 days, then revision 2 replaced it
+    n += 1; run(n, "fixed-flow", "failed", hours + 1, hours, "SND-OLD-001")
+n += 1; run(n, "fixed-flow", "succeeded", 41, 40, None, 2)
 for hours in (20, 10, 9, 8, 7, 6):
     n += 1; run(n, "new-flow", "failed", hours + 1, hours, "SND-STEP-001")
 for hours in (5, 3, 30):
@@ -166,7 +169,7 @@ check "only started sessions of this repo" "$out" "$s.delta.sessions.current == 
 check "owner and lock waits; parallel waits count once" "$out" "$s.delta.ownerWaitPct.current == 25 and $s.delta.heavyWaitPct.current == 12.5 and $s.delta.workingOrIdlePct.current == 62.5" "$s"
 check "a 30-day lock share is unknown, not zero" "$out" "$s.window.heavyWaitPct == null and $s.window.workingOrIdlePct == null" "$s"
 r=.autonomy.workflowRuns
-check "runs, failures and the delta" "$out" "$r.window.ended == 15 and $r.window.failed == 12 and $r.delta.failed == {current:7, previous:0, change:7}" "$r"
+check "runs, failures and the delta" "$out" "$r.window.ended == 18 and $r.window.failed == 14 and $r.delta.failed == {current:7, previous:0, change:7}" "$r"
 check "only the run that is over 24h old is stuck" "$out" "$r.stuck.count == 1 and $r.stuck.workflows == [\"hung-flow\"]" "$r"
 
 echo "-- guidance"
@@ -181,7 +184,7 @@ echo "-- structural drag"
 d=.structuralDrag
 check "repeated, old and outside findings are dropped" "$out" "$d.reviewFindings.window == 13 and $d.reviewFindings.blocking == 3 and $d.reviewFindings.delta == {current:12, previous:0, change:12}" "$d.reviewFindings"
 check "the hotspot joins churn, reverts and findings" "$out" "$d.files[0] == {path:\"src/Auth/Login.cs\", commits:6, fixes:5, reverts:1, findings:12, score:26.4} and $d.directories[0].path == \"src/Auth\"" "$d.files"
-check "a failure that survived 7 days" "$out" "($d.recurringFailures | length) == 1 and ($d.recurringFailures[0] | .workflow == \"build-gate\" and .code == \"SND-CODE-004\" and .failures == 4 and .successesSince == 1)" "$d.recurringFailures"
+check "a failure that survived 7 days, unless a newer revision replaced it" "$out" "($d.recurringFailures | length) == 1 and ($d.recurringFailures[0] | .workflow == \"build-gate\" and .code == \"SND-CODE-004\" and .failures == 4 and .successesSince == 1)" "$d.recurringFailures"
 check "lock waits of this repo and the rest" "$out" "$d.heavyWaits.delta.waits == {current:2, previous:1, change:1} and $d.heavyWaits.delta.p95Sec.current == 3600 and $d.heavyWaits.otherRepos.waits == 1 and $d.heavyWaits.peakWaiters == 2" "$d.heavyWaits"
 check "workflow worktrees group by step" "$out" "[$d.heavyWaits.top[].where] | index(\"build-gate / fix\") != null" "$d.heavyWaits"
 

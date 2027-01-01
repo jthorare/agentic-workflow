@@ -256,6 +256,28 @@ export function workflowSlugOf(key, workflowId, scrubText) {
   return scrubText(raw, 80).replace(/[^A-Za-z0-9._:/-]/g, "-") || "workflow";
 }
 
+// The columns of view_workflow_runs that currentRevisions needs besides key, workflowId, revision and startedAt.
+export const RUN_ORIGIN_COLUMNS = [
+  "json_extract(row_json, '$.mode') AS mode",
+  "CASE WHEN json_valid(json_extract(row_json, '$.trigger'))" +
+    " THEN json_extract(json_extract(row_json, '$.trigger'), '$.kind') END AS triggerKind",
+].join(", ");
+
+// The revision of each workflow's last started run. Not the highest number: a rollback runs an older one again.
+// A test run may use a draft and a rerun repeats an old revision, so they decide only when nothing else ran.
+export function currentRevisions(rows, scrubText) {
+  const latest = new Map();
+  for (const row of rows) {
+    const startedMs = Date.parse(row.startedAt) || 0;
+    const decides = row.mode !== "test" && row.triggerKind !== "rerun";
+    const slug = workflowSlugOf(row.key, row.workflowId, scrubText);
+    const seen = latest.get(slug);
+    const newer = !seen || (decides === seen.decides ? startedMs > seen.startedMs : decides);
+    if (newer) latest.set(slug, { startedMs, decides, revision: row.revision });
+  }
+  return latest;
+}
+
 // Calls read(query) with a read-only query function over a private copy of a live WAL database. `.backup` takes
 // no write lock and includes rows that are still in the WAL; a raw file copy would miss them.
 export function withSqliteSnapshot(dbPath, read, { timeoutMs = 10_000 } = {}) {

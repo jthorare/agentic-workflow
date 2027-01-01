@@ -14,6 +14,8 @@ public static class RemoteScope
     {
         // pairing itself, before a device exists, and a paired page's ticket for one WebSocket
         "PairDevice", "IssueSocketTicket",
+        // the device's own address for Apple's notifications: set it and take it back
+        "SetPushAddress", "ClearPushAddress",
         // boards and the wall
         "CreateBoard", "SetBoardSettings", "SaveBoardBinding", "SetBoardBindingState", "ArchiveBoard",
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard",

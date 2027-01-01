@@ -16,7 +16,9 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs, promisify } from "node:util";
 import {
+  RUN_ORIGIN_COLUMNS,
   buildScrubber,
+  currentRevisions,
   deriveRepoBasename,
   deriveRepoSlug,
   extractErrorCodes,
@@ -262,14 +264,14 @@ function readSindri(sindriHome) {
     if (stat.size > MAX_DB_BYTES) return { ...empty, status: "too_large" };
     return withSqliteSnapshot(db, (query) => {
       const tables = new Set(query("SELECT name FROM sqlite_master WHERE type = 'table';").map((t) => t.name));
-      const read = (table, fields) => {
+      const read = (table, fields, extra = []) => {
         if (!tables.has(table)) return [];
-        const columns = Object.entries(fields).map(([name, at]) => `json_extract(row_json, '$.${at}') AS ${name}`);
+        const columns = Object.entries(fields).map(([name, at]) => `json_extract(row_json, '$.${at}') AS ${name}`).concat(extra);
         return query(`SELECT key, ${columns.join(", ")} FROM ${table};`);
       };
       const runs = read("view_workflow_runs", {
-        workflowId: "workflowId", status: "status", error: "error", startedAt: "startedAt", endedAt: "endedAt",
-      });
+        workflowId: "workflowId", revision: "revision", status: "status", error: "error", startedAt: "startedAt", endedAt: "endedAt",
+      }, [RUN_ORIGIN_COLUMNS]);
       const launches = read("view_launches", {
         repo: "repo", state: "state", startedAt: "outcomeAt", endedAt: "ended.at", reason: "ended.reason",
         folder: "folder", ownerWaitAt: "ownerWait.at",
@@ -474,19 +476,21 @@ function hotspots(commits, findings, keyOf, repo) {
 
 const directoryOf = (file) => file.split("/").slice(0, -1).slice(0, 3).join("/") || "(root)";
 
-function recurringFailures(runs, windowStart, nowMs) {
+// A failure whose latest case is on a replaced revision may already be fixed, so it is left out.
+function recurringFailures(runs, revisions, windowStart, nowMs) {
   const groups = new Map();
   for (const r of runs) {
     if (!r.failed) continue;
     const code = r.codes.join("+") || "no code";
     const key = `${r.slug}\0${code}`;
-    const g = groups.get(key) ?? { workflow: r.slug, code, failures: 0, first: r.to, last: r.to };
+    const g = groups.get(key) ?? { workflow: r.slug, code, failures: 0, first: r.to, last: r.to, revision: r.revision };
     g.failures += Number(r.to >= windowStart);
     g.first = Math.min(g.first, r.to);
-    g.last = Math.max(g.last, r.to);
+    if (r.to >= g.last) Object.assign(g, { last: r.to, revision: r.revision });
     groups.set(key, g);
   }
   return [...groups.values()]
+    .filter((g) => g.revision === revisions.get(g.workflow)?.revision)
     .filter((g) => g.last - g.first > SURVIVED_DAYS * DAY && g.last >= nowMs - SURVIVED_DAYS * DAY)
     .map((g) => ({
       workflow: g.workflow,
@@ -647,6 +651,7 @@ async function collect(opts) {
       const failed = isFailedRun(status, error);
       return {
         slug: workflowSlugOf(r.key, r.workflowId, scrubText),
+        revision: r.revision,
         status,
         failed,
         codes: failed ? extractErrorCodes(scrubText(error, 4096)) : [],
@@ -752,7 +757,7 @@ async function collect(opts) {
       },
       directories: clean(hotspots(ownCommits, findings, directoryOf, opts.repo)),
       files: clean(hotspots(ownCommits, findings, (f) => f, opts.repo)),
-      recurringFailures: recurringFailures(endedRuns, windowStart, now).slice(0, TOP),
+      recurringFailures: recurringFailures(endedRuns, currentRevisions(sindri.runs, scrubText), windowStart, now).slice(0, TOP),
       heavyWaits: allWaits && {
         coverageHours: HEAVY_LOG_HOURS,
         delta: delta(waitStats(waits, current), heavyKnown(previous) ? waitStats(waits, previous) : null),
