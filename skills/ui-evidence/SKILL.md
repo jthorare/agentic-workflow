@@ -85,8 +85,7 @@ Script steps (`run`, and the same step shape inside a parity frame) are `goto`, 
 
 A step may carry an optional `index` (non-negative integer; `click`, `fill` and `scroll` only, rejected at parse time on `goto` and `expect-visible`) to pick the nth match (0-based) of a repeated `data-testid`, e.g. `{"action":"click","target":"timeline-window-row-open-list","index":1,...}`. Without `index` the locator stays strict: several matches fail the action and go to selector repair as before; with `index` a broken target is repaired as before. `index` is part of the step, so it is in the scenario hash.
 
-An optional script-level `login` signs in before the first step of each viewport, on previews that need a session: `{"emailEnv": "ADMIN_EMAIL", "passwordEnv": "ADMIN_PASSWORD"}` plus optional `emailSelector`, `passwordSelector`, `nextSelector`, `submitSelector` (defaults fit a one-step email + password form: `input[type="email"]`, `input[type="password"]`, `button[type="submit"]`; set `nextSelector` for a two-step form) and `loginPath` (default `/login`). It is strict like the parity login: env var names must be `UPPER_SNAKE`, unknown keys fail the parse. Credentials come only from the environment; a missing variable stops the run before a browser starts, values never reach `summary.json` or logs, and error text is scrubbed of them. Only the env var names and selectors enter the scenario hash. Without `login` nothing changes.
-
+An optional script-level `login` signs in before the first step of each viewport, on previews that need a session: `{"emailEnv": "ADMIN_EMAIL", "passwordEnv": "ADMIN_PASSWORD"}` plus optional `emailSelector`, `passwordSelector`, `nextSelector`, `submitSelector` (defaults fit a one-step email + password form: `input[type="email"]`, `input[type="password"]`, `button[type="submit"]`; set `nextSelector` for a two-step form) and `loginPath` (default `/login`). It is strict like the parity login: env var names must be `UPPER_SNAKE`, unknown keys fail the parse. Credentials come only from the environment; a missing variable stops the run before a browser starts, values never reach `summary.json` or logs, and error text is scrubbed of them. Only the env var names and selectors enter the scenario hash.
 
 ## Desktop mode (real app, seeded data, mockups)
 
@@ -96,21 +95,15 @@ For a desktop app (Avalonia and the like) there is no URL to drive, so the plain
 ui-evidence desktop-run <screens.json> <run-dir> [--repo <dir>] [--app-build $(git rev-parse HEAD)] [--screens a,b]
 ```
 
-`desktop-run` is a verb of the Evidence binary and takes its own locks, so there is no stack-lock wrapper. Exit 0 every screen passed, 2 a screen failed, 1 usage or a refusal, 4 the run errored. `<run-dir>/summary.json` (`ui-evidence.desktop/1`), `report.md` and each screen's `app`, `design`, `diff` and `side-by-side` images are the evidence; attach them to `evidence.md` like a web run's. Any unexpected mismatch against a mockup fails the run. The publish step (Publishing to the PR) applies to these images unchanged, and a desktop run has no DB-provenance check: its data is the fixture the config names.
+`<run-dir>/summary.json` (`ui-evidence.desktop/1`), `report.md` and each screen's `app`, `design`, `diff` and `side-by-side` images are the evidence; attach them to `evidence.md` like a web run's. Any unexpected mismatch against a mockup fails the run. The publish step (Publishing to the PR) applies to these images unchanged, and a desktop run has no DB-provenance check: its data is the fixture the config names.
 
 ## Phone mode (iPhone Duo simulator)
 
-On a Mac with Xcode, `ios-run` opens each screen of the repo's phone screens manifest folded and unfolded, checks the layout without a model and compares each frame with the approved one:
-
-```bash
-ui-evidence ios-run docs/sindri/ui-evidence/ios-screens.json <run-dir> [--device <name>] [--app-build $(git rev-parse HEAD)] [--poses closed,open] [--screens a,b]
-```
-
-Exit 0 only when every frame shows, breaks no layout rule and is `unchanged` or `looks-right`. Exit 2: `report.md` names each failed frame and why. Exit 4 is the Mac's problem, not the app's. Publish with `gh-publish` as usual; the comment shows closed beside open. Details: `docs/csharp/evidence.md` "Phone evidence".
+On a Mac, `ui-evidence ios-run` checks each phone screen folded and unfolded. Read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/ui-evidence/references/phone-mode.md` first.
 
 ## Design-parity mode (Figma pixel diff)
 
-Compares the implementation with a design export instead of with a main-branch screenshot. Existing usage is unchanged. Run it with `ui-evidence parity <manifest.json> <run-dir>`:
+Compares the implementation with a design export instead of with a main-branch screenshot. Run it with `ui-evidence parity <manifest.json> <run-dir>`:
 
 ```bash
 ui-evidence parity <manifest.json> <run-dir> \
