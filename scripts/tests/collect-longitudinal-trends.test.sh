@@ -2,6 +2,7 @@
 # Hermetic tests for scripts/collect-longitudinal-trends.mjs: a scratch repo with dated commits, a live WAL views.db,
 # synthetic lock waits and reviews. Bash 3.2 compatible. Never touches the real $HOME or ~/.agentic-workflow.
 set -euo pipefail
+command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 is missing: install it to run this suite" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/trends-test.XXXXXX")
 holder=""
@@ -96,7 +97,7 @@ review() { # <file> <hours ago> <pr> <issues json>
 twelve=$(node -e 'console.log(JSON.stringify(Array.from({length:12},(_,i)=>({id:"f"+i,path:"src/Auth/Login.cs",severity:i<3?"blocking":"issue",summary:"s"+i}))))')
 review 1.json 5 1 "$twelve"
 review 1-again.json 3 1 "$twelve"      # the same findings reviewed again
-review 2.json 500 2 '[{"id":"old","path":"docs/a.md","summary":"old"},{"id":"x","path":"../../etc/passwd","summary":"out"}]'
+review 2.json 600 2 '[{"id":"old","path":"docs/a.md","summary":"old"},{"id":"x","path":"../../etc/passwd","summary":"out"}]'
 review 3.json 2000 3 '[{"id":"ancient","path":"src/Auth/Login.cs","summary":"outside the window"}]'
 review 1-deps.json 1 1 "$twelve"       # auxiliary
 echo '{"reviewers":' > "$work/reviews/broken.json"
@@ -197,6 +198,12 @@ check "signals are counted and the first one is named" "$out" '(.signals | lengt
 again=$(collect --days 30 --delta-hours 24)
 if [ "$(printf '%s' "$out" | jq -c '[.signals[].id]')" = "$(printf '%s' "$again" | jq -c '[.signals[].id]')" ]; then ok "a second run gives the same ids"; else bad "ids changed between runs"; fi
 
+sed "s/\"reviewed_at\":\"[^\"]*\"/\"reviewed_at\":\"$(epoch_iso 370)\"/" "$work/reviews/2.json" > "$work/reviews/late.json"
+mv "$work/reviews/2.json" "$work/2.json"
+short=$(collect --days 30 --delta-hours 24)
+check "an archive that starts at the end of the first half says nothing about it" "$short" 'all(.guidance.rules[]; .firstHalf == null) and (.signals[] | select(.kind == "rule-not-holding") | .severity) == "medium"' .guidance.rules
+mv "$work/2.json" "$work/reviews/2.json"; rm "$work/reviews/late.json"
+
 echo "-- no leaks"
 for text in "$work" secret-client secret-author corp.internal "$AKIA_FAKE" /etc/passwd; do
   case "$out" in *"$text"*) bad "leaks $text" ;; *) ok "no $(basename "$text")" ;; esac
@@ -206,6 +213,11 @@ echo "== other windows and a broken database =="
 out=$(collect --days 90 --delta-hours 48)
 check "the 90-day window reaches the older review" "$out" '.structuralDrag.reviewFindings.window == 14 and .windowDays == 90' .structuralDrag.reviewFindings
 check "the period before 48h has no lock data" "$out" '.structuralDrag.heavyWaits.delta.waits.previous == null and .autonomy.sessions.delta.heavyWaitPct.previous == null' .structuralDrag.heavyWaits.delta
+mkdir -p "$work/no-sqlite"
+for tool in node git; do ln -s "$(command -v "$tool")" "$work/no-sqlite/$tool"; done
+out=$(PATH="$work/no-sqlite" collect 2>"$work/err")
+check "without sqlite3 the other sources still report" "$out" '.sources.sindri.status == "unreadable" and .sources.git.status == "ok"' .sources
+if grep -q '^sqlite3 is missing: ' "$work/err"; then ok "a missing sqlite3 is named"; else bad "sqlite3 not named: $(head -c 300 "$work/err")"; fi
 mkdir -p "$work/broken"; echo "not a database, but long enough to be read as one" > "$work/broken/views.db"
 out=$(AW_SINDRI_HOME="$work/broken" collect)
 check "a broken database leaves the other sources" "$out" '.sources.sindri.status == "unreadable" and .autonomy.workflowRuns == null and .sources.git.status == "ok"' .sources

@@ -14,7 +14,7 @@ source "$DIR/../ci/changed-areas.sh"
 expect() {
   local name="$1" files="$2" want="$3" got
   # classify_changes reads git's -z output: NUL-separated paths.
-  got="$(printf '%s' "$files" | tr '\n' '\0' | classify_changes)"
+  got="$(printf '%s' "$files" | tr '\n' '\0' | classify_changes | grep -v '^scaffold=')"
   if [ "$got" != "$want" ]; then
     printf 'FAIL: %s\n--- want\n%s\n--- got\n%s\n' "$name" "$want" "$got"
     exit 1
@@ -194,7 +194,7 @@ test_rename_out_of_an_area_selects_the_area() {
   git -C "$repo" mv scripts/db.sh docs/db.sh && git -C "$repo" commit -qm move
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
     || { echo "FAIL: a rename out of scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_rename_out_of_an_area_selects_the_area"
 }
@@ -206,7 +206,7 @@ test_non_ascii_filename_in_an_area_selects_the_area() {
   git -C "$repo" add -A && git -C "$repo" commit -qm accent
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
     || { echo "FAIL: a non-ASCII file in scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_non_ascii_filename_in_an_area_selects_the_area"
 }
@@ -220,7 +220,7 @@ test_a_stacked_pr_runs_everything() {
   # GitHub retargets the PR without a new run, so the filter must not narrow here.
   got="$(cd "$repo" && main pull_request "$base" feat/parent trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
     || { echo "FAIL: a PR into a non-default branch must run everything, got: $got"; exit 1; }
   echo "PASS: test_a_stacked_pr_runs_everything"
 }
@@ -228,7 +228,7 @@ test_a_stacked_pr_runs_everything() {
 test_a_pr_with_an_unknown_default_branch_runs_everything() {
   local got
   got="$(main pull_request deadbeef feat/x "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
     || { echo "FAIL: an unknown default branch must fail closed, got: $got"; exit 1; }
   echo "PASS: test_a_pr_with_an_unknown_default_branch_runs_everything"
 }
@@ -236,7 +236,7 @@ test_a_pr_with_an_unknown_default_branch_runs_everything() {
 test_non_pr_event_runs_everything() {
   local got
   got="$(main push "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
     || { echo "FAIL: push event should run everything, got: $got"; exit 1; }
   echo "PASS: test_non_pr_event_runs_everything"
 }
@@ -244,7 +244,7 @@ test_non_pr_event_runs_everything() {
 test_pr_without_base_fails_closed() {
   local got
   got="$(main pull_request "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true')" ] \
+  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
     || { echo "FAIL: a PR with no base sha should run everything, got: $got"; exit 1; }
   echo "PASS: test_pr_without_base_fails_closed"
 }
@@ -260,10 +260,51 @@ test_a_large_diff_that_runs_everything_exits_zero() {
   git -C "$repo" add -A && git -C "$repo" commit -qm many
   got="$(cd "$repo" && bash "$DIR/../ci/changed-areas.sh" pull_request "$base" trunk trunk)" || code=$?
   rm -rf "$repo"
-  [ "$code" = 0 ] && [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true')" ] \
+  [ "$code" = 0 ] && [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
     || { echo "FAIL: a large diff touching .github/ must exit 0 and run everything, got exit $code: $got"; exit 1; }
   echo "PASS: test_a_large_diff_that_runs_everything_exits_zero"
 }
+
+# The scaffold job (scripts/scaffold/e2e.sh) runs on a pull request only when something it reads changed.
+scaffold() { printf '%s\n' "$@" | tr '\n' '\0' | classify_changes | grep '^scaffold=' || true; }
+for f in scripts/scaffold/e2e.sh scripts/scaffold/lib/repo.mjs scripts/check-deps.mjs scripts/deps/yaml.mjs schemas/deps.schema.json \
+  deps.yaml config/lib/locks.sh config/lib/heavy-config.sh global.json nuget.config Directory.Build.props Directory.Build.targets \
+  Directory.Packages.props tests/Directory.Build.props .editorconfig src/Sindri/.editorconfig BannedSymbols.txt CodeMetricsConfig.txt \
+  AgenticWorkflow.slnx .gitignore .github/workflows/ci.yml scripts/ci/changed-areas.sh .nvmrc; do
+  [ "$(scaffold "$f")" = scaffold=true ] || { echo "FAIL: $f does not run the scaffold job"; exit 1; }
+done
+echo "PASS: what the generators read runs the scaffold job"
+for f in src/Sindri/Aw.Sindri.Core/Board/Card.cs tests/Aw.Sindri.Tests/CardTests.cs docs/readme.md scripts/install-cs.sh config/hooks/send-gate.sh; do
+  [ "$(scaffold docs/a.md "$f")" = scaffold=false ] || { echo "FAIL: $f runs the scaffold job"; exit 1; }
+done
+echo "PASS: another change leaves the scaffold job out"
+
+# A generated project references these, directly or through them: a new reference must not slip past the list.
+root="$DIR/../.."
+todo="src/Aw.Analyzers/Aw.Analyzers.csproj src/Aw.Kernel/Aw.Kernel.csproj src/Aw.Kernel.Telemetry/Aw.Kernel.Telemetry.csproj
+  src/Toolkit/Aw.Sindri.Toolkit/Aw.Sindri.Toolkit.csproj tests/Aw.Kernel.Testing/Aw.Kernel.Testing.csproj
+  tests/Aw.Architecture.Tests/Aw.Architecture.Tests.csproj"
+seen=0
+for project in $todo; do
+  [ -f "$root/$project" ] || { echo "FAIL: $project is gone: correct the list in changed-areas.sh and here"; exit 1; }
+done
+# Aw.Architecture.Tests references every package; it runs for its own files only, since CI's .NET job runs it on every change.
+todo="${todo%tests/Aw.Architecture.Tests*}"
+while [ -n "${todo//[[:space:]]/}" ]; do
+  read -r project rest <<<"$(echo $todo)"
+  todo="$rest"
+  seen=$((seen + 1))
+  [ "$(scaffold "$project")" = scaffold=true ] || { echo "FAIL: $project is referenced by a generated project and does not run the scaffold job"; exit 1; }
+  for ref in $(sed -n 's/.*<ProjectReference Include="\([^"]*\)".*/\1/p' "$root/$project" | tr '\\' '/'); do
+    next="$(cd "$root/$(dirname "$project")/$(dirname "$ref")" && pwd)/$(basename "$ref")"
+    todo="$todo ${next#"$(cd "$root" && pwd)/"}"
+  done
+done
+[ "$seen" -ge 5 ] || { echo "FAIL: the reference walk read $seen projects"; exit 1; }
+echo "PASS: every project a generated one references runs the scaffold job"
+[ "$(scaffold tests/Aw.Architecture.Tests/Packages.cs)" = scaffold=true ] || { echo "FAIL: the registry the generators edit"; exit 1; }
+[ "$(main push "" | grep scaffold)" = scaffold=true ] || { echo "FAIL: a push must run the scaffold job"; exit 1; }
+echo "PASS: a push runs the scaffold job"
 
 test_non_pr_event_runs_everything
 test_pr_without_base_fails_closed

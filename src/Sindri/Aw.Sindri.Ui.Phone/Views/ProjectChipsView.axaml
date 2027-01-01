@@ -1,0 +1,13 @@
+<ItemsControl xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+              x:Class="Aw.Sindri.Ui.Phone.Views.ProjectChipsView">
+  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+  <ItemsControl.ItemTemplate>
+    <DataTemplate x:DataType="vm:PhoneChip">
+      <Border Classes="chip" Classes.ok="{Binding IsOk}" Classes.primary="{Binding IsPrimary}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}">
+        <TextBlock Text="{Binding Text}" />
+      </Border>
+    </DataTemplate>
+  </ItemsControl.ItemTemplate>
+</ItemsControl>

@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Host.Server;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
@@ -51,6 +52,7 @@ public sealed class RemoteHost : IAsyncLifetime
             services =>
             {
                 _ = Store is null ? services : services.AddSingleton(Store);
+                _ = services.AddHostedService<ProjectorHost>();   // as serve does: without it the views stay behind the first append, and every command that reads them waits 2 s for a 503 (#7575)
                 More?.Invoke(services);
             });
         InstallId = (await _app.Services.GetRequiredService<IPairedDeviceStore>().InstallKey(CancellationToken.None)).Value;

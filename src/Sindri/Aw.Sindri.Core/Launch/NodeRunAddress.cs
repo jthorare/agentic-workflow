@@ -32,9 +32,31 @@ public sealed record NodeRunAddress(WorkflowSlug Workflow, WorkflowRunId Run, No
     /// <remarks>A method, not a property: ARCH-ID-002 asks every typed-id property to be required on read, and this one is computed.</remarks>
     public LaunchId Launch() => Id(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}"));
 
-    /// <summary>The launch id of the one continuation a node run gets when its agent runs out of usage: its own id, so the stopped session's records stay, and fixed, so a retry starts no third one.</summary>
+    /// <summary>Maximum number of continuations in a run.</summary>
+    public const int MaxPivots = 4;
+
+    /// <summary>The first continuation keeps its original id across worker upgrades.</summary>
     /// <returns>The launch id.</returns>
     public LaunchId PivotLaunch() => Id(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}:pivot"));
+
+    /// <summary>Identifies a continuation by its one-based position, so retries never spawn another session.</summary>
+    public LaunchId PivotLaunch(int number)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(number, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, MaxPivots);
+        return number == 1 ? PivotLaunch()
+            : Id(string.Create(CultureInfo.InvariantCulture, $"agent-launch:{Run.Value}:{Node.Value}:{ItemIndex}:pivot:{number}"));
+    }
+
+    /// <summary>All possible launches, in order, excluding follow-ups named by their own timers.</summary>
+    public IEnumerable<LaunchId> Launches()
+    {
+        yield return Launch();
+        for (var i = 1; i <= MaxPivots; i++)
+        {
+            yield return PivotLaunch(i);
+        }
+    }
 
     private static LaunchId Id(string key) => LaunchId.From("LCH-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..32]);
 

@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aw.Sindri.Ui.Phone.Mate"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.MateAsksSheet"
+             x:DataType="m:MateOrchestratorViewModel"
+             Classes="column">
+  <!-- What cards' agents asked the Mate. An answer from here counts as the Mate's. -->
+  <StackPanel Spacing="12" Margin="0,0,0,8">
+    <Button Classes="phone nav" Content="Back" Command="{Binding Back}" AutomationProperties.Name="Back to Orchestrator" />
+    <TextBlock Classes="phone-text" Text="{Binding Asks.Status}" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Asks.Status, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="phone-text" Text="No question is open." IsVisible="{Binding !Asks.HasAny}" />
+    <ItemsControl ItemsSource="{Binding Asks.Items}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="m:MateAskCardViewModel">
+          <Border Classes="phone-card" Padding="12" Margin="0,0,0,12">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="phone-caption" Text="{Binding From}" />
+              <TextBlock Classes="phone-body" Text="{Binding Question}" />
+              <TextBox Classes="phone" Text="{Binding Reply}" AcceptsReturn="True" TextWrapping="Wrap" TextInputOptions.ReturnKeyType="Return" IsReadOnly="{Binding IsSending}" PlaceholderText="Your answer"
+                       MaxHeight="{DynamicResource Phone.Prose.MaxHeight}" AutomationProperties.Name="Your answer" />
+              <TextBlock Classes="phone-caption" Text="{Binding Note}" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <Button Classes="phone primary" Content="Send answer" Command="{Binding Send}" IsEnabled="{Binding CanSend}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

@@ -12,6 +12,8 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// <param name="terminal">Reads the launch's live pane for proxy-level 400 outages; null skips the pane check.</param>
 internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null, ILaunchTerminal? terminal = null)
 {
+    internal bool QuotaRefused(LaunchId launch) => files.QuotaRefused(launch);
+
     /// <summary>Reads the signals once.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the profile read.</param>
@@ -24,7 +26,13 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return null;
         }
 
-        if (files.SwitchRequested(launch))
+        if (QuotaRefused(launch))
+        {
+            return AgentSessionEnd.QuotaUnknown;
+        }
+
+        // The marker survives polls and worker restarts. Only a finished turn can yield the worktree.
+        if (SwitchDue(launch))
         {
             return AgentSessionEnd.SwitchRequested;
         }
@@ -36,6 +44,10 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
 
         return await MaySwitch(cancellationToken).ConfigureAwait(false) ? AgentSessionEnd.UsageLimit : null;
     }
+
+    private bool SwitchDue(LaunchId launch) =>
+        files.SwitchRequested(launch) && !files.ToolRunning(launch) && !files.BackgroundRunning(launch)
+        && (files.TurnEndedAt(launch) ?? files.TurnFailedAt(launch) ?? files.TurnLimitAt(launch)) is not null;
 
     private async ValueTask<bool> Limited(LaunchId launch, CancellationToken cancellationToken) =>
         files.TurnLimitAt(launch) is not null || CodexStopped(launch) || await ProxyLimited(launch, cancellationToken).ConfigureAwait(false);
@@ -49,9 +61,10 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
         codex is not null && files.SessionNote(launch) is { } note && string.Equals(note.Agent, "codex", StringComparison.Ordinal) && codex.Stopped(note.Worktree, note.Since);
 
     // why: a profile that can't be read may be the one that turned the switch off
-    private async ValueTask<bool> MaySwitch(CancellationToken cancellationToken)
+    internal async ValueTask<bool> MaySwitch(CancellationToken cancellationToken)
     {
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
-        return latest.IsSuccess && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal);
+        return latest.IsSuccess && latest.Value?.Profile.Quota?.AutoPivotEnabled != false
+            && !string.Equals(latest.Value?.Profile.Workflow?.Agent?.SwitchOnLimit, WorkflowAgentSettings.Off, StringComparison.Ordinal);
     }
 }
