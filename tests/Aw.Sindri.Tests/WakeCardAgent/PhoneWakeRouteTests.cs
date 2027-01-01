@@ -33,6 +33,10 @@ public sealed class PhoneWakeRouteTests
     private const string Two = "22222222-2222-4222-8222-222222222222";
 
     private static readonly BoardCardId _card = BoardCardId.From("crd-phone-1");
+    private static readonly BoardCardId _other = BoardCardId.From("crd-phone-2");
+
+    // why: a session belongs to one card, except between two cards of the same piece of work
+    private static readonly BoardCardSource _work = new(BoardCardSource.Linear, "ENG-1");
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -59,6 +63,22 @@ public sealed class PhoneWakeRouteTests
         Assert.Equal(["run the tests too"], phone.Terminal.Sent);
     }
 
+    [Fact(Timeout = 120_000)]
+    public async Task A_message_typed_for_an_agent_that_another_one_replaced_types_nothing()
+    {
+        await using var phone = await Phone.Start(TestContext.Current.CancellationToken);
+        await phone.Started(await phone.Wake("first.json", One));
+        await phone.Replaced();
+
+        var late = await phone.Wake("running.json", Two);
+
+        Assert.Equal(HttpStatusCode.Conflict, late.Status);
+        using var refusal = JsonDocument.Parse(late.Body);
+        Assert.Equal("SND-WAKE-004", refusal.RootElement.GetProperty("title").GetString());
+        Assert.False(refusal.RootElement.GetProperty("kept").GetBoolean());
+        Assert.Empty(phone.Terminal.Sent);
+    }
+
     private static string? Member(Answer answer, string name)
     {
         Assert.True(answer.Status == HttpStatusCode.OK, answer.Body);
@@ -79,17 +99,18 @@ public sealed class PhoneWakeRouteTests
                 services => Real(services, port, terminal));
             host.Own(new JobHost.ViewsPump(host));   // a write waits for the views, and on the fake clock only a pump moves them
             await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(BoardId.From("brd-phone"), "Phone", DefaultBoard.Columns, Repo: "app"), "board.created:brd-phone", Token);
-            await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(_card, BoardId.From("brd-phone"), DefaultBoard.Columns[0], "Fix it", IssueKey: null, PrimaryPr: null), "board.card.added:phone", Token);
+            await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(_card, BoardId.From("brd-phone"), DefaultBoard.Columns[0], "Fix it", IssueKey: null, PrimaryPr: null, _work), "board.card.added:phone", Token);
+            await ViewScenarios.Append(host, EventTypes.BoardCardAdded, new BoardCardAdded(_other, BoardId.From("brd-phone"), DefaultBoard.Columns[0], "Also", IssueKey: null, PrimaryPr: null, _work), "board.card.added:other", Token);
             await ViewScenarios.CatchUp(host, Token);
             var on = await host.Http.Ask(CallerRequests.Post("/sindri/remote/on", json: null, CallerRequests.Human(host.Token.Value)));
             Assert.True(on.Status == HttpStatusCode.OK, on.Body);
             return new Phone(host, new HttpClient { BaseAddress = new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{port}")) }, await Pair(host), terminal);
         }
 
-        public async Task<Answer> Wake(string fixture, string id)
+        public async Task<Answer> Wake(string fixture, string id, BoardCardId? card = null)
         {
             var body = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "PhoneWake", fixture), Token))
-                .Replace("<id>", id, StringComparison.Ordinal).Replace("<card>", _card.Value, StringComparison.Ordinal);
+                .Replace("<id>", id, StringComparison.Ordinal).Replace("<card>", (card ?? _card).Value, StringComparison.Ordinal);
             return await remote.Ask(CallerRequests.Post("/sindri/agents/wake", body, RemoteHost.Bearer(credential)));
         }
 
@@ -101,6 +122,16 @@ public sealed class PhoneWakeRouteTests
             var row = (await host.App.Services.GetRequiredService<IViewReader>().Get<LaunchRow>(ViewNames.Launches, launch.Value, Token)).Value!;
             await ViewScenarios.Append(host, EventTypes.LaunchStarted, new LaunchStarted(launch, row.Item, LaunchMode.Open, row.Target, SessionId.From("conversation"), "tab",
                 new LaunchViewer("none", Label: null, ViewerOutcomeKind.Opened, Code: null, Detail: null), [], CatalogSource.Builtin, "hash"), "launch.outcome:" + launch.Value, Token);
+            await ViewScenarios.CatchUp(host, Token);
+        }
+
+        // a second agent, started for another card, is linked to this one: the card's seat has a new number and another agent
+        public async Task Replaced()
+        {
+            var second = await Wake("first.json", "44444444-4444-4444-8444-444444444444", _other);
+            await Started(second);
+            var session = "claude-code/" + LaunchSessionName.For(LaunchId.From(Member(second, "launch")!));
+            await ViewScenarios.Append(host, EventTypes.BoardCardLinked, new BoardCardLinked(_card, BoardCardLinkKind.Session, session, From: null), "board.card.linked:second", Token);
             await ViewScenarios.CatchUp(host, Token);
         }
 
