@@ -3,7 +3,9 @@ using Aw.Context.Testing.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.LinearIssues;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
@@ -58,6 +60,19 @@ public sealed class GetLiveLinearProjectTests
         var result = await Read();
 
         Assert.Equal((null, null, LinearProjectWriteView.Hash("Sync worker")), (result.Value.Name, result.Value.Description, result.Value.NameSha256));
+    }
+
+    [Fact]
+    public async Task A_paired_device_reads_the_project_live_with_Linears_own_text()
+    {
+        _writes.SetLive(LinearProjectWriteScenarios.Live() with { Description = Raw });
+        var device = DeviceId.From("dev_" + new string('3', 32));
+        using var entered = _slice.Callers.Enter(CallerContext.Remote(device, _slice.Ids));
+
+        var result = await Read();
+
+        Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
+        Assert.Equal(("Sync worker", Raw), (result.Value.Name, result.Value.Description));
     }
 
     [Fact]

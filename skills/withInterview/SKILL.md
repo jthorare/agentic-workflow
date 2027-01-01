@@ -1,6 +1,6 @@
 ---
 name: withInterview
-description: "Use when the user asks to be interviewed, quizzed or asked questions in rounds before any work starts, so a vague or big task gets pinned down first, then handed to another skill. Not for turning an idea into a spec (officeHours) or for rewriting a prompt from project docs (enhancePrompt)."
+description: "Interview the user in focused rounds to pin down an ambiguous or large task before handing off to another skill. Not for specs (officeHours) or prompt rewrites (enhancePrompt)."
 argument-hint: "<skill-name> [prompt] | --linear <ID>"
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED_DIR=*), Agent, Read, Write, Glob, Grep, Skill, AskUserQuestion
@@ -11,7 +11,7 @@ allowed-tools: Bash(git *), Bash(ls *), Bash(mkdir *), Bash(date *), Bash(SHARED
 Runs a structured, multi-round interview to gather requirements and context before executing a task. Surfaces ambiguities and challenges assumptions, then proceeds only after explicit user confirmation. Which steps run in subagents is never a question for the user: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/thin-orchestrator.md` decides it.
 
 <!-- preamble -->
-**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). Unless `${AW_PREAMBLE:-on}` is `off`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
+**Before anything else:** read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble.md` and follow it (provider capability map, reply voice). If `${AW_PREAMBLE:-off}` is `on`, also read `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_preamble-extended.md` (skill index and codebase navigation).
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 

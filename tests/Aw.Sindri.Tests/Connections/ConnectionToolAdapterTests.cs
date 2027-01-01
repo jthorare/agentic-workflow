@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -5,6 +6,7 @@ using Aw.Kernel.Testing;
 using Aw.Redaction;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Infrastructure.Connections;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing.Connections;
@@ -56,6 +58,44 @@ public sealed class ConnectionToolAdapterTests
         Assert.DoesNotContain(RestCredential, called.Value, StringComparison.Ordinal);
     }
 
+    [Theory(Timeout = 60_000)]
+    [InlineData("fork/app", 12)]
+    [InlineData("acme/app", 30_000)]
+    [InlineData(null, 30_000)]
+    public async Task Get_pull_preserves_both_repositories_even_when_the_description_exceeds_the_node_limit(string? head, int length)
+    {
+        var pull = new JsonObject
+        {
+            ["head"] = new JsonObject { ["repo"] = head is null ? null : new JsonObject { ["full_name"] = head } },
+            ["base"] = new JsonObject { ["repo"] = new JsonObject { ["full_name"] = "acme/app" } },
+            ["number"] = 42,
+            ["body"] = new string('界', length),
+        };
+        var provider = new Recording(pull.ToJsonString());
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var called = await world.Adapter.Call("github:work", "get_pull", """{"owner":"acme","repo":"app","number":42}""",
+            TestContext.Current.CancellationToken);
+
+        Assert.True(called.IsSuccess);
+        var sent = Assert.Single(provider.Requests);
+        Assert.Equal(HttpMethod.Get, sent.Method);
+        Assert.Equal("https://api.github.com/repos/acme/app/pulls/42", sent.Uri);
+        Assert.Equal("Bearer " + RestCredential, sent.Authorization);
+        var result = JsonNode.Parse(called.Value)!.AsObject();
+        Assert.True(JsonNode.DeepEquals(pull["head"], result["head"]));
+        Assert.True(JsonNode.DeepEquals(pull["base"], result["base"]));
+        if (length == 12)
+        {
+            Assert.True(JsonNode.DeepEquals(pull, result));
+        }
+
+        var output = new JsonObject { ["result"] = result };
+        Assert.True(Encoding.UTF8.GetByteCount(output.ToJsonString()) <= NodeRunLimits.PayloadBytes);
+    }
+
     [Fact(Timeout = 60_000)]
     public async Task The_github_list_runs_action_reads_a_branchs_latest_runs_with_a_get_and_the_rest_as_the_query()
     {
@@ -70,6 +110,48 @@ public sealed class ConnectionToolAdapterTests
         var sent = Assert.Single(provider.Requests);
         Assert.Equal(HttpMethod.Get, sent.Method);
         Assert.Equal("https://api.github.com/repos/o/r/actions/runs?branch=main&per_page=5", sent.Uri);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task The_github_list_runs_action_projects_compact_run_fields_and_keeps_twenty_large_runs_under_the_node_output_cap()
+    {
+        var raw = BulkyWorkflowRunsPayload(count: 20);
+        Assert.True(Encoding.UTF8.GetByteCount(raw) > NodeRunLimits.PayloadBytes * 3);
+        var provider = new Recording(raw);
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var called = await world.Adapter.Call("github:work", "list_runs", """{"owner":"acme","repo":"app","branch":"main","per_page":"20"}""", TestContext.Current.CancellationToken);
+
+        Assert.True(called.IsSuccess);
+        Assert.True(Encoding.UTF8.GetByteCount(called.Value) < 12_000);
+        var root = Assert.IsType<JsonObject>(JsonNode.Parse(called.Value));
+        Assert.Equal(20, root["total_count"]!.GetValue<int>());
+        var runs = Assert.IsType<JsonArray>(root["workflow_runs"]);
+        Assert.Equal(20, runs.Count);
+        AssertCompactCompletedRun(Assert.IsType<JsonObject>(runs[0]));
+        var inProgress = Assert.IsType<JsonObject>(runs[1]);
+        Assert.True(inProgress.ContainsKey("conclusion"));
+        Assert.Null(inProgress["conclusion"]);
+        Assert.False(inProgress.ContainsKey("repository"));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("[1,2,3]")]
+    [InlineData("""{"message":"Not Found"}""")]
+    [InlineData("gateway timeout")]
+    public async Task The_github_list_runs_action_returns_unexpected_response_shapes_untouched(string body)
+    {
+        var provider = new Recording(body);
+        using var http = new HttpClient(provider, disposeHandler: false);
+        var world = new World(http);
+        world.AddRest("github:work", "github", RestCredential);
+
+        var called = await world.Adapter.Call("github:work", "list_runs", """{"owner":"acme","repo":"app"}""", TestContext.Current.CancellationToken);
+
+        Assert.True(called.IsSuccess);
+        Assert.Equal(body, called.Value);
     }
 
     [Fact(Timeout = 60_000)]
@@ -155,6 +237,71 @@ public sealed class ConnectionToolAdapterTests
 
         Assert.True(called.IsError);
         Assert.Empty(provider.Requests);
+    }
+
+    private static void AssertCompactCompletedRun(JsonObject run)
+    {
+        Assert.Equal(52856956749L, run["id"]!.GetValue<long>());
+        Assert.Equal(123456L, run["workflow_id"]!.GetValue<long>());
+        Assert.Equal("CI", run["name"]!.GetValue<string>());
+        Assert.Equal("fix(workflows): compact list_runs", run["display_title"]!.GetValue<string>());
+        Assert.Equal("00a3fbd33f000000000000000000000000000000", run["head_sha"]!.GetValue<string>());
+        Assert.Equal("main", run["head_branch"]!.GetValue<string>());
+        Assert.Equal("push", run["event"]!.GetValue<string>());
+        Assert.Equal("completed", run["status"]!.GetValue<string>());
+        Assert.Equal("failure", run["conclusion"]!.GetValue<string>());
+        Assert.Equal("https://github.com/acme/app/actions/runs/52856956749", run["html_url"]!.GetValue<string>());
+        Assert.Equal("2026-12-30T23:08:11Z", run["created_at"]!.GetValue<string>());
+        Assert.Equal("2026-12-30T23:12:45Z", run["updated_at"]!.GetValue<string>());
+        Assert.Equal(4821, run["run_number"]!.GetValue<int>());
+        Assert.Equal(2, run["run_attempt"]!.GetValue<int>());
+        var repo = Assert.IsType<JsonObject>(run["repository"]);
+        Assert.Equal("full_name", Assert.Single(repo).Key);
+        Assert.Equal("acme/app", repo["full_name"]!.GetValue<string>());
+        Assert.False(run.ContainsKey("head_repository"));
+        Assert.False(run.ContainsKey("actor"));
+        Assert.False(run.ContainsKey("triggering_actor"));
+        Assert.False(run.ContainsKey("head_commit"));
+        Assert.False(run.ContainsKey("referenced_workflows"));
+    }
+
+    private static string BulkyWorkflowRunsPayload(int count)
+    {
+        var filler = new string('x', 4000);
+        var runs = new JsonArray();
+        for (var i = 0; i < count; i++)
+        {
+            var run = new JsonObject
+            {
+                ["id"] = 52856956749L + i,
+                ["workflow_id"] = 123456L,
+                ["name"] = "CI",
+                ["display_title"] = "fix(workflows): compact list_runs",
+                ["head_sha"] = "00a3fbd33f000000000000000000000000000000",
+                ["head_branch"] = "main",
+                ["event"] = "push",
+                ["status"] = i == 1 ? "in_progress" : "completed",
+                ["conclusion"] = i == 1 ? null : "failure",
+                ["html_url"] = string.Create(CultureInfo.InvariantCulture, $"https://github.com/acme/app/actions/runs/{52856956749L + i}"),
+                ["created_at"] = "2026-12-30T23:08:11Z",
+                ["updated_at"] = "2026-12-30T23:12:45Z",
+                ["run_number"] = 4821 - i,
+                ["run_attempt"] = 2,
+                ["head_repository"] = new JsonObject { ["full_name"] = "acme/app", ["urls"] = filler },
+                ["actor"] = new JsonObject { ["login"] = "octocat", ["bio"] = filler },
+                ["triggering_actor"] = new JsonObject { ["login"] = "octocat", ["bio"] = filler },
+                ["head_commit"] = new JsonObject { ["id"] = "00a3fbd", ["message"] = filler },
+                ["referenced_workflows"] = new JsonArray(new JsonObject { ["path"] = ".github/workflows/ci.yml" }),
+            };
+            if (i != 1)
+            {
+                run["repository"] = new JsonObject { ["full_name"] = "acme/app", ["url"] = "https://api.github.com/repos/acme/app", ["owner"] = new JsonObject { ["login"] = "acme", ["meta"] = filler } };
+            }
+
+            runs.Add(run);
+        }
+
+        return new JsonObject { ["total_count"] = count, ["workflow_runs"] = runs }.ToJsonString();
     }
 
     private sealed record Sent(HttpMethod Method, string Uri, string? Authorization, string? Body);

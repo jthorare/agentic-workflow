@@ -2,8 +2,8 @@ schemaVersion: 1
 id: engineering.csharp.public-api-tracked
 kind: engineering
 section: "4b.3"
-text: "Every library's public surface is listed, with nullability, in PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt, and every public member has a /// summary."
-why: "A change to a package's contract shows in the diff."
+text: "A package that sets AwTrackPublicApi=true (Aw.Kernel, Aw.Redaction, Aw.Sindri.Toolkit, Aw.UiDriver.Core, Aw.UiDriver.Avalonia) lists its public surface, with nullability, in PublicAPI.Shipped.txt and PublicAPI.Unshipped.txt, and every public member of a library has a /// summary."
+why: "A change to a contract that code outside the package relies on shows in the diff. Tracking an internal package's symbols only causes merge conflicts."
 select:
   languages: [csharp]
   paths: ["src/**"]

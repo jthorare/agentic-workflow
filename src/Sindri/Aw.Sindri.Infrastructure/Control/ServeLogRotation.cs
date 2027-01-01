@@ -90,6 +90,11 @@ internal sealed class ServeLogRotation : IServeLog
             // a second serve or a starter opened the name again in between: its lines stay, and serve writes there too
             theirs = Libc.OpenToAppend(_path);
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            File.Move(Old(1), _path);   // the writes still go there, so it keeps its name and the next pass tries again
+            throw;
+        }
 
         using (theirs)
         {
@@ -107,11 +112,12 @@ internal sealed class ServeLogRotation : IServeLog
         }
     }
 
-    private static IEnumerable<int> OpenDescriptors() =>
-        Directory.EnumerateFileSystemEntries(OperatingSystem.IsMacOS() ? "/dev/fd" : "/proc/self/fd")
+    private static int[] OpenDescriptors() =>
+    [
+        .. Directory.EnumerateFileSystemEntries(OperatingSystem.IsMacOS() ? "/dev/fd" : "/proc/self/fd")
             .Select(static entry => int.TryParse(Path.GetFileName(entry), NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : -1)
-            .Where(static number => number >= 0)
-            .ToArray();
+            .Where(static number => number >= 0),
+    ];
 
     // Which of these descriptors write this very file? A time that no file has (and that a file system with 32-bit times holds) is set on the name and looked for on each descriptor: the same on macOS and
     // Linux, where reading a descriptor's path differs. It is the access time, which a write doesn't change, and only the log is touched.

@@ -14,7 +14,7 @@
                 <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <TextBlock Classes="phone-caption" Text="Open Sindri on the computer to act on this." IsVisible="{Binding OnComputerOnly}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Why.Text, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <TextBlock Classes="phone-problem" Margin="0" VerticalAlignment="Center" Text="{Binding Why.Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                  <TextBlock Classes="phone-problem on-change" Margin="0" VerticalAlignment="Center" Text="{Binding Why.Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                   <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Close" Command="{Binding Why.Close}" />
                 </Grid>
                 <StackPanel Classes="keep" Spacing="6" IsVisible="{Binding TakesReply}">
@@ -63,7 +63,7 @@
   </ScrollViewer>
   <ScrollViewer x:Name="Side" Grid.Column="1" IsVisible="{Binding Panes.IsSplit}">
     <StackPanel Margin="0,0,16,16">
-      <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" />
+      <TextBlock Classes="phone-text" Margin="12" Text="This one no longer waits. Pick another from the list." TextWrapping="Wrap" IsVisible="{Binding Panes.IsGone}" AutomationProperties.LiveSetting="Polite" />
       <ItemsControl x:Name="Beside" ItemsSource="{Binding Panes.Beside}" ItemTemplate="{StaticResource Card}" />
     </StackPanel>
   </ScrollViewer>

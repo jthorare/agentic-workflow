@@ -41,6 +41,40 @@ internal static class TranscriptFiles
         return found;
     }
 
+    /// <summary>
+    /// The transcripts of one Claude Code session: '&lt;id&gt;.jsonl' in a project's folder and every '.jsonl' under the folder '&lt;id&gt;' beside it (its subagents'), in path order.
+    /// Looks only where they can be, so it lists the projects and not the thousands of transcripts in them.
+    /// </summary>
+    /// <param name="roots">The projects directories; one that is missing has none.</param>
+    /// <param name="id">The session id.</param>
+    /// <returns>The paths.</returns>
+    public static IReadOnlyList<string> OfSession(IReadOnlyList<string> roots, string id)
+    {
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var root in roots.Where(Directory.Exists))
+        {
+            try
+            {
+                foreach (var folder in Directory.EnumerateDirectories(root).Prepend(root))
+                {
+                    var inside = Path.Combine(folder, id);
+                    if (File.Exists(inside + ".jsonl"))
+                    {
+                        _ = found.Add(inside + ".jsonl");
+                    }
+
+                    found.UnionWith(Directory.Exists(inside) ? Directory.EnumerateFiles(inside, "*.jsonl", SearchOption.AllDirectories) : []);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // a directory that vanished or can't be read mid-walk: what was found stands
+            }
+        }
+
+        return [.. found];
+    }
+
     /// <summary>The lines of <paramref name="path"/> that contain <paramref name="marker"/>; a file that can't be read has none.</summary>
     /// <param name="path">The file.</param>
     /// <param name="marker">A cheap pre-filter: lines without it are never parsed.</param>
@@ -87,8 +121,13 @@ internal static class TranscriptFiles
                 restarted = true;
             }
 
+            if (stream.Length == offset)
+            {
+                return (lines, offset, restarted);   // why: the spend pass opens every transcript of the day each 30 s; a 1 MB buffer for each one with nothing new kept the garbage collector busy (#5742)
+            }
+
             _ = stream.Seek(offset, SeekOrigin.Begin);
-            var buffer = new byte[1 << 20];
+            var buffer = new byte[Math.Clamp(stream.Length - offset, 1 << 12, 1 << 20)];
             var line = new ArrayBufferWriter<byte>();
             int read;
             while ((read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)

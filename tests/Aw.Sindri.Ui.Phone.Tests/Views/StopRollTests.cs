@@ -35,7 +35,8 @@ public sealed partial class StopRollTests
         roller.Child!.Margin += new Thickness(0, 0, 0, 2000);
         Fingers.Draw(phone.Window);
 
-        using var coast = new Coast(roller, moves: 3);
+        // Keep the card in reach even if another animation frame runs before the press.
+        using var coast = new Coast(roller, step: -2);
 
         // a page with no room to scroll ends the coast at once, and would prove nothing
         Assert.Equal(0, coast.Ended);
@@ -45,7 +46,9 @@ public sealed partial class StopRollTests
         phone.Touch(button);
 
         Assert.Equal((0, false), (phone.Clicks, button.Classes.Contains(":pressed")));
+        Assert.Equal(1, coast.Ended);
 
+        Fingers.Draw(phone.Window);
         phone.Touch(button);
 
         Assert.Equal(1, phone.Clicks);

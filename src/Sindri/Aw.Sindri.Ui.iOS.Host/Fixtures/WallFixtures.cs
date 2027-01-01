@@ -76,14 +76,14 @@ internal static class WallFixtures
         static (_, _) => { });
 
     private static SessionRowView Session(string name, string state) => new(
-        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state, Asking: null, "hook", Estimated: false, Repo: null, Worktree: null,
+        "claude-code/" + name, "claude-code", "Claude", name, IdKnown: true, state,
+        string.Equals(state, "asking", StringComparison.Ordinal) ? new SessionAskingView("approval", "Bash", DateTimeOffset.UnixEpoch) : null,
+        "hook", Estimated: false, Repo: "acme/shop", Worktree: null,
         new SessionHostView("tmux", "tmux", "tmux", 0, Terminal: null, Session: null, Pane: null, Socket: null), Lane: null, LaunchId: null, StartedAt: null, DateTimeOffset.UnixEpoch,
         new SessionFocusView("none", Possible: false, Why: null), Title: name, Pid: null);
 
     private sealed class CannedTerminals(bool older, int columns = 40, string? state = null) : ITerminalConnector
     {
-        private int _dialled;
-
         public async Task<ITerminalLink?> Connect(TerminalOpen open, CancellationToken cancellationToken)
         {
             if (string.Equals(state, "connecting", StringComparison.Ordinal))
@@ -91,8 +91,7 @@ internal static class WallFixtures
                 await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             }
 
-            // why: a break after a picture is dialled again; nothing listening then is what ends the view
-            return string.Equals(state, "ended", StringComparison.Ordinal) && _dialled++ > 0 ? null : new CannedLink(older, columns, state);
+            return new CannedLink(older, columns, state);
         }
     }
 
@@ -109,8 +108,8 @@ internal static class WallFixtures
         // A program that fills the screen: every row of it holds something, the first ones too. Few enough to fit, or a swipe would pan instead.
         private static readonly string _full = """{"t":"frame","seq":1,"rows":[""" + string.Join(',', Enumerable.Range(1, 16).Select(static i => string.Create(CultureInfo.InvariantCulture, $"\"{i,2}  order {4100 + i}  exported\""))) + """],"cursor":{"x":0,"y":15},"w":40,"h":16,"inMode":0,"alt":1,"dead":0}""";
 
-        // why: any code that says nothing about the link or the access is a break
-        public int? CloseCode => string.Equals(state, "ended", StringComparison.Ordinal) ? 4999 : null;
+        // why: only the computer's word ends a view that has drawn; a link that merely breaks is dialled until it answers
+        public int? CloseCode => string.Equals(state, "ended", StringComparison.Ordinal) ? 4016 : null;
 
         public async IAsyncEnumerable<TerminalServerMessage> Read([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {

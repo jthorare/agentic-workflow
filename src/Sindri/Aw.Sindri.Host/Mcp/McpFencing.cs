@@ -35,6 +35,24 @@ internal static class McpFencing
         return TypedResults.Text(Apply(document.RootElement, plan).GetRawText(), "application/json", Encoding.UTF8);
     }
 
+    /// <summary>Serializes an array <paramref name="values"/>, fences every element with <paramref name="plan"/>, and returns an HTTP JSON array result.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="values">The elements.</param>
+    /// <param name="json">The host's JSON options.</param>
+    /// <param name="plan">What to fence on each element.</param>
+    /// <returns>The fenced JSON array HTTP result.</returns>
+    internal static IResult JsonArrayResult<T>(T[] values, JsonSerializerOptions json, FencePlan plan)
+    {
+        using var document = JsonDocument.Parse(AwJson.Serialize(values, json));
+        var fenced = new JsonArray();
+        foreach (var element in document.RootElement.EnumerateArray())
+        {
+            fenced.Add(JsonNode.Parse(Apply(element, plan).GetRawText()));
+        }
+
+        return TypedResults.Text(fenced.ToJsonString(_write), "application/json", Encoding.UTF8);
+    }
+
     /// <summary>The body with every field of the plan fenced.</summary>
     /// <param name="body">The route's JSON body.</param>
     /// <param name="plan">What to fence.</param>

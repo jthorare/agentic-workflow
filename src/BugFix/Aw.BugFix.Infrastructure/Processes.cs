@@ -153,17 +153,21 @@ internal static class Processes
         }
     }
 
-    private static async Task Pump(Stream from, Stream to)
+    // why: a thread of its own, not the pool: with every pool thread busy nothing was read in time, and a finished program's output was lost
+    private static Task Pump(Stream from, Stream to) =>
+        Task.Factory.StartNew(() => Copy(from, to), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    private static void Copy(Stream from, Stream to)
     {
         var buffer = new byte[81920];
         var written = 0L;
         int read;
-        while ((read = await from.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+        while ((read = from.Read(buffer)) > 0)
         {
             var keep = (int)Math.Min(read, Math.Max(0, OutputCap - written));
             if (keep > 0)
             {
-                await to.WriteAsync(buffer.AsMemory(0, keep)).ConfigureAwait(false);
+                to.Write(buffer.AsSpan(0, keep));
                 written += keep;
             }
         }

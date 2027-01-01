@@ -36,4 +36,8 @@ public sealed record PacketTask
 
     /// <summary>Its budget.</summary>
     public required TaskBudget Budget { get; init; }
+
+    /// <summary>Deterministic proof criteria (objective required for mission stages, subjective optional).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProofOfCompletion? ProofOfCompletion { get; init; }
 }

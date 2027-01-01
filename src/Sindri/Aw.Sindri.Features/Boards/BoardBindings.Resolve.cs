@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -15,18 +14,18 @@ internal sealed partial class BoardBindings
     // a binding saved while it is paused or disabled is checked when it is switched back on
     private async ValueTask<Error?> ClosedBySaving(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r, CancellationToken cancellationToken) =>
         existing is null or { Paused: false, Disabled: false }
-            ? await ClosedCircle(id, r.Board.Id, (r.Column, r.Event, r.OutcomeDestination), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(id, r.Board.Id, r.Draft, r.Destinations, cancellationToken).ConfigureAwait(false)
             : null;
 
     private async ValueTask<Error?> ClosedBySwitchingOn(SetBoardBindingStateRequest request, BoardBindingRow current, CancellationToken cancellationToken) =>
         request is { Paused: false, Disabled: false } && (current.Paused || current.Disabled)
-            ? await ClosedCircle(current.Id, current.Board, (current.Column, current.Event, current.OutcomeDestination), cancellationToken).ConfigureAwait(false)
+            ? await ClosedCircle(current.Id, current.Board, new BoardBindingDraft(current.Column, current.Event, current.ActionName, current.OutcomeDestination, current.SpecHash) { MaxAutoEntries = current.MaxAutoEntries }, ColumnOutcomes.Destinations(current.OutcomeDestination, current.OutcomeRoutes), cancellationToken).ConfigureAwait(false)
             : null;
 
     // the refusal when the binding would close a circle of columns (issue 5567), or the read's own error; null when it may be saved or switched on
-    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, (string Column, string Event, string? Destination) binding, CancellationToken cancellationToken)
+    private async ValueTask<Error?> ClosedCircle(BoardBindingId id, BoardId board, BoardBindingDraft binding, IReadOnlyList<string> destinations, CancellationToken cancellationToken)
     {
-        if (binding.Destination is not { Length: > 0 } destination)
+        if (destinations.Count == 0)
         {
             return null;
         }
@@ -37,16 +36,21 @@ internal sealed partial class BoardBindings
             return rows.Error;
         }
 
-        return BoardBindingCircles.Find(rows.Value, id, binding.Column, binding.Event, destination) is { } circle
-            ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, or pause one of the other bindings of the circle")
+        return destinations.Select(to => BoardBindingCircles.Find(rows.Value, id, binding with { OutcomeDestination = to })).FirstOrDefault(static c => c is not null) is { } circle
+            ? SindriErrors.BoardBindingLoop.With($"with Auto-move a card would go round for ever: {string.Join(" -> ", circle)}. Pick another outcome column, pause one of the other bindings of the circle, or give each of its columns a maxAutoEntries of 2 to 5")
             : null;
     }
 
     private async ValueTask<Result<ResolvedBinding>> ResolveForSave(SaveBoardBindingRequest request, CancellationToken cancellationToken)
     {
-        if (request.Skills is { } skills)
+        if (request.IsColumnRule)
         {
-            return await ResolveSkills(request, skills, cancellationToken).ConfigureAwait(false);
+            return await ResolveColumn(request, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (request.OutcomeRoutes is { Count: > 0 })
+        {
+            return SindriErrors.InvalidInput.With("outcomeRoutes go with a column's skills; a workflow's rule takes outcomeDestination; nothing was saved");
         }
 
         if (!WorkflowSlug.TryFrom(request.Workflow ?? string.Empty, out var slug))
@@ -66,39 +70,11 @@ internal sealed partial class BoardBindings
             return pinned.Error;
         }
 
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash));
+        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, pinned.Value.SpecHash) { MaxAutoEntries = request.MaxAutoEntries });
         return validated.IsError
             ? validated.Error
-            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null);
+            : new ResolvedBinding(board.Value, slug, pinned.Value.Revision, pinned.Value.SpecHash, validated.Value.Column, validated.Value.Event, validated.Value.OutcomeDestination, Skills: null, request.MaxAutoEntries);
     }
-
-    private async ValueTask<Result<ResolvedBinding>> ResolveSkills(SaveBoardBindingRequest request, IReadOnlyList<BoardColumnSkill> skills, CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(request.Workflow) || request.InputMap is not null || !string.IsNullOrWhiteSpace(request.Id))
-        {
-            return SindriErrors.InvalidInput.With("a column's skills take no workflow, inputMap or id; nothing was saved");
-        }
-
-        if (skills.Count is 0 or > MaxSkills || !skills.All(Usable))
-        {
-            return SindriErrors.InvalidInput.With("a column takes 1 to 20 skills, each a 'name' or 'plugin:name', with an output name when the input is a path and only then; nothing was saved");
-        }
-
-        var board = await LoadBoard(request.Board, cancellationToken).ConfigureAwait(false);
-        if (board.IsError)
-        {
-            return board.Error;
-        }
-
-        var validated = BoardBindingRules.Validate(board.Value, new BoardBindingDraft(request.Column, request.Event, request.ActionName, request.OutcomeDestination, SpecHash: null) { HasSkills = true });
-        return validated.IsError
-            ? validated.Error
-            : new ResolvedBinding(board.Value, Slug: null, ActiveRevision: 0, SpecHash: null, validated.Value.Column, validated.Value.Event, OutcomeDestination: null, skills);
-    }
-
-    private static bool Usable(BoardColumnSkill? skill) =>
-        skill is { Skill: { } name } && ColumnSkillLine.Name.IsMatch(name) && Enum.IsDefined(skill.Input)
-        && (skill.Input == ColumnSkillInput.Path ? skill.Output is { } output && ColumnSkillLine.Name.IsMatch(output) : skill.Output is null);
 
     private async ValueTask<Result<(int Revision, string SpecHash)>> ResolveActiveWorkflow(WorkflowSlug slug, CancellationToken cancellationToken)
     {
@@ -145,4 +121,49 @@ internal sealed partial class BoardBindings
         return listed.Value.FirstOrDefault(w => string.Equals(w.Slug.Value, slug.Value, StringComparison.Ordinal))
             ?? (Result<WorkflowRecord>)SindriErrors.GraphNotFound.With($"No workflow '{slug.Value}'");
     }
+
+    /// <summary>Loads active workflow revisions for <paramref name="slugs"/> in one list query plus one revision query per distinct matching workflow; propagates store errors.</summary>
+    internal async ValueTask<Result<Dictionary<string, ActiveWorkflowInfo>>> LoadActiveWorkflows(IReadOnlyCollection<WorkflowSlug> slugs, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, ActiveWorkflowInfo>(StringComparer.Ordinal);
+        if (slugs.Count == 0)
+        {
+            return result;
+        }
+
+        var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
+        if (listed.IsError)
+        {
+            return listed.Error;
+        }
+
+        var bySlug = listed.Value.ToDictionary(static w => w.Slug.Value, StringComparer.Ordinal);
+        foreach (var slug in slugs.Select(static s => s.Value).Distinct(StringComparer.Ordinal))
+        {
+            var resolved = await LoadOneActive(bySlug.GetValueOrDefault(slug), cancellationToken).ConfigureAwait(false);
+            if (resolved.IsError)
+            {
+                return resolved.Error;
+            }
+
+            result[slug] = resolved.Value;
+        }
+
+        return result;
+    }
+
+    private async ValueTask<Result<ActiveWorkflowInfo>> LoadOneActive(WorkflowRecord? wf, CancellationToken cancellationToken)
+    {
+        if (wf is null || wf.ActiveRevision is not { } active)
+        {
+            return new ActiveWorkflowInfo(wf, Revision: null, SpecHash: null);
+        }
+
+        var rev = await workflows.GetRevision(wf.Id, active, cancellationToken).ConfigureAwait(false);
+        return rev.IsError
+            ? rev.Error
+            : new ActiveWorkflowInfo(wf, rev.Value, GraphJson.Hash(rev.Value.Spec));
+    }
+
+    internal sealed record ActiveWorkflowInfo(WorkflowRecord? Record, WorkflowRevision? Revision, string? SpecHash);
 }

@@ -13,7 +13,6 @@
     "specToProvenPR": "off",
     "design-analyze-ios": "off",
     "design-mockup-ios": "off",
-    "design-verify-ios": "off",
     "design-evolve-ios": "off",
     "design-implement-ios": "off",
     "brandkit": "off",

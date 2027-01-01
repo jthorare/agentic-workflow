@@ -41,10 +41,15 @@ internal static class BoardRunOutcomeRules
             { Touched: { } touched } => touched,
             { Binding: null } => BoardAutoMoveReasons.BindingChanged,
             { Binding: { } binding } when binding.Revision != trigger.BindingRevision || binding.OutcomeDestination is not { Length: > 0 } => BoardAutoMoveReasons.BindingChanged,
-            { Binding.OutcomeDestination: { } destination } when BoardAutoChain.Stops(facts.History, destination, entered: false) => BoardAutoMoveReasons.ChainStopped,
+            { Binding.OutcomeDestination: { } destination } when BoardAutoChain.Stops(facts.History, destination, entered: false, facts.MaxEntries) => BoardAutoMoveReasons.ChainStopped,
             _ => BoardAutoMoveReasons.Moved,
         };
     }
+
+    /// <summary>What a stopped chain's words say about the count: nothing for a column that lets a card in once.</summary>
+    /// <param name="maxEntries">How many times the card may enter the column on its own.</param>
+    /// <returns>The number, or null for one.</returns>
+    internal static string? Times(int maxEntries) => maxEntries > 1 ? maxEntries.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
     /// <summary>What one more change of the card since the run started means for it: a person's move says more than a hands-off flag, which says more than another automated move.</summary>
     /// <param name="so">The reason so far, or null.</param>

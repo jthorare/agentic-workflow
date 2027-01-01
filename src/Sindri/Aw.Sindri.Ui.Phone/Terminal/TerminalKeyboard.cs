@@ -18,7 +18,8 @@ internal sealed class TerminalKeyboard
     // why: the rooms hold the button's width and are no text, so a screen reader finds only the word that shows
     private readonly WordRoom _openRoom = new() { Word = "Type" };
     private readonly WordRoom _hideRoom = new() { Word = "Hide keyboard" };
-    private readonly TextBlock _word = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    // why: the app's texts wrap, and a button's word that wraps shows its first letters only
+    private readonly TextBlock _word = new() { HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.NoWrap };
     private bool _short;
     // the drawing of the app's "Hide keyboard", for a row too narrow for the words
     private readonly Avalonia.Controls.Shapes.Path _away = new()

@@ -377,7 +377,7 @@ public sealed partial class CardReplyServiceTests
     {
         var turns = new CardWakeTurns(w.Slice.Clock);
         var history = new CardWakeHistory(w.Ledger, w.Slice.Events, new PassThroughScrubber(), w.Slice.Held);
-        var ports = new CardWakePorts(w.Wakes, history, w.Cards, w.Files, new CardTerminal(w.Terminal, w.Targets));
+        var ports = new CardWakePorts(w.Wakes, history, w.Cards, w.Files, new CardTerminal(w.Terminal, w.Targets), w.Briefing);
         return w with { Delivery = new CardWakeDelivery(ports, w.Targets, turns, w.Slice.Clock, arrival: new CardWakeArrival(ports, w.Targets, turns, talk)), Turns = turns };
     }
 

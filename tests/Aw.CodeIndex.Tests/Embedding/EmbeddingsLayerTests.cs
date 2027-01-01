@@ -185,7 +185,7 @@ public sealed class EmbeddingsLayerTests
         Assert.Empty(embedder.Batches);
         Assert.Equal(0, report.Embedded);
         await using var build = (await harness.Store.BeginBuild(BuildHarness.Name, incremental: true, Token)).Value;
-        Assert.Empty((await build.EmbedCandidates(10, Token)).Value);
+        Assert.Empty((await build.EmbedCandidates(after: null, 10, Token)).Value);
     }
 
     [Fact]

@@ -27,6 +27,11 @@ internal static class BoardsDiff
             yield return ("boards.trustedIssueAuthors", string.Join(',', issueAuthors));
         }
 
+        if (boards.MaxConcurrentAgents is { } agents)
+        {
+            yield return ("boards.maxConcurrentAgents", agents.ToString(CultureInfo.InvariantCulture));
+        }
+
         if (boards.Babysitter?.AllowedReviewers is { } reviewers)
         {
             yield return ("boards.babysitter.allowedReviewers", string.Join(',', reviewers));

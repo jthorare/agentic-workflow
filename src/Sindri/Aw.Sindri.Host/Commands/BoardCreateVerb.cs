@@ -5,7 +5,7 @@ using Aw.Sindri.Features.Boards;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri board create &lt;name&gt; [--repo R] [--assigned-to-me] [--json] [--no-start]' (issue 5044): a client of POST /sindri/boards. It starts the control plane unless --no-start; inside an agent
+/// 'sindri board create &lt;name&gt; [--repo R] [--project K] [--assigned-to-me] [--columns &lt;names&gt;] [--json] [--no-start]' (issue 5044, 6105): a client of POST /sindri/boards. It starts the control plane unless --no-start; inside an agent
 /// session it never does. It prints the new board's line as 'board list' does; --json prints the answer. Exit 0 made, 1 not running, 2 refused (a bad name, an unknown repo, SND-BOARD-409).
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -27,7 +27,7 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>("/sindri/boards", new CreateBoardRequest(name, command.Repo, command.Project, command.Mine), ct).ConfigureAwait(false);
+        var answer = await client.Post<CreateBoardRequest, CreateBoardResponse>("/sindri/boards", new CreateBoardRequest(name, command.Repo, command.Project, command.Mine, command.Columns), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -40,14 +40,15 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
             : await output.Text($"made {board.Id.Value}  {board.Name}  [{string.Join(" | ", board.Columns)}]{extra}\n", 0).ConfigureAwait(false);
     }
 
-    // one name, and each flag at most once; --repo and --project take the next word
+    // one name, and each flag at most once; --repo, --project and --columns take the next word
     private static Parsed? Parse(string[] args)
     {
-        var parsed = new Parsed(Name: null, Repo: null, Project: null, Json: false, NoStart: false, Mine: false);
+        var parsed = new Parsed(Name: null, Repo: null, Project: null, Json: false, NoStart: false, Mine: false, Columns: null);
         for (var i = 0; i < args.Length && parsed is not null; i++)
         {
             parsed = string.Equals(args[i], "--repo", StringComparison.Ordinal) ? WithRepo(parsed, args, ref i)
                 : string.Equals(args[i], "--project", StringComparison.Ordinal) ? WithProject(parsed, args, ref i)
+                : string.Equals(args[i], "--columns", StringComparison.Ordinal) ? WithColumns(parsed, args, ref i)
                 : With(parsed, args[i]);
         }
 
@@ -72,5 +73,9 @@ internal sealed class BoardCreateVerb(ControlPlaneClient client, Output output, 
     private static Parsed? WithProject(Parsed parsed, string[] args, ref int i) =>
         parsed.Project is null && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? parsed with { Project = args[++i] } : null;
 
-    private sealed record Parsed(string? Name, string? Repo, string? Project, bool Json, bool NoStart, bool Mine);
+    // '--columns A,B,...' once, with the list not a flag
+    private static Parsed? WithColumns(Parsed parsed, string[] args, ref int i) =>
+        parsed.Columns is null && i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? parsed with { Columns = args[++i].Split(',') } : null;
+
+    private sealed record Parsed(string? Name, string? Repo, string? Project, bool Json, bool NoStart, bool Mine, string[]? Columns);
 }

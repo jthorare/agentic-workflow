@@ -31,7 +31,7 @@ public sealed record Suspension(
     /// </summary>
     public RemainingTimer? Remaining { get; init; }
 
-    /// <summary>The typed code of the refusal that made this park (SND-WF-010, SND-WF-011, SND-RECIPE-005, SND-RECIPE-006), where one did; null (not written) otherwise. <see cref="Runtime.ParkCodes.Of"/> adds the code a reason implies.</summary>
+    /// <summary>The typed code of the refusal that made this park (SND-WF-010, SND-WF-011, SND-RECIPE-005, SND-RECIPE-006), where one did; null (not written) otherwise.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Code { get; init; }
 

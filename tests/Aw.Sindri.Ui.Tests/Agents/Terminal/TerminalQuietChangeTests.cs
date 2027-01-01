@@ -3,7 +3,7 @@ using Aw.Sindri.Ui.ViewModels.Agents;
 
 namespace Aw.Sindri.Ui.Tests.Agents.Terminal;
 
-/// <summary>A live terminal raises what changed and no more (issue 5997): a frame its rows, and a tick nothing while nothing waits on the clock.</summary>
+/// <summary>A live terminal raises what changed and no more (issues 5997, 5742): a frame nothing, and a tick nothing while nothing waits on the clock.</summary>
 [Lane(TestLane.Unit)]
 public sealed class TerminalQuietChangeTests
 {
@@ -16,11 +16,11 @@ public sealed class TerminalQuietChangeTests
     }
 
     [Fact]
-    public void A_frame_on_a_live_screen_raises_only_its_rows()
+    public void A_frame_on_a_live_screen_raises_nothing_and_keeps_its_rows()
     {
         _f.View.FrameReceived(["the next screen"], dead: false);
 
-        Assert.Equal([nameof(TerminalViewViewModel.Rows)], _raised, StringComparer.Ordinal);
+        Assert.Empty(_raised);
         Assert.Equal("the next screen", _f.View.Rows[0]);
     }
 

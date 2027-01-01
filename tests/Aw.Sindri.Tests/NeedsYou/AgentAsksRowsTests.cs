@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Ids;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -14,6 +15,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
+using Aw.Sindri.Tests.Sessions;
 using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.NeedsYou;
@@ -45,6 +47,26 @@ public sealed class AgentAsksRowsTests
         Assert.Empty(row.Actions);
     }
 
+    [Fact]
+    public async Task A_launch_whose_hook_could_not_read_its_pid_is_still_a_row()
+    {
+        const string launch = "LCH-00000000000000000000000000000001";
+        const string chosen = "3970893f-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.SessionLinked, new SessionLinked(SessionId.From(chosen), ProjectId: null, IssueKey: null, PrimaryPr: null, BoardCardId.From("crd-1")));
+        var collector = new CollectorHarness();
+        collector.Launches.Started(LaunchId.From(launch), chosen);
+        var now = _views.Slice.Clock.GetUtcNow();
+        _ = collector.Fake.With(SessionData.Proc(10, 1, "claude", argv0: "claude") with { StartedAt = now.AddMinutes(-5) }, SessionHostData.Env(("AW_SINDRI_LAUNCH", launch)));
+        _ = collector.Fleet.With(SessionData.Hook(HookState.Asking, now, AskingReason.Approval, "AskUserQuestion") with { Session = SessionId.From(chosen), AgentPid = null, AgentStartTicks = null });
+        _ = await collector.Pass();
+        _observed.AddRange(collector.Snapshot.Current!.Sessions);
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(("agent-asks:crd-1", "The agent asked you a question."), (row.Id.Value, row.Reason));
+    }
+
     [Theory]
     [InlineData(AskingReason.Input, null, "The agent asked you a question.")]
     [InlineData(AskingReason.Approval, "AskUserQuestion", "The agent asked you a question.")]
@@ -58,6 +80,42 @@ public sealed class AgentAsksRowsTests
         var row = Assert.Single((await Query()).Rows);
 
         Assert.Equal((words, "agent · " + words["The agent ".Length..^1]), (row.Reason, row.Label));
+    }
+
+    [Theory]
+    [InlineData(BoardAutoMoveReasons.OutcomeStays, true)]
+    [InlineData(BoardAutoMoveReasons.MovedByPerson, false)]
+    public async Task A_card_that_no_outcome_moves_on_asks_the_person_and_no_session(string reason, bool asks)
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, reason, "In Review") { Detail = "review ended with blocked." });
+
+        var rows = (await Query()).Rows;
+
+        Assert.Equal(asks ? ["agent-asks:crd-1"] : [], rows.Select(static r => r.Id.Value), StringComparer.Ordinal);
+        Assert.Equal(asks ? "card/brd-1/crd-1" : null, rows.SingleOrDefault()?.Open.Route);
+        Assert.Empty((await Query(caller: A.Caller().Session().InRepo("demo").Build())).Rows);
+    }
+
+    [Fact]
+    public async Task A_chain_stopped_card_keeps_its_one_folded_row_and_gains_no_second_live_row()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, BoardAutoMoveReasons.ChainStopped, "In Review"));
+
+        var row = Assert.Single((await Query()).Rows);
+
+        Assert.Equal(("card-stopped:crd-1", NeedsYouKind.CardStopped), (row.Id.Value, row.Kind));
+    }
+
+    [Fact]
+    public async Task A_stopped_card_whose_agent_asks_has_one_row()
+    {
+        await Card("crd-1", "Print the delivery list");
+        await _views.Fold(EventTypes.BoardBindingSettled, new BoardBindingSettled(BoardCardId.From("crd-1"), Moved: false, BoardAutoMoveReasons.OutcomeStays) { Detail = "review ended with blocked." });
+        await Agent("ses_1", "crd-1", SessionState.Asking);
+
+        Assert.StartsWith("The agent ", Assert.Single((await Query()).Rows).Reason, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -225,7 +283,7 @@ public sealed class AgentAsksRowsTests
         var jobs = new InMemoryJobViews();
         var gate = new McpAutoGate(slice.Profiles, new McpEvents(slice.Held, slice.Store, slice.Events, slice.Callers), new Off(), jobs);
         var setup = new SetupNotices(jobs, slice.Profiles, new PassThroughScrubber(), slice.Clock, gate, new TurnOnMcpSighting());
-        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassThroughScrubber(), new BoardAskingCards(_views.Views, _sessions), slice.Clock);
+        var live = new NeedsYouLiveRows(setup, new InMemoryWorkflowRunStore(slice.Clock), new PassThroughScrubber(), new BoardAskingCards(_views.Views, _sessions), slice.Clock, _views.Views);
         using var entered = slice.Callers.Enter(caller ?? A.Caller().Human().Build());
         var result = await new GetNeedsYouService(_views.Views, _views.Progress, slice.Callers, live, SliceHarness.Json, slice.Held).Handle(new GetNeedsYouRequest(tag), Token);
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);

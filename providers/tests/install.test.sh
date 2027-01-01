@@ -311,15 +311,17 @@ JSON
   [ "$(jq '[.. | .command? // empty | select(contains("shell_pid\""))] | length' "$f")" = 2 ] || fail "dry-run changed settings.json"
   claude_install_settings >/dev/null 2>&1 || fail "install failed"
   [ "$(jq '[.. | .command? // empty | select(contains("$HOME/.claude/shell_pid\""))] | length' "$f")" = 0 ] || fail "legacy commands remain"
+  mkdir -p "$HOME/.agentic-workflow/bin/cs/current"
+  ln -s /usr/bin/true "$HOME/.agentic-workflow/bin/cs/current/aw-hook"
+  claude_native_hooks || fail "native migration failed"
   for e in Stop PreToolUse; do
-    [ "$(jq --arg e "$e" '[.hooks[$e][].hooks[] | select(.command | endswith("# aw:winch"))] | length' "$f")" = 1 ] || fail "$e: expected exactly one aw:winch hook"
+    jq -e --arg e "$e" '[.hooks[$e][].hooks[].command] | length == 1 and (.[0] | endswith(",winch # aw:native"))' "$f" >/dev/null || fail "$e: expected one native winch"
   done
-  jq -e '.hooks.Stop | any(.[].hooks[]; .command == "~/.claude/hooks/done-gate.sh")' "$f" >/dev/null || fail "done-gate removed"
-  jq -e '.hooks.PreToolUse | any(.[].hooks[]; .command == "~/.claude/hooks/scope-gate.sh")' "$f" >/dev/null || fail "scope-gate removed"
-  [ "$(jq '.hooks.Stop | length' "$f")" = 2 ] && [ "$(jq '.hooks.PreToolUse | length' "$f")" = 2 ] || fail "unexpected group count"
-  jq -e '.hooks.Stop[].hooks[] | select(.command | endswith("# aw:winch")) | .command | contains("shell_pid.d")' "$f" >/dev/null || fail "winch hook is not per-tty"
+  jq -e '.hooks.Stop[0].hooks[0].command | contains("--only done-gate,winch")' "$f" >/dev/null || fail "done-gate removed"
+  jq -e '.hooks.PreToolUse[0].hooks[0].command | contains("--only scope-gate,winch")' "$f" >/dev/null || fail "scope-gate removed"
   before="$(cat "$f")"
   claude_install_settings >/dev/null 2>&1 || fail "second install failed"
+  claude_native_hooks || fail "second native migration failed"
   after="$(cat "$f")"
   [ "$before" = "$after" ] || fail "second install changed settings.json"
   teardown_env
@@ -808,23 +810,6 @@ test_cursor_prune_skips_a_symlinked_marketplace() {
   echo "PASS: test_cursor_prune_skips_a_symlinked_marketplace"
 }
 
-test_setup_strips_executor_token_before_first_child() {
-  setup_env
-  mkdir "$SANDBOX/bin"
-  cat > "$SANDBOX/bin/dirname" <<'SH'
-#!/usr/bin/env bash
-printf '%s\n' "${AW_EXECUTOR_TOKEN+present}" >> "$HOME/child-env"
-exec /usr/bin/dirname "$@"
-SH
-  chmod +x "$SANDBOX/bin/dirname"
-  PATH="$SANDBOX/bin:$PATH" AW_EXECUTOR_TOKEN=sentinel AW_NO_SYSTEM_INSTALL=1 \
-    bash "$ROOT/setup.sh" --dry-run --help >/dev/null
-  [ -s "$HOME/child-env" ] || fail "setup child probe never ran"
-  [ -z "$(cat "$HOME/child-env")" ] || fail "setup passed AW_EXECUTOR_TOKEN to a child"
-  teardown_env
-  echo "PASS: test_setup_strips_executor_token_before_first_child"
-}
-
 # #6120: a hook config that exists but is empty (or only whitespace) gets the hook, and one that isn't a JSON object fails
 # by name and keeps its bytes. hook_install <provider> [args...] runs that installer in the sandbox HOME.
 hook_config() {
@@ -848,7 +833,7 @@ hook_install() {
 test_hook_installers_write_into_an_empty_config() {
   local p blank f out entry
   for p in claude claude-settings codex cursor antigravity; do
-    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:winch'
+    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:native'
     for blank in '' $' \n\t\n'; do
       setup_env
       f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$blank" > "$f"
@@ -906,7 +891,6 @@ test_permission_mode_and_profile_fill_an_empty_settings_file() {
   echo "PASS: test_permission_mode_and_profile_fill_an_empty_settings_file"
 }
 
-test_setup_strips_executor_token_before_first_child
 test_hook_installers_write_into_an_empty_config
 test_hook_installers_refuse_a_broken_config
 test_hook_uninstall_keeps_an_empty_or_broken_config

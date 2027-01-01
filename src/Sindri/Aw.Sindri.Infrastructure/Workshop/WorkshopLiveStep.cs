@@ -52,5 +52,46 @@ internal sealed class WorkshopLiveStep(WorkshopStep step, int? port) : IDisposab
     /// <returns>The step.</returns>
     internal WorkshopRunStep Show(WorkshopMask mask) => new(Step.Name, Step.Kind, State, Port, ExitCode, [.. Output.Last().Select(mask.Show)]);
 
+    /// <summary>Pre-allocates all required step ports and writes the initial run record, returning all ports on failure.</summary>
+    internal static (IReadOnlyList<WorkshopLiveStep> Steps, WorkshopRunRecord Record) AllocateAndRecord(WorkshopRunParts parts, WorkshopTarget target, IReadOnlyList<WorkshopStep> steps, string id)
+    {
+        var live = Allocate(steps, parts.Ports);
+        var record = new WorkshopRunRecord(id, parts.Processes.Boot, target.Repo, target.Worktree, parts.Clock.GetUtcNow(), []);
+        try
+        {
+            parts.Records.Write(record);
+            return (live, record);
+        }
+        catch
+        {
+            parts.Ports.Return(live.Select(static s => s.Port).OfType<int>());
+            throw;
+        }
+    }
+
+    /// <summary>Pre-allocates ports for every step that needs one, returning already-taken ports if allocation fails.</summary>
+    /// <param name="steps">The plan steps.</param>
+    /// <param name="ports">The port pool.</param>
+    /// <returns>Live steps with ports assigned.</returns>
+    internal static IReadOnlyList<WorkshopLiveStep> Allocate(IReadOnlyList<WorkshopStep> steps, WorkshopPortPool ports)
+    {
+        var live = new List<WorkshopLiveStep>(steps.Count);
+        try
+        {
+            foreach (var step in steps)
+            {
+                var needsPort = step.Kind == WorkshopStepKind.Server || (step.Kind == WorkshopStepKind.App && step.Ready is not null);
+                live.Add(new WorkshopLiveStep(step, needsPort ? ports.Take() : null));
+            }
+
+            return live;
+        }
+        catch
+        {
+            ports.Return(live.Select(static s => s.Port).OfType<int>());
+            throw;
+        }
+    }
+
     public void Dispose() => Process?.Dispose();
 }

@@ -18,7 +18,7 @@ contains() { # $1 name, $2 haystack, $3 needle
 }
 
 WORK="$(mktemp -d)"
-trap 'rm -r "$WORK"' EXIT
+trap 'rm -rf "$WORK"' EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR" "$WORK/bin"
 

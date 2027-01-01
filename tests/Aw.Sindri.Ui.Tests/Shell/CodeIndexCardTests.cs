@@ -243,7 +243,7 @@ public sealed class CodeIndexCardTests
     }
 
     // #3576: the pause is one service, so the card shows its resume command once, not on every repo line.
-    // why: Aw.Sindri.Ui references no Sindri project, so the service name is spelled out here once, as the doctor row spells it.
+    // why: of Sindri, Aw.Sindri.Ui references only the wire contract, so the service name is spelled out here once, as the doctor row spells it.
     [Fact]
     public async Task Three_paused_repos_show_one_command_on_the_card_and_none_on_the_lines()
     {

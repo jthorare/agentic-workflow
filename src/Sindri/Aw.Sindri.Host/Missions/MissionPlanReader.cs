@@ -75,7 +75,10 @@ internal sealed class MissionPlanReader : IMissionPlanReader
         var tasksJson = planFiles[TasksFile];
         return new ReadPacket(
             mission.Goal,
-            [.. tasks.Tasks.Select(static t => new ReadStage(t.Id.Value, [.. t.Deps.Select(static d => d.Value)]))],
+            [.. tasks.Tasks.Select(static t => new ReadStage(
+                t.Id.Value,
+                [.. t.Deps.Select(static d => d.Value)],
+                [.. t.ProofOfCompletion?.Objective ?? []]))],
             mission.Cards,
             mission.MergeSuggest ?? new Dictionary<string, string>(StringComparer.Ordinal),
             tasksJson,
@@ -85,8 +88,14 @@ internal sealed class MissionPlanReader : IMissionPlanReader
     }
 
     private static bool HasNullEntry(PacketTask t) => t is null
-        || t.WriteScope.Any(static path => path is null) || t.ReadSeeds.Any(static seed => seed is null)
-        || t.Rules?.Any(static rule => rule is null) == true || t.Acceptance.Any(static a => a is null || a.Evidence.Any(static e => e is null));
+        || t.WriteScope.Any(static path => path is null)
+        || t.ReadSeeds.Any(static seed => seed is null)
+        || t.Rules?.Any(static rule => rule is null) == true
+        || t.Acceptance.Any(static a => a is null || a.Evidence.Any(static e => e is null))
+        || HasNullProof(t.ProofOfCompletion);
+
+    private static bool HasNullProof(ProofOfCompletion? proof) => proof is not null
+        && (proof.Objective.Any(static o => o is null) || proof.Subjective?.Any(static s => s is null) == true);
 
     private static Result<T> Parse<T>(IReadOnlyDictionary<string, string> files, string file, string schema, Func<T, int> version)
     {

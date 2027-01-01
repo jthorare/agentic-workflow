@@ -87,5 +87,12 @@ public static partial class NeedsYouRows
     /// <summary>The subject id of a run's rows: the run id with its '@' written as '.', because a subject id holds no '@'. A slug holds no '.', so the result stays unique and the mapping reverses.</summary>
     /// <param name="run">The run.</param>
     /// <returns>The subject id, for example 'nightly.3:12'.</returns>
-    internal static SubjectId RunSubject(WorkflowRunId run) => SubjectId.From(run.Value.Replace('@', '.'));
+    public static SubjectId RunSubject(WorkflowRunId run) => SubjectId.From(run.Value.Replace('@', '.'));
+
+    /// <summary>The workflow run id encoded in <paramref name="subject"/> (the inverse of <see cref="RunSubject"/>).</summary>
+    /// <param name="subject">The subject id, for example 'nightly.3:12'.</param>
+    /// <param name="run">The decoded run id when valid.</param>
+    /// <returns>True when <paramref name="subject"/> decodes to a valid workflow run id.</returns>
+    public static bool TryWorkflowRun(SubjectId subject, out WorkflowRunId run) =>
+        WorkflowRunId.TryFrom(subject.Value.Replace('.', '@'), out run);
 }

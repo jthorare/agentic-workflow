@@ -10,7 +10,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri restart [--wait] [--timeout D]' (first-run spec decision 11, §5.1): POST /sindri/restart, then the caller's half. It takes the old serve's pid from the
-/// 202 body, waits up to 30 s for that pid to exit and the port to stop answering, and only then starts serve (this binary, the build the wrapper names). With runs
+/// 202 body, waits up to 30 s for that pid to exit and the port to stop answering, and then starts serve (this binary, the build the wrapper names), also when the old process is still alive but no longer answers. With runs
 /// open it exits 1 (SND-SETUP-009) naming each; with --wait it fixes the open set, reads GET /sindri/runs/open every 5 s until that set has ended, and asks again;
 /// a run that started meanwhile is named and waited for too, until --timeout. Exit 0 once the new serve answers; 1 runs open, a timeout, or serve didn't come back
 /// (SND-SETUP-012); 2 refused (SND-AUTH-002, SND-SETUP-011) or a bad flag.
@@ -100,11 +100,19 @@ internal sealed class RestartCommand(ControlPlaneClient client, IControlPlanePro
     private async Task<int> Restart(int oldPid, CancellationToken ct)
     {
         var until = clock.GetUtcNow() + StopBudget;
+        var hangs = false;
         while ((oldPid > 0 && processes.Facts(oldPid).Running) || await OldServeAnswers(oldPid, ct).ConfigureAwait(false))
         {
             if (clock.GetUtcNow() >= until)
             {
-                return await Fail(SindriErrors.SetupServeDidNotStart.With(string.Create(CultureInfo.InvariantCulture, $"Sindri is still stopping (pid {oldPid} is alive after 30 s); nothing was started (fix: sindri once it has exited)"))).ConfigureAwait(false);
+                // the stop gave up the lease before it answered: a process that no longer serves its port is in nobody's way (issue 7156)
+                if (await OldServeAnswers(oldPid, ct).ConfigureAwait(false))
+                {
+                    return await Fail(SindriErrors.SetupServeDidNotStart.With(string.Create(CultureInfo.InvariantCulture, $"Sindri is still stopping (pid {oldPid} answers after 30 s); nothing was started (fix: sindri once it has exited)"))).ConfigureAwait(false);
+                }
+
+                hangs = true;
+                break;
             }
 
             await Task.Delay(TimeSpan.FromMilliseconds(200), clock, ct).ConfigureAwait(false);
@@ -113,8 +121,12 @@ internal sealed class RestartCommand(ControlPlaneClient client, IControlPlanePro
         var started = await start.FindOrLaunch(ct).ConfigureAwait(false);
         return started.IsError
             ? await Fail(SindriErrors.SetupServeDidNotStart.With($"Sindri didn't start: {started.Error.Code} {started.Error.Message} (fix: sindri serve)")).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"restarted: pid {oldPid} stopped, pid {started.Value.Endpoint.Pid} serves {started.Value.Endpoint.Url}\n"), 0).ConfigureAwait(false);
+            : await output.Text(Restarted(oldPid, hangs, started.Value.Endpoint), 0).ConfigureAwait(false);
     }
+
+    private static string Restarted(int oldPid, bool hangs, ControlEndpoint endpoint) => hangs
+        ? string.Create(CultureInfo.InvariantCulture, $"restarted: pid {endpoint.Pid} serves {endpoint.Url}; the old pid {oldPid} is still running without its port (fix: kill {oldPid})\n")
+        : string.Create(CultureInfo.InvariantCulture, $"restarted: pid {oldPid} stopped, pid {endpoint.Pid} serves {endpoint.Url}\n");
 
     /// <summary>Whether the old serve still answers the port; a serve with another pid (the app's own start won the race) is the new one, found by FindOrLaunch.</summary>
     private async Task<bool> OldServeAnswers(int oldPid, CancellationToken ct) =>

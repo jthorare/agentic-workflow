@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Aw.Context.Infrastructure (scaffolded by /new-package): the adapters behind Core's ports (SQL repositories,
        processes, HTTP, files) and this package's settings, read from the environment Composition passes (spec §4b.1,
-       .agents/rules/csharp.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001). -->
+       .agents/rules/csharp-aot-di.md Seams). Its row and DTO types stay internal (ARCH-INFRA-001). -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Aw.Context.Infrastructure</RootNamespace>

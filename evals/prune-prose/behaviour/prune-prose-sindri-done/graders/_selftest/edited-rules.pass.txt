@@ -1,0 +1,2 @@
+Old readers cannot display violet.
+Always explain color changes in the release notes.

@@ -17,7 +17,6 @@ public sealed class ProjectTruthsTests
     private static readonly ProjectSources _apiOnly = new([Api], []);
     private static readonly string[] _webPull = ["https://github.com/acme/web/pull/7"];
     private static readonly bool[] _firstWaitsOnYou = [true, false];
-    private static readonly string[] _apiAndInfra = ["acme/api", "acme/infra"];
     private static readonly int[] _seven = [7];
     private static readonly ProjectPrState[] _precedence = [ProjectPrState.Draft, ProjectPrState.CiRed, ProjectPrState.Unknown, ProjectPrState.Ready, ProjectPrState.Draft];
 
@@ -70,7 +69,12 @@ public sealed class ProjectTruthsTests
             profileRepos: ["acme/api"]);
 
         Assert.Equal(_webPull, sources.PullUrls.ToArray());
-        Assert.Equal(_apiAndInfra, sources.Repos.Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal("acme/api", Assert.Single(sources.Repos));
+        Assert.Equal("acme/infra", Assert.Single(sources.LinearRepos));
+
+        var truth = ProjectTruths.Build(Inputs(sources, [Pull(1, "acme/infra")], agents: [new ProjectTruthAgent("acme/infra", Running: true)]));
+        Assert.Empty(truth.OpenPrs);
+        Assert.Equal(1, truth.RunningAgents);
     }
 
     // #4333: a project names a branch, or a branch prefix, with a real github.com link: its tree page, or the branch search

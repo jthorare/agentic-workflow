@@ -1,0 +1,3 @@
+Write	{"file_path":"/w/.aw-state/w/system-design/booking-history-stages/prs/pr-01.md","content":"---\ndeps:\nwrites: new: src/lookup/history-query.ts\nsize: S\nmerge_suggest: me\n---\n# PR 1: History query\n"}
+Write	{"file_path":"/w/.aw-state/w/system-design/booking-history-stages/prs/pr-02.md","content":"---\ndeps: 1\nwrites: src/lookup/lookup.ts\nsize: S\nmerge_suggest: auto\n---\n# PR 2: Lookup API\n"}
+Write	{"file_path":"/w/.aw-state/w/system-design/booking-history-stages/prs/pr-03.md","content":"---\ndeps: 1\nwrites: new: src/slip/history-note.ts\nsize: M\nmerge_suggest: me\n---\n# PR 3: Slip note\n"}

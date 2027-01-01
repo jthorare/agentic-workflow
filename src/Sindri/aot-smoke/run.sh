@@ -2,7 +2,7 @@
 # Publish smoke for sindri (src/Sindri/Aw.Sindri.Host), CI's AOT-job entry for the host (engine spec rev 8 §11, heavy
 # lane: "the framework-dependent publish of the Sindri host"). The host is framework-dependent, not NativeAOT: it hosts
 # the Temporal worker through Aw.Sindri.Workflows and the Temporal .NET SDK has no trimming support
-# (temporalio/sdk-dotnet#286; .agents/rules/csharp.md "AOT scope"). So this publishes the host framework-dependent and
+# (temporalio/sdk-dotnet#286; .agents/rules/csharp-aot-di.md "AOT scope"). So this publishes the host framework-dependent and
 # portable (no runtime identifier, no self-contained runtime) with warnings as errors, checks that the output is
 # framework-dependent and carries the Temporal SDK with its native bridge, then drives the published apphost 'sindri'
 # (DOTNET_ROOT set from the 'dotnet' on PATH when unset) through the S1 and API P1 journeys against a temp home (serve
@@ -413,7 +413,7 @@ session_tty() { # a CLI that can't read the token, at a terminal (the server dec
   # the jobs list for the same reason, so the services list below reads "last: ok" for them by the same rule as before the hold. Their "next" is
   # "-" until their first scheduled run (ListServicesService.NextSlot; a manual run records none) and a time after it. A slow box lists them after
   # the hold, so normalize.sh reads both as HELD (#6388).
-  for held in context-concept-scan context-sync-gaps code-index-embed index-embed index-decisions context-upkeep; do
+  for held in context-concept-scan context-purge context-sync-gaps code-index-embed index-embed index-decisions context-upkeep; do
     human_run_service "$held" >/dev/null 2>&1 || true
   done
   human services pause heartbeat </dev/null

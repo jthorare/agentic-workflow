@@ -34,7 +34,8 @@ internal sealed class FileTeamCatalog(TeamLayout layout, ISessionDirectory sessi
         foreach (var name in TeamResolver.Named(layout.MetaRoot))
         {
             var directory = Path.Combine(_teamsDirectory, name);
-            teams.Add(await Summarize(new TeamSource(name, "named", directory, name == layout.Team && !layout.Legacy), running, cancellationToken).ConfigureAwait(false));
+            teams.Add(await Summarize(new TeamSource(name, "named", directory, name == layout.Team && !layout.Legacy), running,
+                cancellationToken).ConfigureAwait(false));
         }
 
         if (File.Exists(_legacyConfig))
@@ -134,10 +135,16 @@ internal sealed class FileTeamCatalog(TeamLayout layout, ISessionDirectory sessi
 
         var entries = Directory.EnumerateFileSystemEntries(layout.MetaRoot).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToList();
         // The database first and team.json last: until the last move the legacy config still names the flat layout.
-        var moved = entries.Where(e => e is not ("teams" or GatesDirectory or HookCostsDirectory)).OrderBy(e => e.StartsWith(MetaDatabase.FileName, StringComparison.Ordinal) ? 0 : e == "team.json" ? 2 : 1).ThenBy(e => e, StringComparer.Ordinal).ToList();
-        var left = entries.Where(e => e == GatesDirectory).Select(e => e + " (not moved: after the migration the sweep roots are teams/<team>/gates, so sweep these gate trees with worktree-sweep before migrating; they are throwaway)").ToList();
+        var moved = entries.Where(e =>
+            e is not ("teams" or GatesDirectory or HookCostsDirectory)).OrderBy(e =>
+                e.StartsWith(MetaDatabase.FileName, StringComparison.Ordinal) ? 0 : e == "team.json" ? 2 : 1).ThenBy(e => e, StringComparer.Ordinal).ToList();
+        var left = entries.Where(e =>
+            e == GatesDirectory).Select(e =>
+                e + " (not moved: after the migration the sweep roots are teams/<team>/gates, so sweep these gate trees with worktree-sweep before migrating; "
+                    + "they are throwaway)").ToList();
         // The hook budget state is the box's: the hooks' wrapper reads the over flags at meta/hook-costs/over, whatever the team.
-        left.AddRange(entries.Where(e => e == HookCostsDirectory).Select(static e => e + " (not moved: the hook budget state is the box's, and the hooks read its flags here)"));
+        left.AddRange(entries.Where(e => e == HookCostsDirectory).Select(static e => e
+            + " (not moved: the hook budget state is the box's, and the hooks read its flags here)"));
         return new TeamMigration(name, layout.MetaRoot, target, moved, left, dryRun);
     }
 
@@ -225,7 +232,8 @@ internal sealed class FileTeamCatalog(TeamLayout layout, ISessionDirectory sessi
         var config = Read(Path.Combine(directory, "team.json"));
         var role = await Role(directory, cancellationToken).ConfigureAwait(false);
         var isLive = role is not null && running.Any(s => s.Session == role.Session || (role.Name.Length > 0 && s.Name == role.Name));
-        return new TeamSummary(name, kind, config?.Repo ?? "(invalid config)", config?.Lanes ?? [], role is null ? null : role.Name.Length > 0 ? role.Name : role.Session.Value, isLive, selected);
+        return new TeamSummary(name, kind, config?.Repo ?? "(invalid config)", config?.Lanes ?? [],
+            role is null ? null : role.Name.Length > 0 ? role.Name : role.Session.Value, isLive, selected);
     }
 
     private TeamConfig? Read(string path)

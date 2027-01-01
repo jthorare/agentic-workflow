@@ -1,7 +1,9 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.ApproveWorkshop;
+using Aw.Sindri.Features.DraftWorkshop;
 using Aw.Sindri.Features.GetWorkshop;
+using Aw.Sindri.Features.WriteWorkshopDraft;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -12,12 +14,16 @@ internal static class WorkshopEndpoints
     {
         _ = group.MapGet("/workshop", static async (string? repo, string? worktree, IService<GetWorkshopRequest, GetWorkshopResponse> service, CancellationToken ct)
             => (await service.Handle(new GetWorkshopRequest(repo, worktree), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/workshop/draft", static async (string? repo, string? worktree, IService<DraftWorkshopRequest, DraftWorkshopResponse> service, CancellationToken ct)
+            => (await service.Handle(new DraftWorkshopRequest(repo, worktree), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 
     internal static RouteGroupBuilder MapWorkshopWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/workshop/approve", static async (ApproveWorkshopRequest body, IService<ApproveWorkshopRequest, WorkshopApproval> service, CancellationToken ct)
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/workshop/draft/write", static async (WriteWorkshopDraftRequest body, IService<WriteWorkshopDraftRequest, WriteWorkshopDraftResponse> service, CancellationToken ct)
             => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }

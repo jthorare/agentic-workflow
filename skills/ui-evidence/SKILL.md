@@ -1,6 +1,6 @@
 ---
 name: ui-evidence
-description: "Use when a web PR needs proof reviewers can look at (screenshots, before/after, API or database checks) from the app running locally. Drives the local stack through the ui-evidence binary with no model in the loop, reports failed steps, and posts the evidence comment with images to the PR. Not for a quick self-check of a running app (verify-web) or for any hosted site."
+description: "Capture PR proof from the local stack via ui-evidence (screenshots, before/after, API or DB checks) and post it to the PR. Not for quick self-checks (verify-app) or hosted sites."
 allowed-tools: Bash(ui-evidence:*), Bash(git *), Bash(gh *), Bash(curl *), Bash(command -v *), Bash(bash *), Agent, Read, Write, Glob, Grep, AskUserQuestion
 ---
 
@@ -90,7 +90,7 @@ An optional script-level `login` signs in before the first step of each viewport
 
 ## Desktop mode (real app, seeded data, mockups)
 
-For a desktop app (Avalonia and the like) there is no URL to drive, so the plain runner does not apply. Run the **real app** on **seeded data**, drive each screen into view through the app's own UI, and pixel-compare it with its mockup. The repo supplies everything app-specific: `<repo>/.agentic-workflow/evidence.json`, its `desktop` section and the screens manifest it names. Follow `skills/_shared/desktop-evidence.md` (config, the workflow engine when present or `desktop-run` directly, the pack, and judging every screen against its mockup); `/verify-desktop` and `/design-verify-desktop` are the skills that run it end to end.
+For a desktop app (Avalonia and the like) there is no URL to drive, so the plain runner does not apply. Run the **real app** on **seeded data**, drive each screen into view through the app's own UI, and pixel-compare it with its mockup. The repo supplies everything app-specific: `<repo>/.agentic-workflow/evidence.json`, its `desktop` section and the screens manifest it names. Follow `skills/_shared/desktop-evidence.md` (config, the workflow engine when present or `desktop-run` directly, the pack, and judging every screen against its mockup); `/verify-app --platform desktop` and `/design-verify --platform desktop` are the skills that run it end to end.
 
 ```bash
 ui-evidence desktop-run <screens.json> <run-dir> [--repo <dir>] [--app-build $(git rev-parse HEAD)] [--screens a,b]

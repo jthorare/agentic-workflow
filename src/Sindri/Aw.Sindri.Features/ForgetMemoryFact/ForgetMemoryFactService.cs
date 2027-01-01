@@ -1,8 +1,10 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Memory;
+using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.ForgetMemoryFact;
 
@@ -10,13 +12,17 @@ namespace Aw.Sindri.Features.ForgetMemoryFact;
 /// <param name="store">The memories.</param>
 /// <param name="time">The clock, for 'expired'.</param>
 /// <param name="events">Records who forgot the facts (#2460).</param>
-/// <param name="callers">Who is forgetting; the reserved memories refuse a service.</param>
-internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers) : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
+/// <param name="callers">Who is forgetting; the reserved memories refuse a service and workflow/column memories allow only the owner or a workflow.</param>
+/// <param name="views">The views reader used to check whether a memory is configured on a board column rule.</param>
+internal sealed class ForgetMemoryFactService(
+    IMemoryStore store, TimeProvider time, MemoryEvents events, ICallerContextAccessor callers, IViewReader views)
+    : IService<ForgetMemoryFactRequest, ForgetMemoryFactResponse>
 {
     private readonly IMemoryStore _store = store;
     private readonly TimeProvider _time = time;
     private readonly MemoryEvents _events = events;
     private readonly ICallerContextAccessor _callers = callers;
+    private readonly IViewReader _views = views;
 
     public async ValueTask<Result<ForgetMemoryFactResponse>> Handle(ForgetMemoryFactRequest request, CancellationToken cancellationToken)
     {
@@ -27,7 +33,7 @@ internal sealed class ForgetMemoryFactService(IMemoryStore store, TimeProvider t
             return name.Error;
         }
 
-        if (ReservedMemoryNames.Refusal(_callers, name.Value) is { } refused)
+        if (await ColumnMemoryPolicy.Refusal(_callers, name.Value, _views, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }

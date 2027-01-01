@@ -20,10 +20,10 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
 
     public void Dispose() => _gate.Dispose();
 
-    public async ValueTask<Result<WorkshopApproval?>> Find(string repo, string root, string hash, CancellationToken cancellationToken)
+    public async ValueTask<Result<WorkshopApproval?>> Find(WorkshopTarget target, string hash, WorkshopOrigin origin, CancellationToken cancellationToken)
     {
         var all = await Load(cancellationToken).ConfigureAwait(false);
-        return all.IsError ? all.Error : Matching(all.Value, repo, root, hash);
+        return all.IsError ? all.Error : all.Value.FirstOrDefault(a => a.Covers(target, hash, origin));
     }
 
     public async ValueTask<Result<WorkshopApproval>> Keep(WorkshopApproval approval, CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
                 return all.Error;
             }
 
-            if (Matching(all.Value, approval.Repo, approval.Root, approval.Hash) is { } first)
+            if (all.Value.FirstOrDefault(a => a with { At = approval.At, By = approval.By } == approval) is { } first)
             {
                 return first;
             }
@@ -56,9 +56,6 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
             _ = _gate.Release();
         }
     }
-
-    private static WorkshopApproval? Matching(IReadOnlyList<WorkshopApproval> all, string repo, string root, string hash) =>
-        all.FirstOrDefault(a => string.Equals(a.Repo, repo, StringComparison.Ordinal) && string.Equals(a.Root, root, StringComparison.Ordinal) && string.Equals(a.Hash, hash, StringComparison.Ordinal));
 
     private async ValueTask<Result<IReadOnlyList<WorkshopApproval>>> Load(CancellationToken cancellationToken)
     {
