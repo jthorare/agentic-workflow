@@ -60,16 +60,18 @@ if [ "${1:-}" = "--run-one" ]; then
   [ ! -f "$real_home/.gitconfig" ] || export GIT_CONFIG_GLOBAL="${GIT_CONFIG_GLOBAL:-$real_home/.gitconfig}"
   [ ! -d "$real_home/.dotnet" ] || export DOTNET_ROOT="${DOTNET_ROOT:-$real_home/.dotnet}" PATH="$real_home/.dotnet:$PATH"
   export NUGET_PACKAGES="${NUGET_PACKAGES:-$real_home/.nuget/packages}" npm_config_cache="${npm_config_cache:-$real_home/.npm}"
-  # One list of what a suite must not inherit, built as `env -u` flags. Two families:
+  # One list of what a suite must not inherit, built as `env -u` flags. Three families:
   #  - the hook and provider overrides the install helpers honour: a caller's must not steer a suite at real files;
   #  - the lane environment: every lane and meta pane exports AW_META_LANE*, AW_META_TEAM, AW_META_DIR, AW_SINDRI_CHILD,
   #    AW_SINDRI_LAUNCH, AW_LAUNCHER_CONFIG, TMUX and TMUX_PANE. Hooks (session-id-report, meta-lane-gate) and meta-launch branch on them, so a
-  #    suite run from a lane fails on state it never set. Suites that need one set it themselves.
+  #    suite run from a lane fails on state it never set. Suites that need one set it themselves;
+  #  - this runner's own test hooks: a caller's list would replace the one a suite that tests the runner reads (#7618).
   # GIT_CONFIG_GLOBAL, DOTNET_ROOT, NUGET_PACKAGES, npm_config_cache and PATH are deliberately kept.
   unset_flags=()
   for v in CLAUDE_SETTINGS_FILE CLAUDE_HOOKS_DIR CLAUDE_DIR CODEX_HOOKS_FILE CODEX_HOME CURSOR_HOOKS_FILE AW_HOOKS_DIR AW_HOOK_ADAPTER_FLAGS AW_HOOK_CAPTURE_DIR \
     AW_META_CONFIG AW_SINDRI_HOME CLAUDE_LOCAL_BIN AW_SINDRI_APP_DIR AW_DESKTOP_APP_OS AW_CS_SKIP_DESKTOP_REGISTER XDG_DATA_HOME \
-    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE AW_TMP_LEAK_SUITES; do
+    AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE AW_TMP_LEAK_SUITES \
+    BASH_TESTS_ROOT BASH_TESTS_EXCLUDED BASH_TESTS_SERIAL; do
     unset_flags+=(-u "$v")
   done
   # TMPDIR is inside the sandbox too: every `mktemp` a suite (or a hook or tool it runs) makes lands under it and goes with it, so a
