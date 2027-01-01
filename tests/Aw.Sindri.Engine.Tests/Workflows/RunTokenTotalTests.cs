@@ -104,7 +104,7 @@ public sealed class RunTokenTotalTests
         var rows = (await rig.Runs.NodeRuns(run, Token)).Value.ToDictionary(static r => r.NodeId.Value, StringComparer.Ordinal);
 
         Assert.Equal(WorkflowRunStatus.Failed, final.Status);
-        Assert.Equal((long)budget, NodeRunUsage.Tokens(rows["agent"].Usage));
+        Assert.Equal(budget, NodeRunUsage.Tokens(rows["agent"].Usage));
         Assert.StartsWith("SND-GRAPH-135: ", rows["ask"].Error, StringComparison.Ordinal);
         Assert.Equal(0, rig.Model.Calls);
     }
