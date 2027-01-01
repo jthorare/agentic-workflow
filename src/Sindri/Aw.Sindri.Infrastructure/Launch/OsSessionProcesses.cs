@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Launch;

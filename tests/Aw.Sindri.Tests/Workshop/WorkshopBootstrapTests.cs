@@ -9,17 +9,17 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Core.Workshop;
 using Aw.Sindri.Features.GetWorkshopBootstrap;
 using Aw.Sindri.Features.GetWorkshopXray;
 using Aw.Sindri.Features.ListWorkshopRuns;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workshop;
-using Aw.Sindri.Infrastructure.Workshop.Otel;
-using Aw.Sindri.Infrastructure.Workshop.Proxy;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.Ledger;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
+using Aw.Workshop.Infrastructure.Otel;
+using Aw.Workshop.Infrastructure.Proxy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
@@ -61,7 +61,7 @@ public sealed class WorkshopBootstrapTests
 
         var unknown = await new GetWorkshopBootstrapService(new FixedCallerContextAccessor(WorkshopRig.Human()), stub, stub)
             .Handle(new GetWorkshopBootstrapRequest("missing"), ct);
-        Assert.Equal(SindriErrors.WorkshopRunUnknown.Code, unknown.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopRunUnknown.Code, unknown.Error.Code);
 
         var withoutProxy = new StubFrontDoorRunner(run with { FrontDoorUrl = null }, frontDoor: null);
         var noProxy = await new GetWorkshopBootstrapService(new FixedCallerContextAccessor(WorkshopRig.Human()), withoutProxy, withoutProxy)
@@ -170,7 +170,7 @@ public sealed class WorkshopBootstrapTests
         Assert.DoesNotContain(secret, unauthedResp.Body, StringComparison.Ordinal);
 
         var unknownResp = await http.Ask(Get("/sindri/workshop/runs/missing/bootstrap", Human(token.Value)));
-        Assert.Equal((HttpStatusCode.NotFound, SindriErrors.WorkshopRunUnknown.Code), (unknownResp.Status, unknownResp.Code));
+        Assert.Equal((HttpStatusCode.NotFound, WorkshopErrors.WorkshopRunUnknown.Code), (unknownResp.Status, unknownResp.Code));
 
         var runsResp = await http.Ask(Get("/sindri/workshop/runs", Human(token.Value)));
         Assert.Equal(HttpStatusCode.OK, runsResp.Status);

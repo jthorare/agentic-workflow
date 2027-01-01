@@ -1,8 +1,9 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Infrastructure.Workshop;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Workflow.Effects;
+using Aw.Workshop.Core;
+using Aw.Workshop.Infrastructure;
 
 namespace Aw.Sindri.Tests.Workshop;
 
@@ -59,7 +60,7 @@ public sealed class WorkshopApprovalTests
 
         await File.WriteAllTextAsync(file, "MODE=two", ct);
         Assert.False((await rig.Get()).Value.Approved);
-        Assert.Equal(SindriErrors.WorkshopChanged.Code, (await rig.Approve(first.Hash)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopChanged.Code, (await rig.Approve(first.Hash)).Error.Code);
 
         await File.WriteAllTextAsync(file, "MODE=one", ct);
         Assert.True((await rig.Get()).Value.Approved);
@@ -85,7 +86,7 @@ public sealed class WorkshopApprovalTests
         var seen = (await rig.Get()).Value.Hash;
         WorkshopRig.Write(rig.Repo.Path, WorkshopRig.File.Replace("web.py", "other.py", StringComparison.Ordinal));
 
-        Assert.Equal(SindriErrors.WorkshopChanged.Code, (await rig.Approve(seen)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopChanged.Code, (await rig.Approve(seen)).Error.Code);
         Assert.False(File.Exists(rig.ApprovalsFile));
     }
 
@@ -180,8 +181,8 @@ public sealed class WorkshopApprovalTests
 
         await File.WriteAllTextAsync(rig.ApprovalsFile, "{", TestContext.Current.CancellationToken);
 
-        Assert.Equal(SindriErrors.WorkshopApprovalsUnusable.Code, (await rig.Get()).Error.Code);
-        Assert.Equal(SindriErrors.WorkshopApprovalsUnusable.Code, (await rig.Approve(hash)).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopApprovalsUnusable.Code, (await rig.Get()).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopApprovalsUnusable.Code, (await rig.Approve(hash)).Error.Code);
         Assert.Equal("{", await File.ReadAllTextAsync(rig.ApprovalsFile, TestContext.Current.CancellationToken));
     }
 
@@ -190,7 +191,7 @@ public sealed class WorkshopApprovalTests
     {
         using var rig = await WorkshopRig.Create();
 
-        Assert.Equal(SindriErrors.WorkshopFileMissing.Code, (await rig.Get(repo: "other")).Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopFileMissing.Code, (await rig.Get(repo: "other")).Error.Code);
     }
 
     [Fact]

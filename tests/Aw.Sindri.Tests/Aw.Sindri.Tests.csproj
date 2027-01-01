@@ -72,4 +72,11 @@
     <!-- The wake body the phone really sends: its tests write it, Sindri's route takes it (the two packages may not reference each other). -->
     <None Include="../fixtures/phone-wake/*.json" Link="PhoneWake/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aw.Workshop.Testing/Aw.Workshop.Testing.csproj" />
+  </ItemGroup>
 </Project>
