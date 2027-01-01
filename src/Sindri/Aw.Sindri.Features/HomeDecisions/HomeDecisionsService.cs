@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Home;
-using Aw.Sindri.Core.HomeWrites;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;
@@ -23,7 +22,8 @@ namespace Aw.Sindri.Features.HomeDecisions;
 /// <param name="board">Where each source's read is noted.</param>
 /// <param name="writer">Appends the pass's events.</param>
 /// <param name="clock">The read time.</param>
-internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sources, IHomeViewReader view, IViewReader views, IProjectorStatus status, HomeSourceBoard board, HomeRowWriter writer, TimeProvider clock)
+internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sources, IHomeViewReader view, IViewReader views,
+    IProjectorStatus status, HomeSourceBoard board, HomeDecisionWriter writer, TimeProvider clock)
     : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
@@ -63,9 +63,14 @@ internal sealed class HomeDecisionsService(IEnumerable<IHomeDecisionSource> sour
         }
 
         var written = await writer.Write(plan, run, cancellationToken).ConfigureAwait(false);
-        return written.IsError
-            ? written.Error
-            : new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"ok: {plan.Raised.Count} raised, {plan.Settled.Count} answered, {plan.Reopened.Count} reopened, {plan.Cleared.Count} cleared, {down} source(s) not read"));
+        if (written.IsError)
+        {
+            return written.Error;
+        }
+
+        var changes = string.Create(CultureInfo.InvariantCulture,
+            $"ok: {plan.Raised.Count} raised, {plan.Settled.Count} answered, {plan.Reopened.Count} reopened, {plan.Cleared.Count} cleared");
+        return new ScheduledResult(Idle: false, string.Create(CultureInfo.InvariantCulture, $"{changes}, {down} source(s) not read"));
     }
 
     // Every source's read and, of the good ones, what they report, in source order. Each source gets the open decisions it reported before, so it can say which are answered.

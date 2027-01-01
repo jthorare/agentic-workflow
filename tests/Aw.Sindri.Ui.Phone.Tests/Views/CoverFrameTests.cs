@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -11,8 +12,23 @@ namespace Aw.Sindri.Ui.Phone.Tests.Views;
 [Trait("Lane", "unit")]
 public sealed class CoverFrameTests
 {
-    [Fact]
-    public Task The_cover_has_the_canvas_colour() => OnUi(static () => Assert.Equal(Color.Parse("#08090a"), ((PhoneApp)Application.Current!).Canvas));
+    [Theory]
+    [InlineData(true, "#08090a")]
+    [InlineData(false, "#f7f8f9")]
+    public Task The_cover_has_the_canvas_colour(bool dark, string expected) => OnUi(() =>
+    {
+        var app = (PhoneApp)Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        try
+        {
+            app.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            Assert.Equal(Color.Parse(expected), app.Canvas);
+        }
+        finally
+        {
+            app.RequestedThemeVariant = previous;
+        }
+    });
 
     [Fact]
     public Task A_frame_of_a_view_on_a_window_ends_when_it_is_drawn() => OnUi(static () =>
