@@ -10,7 +10,6 @@ using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Features;
 using Aw.Sindri.Features.CheckSandbox;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing.Sandbox;

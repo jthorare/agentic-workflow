@@ -46,6 +46,7 @@ internal sealed class NoteLinkCounter(IToolRunner tools)
     private int? Ask(string path)
     {
         var run = tools.Run("/usr/bin/stat", OperatingSystem.IsMacOS() ? ["-f", "%l", path] : ["-c", "%h", path], TimeSpan.FromSeconds(5));
-        return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } && int.TryParse(run.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var links) ? links : null;
+        return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 }
+            && int.TryParse(run.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var links) ? links : null;
     }
 }

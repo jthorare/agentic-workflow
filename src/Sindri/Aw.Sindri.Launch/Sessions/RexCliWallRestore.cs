@@ -2,9 +2,8 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Boards;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Puts windows a Rex Wall sync moved back into the sessions they came from (issue 5537), over the `rex` CLI. The Wall tiles blocks next to each other, which merges their windows,

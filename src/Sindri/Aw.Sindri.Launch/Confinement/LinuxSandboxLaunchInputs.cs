@@ -16,7 +16,15 @@ namespace Aw.Sindri.Infrastructure.Confinement;
 /// <param name="Control">The running control plane's endpoint record, or null when unknown.</param>
 /// <param name="Counters">What a launch's denial counter is made from, or null to count no denials.</param>
 /// <param name="Remote">The remote access port, or null when this process has none.</param>
-internal sealed class LinuxSandboxLaunchInputs(LauncherOptions Launcher, IAgentCatalog Catalog, ISandboxProcesses Processes, Func<SandboxHostFacts> HostFacts, Func<ControlEndpoint?> Control, DenialCounterParts? Counters = null, Func<int?>? Remote = null) : ISandboxLaunchInputs, IProcessSandboxInputs
+internal sealed class LinuxSandboxLaunchInputs(
+    LauncherOptions Launcher,
+    IAgentCatalog Catalog,
+    ISandboxProcesses Processes,
+    Func<SandboxHostFacts> HostFacts,
+    Func<ControlEndpoint?> Control,
+    DenialCounterParts? Counters = null,
+    Func<int?>? Remote = null)
+    : ISandboxLaunchInputs, IProcessSandboxInputs
 {
     /// <summary>The proxy port inside every sandbox (its network namespace is private, so one fixed port can't clash).</summary>
     internal const int FixedProxyPort = 3128;

@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Setup;
 

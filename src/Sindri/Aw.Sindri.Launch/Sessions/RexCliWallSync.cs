@@ -2,9 +2,8 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Boards;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Direct horizontal Rex Wall sync over the `rex` CLI (boards spec PR 12, R5-06, DevEx-M2):

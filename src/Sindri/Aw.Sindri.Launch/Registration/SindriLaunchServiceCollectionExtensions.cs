@@ -1,49 +1,8 @@
 using System.Text.Json;
-using Aw.Kernel.Ids;
-using Aw.Redaction;
-using Aw.Sindri.Core.Auth;
-using Aw.Sindri.Core.Challenges;
-using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core.Connections.OAuth;
-using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Core.Doctor;
-using Aw.Sindri.Core.EngineReads;
-using Aw.Sindri.Core.Evolve;
-using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Core.Graph.Docs;
-using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Core.Graph.Templates;
-using Aw.Sindri.Core.Home;
-using Aw.Sindri.Core.Judge;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Core.Leftovers;
-using Aw.Sindri.Core.Linear;
-using Aw.Sindri.Core.Locks;
-using Aw.Sindri.Core.Mcp;
-using Aw.Sindri.Core.Memory;
-using Aw.Sindri.Core.Messages;
-using Aw.Sindri.Core.ModelHistory;
-using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Core.Resources;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Denials;
-using Aw.Sindri.Core.Sandbox.Plan;
-using Aw.Sindri.Core.Scheduling;
-using Aw.Sindri.Core.Secrets;
-using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Toolkits;
-using Aw.Sindri.Core.Views;
-using Aw.Sindri.Core.WaitingNotices;
-using Aw.Sindri.Core.Workflow.Blocks;
-using Aw.Sindri.Core.Workflow.Engine.Effects;
-using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
@@ -51,7 +10,6 @@ using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Infrastructure.Registration;
 
@@ -67,8 +25,8 @@ public static class SindriLaunchServiceCollectionExtensions
         var folders = SindriFolders.Read(environment);
         return services
             .AddSindriSessions(environment, folders)
-            .AddSingleton<Core.Sessions.IRexWallSync>(new Boards.RexCliWallSync(new ProcessToolRunner(), environment))
-            .AddSingleton<Core.Sessions.IRexWallRestore>(new Boards.RexCliWallRestore(new ProcessToolRunner(), environment))
+            .AddSingleton<Core.Sessions.IRexWallSync>(new RexCliWallSync(new ProcessToolRunner(), environment))
+            .AddSingleton<Core.Sessions.IRexWallRestore>(new RexCliWallRestore(new ProcessToolRunner(), environment))
             .AddSingleton<Core.Attachments.IAgentScreen, Attachments.AgentScreen>()
             .AddSindriLauncher(environment, folders)
             .AddSingleton<IPrHead, GitPrHead>()

@@ -3,9 +3,8 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Boards;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// The tmux columns of a Rex Wall. Each block is labelled with the tmux server and session it attaches to, because Rex does not give a block's arguments (only the program's name):

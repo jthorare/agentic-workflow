@@ -1,8 +1,7 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure.Sessions;
 
-namespace Aw.Sindri.Infrastructure.Boards;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Consolidates live native Rex blocks into one Wall session via `rex window move --to` (keeping every running

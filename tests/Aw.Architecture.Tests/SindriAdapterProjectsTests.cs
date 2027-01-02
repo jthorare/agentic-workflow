@@ -29,6 +29,6 @@ public sealed class SindriAdapterProjectsTests
 
         var lines = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Sum(static f => File.ReadLines(f).Count());
 
-        Assert.True(lines > 0 && lines < LineLimit, $"Aw.Sindri.Infrastructure holds {lines} lines; the limit is {LineLimit}. Move a domain's adapters into a project of their own.");
+        Assert.InRange(lines, 1, LineLimit - 1);   // over it: move a domain's adapters into a project of their own
     }
 }

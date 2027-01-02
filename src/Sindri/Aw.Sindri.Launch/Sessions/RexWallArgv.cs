@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Aw.Sindri.Infrastructure.Boards;
+namespace Aw.Sindri.Infrastructure.Sessions;
 
 /// <summary>
 /// Argument lists for direct horizontal Rex Wall sync (`ls`, `kill`, `new`, `split`, `block rename`; boards spec PR 12).
