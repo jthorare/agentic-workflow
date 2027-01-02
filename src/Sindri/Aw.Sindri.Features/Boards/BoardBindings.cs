@@ -18,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Every write is durable in the ledger and projected into `view_board_bindings` / `view_boards`, so restarts preserve bindings.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
+[AwService(AwServiceLifetime.Scoped, typeof(IBoardBindingSync))]
 internal sealed partial class BoardBindings(
     IViewReader views,
     ILedgerStore ledger,

@@ -44,7 +44,7 @@ internal sealed class BoardAskingCards(IViewReader views, ISessionSnapshot sessi
 
         var live = boards.Value.Where(static b => !b.Archived).ToDictionary(static b => b.Id);
         var cards = local.Value.Cards.Where(c => !c.Archived && !c.Removed && live.TryGetValue(c.Board, out var board) && board.Shows(c.Id)).ToList();
-        var launched = await CardLaunches.Read(views, cards, only, now, cancellationToken).ConfigureAwait(false);
+        var launched = await CardLaunches.Read(views, cards, (only, null), now, cancellationToken).ConfigureAwait(false);
         return launched.IsError ? launched.Error : Told(cards, live, local.Value, (only, launched.Value), now - atLeast);
     }
 

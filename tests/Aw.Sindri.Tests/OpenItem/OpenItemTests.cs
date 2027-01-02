@@ -120,7 +120,7 @@ public sealed class OpenItemTests : IDisposable
     {
         await Seed();
         await _h.Request(_earlier);
-        _h.Slice.Clock.Advance(LaunchRules.Deadline + LaunchRules.StopGrace + TimeSpan.FromSeconds(1));
+        _h.Slice.Clock.Advance(LaunchRules.SettledWithin + TimeSpan.FromSeconds(1));
         using var entered = Human();
 
         Assert.True((await Service().Handle(A.OpenItemRequest().Build(), Token)).IsSuccess);

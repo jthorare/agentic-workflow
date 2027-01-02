@@ -73,7 +73,7 @@ No one labels data by hand. Labels come from what happened next and from a stron
 
 ## Prompt sorter (shadow mode)
 
-`config/hooks/prompt-sort.sh` (`UserPromptSubmit`) sorts every real prompt with ONE batched Jev
+`aw-hook`'s `prompt-sort` (`UserPromptSubmit`) sorts every real prompt with ONE batched Jev
 request: task? loop? complexity, ambiguity, scope/limits/approach/verification defined, bug report?
 UI? research? Each axis uses Jev only when decisive (a yes/no outside 0.4-0.6, a score at confidence
 >= 0.4); otherwise a keyword heuristic answers. One `prompt-sort` decision row per prompt, with the
@@ -94,7 +94,7 @@ confirmations.
 ## What this skill does not cover
 
 - Installing or updating `judge` itself — run `./setup.sh` from the toolkit checkout (it installs the `judge` binary and, per provider,
-  the hooks through `scripts/install-judge-hooks.sh`).
+  the hooks through `aw-hook install --packs judge`).
 - Adding a new question module — that's application code in `judge/src/questions/`, following
   the `QuestionModule` interface in `judge/src/question.ts`.
 - Wiring `judge wake-gate` into a live hook — that's Plan 4 (rollout step 4), gated on the

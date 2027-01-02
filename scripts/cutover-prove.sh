@@ -7,7 +7,7 @@
 #   --keep            leave the scratch box in place when done (its path is printed); default: delete it
 #   --skip-downloads  AW_CS_SKIP_DOWNLOADS=1 for install-cs.sh (SDK, temporal and Chromium must already be there)
 #   --budget-ms N     the nudge hook's budget the cold `sindri repo status --nudge` must stay inside (default
-#                     $AW_SINDRI_NUDGE_BUDGET_MS, else 4000: the value config/hooks/sindri-nudge.sh uses)
+#                     $AW_SINDRI_NUDGE_BUDGET_MS, else 4000: the value the sindri-nudge hook uses)
 #   --work DIR        the scratch box (must not exist; strictly inside the temp root); default: a fresh mktemp dir
 #
 # Everything the switch touches lives under one scratch dir inside realpath(${TMPDIR:-/tmp}): AW_STATE_DIR, CLAUDE_LOCAL_BIN,
@@ -99,7 +99,7 @@ CHECKS=(
   "hook-refuses-secret:v3 refuses a staged secret (SND-SCRUB-002)"
   "hook-passes-clean:v3 passes a clean commit"
   "hook-suites:judge-cs-hook-surface and sindri-cs-hook-surface pass against the installed binaries"
-  "seeded-hooks:prompt-sort.sh and trait-check.sh run against the installed judge; their registrations are untouched"
+  "seeded-hooks:prompt-sort and trait-check run in aw-hook against the installed judge; their registrations are untouched"
   "judge-stub-sort-why:judge prompt-sort why x prints its not-yet-built line, nothing on stdout, exit 1"
   "judge-stub-sort-promote:judge prompt-sort promote prints its not-yet-built line, nothing on stdout, exit 1"
   "setup-dry-run:./setup.sh --providers claude,codex,cursor --dry-run is clean"
@@ -214,7 +214,7 @@ PY
   put "$STATE/digests/d1.md"; put "$STATE/toolkit/t1"; put "$STATE/logs/old.log"; put "$STATE/meta/m1"; put "$STATE/bin/aw-meta"; put "$STATE/cache/c1"
   put "$STATE/sindri-app/keep.txt" "the C# Sindri home"
   # registered hooks (kept untouched): prompt-sort and trait-check
-  mkdir -p "$STATE/hooks"; cp "$ROOT/config/hooks/prompt-sort.sh" "$ROOT/config/hooks/trait-check.sh" "$STATE/hooks/"
+  mkdir -p "$STATE/hooks"
   jq -n --arg d "$STATE/hooks" '{hooks:{
     UserPromptSubmit:[{hooks:[{type:"command",command:($d+"/prompt-sort.sh # aw:prompt-sort")}]}],
     PostToolUse:[{matcher:"Edit|Write",hooks:[{type:"command",command:($d+"/trait-check.sh # aw:trait-check-edit")}]}],
@@ -358,10 +358,10 @@ for s in judge-cs-hook-surface:AW_JUDGE_CS_BIN=judge sindri-cs-hook-surface:AW_S
 done
 if [ "$suites_ok" = 1 ]; then pass hook-suites; else fail hook-suites "$suites_note"; fi
 
-# the seeded prompt-sort and trait-check registrations: the real hook scripts run against the installed judge, the settings stay
+# the seeded prompt-sort and trait-check registrations: the installed aw-hook runs both against the installed judge, the settings stay
 sett_before="$(sha256 < "$CLAUDE_D/settings.json")"
-ps_out="$(printf '{"prompt":"fix the failing build in foo","sessionId":"prove-1","session_id":"prove-1"}' | bash "$STATE/hooks/prompt-sort.sh" 2> /dev/null)"; ps_rc=$?
-tc_rc=0; (cd "$REPO" && printf '{"hook_event_name":"Stop","session_id":"prove-1","stop_hook_active":false}' | bash "$STATE/hooks/trait-check.sh" > /dev/null 2>&1) || tc_rc=$?
+ps_out="$(printf '{"prompt":"fix the failing build in foo","sessionId":"prove-1","session_id":"prove-1"}' | "$cur/aw-hook" user-prompt-submit --provider claude --only prompt-sort 2> /dev/null)"; ps_rc=$?
+tc_rc=0; (cd "$REPO" && printf '{"hook_event_name":"Stop","session_id":"prove-1","stop_hook_active":false}' | "$cur/aw-hook" stop --provider claude --only trait-check > /dev/null 2>&1) || tc_rc=$?
 if [ "$ps_rc" = 0 ] && [ "$tc_rc" = 0 ] && [ "$sett_before" = "$(sha256 < "$CLAUDE_D/settings.json")" ] && grep -q 'aw:prompt-sort' "$CLAUDE_D/settings.json" && grep -q 'aw:trait-check-stop' "$CLAUDE_D/settings.json"; then
   pass seeded-hooks
 else fail seeded-hooks "prompt-sort rc=$ps_rc out=$ps_out trait-check rc=$tc_rc"; fi

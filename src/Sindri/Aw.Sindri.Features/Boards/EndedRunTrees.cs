@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Worktrees;
 
 namespace Aw.Sindri.Features.Boards;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="removal">Removes one tree, after its own checks: a process in it, unpushed commits, changes.</param>
 /// <param name="worktrees">The profile's wait.</param>
 /// <param name="kept">Where the reasons of this pass go.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class EndedRunTrees(EndedRunList list, EndedRunChecks checks, TrackedWorktreeRemoval removal, ILaunchWorktrees worktrees, EndedRunKept kept)
 {
     /// <summary>One pass over every checkout of the profile.</summary>

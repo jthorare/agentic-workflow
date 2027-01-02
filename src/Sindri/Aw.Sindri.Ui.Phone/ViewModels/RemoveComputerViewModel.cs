@@ -33,6 +33,9 @@ internal sealed class RemoveComputerViewModel : ObservableObject
     /// <summary>Gets the computer's name.</summary>
     public string Name { get; }
 
+    /// <summary>Gets what is said about notifications that may still come from it, or null.</summary>
+    public string? AddressNote { get; init; }
+
     /// <summary>Gets the title.</summary>
     public string Title => $"Remove {Name}?";
 

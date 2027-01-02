@@ -18,8 +18,8 @@
 #   AW_HEADROOM_PACKAGE  the pip requirement (default 'headroom-ai[proxy]')
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=../config/hooks/adapters/install-lib.sh
-source "$ROOT/config/hooks/adapters/install-lib.sh"
+# shellcheck source=../providers/lib.sh
+source "$ROOT/providers/lib.sh"
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 
@@ -38,8 +38,7 @@ LAUNCHER="$BIN_DIR/aw-headroom"
 PACKAGE="${AW_HEADROOM_PACKAGE:-headroom-ai[proxy]}"
 
 if [ "$AW_PROVIDER" = "cursor" ]; then
-  aw_hooks_init cursor
-  aw_unsupported headroom "Cursor is not launched through a CLI this wrapper can start behind a proxy"
+  echo "  headroom: skipped for cursor: Cursor is not launched through a CLI this wrapper can start behind a proxy"
   exit 0
 fi
 

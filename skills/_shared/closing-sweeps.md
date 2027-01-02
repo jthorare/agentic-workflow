@@ -16,14 +16,26 @@ A system-design packet, a mission and a Sindri board end with a third phase, the
 
 One pass over the finished project in the real app, not in tests or a mockup.
 
+**Engineering bar:** Do the hard, right thing. Reject workarounds, embrace the pain and fix root causes. Caching,
+timeouts, limits and caps are a crutch until the underlying code is fast.
+
+On hot paths and scale-sensitive surfaces, never accept the first working result. Compute the hardware floor in
+bandwidth, CPU cycles, cores, I/O round trips, allocations or frame time (`16.6 ms` at 60 Hz, `8.3 ms` at 120 Hz).
+Iterate hard until near that floor, and keep only measured, parity-verified gains. Leave cold paths and narrow
+bugfixes simple.
+
 1. List every data or interactive surface: each screen, list, form, search, chart and command the project built or
    touched. The map's surfaces section is the starting list.
-2. Give each surface its budget. A budget the design states (tagged `owner decision`) wins. A surface with no stated
-   budget gets the agent default, tagged `agent default`. An interaction shows its response within 100 ms. A data view
-   shows its first rows within 1 s.
-3. Profile each surface in the real app on realistic data, and record the measured time beside the budget.
-4. List every surface that misses its budget, with the measured time, the budget and the slowest step.
-5. Fix each miss and measure it again.
+2. Give each surface its budget. For every hot path or scale-sensitive surface, also write down its hardware floor in
+   bytes moved, round trips, allocations or frame time. A budget the design states (tagged `owner decision`) wins. A
+   surface with no stated budget gets the agent default, tagged `agent default`. An interaction shows its response
+   within 100 ms. A data view shows its first rows within 1 s.
+3. Profile each surface in the real app on realistic data. Record the measured time, allocations and I/O count beside
+   the budget and hardware floor.
+4. List every surface that misses its budget or sits far above its hardware floor. Include the measured numbers, the
+   floor and the slowest root cause (`file:line`).
+5. Fix the root cause. Never mask slow code with a cache, cap or longer timeout until the underlying path is fast.
+   Re-measure and keep only parity-verified gains. Escalate multi-order-of-magnitude gaps to `/deep-performance`.
 
 **Exit check:** every data or interactive surface has a measured time in the real app at or under its budget. A miss
 passes only when the owner accepts it in writing (a D-number).

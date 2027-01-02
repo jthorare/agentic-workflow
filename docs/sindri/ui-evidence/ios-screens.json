@@ -5,6 +5,7 @@
   "screens": [
     {"name": "1-computers"},
     {"name": "2-add-computer"},
+    {"name": "2k-add-computer-key"},
     {"name": "3-fingerprint"},
     {"name": "4-connecting"},
     {"name": "5.1-wrong-password"},
@@ -19,6 +20,8 @@
     {"name": "8d-card-terminal"},
     {"name": "9-mate"},
     {"name": "12-session-chat"},
+    {"name": "10-usage"},
+    {"name": "10d-usage-high"},
     {"name": "10b-usage-unseen"},
     {"name": "shell-projects"},
     {"name": "shell-reviews"},

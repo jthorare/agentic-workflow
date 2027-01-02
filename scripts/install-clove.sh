@@ -82,8 +82,8 @@ if [ -d "$ANTIGRAVITY_CONFIG_DIR" ] || [ -f "$ANTIGRAVITY_RULES_FILE" ] || comma
 
   CLOVE_BLOCK=$'<!-- clove:begin -->\n## clove\nIn repos clove manages (`clove repos` lists them) that are not in the Sindri profile, make worktrees with `clove new <branch> --json` (ready in ~1s with dependencies installed; prints the path), never `git worktree add`. In a Sindri-profiled repo (`sindri repo status` exits 0), the aw:worktree rule wins: `sindri worktree create <branch> --json`, not `clove new`. With `AW_SINDRI_DISABLE=1`, clove new applies everywhere. Run `clove guide` before using clove: it covers running commands in a clone, removing only your own clones, and finding clones the service pruned after their PR merged (`clove log`). Working on a clone'\''s PR, `clove prs --json` says if checks fail, review asks for changes or it conflicts.\n<!-- clove:end -->'
 
-  # shellcheck source=../config/lib/merge-hook.sh
-  source "$SCRIPT_DIR/config/lib/merge-hook.sh"
+  # shellcheck source=../config/lib/json-config.sh
+  source "$SCRIPT_DIR/config/lib/json-config.sh"
   tmp="$(mktemp)"
   if [ ! -f "$ANTIGRAVITY_RULES_FILE" ]; then
     printf '%s\n' "$CLOVE_BLOCK" > "$tmp"

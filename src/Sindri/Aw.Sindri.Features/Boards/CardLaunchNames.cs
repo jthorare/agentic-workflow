@@ -11,7 +11,7 @@ internal sealed class CardLaunchNames(IViewReader views, TimeProvider clock) : I
 {
     public async ValueTask<Result<IReadOnlySet<string>>> Of(IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
     {
-        var read = await CardLaunches.Read(views, cards, scan: null, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var read = await CardLaunches.Read(views, cards, (null, null), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         return read.IsError ? read.Error : Results.Success(read.Value.Claimed);
     }
 }

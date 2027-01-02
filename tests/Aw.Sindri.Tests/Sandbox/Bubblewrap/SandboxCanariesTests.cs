@@ -51,60 +51,39 @@ public sealed class SandboxCanariesTests
         var canary = SandboxCanaries.For(SandboxPlannerTests.Build(Req.WriteScope)).Single(c => c.Reason == "hooks-run");
 
         Assert.Equal("/bin/bash", canary.Shell);
-        Assert.Contains("block-destructive.sh", canary.Script, StringComparison.Ordinal);
-        Assert.Contains("detect-secrets.sh", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("--only block-destructive", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("--only detect-secrets", canary.Script, StringComparison.Ordinal);
         Assert.Contains("judge brief get task:selfcheck", canary.Script, StringComparison.Ordinal);
         Assert.Contains("judge/sessions", canary.Script, StringComparison.Ordinal);
-        Assert.Contains("aw_failopen", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("input-unparsable", canary.Script, StringComparison.Ordinal);
         Assert.Contains("L=\"${AW_LOG_DIR:-$S/logs}/failopen.log\"", canary.Script, StringComparison.Ordinal);
         Assert.DoesNotContain("\"$S/logs/failopen.log\"", canary.Script, StringComparison.Ordinal);
-        Assert.Contains("meta-outbox.sh", canary.Script, StringComparison.Ordinal);
+        Assert.Contains("--only meta-outbox", canary.Script, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("block-destructive", "block-destructive.sh")]
-    [InlineData("detect-secrets", "detect-secrets.sh")]
-    [InlineData("meta-outbox", "meta-outbox.sh")]
-    public void The_hook_canary_runs_a_hook_only_while_the_plan_keeps_it(string hook, string script)
+    [InlineData("block-destructive")]
+    [InlineData("detect-secrets")]
+    [InlineData("meta-outbox")]
+    public void The_hook_canary_runs_a_hook_only_while_the_plan_keeps_it(string hook)
     {
+        var run = "--only " + hook;
         var plan = SandboxPlannerTests.Build(Req.WriteScope);
         var without = plan with { Hooks = plan.Hooks with { Kept = [.. plan.Hooks.Kept.Where(h => !string.Equals(h, hook, StringComparison.Ordinal))] } };
 
-        Assert.Contains(script, SandboxCanaries.For(plan).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
-        Assert.DoesNotContain(script, SandboxCanaries.For(without).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
+        Assert.Contains(run, SandboxCanaries.For(plan).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
+        Assert.DoesNotContain(run, SandboxCanaries.For(without).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_separate_login_plans_hooks_run_canary_uses_the_agent_homes_hooks()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_hook_canary_runs_the_mounted_dispatcher_and_fails_without_it(bool seatbelt)
     {
-        var plan = SandboxPlannerTests.Build(Req.WriteScope);
-        var claude = plan with { Login = ModelLoginSource.SeparateLogin };
-        var codex = claude with { Environment = [.. plan.Environment.Where(static e => e.Name != "CLAUDE_CONFIG_DIR"), new PlanEnvVar("CODEX_HOME", "/agent-home", "login")] };
+        var script = SandboxCanaries.For(SandboxPlannerTests.Build(Req.WriteScope), seatbelt: seatbelt).Single(c => c.Reason == "hooks-run").Script;
 
-        Assert.StartsWith("fail() { echo \"$1\"; exit 1; }\nH=\"$CLAUDE_CONFIG_DIR/hooks\"\n", SandboxCanaries.For(claude).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
-        Assert.StartsWith("fail() { echo \"$1\"; exit 1; }\nH=\"$CODEX_HOME/hooks\"\n", SandboxCanaries.For(codex).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void An_owner_copy_plans_hooks_run_canary_keeps_the_home_claude_hooks()
-    {
-        var plan = SandboxPlannerTests.Build(Req.WriteScope) with { Login = ModelLoginSource.OwnerCopy };
-
-        Assert.Contains("H=\"$HOME/.claude/hooks\"", SandboxCanaries.For(plan).Single(c => c.Reason == "hooks-run").Script, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_codex_owner_copy_plans_hooks_run_canary_uses_the_state_dirs_hooks()
-    {
-        var plan = SandboxPlannerTests.Build(Req.WriteScope) with { Login = ModelLoginSource.OwnerCopy };
-        var codex = plan with { Environment = [.. plan.Environment.Where(static e => e.Name != "CLAUDE_CONFIG_DIR"), new PlanEnvVar("CODEX_HOME", Req.Home + "/.codex-run", "login")] };
-
-        foreach (var seatbelt in new[] { false, true })
-        {
-            var script = SandboxCanaries.For(codex, seatbelt: seatbelt).Single(c => c.Reason == "hooks-run").Script;
-            Assert.StartsWith("fail() { echo \"$1\"; exit 1; }\nH=\"${AW_STATE_DIR:-$HOME/.agentic-workflow}/hooks\"\n", script, StringComparison.Ordinal);
-            Assert.DoesNotContain("$HOME/.claude/hooks", script, StringComparison.Ordinal);
-        }
+        Assert.Contains("B=\"$S/bin/cs/current/aw-hook\"\n[ -x \"$B\" ] || fail", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("$H/", script, StringComparison.Ordinal);
     }
 
     [Fact]

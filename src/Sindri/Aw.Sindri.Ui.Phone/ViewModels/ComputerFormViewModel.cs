@@ -24,8 +24,16 @@ internal sealed class ComputerFormViewModel : ObservableObject
         (Mode, _id, _password) = (mode, start.Id, password);
         (_name, _host, _user, _port) = (start.Name, start.Host, start.User, start.Port.ToString(CultureInfo.InvariantCulture));
         password.Listener = () => OnChanged(nameof(Password));
-        Submit = new PhoneCommand(() => Check(needsPassword: mode != FormMode.Edit) is { } computer ? actions.Submit(computer) : Task.CompletedTask);
-        UseKey = new PhoneCommand(() => Check(needsPassword: false) is { } computer ? actions.UseKey(computer) : Task.CompletedTask);
+        Submit = new PhoneCommand(() => Check(needsPassword: AsksPassword) is { } computer
+            ? (UsesKey ? actions.UseKey(computer) : actions.Submit(computer))
+            : Task.CompletedTask);
+        PickPassword = new PhoneCommand(() => UsesKey = false);
+        PickKey = new PhoneCommand(() =>
+        {
+            // why: a password that will not be used is not kept
+            _password.Clear();
+            UsesKey = true;
+        });
         Remove = new PhoneCommand(actions.Remove);
         Cancel = new PhoneCommand(actions.Cancel);
     }
@@ -45,6 +53,7 @@ internal sealed class ComputerFormViewModel : ObservableObject
     /// <summary>Gets the main button's words.</summary>
     public string SubmitLabel => Mode switch
     {
+        _ when UsesKey => PhoneLabels.ShowKey,
         FormMode.Edit => PhoneLabels.Save,
         FormMode.Password => PhoneLabels.Connect,
         FormMode.Add => PhoneLabels.AddComputer,
@@ -52,7 +61,31 @@ internal sealed class ComputerFormViewModel : ObservableObject
     };
 
     /// <summary>Gets a value indicating whether the form asks for the password.</summary>
-    public bool AsksPassword => Mode != FormMode.Edit;
+    public bool AsksPassword => SignsIn && !UsesKey;
+
+    /// <summary>Gets a value indicating whether the form signs in, and so offers the two ways to.</summary>
+    public bool SignsIn => Mode != FormMode.Edit;
+
+    /// <summary>Gets a value indicating whether the phone's key is to sign in, and no password.</summary>
+    public bool UsesKey
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            Problem = null;
+            OnChanged(nameof(AsksPassword));
+            OnChanged(nameof(SubmitLabel));
+            OnChanged(nameof(PasswordSpoken));
+            OnChanged(nameof(KeySpoken));
+        }
+    }
+
+    /// <summary>Gets what a screen reader says for the password's half of the choice.</summary>
+    public string PasswordSpoken => Spoken(PhoneLabels.WithPassword, !UsesKey);
+
+    /// <summary>Gets what a screen reader says for the key's half of the choice.</summary>
+    public string KeySpoken => Spoken(PhoneLabels.WithKey, UsesKey);
 
     /// <summary>Gets a value indicating whether the form can remove the computer.</summary>
     public bool CanRemove => Mode == FormMode.Edit;
@@ -115,14 +148,19 @@ internal sealed class ComputerFormViewModel : ObservableObject
     /// <summary>Gets what the main button does.</summary>
     public PhoneCommand Submit { get; }
 
-    /// <summary>Gets what 'use a key' does.</summary>
-    public PhoneCommand UseKey { get; }
+    /// <summary>Gets what the password's half of the choice does.</summary>
+    public PhoneCommand PickPassword { get; }
+
+    /// <summary>Gets what the key's half of the choice does. It sends nothing: the main button shows the key.</summary>
+    public PhoneCommand PickKey { get; }
 
     /// <summary>Gets what Remove computer does.</summary>
     public PhoneCommand Remove { get; }
 
     /// <summary>Gets what Cancel does.</summary>
     public PhoneCommand Cancel { get; }
+
+    private static string Spoken(string way, bool chosen) => "Sign in with: " + way + (chosen ? ", chosen" : string.Empty);
 
     // The computer the fields name, or null with the first problem said.
     private Computer? Check(bool needsPassword)

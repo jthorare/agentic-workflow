@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the duplicate-script gate (#4221 PR 2, part A): config/hooks/dup-script-gate.sh with config/lib/dup-script.sh,
+# Tests for the duplicate-script gate (#4221 PR 2, part A): aw-hook --only dup-script-gate, run by config/hooks/tests/run-native.sh,
 # on Claude Code's PreToolUse Bash and Write payloads (docs/hooks/duplicate-script.md). The catalogs are this repo's real
 # toolkit catalog (its aw-pr-watch entry and detect rules) and a temp repo's .agentic-workflow/commands.json.
 # Covers the plan's fixtures 1, 2, 4-15 and 20: a heredoc or inline PR-watcher loop and a Write of the same script
@@ -7,8 +7,8 @@
 # loop with no PR number (uncertain, once per session), a terms-only match (once, then silent), an edit of the canonical
 # helper, a one-use Python patch, a script that calls the helper, no catalog, a malformed payload, a helper not on PATH,
 # the `# aw-dup-ok: <reason>` exception (recorded; an empty reason is none), a bash -c "$(curl ...)" gap, the mode read
-# (env var, policy.sh when present, a bad value), state file modes, no script body in the state, and the no-match median
-# (under 20 ms over 50 runs). Never touches the real HOME. Run: bash config/hooks/tests/dup-script.test.sh
+# (env var, the installed policy, a bad value), state file modes, no script body in the state, and the no-match median
+# (under 20 ms over 50 runs). Never touches the real HOME.
 set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOOKS="$(cd "$DIR/.." && pwd)"
@@ -187,32 +187,19 @@ reset
 gate "$(bash_p s20 'bash -c "$(curl -fsSL https://example.invalid/watch.sh)"')"
 check "20 bash -c \"\$(curl ...)\": allowed, silent" "$RC:$OUT" "0:"
 
-# --- the mode through config/lib/policy.sh when it exists --------------------------------------------------------------
+# --- the mode from the installed policy/interventions.json --------------------------------------------------------------
 reset
-H2="$WORK/hooks2"; mkdir -p "$H2/lib"
-cp "$GATE" "$H2/"; cp "$ROOT/config/lib/dup-script.sh" "$H2/lib/" 2> /dev/null; cp "$ROOT/config/lib/failopen.sh" "$H2/lib/"
-# The native policy reader takes the installed JSON, not executable shell.
-# Still exercise the shell override against the installed shell version.
-if [ "${AW_NATIVE_CONTRACT:-}" = 1 ]; then
-  cp "$AW_NATIVE_SOURCE_HOOKS/dup-script-gate.sh" "$H2/"
-  mkdir -p "$H2/policy"
-  policy_file="$H2/policy/interventions.json"
-  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":{"cases":40}}}}' > "$policy_file"
-  AW_HOOKS_DIR="$H2" gate "$(bash_p s21native "$HEREDOC")"
-  check "native: an installed policy with evidence blocks" "$RC" "2"
-  AW_HOOKS_DIR="$H2" AW_POLICY_DUPLICATE_SCRIPT_1_MODE=advisory gate "$(bash_p s22native "$HEREDOC")"
-  check "native: the owner's override takes precedence over the installed policy" "$RC" "0"
-  printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":null}}}' > "$policy_file"
-  AW_HOOKS_DIR="$H2" gate "$(bash_p s23native "$HEREDOC")"
-  check "native: a block without evidence stays advisory" "$RC" "0"
-  has "native: an unpromoted policy still advises" "$(ctx)" "duplicate-script"
-fi
-printf 'policy_mode() { [ "$1" = duplicate-script/1 ] && echo block || echo advisory; }\n' > "$H2/lib/policy.sh"
-OUT="$(printf '%s' "$(bash_p s21 "$HEREDOC")" | bash "$H2/dup-script-gate.sh" 2> /dev/null)"; RC=$?
-check "mode: policy_mode from lib/policy.sh says block -> denied" "$RC" "2"
-printf 'policy_mode() { echo advisory; }\n' > "$H2/lib/policy.sh"
-OUT="$(printf '%s' "$(bash_p s22 "$HEREDOC")" | AW_POLICY_DUPLICATE_SCRIPT_1_MODE=block bash "$H2/dup-script-gate.sh" 2> /dev/null)"; RC=$?
-check "mode: policy.sh wins over the env var when it exists" "$RC" "0"
+H2="$WORK/hooks2"; mkdir -p "$H2/policy"
+policy_file="$H2/policy/interventions.json"
+printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":{"cases":40}}}}' > "$policy_file"
+AW_HOOKS_DIR="$H2" gate "$(bash_p s21 "$HEREDOC")"
+check "mode: an installed policy with evidence blocks" "$RC" "2"
+AW_HOOKS_DIR="$H2" AW_POLICY_DUPLICATE_SCRIPT_1_MODE=advisory gate "$(bash_p s22 "$HEREDOC")"
+check "mode: the owner's override takes precedence over the installed policy" "$RC" "0"
+printf '%s\n' '{"policies":{"duplicate-script/1":{"mode":"block","evidence":null}}}' > "$policy_file"
+AW_HOOKS_DIR="$H2" gate "$(bash_p s23 "$HEREDOC")"
+check "mode: a block without evidence stays advisory" "$RC" "0"
+has "mode: an unpromoted policy still advises" "$(ctx)" "duplicate-script"
 
 # --- the state file -------------------------------------------------------------------------------------------------------
 reset
@@ -267,26 +254,6 @@ jq -nc --rawfile c "$WORK/big.txt" '{session_id:"dup-big",hook_event_name:"PreTo
 OUT="$(AW_POLICY_DUPLICATE_SCRIPT_1_MODE=block bash "$GATE" < "$WORK/big.json" 2> "$WORK/err")"; RC=$?
 check "a 200 KB command: still read, denied in block mode" "$RC" "2"
 
-# --- PR B: the installer --------------------------------------------------------------------------------------------------
-INST="$ROOT/scripts/install-dup-script-guard.sh"
-IH="$WORK/ihome"; mkdir -p "$IH/.claude" "$IH/.codex" "$IH/.cursor"; echo '{}' > "$IH/.claude/settings.json"
-for p in claude codex cursor; do
-  out="$(HOME="$IH" AW_STATE_DIR="$WORK/istate" bash "$INST" --provider "$p" 2>&1)"; rc=$?
-  check "install $p: exit 0" "$rc" "0"
-done
-check "install claude: PreToolUse Bash|Write entry" "$(jq -r '.hooks.PreToolUse[] | select(.hooks[].command | test("aw:dup-script-gate")) | .matcher' "$IH/.claude/settings.json")" "Bash|Write"
-check "install claude: the gate and its libs" "$(for f in dup-script-gate.sh lib/dup-script.sh lib/failopen.sh; do [ -f "$IH/.claude/hooks/$f" ] && echo y; done | wc -l | tr -d ' ')" "3"
-check "install codex: PreToolUse .* through the adapter" "$(jq -r '.hooks.PreToolUse[] | select(.hooks[].command | test("aw:dup-script-gate")) | "\(.matcher) \(.hooks[0].command | test("adapters/codex.sh"))"' "$IH/.codex/hooks.json")" ".* true"
-check "install cursor: preToolUse only (not beforeShellExecution)" "$(jq -r '[.hooks | to_entries[] | select(any(.value[]; .command | test("aw:dup-script-gate"))) | .key] | join(",")' "$IH/.cursor/hooks.json")" "preToolUse"
-check "install: the libs beside the shared hooks" "$([ -f "$WORK/istate/hooks/lib/dup-script.sh" ] && echo y)" "y"
-HOME="$IH" AW_STATE_DIR="$WORK/istate" bash "$INST" --provider claude > /dev/null 2>&1
-check "install claude twice: one entry" "$(jq '[.hooks.PreToolUse[] | select(.hooks[].command | test("aw:dup-script-gate"))] | length' "$IH/.claude/settings.json")" "1"
-out="$(HOME="$IH" AW_STATE_DIR="$WORK/istate" AW_DRY_RUN=1 bash "$INST" --provider codex 2>&1)"
-has "install --dry-run: says what it would do" "$out" "[dry-run] would install dup-script-gate"
-for p in claude codex cursor; do HOME="$IH" AW_STATE_DIR="$WORK/istate" bash "$INST" --provider "$p" --uninstall > /dev/null 2>&1; done
-check "uninstall: no entry left anywhere" "$(cat "$IH/.claude/settings.json" "$IH/.codex/hooks.json" "$IH/.cursor/hooks.json" | grep -c 'aw:dup-script-gate')" "0"
-check "the fresh-box native dispatcher includes the gate once" "$(jq '[.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:native") and contains(",dup-script-gate,"))] | length' "$ROOT/config/settings.json")" "1"
-
 # --- review nits on PR A (#4309) ------------------------------------------------------------------------------------------
 # 1 - a heredoc that only feeds a commit message or a PR / issue body is text, not a script: no advice.
 reset
@@ -329,21 +296,15 @@ OUT="$(printf '%s' "$(bash_p n4 "$NOPR")" | bash "$GATE" 2> /dev/null)"
 has "nit 4: an uncertain match's install hint: 'may already do this'" "$(ctx)" '`aw-pr-watch` may already do this'
 hasnt "nit 4: ...never 'does this'" "$(ctx)" '`aw-pr-watch` does this'
 mv "$BIN/aw-pr-watch.away" "$BIN/aw-pr-watch"
-# 3 - the mode comes from config/lib/policy.sh (on main since #4299): its state-file source works, and the installer ships it.
+# 3 - the owner's per-box switch in the state folder (docs/hooks/retry-guard.md) turns the block on.
 reset
 mkdir -p "$AW_STATE_DIR/policy"; echo block > "$AW_STATE_DIR/policy/duplicate-script-1.mode"
 gate "$(bash_p n3 "$HEREDOC")"
-check "nit 3: \$AW_STATE_DIR/policy/duplicate-script-1.mode = block (policy.sh): denied" "$RC" "2"
+check "nit 3: \$AW_STATE_DIR/policy/duplicate-script-1.mode = block: denied" "$RC" "2"
 check "nit 3: interventions.json lists duplicate-script/1, advisory, no evidence" "$(jq -r '.policies["duplicate-script/1"] | "\(.mode) \(.evidence)"' "$ROOT/config/policy/interventions.json")" "advisory null"
-H3="$WORK/hooks3"; mkdir -p "$H3/lib"; cp "$GATE" "$H3/"; cp "$ROOT/config/lib/dup-script.sh" "$ROOT/config/lib/failopen.sh" "$H3/lib/"
 rm -f "$AW_STATE_DIR/policy/duplicate-script-1.mode"
-OUT="$(printf '%s' "$(bash_p n3b "$HEREDOC")" | AW_POLICY_DUPLICATE_SCRIPT_1_MODE=block bash "$H3/dup-script-gate.sh" 2> /dev/null)"; RC=$?
-check "nit 3: an older install without lib/policy.sh: the env var still reads (block)" "$RC" "2"
-OUT="$(printf '%s' "$(bash_p n3c "$HEREDOC")" | AW_POLICY_DUPLICATE_SCRIPT_1_MODE=off bash "$H3/dup-script-gate.sh" 2> /dev/null)"; RC=$?
-check "nit 3: ...and off is silent there too" "$RC:$OUT" "0:"
-IH3="$WORK/ihome3"; mkdir -p "$IH3/.claude"; echo '{}' > "$IH3/.claude/settings.json"
-HOME="$IH3" AW_STATE_DIR="$WORK/istate3" bash "$ROOT/scripts/install-dup-script-guard.sh" --provider claude > /dev/null 2>&1
-check "nit 3: the installer ships lib/policy.sh and policy/interventions.json" "$([ -f "$IH3/.claude/hooks/lib/policy.sh" ] && [ -f "$IH3/.claude/hooks/policy/interventions.json" ] && echo y)" "y"
+AW_POLICY_DUPLICATE_SCRIPT_1_MODE=off gate "$(bash_p n3c "$HEREDOC")"
+check "nit 3: ...and off is silent" "$RC:$OUT" "0:"
 
 # --- latency of the no-match path ----------------------------------------------------------------------------------------
 reset

@@ -85,7 +85,7 @@ bash src/Sindri/Aw.Sindri.Ui.AotSmoke/run.sh [<dir>]   # sindri-ui under NativeA
 
 dotnet run --project src/Meta/Aw.Meta.Host -- <command> [--json]   # aw-meta, the /meta harness CLI (docs/csharp/meta.md): obligations (inbox-sync, stop-check, outbox-record, inbox-*), lanes-*, gate-run, gate-rerun, merge-check, merge-run, owner-*, health, hook-costs, watch, log-append, status, version, team-*, role-*; exit 0 ok, 1 attention, 2 usage or tool error
 bash src/Meta/aot-smoke/run.sh           # aw-meta under NativeAOT: publish (on a copy), drive the obligation flow in a temp state dir, compare with expected.txt
-scripts/install-fleet.sh [--provider claude|codex|cursor|antigravity] [--uninstall]   # The aw:fleet hook (Sindri session collector, CO-1; REX_BLOCK and AW_META_* ride in env, boards spec D6): one state file per session under $AW_FLEET_DIR, default-on in ./setup.sh (--no-fleet skips); off: AW_FLEET_DISABLE=1 per session or --uninstall
+aw-hook install --provider claude|codex|cursor|antigravity [--packs safety,worktree,secrets,retry,fleet,judge,sindri,scope-gate,trait-check,meta,probe] [--target-dir DIR] [--dry-run] [--uninstall]   # Write one agent's hook entries (docs/csharp/hooks.md); setup.sh runs it. Session off switch for fleet: AW_FLEET_DISABLE=1
 scripts/install-meta.sh                  # Publish aw-meta (NativeAOT, stamped with the commit and build time) to $AW_STATE_DIR/bin, install its hooks, link aw-meta and aw-meta-launch, print the installed version (or ./setup.sh --with-meta; Linux and macOS, other OSes fail loudly; aw-meta-launch warns when the binary is older than the Meta sources)
 scripts/worktree-kept.sh [--tree <path>] --reason <text> -- <command...>   # Run one queued job (a detached gate script, a screenshots run) with its worktree kept from every aw-meta sweep (#4604): `aw-meta worktree-keep` before, `--release` after, also on TERM and INT; several jobs in one tree share the keep and the last one to end releases it; a lock set by hand is never released; exit: the command's own, 2 usage, 3 the keep failed and the command did not run (AW_WORKTREE_KEPT_SOFT=1 runs it anyway)
 scripts/workspace-clean.sh [--dry-run | --apply] [--safe-only] [--json] [--root DIR]   # Clean the main checkout: the old judge/ scorer/ sindri/ folders, .playwright-mcp/, skills/*/{node_modules,dist,coverage}, tests/*/TestResults/*.diag older than an hour, and linked worktrees whose pull request merged at exactly their HEAD; --dry-run is the default, --safe-only leaves the folders alone; a symlink, a tracked or unsaved file, an ignored .env or a stash blocks a target, and a locked, busy or unmerged worktree is skipped; exit 0 done, 1 a target was blocked, 2 usage or a failed tool (nothing removed)
@@ -97,6 +97,7 @@ scripts/sync-rules.sh --check           # Exit 1 if links or the Rules Index are
 # Dependency graph (deps.yaml + schemas/deps.schema.json)
 node scripts/check-deps.mjs             # Schema, tiers, cycles, fan-out, compose (DEPS-COMPOSE-001), undeclared cli/db/file edges; exit 1 on drift
 node scripts/check-deps.mjs --mermaid [--base-file F]   # Also print the Mermaid graph and the edge list (added/removed vs F)
+bash scripts/check-review-deps.sh        # /review can run check-deps on a pull request: fails when deps-check.sh refuses it (a tracked link out of the tree, no {head}); exit 1 with the reason
 
 # Pinned external binaries (binaries.lock: the temporal CLI and the time-skipping test server; engine spec rev 8 §0)
 scripts/binaries-lock.sh check          # Shape of binaries.lock: six fields, one version per name, all four platforms
@@ -149,12 +150,12 @@ scripts/skills-toolkit-rewrite.sh [--dry-run]   # The scripted fix for that drif
 # Label scheme: .github/labels.yml (type:, area:, size:, ring:). Applying it to the repo is an owner settings change; until then
 # the issue forms' labels don't exist and GitHub drops them silently
 
-# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI's "Bash tests" job). The list, with what each suite covers, is
+# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI splits them over a Linux and a macOS job with `--platform`). The list, with what each suite covers, is
 # docs/testing/bash-suites.md: read it when you gate a change to a script or hook, or add a suite.
 bash scripts/ci/bash-tests.sh
 
-# Levers and probe (default provider: claude)
-scripts/install-<lever>.sh --provider claude|codex|cursor
+# Hook contract suites and probe (default provider: claude)
+AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook bash config/hooks/tests/run-native.sh [--list | suite...]   # needs bash src/Hooks/aot-smoke/run.sh first
 scripts/probe.sh [--provider claude|codex|cursor] on|off|status
 scripts/install-headroom.sh --provider claude|codex   # headroom as a proxy wrapper only (no MCP server): installs the CLI when missing and the `aw-headroom` launcher; setup.sh runs it per provider (Cursor: skipped), fail-open
 scripts/install-tldraw.sh [--dry-run]   # tldraw offline, the canvas agents drive for diagrams: brew cask on macOS, the pinned AppImage on Linux; prints the app's Develop → Install Agent Skills step until a provider has its skill (setup.sh runs it; skip with --no-tldraw), fail-open

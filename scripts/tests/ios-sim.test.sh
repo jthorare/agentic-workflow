@@ -14,7 +14,10 @@ F=$MAC/fake
 # a repo with the scripts and a phone project
 R="$T/re po"; P=$IOS_PROJECT_DEFAULT
 mkdir -p "$R/scripts" "$R/$(dirname "$P")"; cp "$ROOT/scripts/ios-sim.sh" "$R/scripts/" 2>/dev/null; cp -R "$ROOT/scripts/mac" "$R/scripts/"
+mkdir -p "$R/config"; cp -R "$ROOT/config/lib" "$R/config/"; unset AW_STATE_DIR AW_IOS_SIM_LOCK_HELD AW_IOS_SIM_LOCK_TIMEOUT
 echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"
+set_state() { sed 's/\("udid":"'"$1"'"[^}]*"state":"\)[^"]*/\1'"$2/" "$F/devices.json" >"$T/d.json" && cp "$T/d.json" "$F/devices.json"; }
+pick() { mac_run "$MAC_BASH" -c '. "$1"; aw_sim_pick ""' _ "$R/scripts/mac/common.sh"; }
 sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
 
 echo "== what is missing"
@@ -44,17 +47,20 @@ check "boots the newest plain Pro, not the iPad, the Max or the older one" calle
 check "installs the app that was built" called xcrun "simctl install NEW-PRO $R/artifacts/bin/$(basename "$P" .csproj)/debug_iossimulator-arm64/Phone.app"
 check "launches the bundle id read from the built app" called xcrun "simctl launch --terminate-running-process NEW-PRO com.example.fixture"
 check_not "no signing anywhere" grep -rqiE "codesign|authenticationKey" "$MAC/calls"
-sed -i.bak 's/"udid":"OLD-PRO","state":"Shutdown"/"udid":"OLD-PRO","state":"Booted"/' "$F/devices.json"
+set_state NEW-PAD Booted; pick; expect "an open iPad is not taken" 0 "NEW-PRO"; set_state NEW-PAD Shutdown
+set_state OLD-PRO Booted
 calls_reset; sim; check "an iPhone that is already open wins" called xcrun "simctl install OLD-PRO"
 cp "$F/devices.json" "$T/no-duo.json"
 sed -i.bak 's/{"name":"iPhone 18",/{"name":"iPhone Duo","udid":"DUO","state":"Shutdown","isAvailable":true},&/' "$F/devices.json"
-calls_reset; sim; check "an iPhone Duo comes before an open iPhone" called xcrun "simctl install DUO"; cp "$T/no-duo.json" "$F/devices.json"
+pick; expect "an iPhone Duo comes before an open iPhone" 0 "DUO"; cp "$T/no-duo.json" "$F/devices.json"; set_state OLD-PRO Shutdown
 calls_reset; sim --device "iPhone 18"; check "--device by exact name" called xcrun "simctl install NEW-PLAIN"
 sim --device "iPhone 3"; expect "an unknown device lists the known ones" 1 "iPhone 18 Pro Max"
 calls_reset; sim --screen "home"; expect "--screen passes the fixture screen" 0; check "as SIMCTL_CHILD_AW_PHONE_FIXTURE" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=home" "$MAC/env/xcrun"
+for kind in needs-you high-risk pr-ready mate; do calls_reset; sim --push "$kind"; expect "--push $kind" 0 "made-up $kind"; check "sends it to the app" called xcrun "simctl push NEW-PRO com.example.fixture -"; done
+calls_reset; sim --push nope; expect "an unknown kind of notification is usage, before any build" 2 "usage"; check "and builds nothing" test ! -e "$MAC/calls/dotnet"
 echo x86_64 >"$F/arch"; calls_reset; sim; check "an Intel Mac builds x64" called dotnet "iossimulator-x64"; echo arm64 >"$F/arch"
 
-calls_reset; sim --install; expect "--install prints what it installed and where" 0 "OLD-PRO	iPhone 17 Pro	com.example.fixture"
+calls_reset; sim --install; expect "--install prints what it installed and where" 0 "NEW-PRO	iPhone 18 Pro	com.example.fixture"
 check_not "--install opens no app" called xcrun "simctl launch"; check_not "nor the simulator's window" test -s "$MAC/calls/open"
 
 echo "== a failed build"

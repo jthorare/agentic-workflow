@@ -14,6 +14,16 @@ Stack-agnostic performance workflow for step-function (5x to 100x+) throughput, 
 
 Every run ends with the [Result block](#result-block), whatever the outcome: complete, parity failed, blocked, stopped, or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
+## Engineering ethic
+
+- **Fix the root cause first.** Do the hard, right thing. Reject workarounds, embrace the pain and fix the slow algorithm,
+  query, layout or lock. Caching, timeouts, limits and caps are a crutch until the underlying code is fast.
+- **Push to the limits of physics on hot paths.** Never accept the first working result or the first pass under budget.
+  Compute hardware limits in memory or disk bandwidth, CPU cycles, cores, I/O round trips, allocations or frame time
+  (`16.6 ms` at 60 Hz, `8.3 ms` at 120 Hz). Iterate hard until the code runs near that floor, and keep only measured,
+  parity-verified gains.
+- **Leave cold paths simple.** Apply this rigor to hot paths, data views and scale loops; keep cold bugfixes minimal.
+
 ## When to use
 
 - An incident, load test, or growth forecast breaks a hot path. The workload needs a 5x to 100x+ gain in throughput, p95/p99 latency, memory, or cost.

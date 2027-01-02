@@ -4,7 +4,7 @@
 #
 # A suite tests a script when it names it, or when it is <name>.test.sh beside it or in its tests/ folder. A file name that
 # several scripts share (run.sh, install.sh) counts only with its folder. A script that a suite reaches through another
-# script is not followed: the macOS job in ci.yml runs every suite.
+# script is not followed: the two bash jobs in ci.yml run every suite between them.
 #
 # One suite is left out, with a line on stderr: ci-runner-parity.test.sh runs other suites again under macOS-like tools
 # and alone takes about 9 minutes on Linux, more than the job's 10 with the rest. macOS CI and the full run on main run it.

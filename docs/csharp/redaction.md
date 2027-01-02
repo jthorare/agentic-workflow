@@ -2,7 +2,7 @@
 
 The one secret-pattern set (spec §4c "One pattern source", §4e B10). Tier 0, sublevel 0 in `deps.yaml`; the BCL
 only. It replaces the two TS copies (judge `src/redact.ts`, sindri `src/scrub/patterns.ts`) when those packages are
-ported, and the secret patterns of `config/hooks/detect-secrets.sh` when the hooks move to the C# binaries (spec §4e);
+ported, and the secret patterns of `aw-hook`'s `detect-secrets` when the hooks move to the C# binaries (spec §4e);
 the TS scrubbers and the hook stay frozen until then. `Aw.Kernel.Telemetry`'s scrubbing processor (readiness stage T2)
 is its first C# consumer, on every log and export path.
 
@@ -141,7 +141,7 @@ Not folded: mathematical alphanumeric look-alikes (astral code points) and base6
 
 ## Narrower than the hook, on purpose
 
-`detect-secrets.sh` blocks any `NAME=value` with a 20+ character value anywhere in a command, digits or not, and with
+`detect-secrets` blocks any `NAME=value` with a 20+ character value anywhere in a command, digits or not, and with
 no boundary before the name. Here a value needs a digit (logs and code are full of long all-letter identifiers), so
 `export TOKEN=<30 letters>` stays, and a pair needs one of the boundaries the `secret-assignment` row lists before its
 name;

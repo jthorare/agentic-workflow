@@ -16,16 +16,20 @@
 # the slowest suites, and a summary. A suite whose sandbox is back after the runner deleted it
 # fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
-# Usage: scripts/ci/bash-tests.sh              run the suites
+# CI runs the list in two jobs: `--platform macos` runs the MACOS suites below, `--platform linux` every other one. Without
+# --platform it runs them all, on any computer.
+#
+# Usage: scripts/ci/bash-tests.sh [--platform linux|macos]              run the suites
 #        scripts/ci/bash-tests.sh --only S...  run only these suites (an excluded one is left out with a line)
-#        scripts/ci/bash-tests.sh --list       print the suites it would run
+#        scripts/ci/bash-tests.sh [--platform linux|macos] --list       print the suites it would run
+#        scripts/ci/bash-tests.sh [--platform linux|macos] --serial     print "path<TAB>reason" per serial suite
 #        scripts/ci/bash-tests.sh --excluded   print "path<TAB>reason" per exclusion
-#        scripts/ci/bash-tests.sh --serial     print "path<TAB>reason" per serial suite
+#        scripts/ci/bash-tests.sh --macos      print "pattern<TAB>reason" per macOS entry
 # Exit: 0 every suite passed, 1 a suite failed, 2 a usage or configuration error.
 #
 # Test hooks (scripts/tests/ci-bash-tests.test.sh, never CI): BASH_TESTS_ROOT runs against
-# another git checkout, and BASH_TESTS_EXCLUDED / BASH_TESTS_SERIAL (path<TAB>reason lines)
-# replace the two lists below.
+# another git checkout, and BASH_TESTS_EXCLUDED / BASH_TESTS_SERIAL / BASH_TESTS_MACOS (path<TAB>reason
+# lines) replace the three lists below.
 # Bash 3.2 compatible (macOS /bin/bash): xargs -P is the pool, no wait -n or mapfile.
 set -uo pipefail
 
@@ -133,10 +137,19 @@ fi
 
 # path<TAB>reason. Keep this short: every entry is a suite CI does not run.
 EXCLUDED=(
-  "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract), which changed-areas.sh also selects for a hook, statusline or hook-library change; the local gate runs it directly"
-  "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook change; the local gate runs it directly"
+  "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract, judge), which changed-areas.sh also selects for a hook test, statusline or hook-library change"
+  "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook test change"
+  "scripts/tests/forge-fixture.test.sh	needs the .NET SDK to build src/Forge; CI runs it in the dotnet job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
+  "scripts/tests/cutover-clean-ts.test.sh	needs the .NET SDK to build src/BugFix; CI runs it in the dotnet job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
   "scripts/tests/lane-cap-sindri.test.sh	runs dotnet test on three heavy Sindri test classes (40 shards and ConnectionRefresh) and checks their per-test lane cap; the dotnet job's lane-cap check covers it on CI; run it by hand under heavy (#2534)"
 )
+
+# The hook contract suites run against a built aw-hook only. Their own runner holds the list.
+if [ -f config/hooks/tests/run-native.sh ]; then
+  while IFS= read -r path; do
+    EXCLUDED+=("$path	needs a built aw-hook, which this job has no .NET SDK for; CI runs it in the dotnet job (step: Hook contract) through config/hooks/tests/run-native.sh")
+  done < <(bash config/hooks/tests/run-native.sh --list)
+fi
 
 # path<TAB>reason. Suites that measure wall time or race signals, or that watch state outside
 # their own sandbox: they run after the pool, one at a time, so CPU contention or another
@@ -148,22 +161,9 @@ SERIAL=(
   "scripts/tests/formal-verify-tlc.test.sh	SIGHUPs and TERMs tlc.sh while a real TLC java run is going and asserts the signal exit code (129) and that java and the temp dir are gone; a loaded box lets the run finish first or exit 2"
   "scripts/tests/signal-suites-ignored-hup.test.sh	runs agent-token.test.sh, formal-verify-tlc.test.sh and meta-launch.test.sh again with SIGHUP ignored, so it carries all three timing budgets (#2377, #2566)"
   "scripts/tests/meta-launch.test.sh	drives a pty and asserts the agent, the lane script and the id watcher are gone right after the pty closes; under load they are still alive at the check"
-  "config/hooks/tests/failopen.test.sh	SIGTERMs hooks 0.5 s into a 4 s fake-judge wait and runs each hook under a 10 s watchdog; a loaded machine shifts both"
-  "config/lib/tests/failopen.test.sh	runs hooks against hung and slow fake judges under a short watchdog (rc=hung) and checks the fail-open path within the hook's own timeout"
   "config/lib/tests/statusline.test.sh	asserts the statusline returns within 1 s while a 3 s scorer runs, then polls a 10 s deadline for the cache"
-  "config/hooks/tests/fleet-state.test.sh	asserts every aw:fleet hook event runs under 100 ms (best of 5), which CPU contention from a parallel suite can turn into a false failure"
-  "config/hooks/tests/dup-script.test.sh	asserts the duplicate-script gate's no-match path has a median under 20 ms over 50 runs, which CPU contention from a parallel suite can turn into a false failure"
-  "config/hooks/tests/retry-guard.test.sh	asserts the retry gate's empty path has a median under 20 ms over 50 runs, which CPU contention from a parallel suite can turn into a false failure"
-  "config/hooks/tests/sindri-nudge.test.sh	asserts the nudge gives up within a 300 ms budget (AW_SINDRI_NUDGE_BUDGET_MS) against a 5 s sleeping sindri"
-  "config/hooks/tests/sindri-tasks.test.sh	asserts one prompt returns within 500 ms with no sindri on PATH, which CPU contention from a parallel suite can turn into a false failure"
-  "config/lib/tests/prompt-sort.test.sh	asserts the hook gives up within a 600 ms budget (AW_PROMPT_SORT_BUDGET_MS) against a 5 s sleeping sorter"
-  "config/lib/tests/aw-state-dir-isolation.test.sh	snapshots the real HOME's install-target locations around a sandboxed installer run and fails on any change, so another suite writing there at the same time is a false failure"
-  "config/lib/tests/installed-hooks-smoke.test.sh	runs scripts/install-judge-hooks.sh for real and fires the installed hooks against a fake judge under their timeouts; it built judge/dist before the cutover and stays serial until the switch PR rechecks it"
-  "config/lib/tests/install-wake-gating.test.sh	runs scripts/install-judge-hooks.sh and the wake-gating hooks against a fake judge under their timeouts; it built judge/ before the cutover and stays serial until the switch PR rechecks it"
-  "scripts/tests/forge-fixture.test.sh	dotnet-builds src/Forge in the shared checkout (obj dirs), which races any other dotnet build there; builds once, then runs git and jq only"
   "scripts/tests/aw-run.test.sh	times a 2 s timeout and a 1 s grace, waits 5 s for a zombie the KILL can't remove and sends INT mid-run; a loaded machine shifts the windows"
   "scripts/tests/run-test-guard.test.sh	asserts a 2 s timeout plus 3 s grace returns within 20 s and reaps a daemonized sleep by token; a loaded machine shifts the windows"
-  "scripts/tests/cutover-clean-ts.test.sh	dotnet-builds src/BugFix in the shared checkout (obj dirs), which races any other dotnet build there; builds once, then runs git and jq only"
   "scripts/tests/aot-smoke-cleanup.test.sh	starts fake serve and temporal processes that ignore TERM and polls up to 15 s per scenario for them to be gone; a loaded machine shifts the windows"
   "scripts/tests/heavy-reclaim-race.test.sh	holds wrapper jobs at a step with stub gates that give up after 5 s and bounds an orphaned-slot wait at 20 s; a loaded machine shifts both"
   "scripts/tests/heavy-mixed-reclaim-race.test.sh	holds a wrapper job and a locks.sh holder at a step with stub gates that give up after 5 s; a loaded machine shifts them"
@@ -180,6 +180,26 @@ SERIAL=(
   "scripts/tests/verify-changed.test.sh	runs a real heavy.sh SIGINT test with a 6 s lock poll and 4..24 s wall-clock stop window; CPU contention can shift the window"
 )
 
+# pattern<TAB>reason. The suites that CI runs on macOS and not on Linux: they test what runs on the owner's Macs, or code that
+# takes another path there. A pattern is a shell pattern for the whole path. A suite that matches none runs on Linux, and a macOS
+# minute costs ten Linux ones, so an entry needs a reason that Linux can't cover.
+# The iPhone and Mac box suites (ios-*, mac*, phone-key-times) run on Linux: every Mac tool in them is a stub (mac-stubs.sh).
+MACOS=(
+  "config/*	the statusline and the libraries in config/lib run on every agent turn on the owner's Macs, with bash 3.2 and BSD tools"
+  "providers/tests/*	the provider installers write the owner's Mac setup, and the ios pack and some plugins are installed on macOS only"
+  "scripts/tests/install-*.test.sh	the installers take a path of their own on macOS: brew, launchd, app bundles, osx builds, no setsid or timeout"
+  "scripts/tests/warp-screen-layout.test.sh	the window tiler and its LaunchAgent exist on macOS only; install.sh skips elsewhere"
+  "scripts/tests/meta-launch*.test.sh	opens lanes through the macOS terminal and a pty helper that is compiled there"
+  "scripts/tests/meta-version.test.sh	reads the installed aw-meta with BSD tools on macOS"
+  "scripts/tests/heavy.test.sh	heavy.sh has no setsid, timeout or /proc on macOS and takes its perl path; ci-runner-parity counts on this run"
+  "scripts/tests/heavy-pgid-race.test.sh	the perl process group path of heavy.sh, which macOS takes because it has no setsid"
+  "scripts/tests/ci-runner-parity.test.sh	skips its reruns on macOS, because the suites it names run there in this same job"
+  "scripts/tests/check-skill-blocks.test.sh	ci-runner-parity counts on its run with the BSD tools"
+  "scripts/tests/check-skill-requires.test.sh	ci-runner-parity counts on its run with the BSD tools"
+  "scripts/tests/eval-av-fakes.test.sh	ci-runner-parity counts on its run with the BSD tools"
+  "scripts/tests/skills-py39.test.sh	checks the skills' Python against the python3 that macOS ships"
+)
+
 if [ "${BASH_TESTS_EXCLUDED+set}" = set ]; then
   EXCLUDED=()
   while IFS= read -r line; do [ -n "$line" ] && EXCLUDED+=("$line"); done <<<"$BASH_TESTS_EXCLUDED"
@@ -188,25 +208,53 @@ if [ "${BASH_TESTS_SERIAL+set}" = set ]; then
   SERIAL=()
   while IFS= read -r line; do [ -n "$line" ] && SERIAL+=("$line"); done <<<"$BASH_TESTS_SERIAL"
 fi
+if [ "${BASH_TESTS_MACOS+set}" = set ]; then
+  MACOS=()
+  while IFS= read -r line; do [ -n "$line" ] && MACOS+=("$line"); done <<<"$BASH_TESTS_MACOS"
+fi
+
+usage() { echo "usage: $0 [--platform linux|macos] [--list|--serial] | --only <suite>... | --excluded | --macos" >&2; exit 2; }
+
+platform=""
+if [ "${1:-}" = --platform ]; then
+  platform="${2:-}"
+  case "$platform" in linux|macos) shift 2 ;; *) usage ;; esac
+fi
+
+# Reads lines that start with a path and prints those of the chosen platform.
+of_platform() {
+  local line entry where
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    where=linux
+    for entry in ${MACOS[@]+"${MACOS[@]}"}; do
+      # shellcheck disable=SC2254 # the entry is a pattern
+      case "${line%%	*}" in ${entry%%	*}) where=macos; break ;; esac
+    done
+    if [ -z "$platform" ] || [ "$platform" = "$where" ]; then printf '%s\n' "$line"; fi
+  done
+}
 
 paths_of() { local entry; for entry in "$@"; do printf '%s\n' "${entry%%	*}"; done; }
 
 suites() {
   # `|| true`: grep exits 1 when every tracked suite is excluded.
-  git ls-files '*.test.sh' | { grep -vxF -f <(paths_of ${EXCLUDED[@]+"${EXCLUDED[@]}"}; echo '//none//') || true; }
+  git ls-files '*.test.sh' | { grep -vxF -f <(paths_of ${EXCLUDED[@]+"${EXCLUDED[@]}"}; echo '//none//') || true; } | of_platform
 }
+serial() { [ "${#SERIAL[@]}" -eq 0 ] || printf '%s\n' "${SERIAL[@]}" | of_platform; }
 
 only=""
 case "${1:-}" in
   --only)
     shift
-    [ "$#" -gt 0 ] || { echo "usage: $0 --only <suite>..." >&2; exit 2; }
+    [ "$#" -gt 0 ] || usage
     only="$(printf '%s\n' "$@")" ;;
   --list) suites; exit 0 ;;
   --excluded) [ "${#EXCLUDED[@]}" -eq 0 ] || printf '%s\n' "${EXCLUDED[@]}"; exit 0 ;;
-  --serial) [ "${#SERIAL[@]}" -eq 0 ] || printf '%s\n' "${SERIAL[@]}"; exit 0 ;;
+  --serial) serial; exit 0 ;;
+  --macos) [ "${#MACOS[@]}" -eq 0 ] || printf '%s\n' "${MACOS[@]}"; exit 0 ;;
   "") ;;
-  *) echo "usage: $0 [--only <suite>...|--list|--excluded|--serial]" >&2; exit 2 ;;
+  *) usage ;;
 esac
 
 jobs="${BASH_TESTS_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}"
@@ -215,7 +263,7 @@ case "$jobs" in
 esac
 
 all="$(suites)"
-serial_paths="$(paths_of ${SERIAL[@]+"${SERIAL[@]}"})"
+serial_paths="$(serial | cut -f1)"
 # A serial entry must name a suite the runner runs, or a rename would silently move a
 # timing-sensitive suite into the pool.
 while IFS= read -r p; do

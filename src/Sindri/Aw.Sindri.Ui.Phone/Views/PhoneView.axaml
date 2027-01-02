@@ -20,6 +20,7 @@
     <DataTemplate x:DataType="vm:HomeViewModel"><v:HomeView /></DataTemplate>
     <DataTemplate x:DataType="vm:LockViewModel"><v:LockView Classes="column" /></DataTemplate>
     <DataTemplate x:DataType="vm:LockSettingsViewModel"><v:LockSettingsView Classes="column" /></DataTemplate>
+    <DataTemplate x:DataType="vm:NoticesViewModel"><v:NoticesView Classes="column" /></DataTemplate>
     <DataTemplate x:DataType="vm:SiriShortcutsViewModel"><v:SiriShortcutsSheet Classes="column" /></DataTemplate>
   </UserControl.DataTemplates>
   <!-- Neither the slot nor HomeView clips: Home's bars paint past the safe area to the screen's edges. -->

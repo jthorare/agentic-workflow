@@ -1,5 +1,19 @@
-# Watchdog hooks
+# Hooks with a time budget
 
 The rule that points here: `.agents/rules/hooks-protocol.md`.
 
-The three watchdog hooks (`done-gate.sh`, `prompt-sort.sh`, `sindri-tasks.sh`; #3778) kill a timed-out script and everything under it with `_aw_kill_tree <pid>` from `config/lib/kill-tree.sh`. It kills by pid only (`pgrep -P`, never a name match) and freezes each process before it lists the children. They source it from `<hooks>/lib` or `<hooks>/../lib`, and every installer copies it beside `failopen.sh` and `image-paths.sh`. When the file is missing, each hook defines the lib's one-line definition itself, word for word, so a timeout still leaves no judge running. A fix goes in the lib and in that fallback line of all three hooks; `config/lib/tests/kill-tree.test.sh` fails when a copy differs. A hook that ends itself on a budget logs the cause `timeout` through `aw_failopen`: with the cost wrapper's `AW_HOOK_CALL` set, that call also marks the call, and its cost record gets `"wd":1` (`docs/hooks/hook-costs.md` "Watchdog kills"). `aw-meta` budgets those calls apart from the time p95, so a new watchdog hook must log `timeout` at its kill. A hook that returns in time ends its watchdog with `KILL`, never `TERM`: a host can start the hook with `TERM` ignored, and the watchdog inherits that (#5356). Its own `TERM` and `INT` traps use `KILL` too: they can run while the watchdog is stopped, and a stopped process never acts on `TERM`. A watchdog that fired is never ended by the hook, because it still has to kill the children. That holds for the `TERM` and `INT` traps too: a watchdog ended between its `STOP` and its `KILL` leaves that process stopped for good (#5432). The trap sends the watchdog `STOP`, then reads `.wd-fired` (written before the kill starts): there it sends `CONT` and leaves the watchdog, absent it ends the watchdog right there, before it kills the script's tree. A wrapper with no temp dir (`mkdir` failed) has no `.wd-fired`. Its trap leaves the watchdog always, and its normal end leaves it when the script died of a `KILL` (exit 137); a watchdog that wakes at its budget and finds the script gone ends without a `timeout` row. `meta-stop-gate.sh` does the same when it has no output file for the watchdog's `.fired` mark: an `aw-meta` that died of a `KILL` counts as killed by the watchdog, and the hook waits for the watchdog. For the same reason a watchdog ignores `TERM` from the moment its budget is spent, because the host's `TERM` reaches the whole process group; that covers `meta-stop-gate.sh`'s watchdog, which runs where there is no `timeout`.
+Four handlers end themselves after a wall-clock budget, well before the agent's own timeout:
+
+| Handler | Budget | Variable |
+|---|---|---|
+| `done-gate` | 10000 ms | `AW_DONE_GATE_BUDGET_MS` |
+| `prompt-sort` | 4000 ms | `AW_PROMPT_SORT_BUDGET_MS` |
+| `sindri-nudge` | 4000 ms | `AW_SINDRI_NUDGE_BUDGET_MS` |
+| `sindri-tasks` | 1500 ms | `AW_SINDRI_TASKS_BUDGET_MS` |
+
+At the budget `aw-hook` ends the program the handler started, and everything under it (`ProcessRunner` in `src/Hooks/Aw.Hooks.Infrastructure`).
+Then it logs the cause `timeout`, prints nothing for that handler and exits 0. No judge stays behind. The call's cost record gets `"wd":1`
+(`docs/hooks/hook-costs.md` "Watchdog kills"), and `aw-meta` counts those calls apart from the p95. So a new handler with a budget must log
+`timeout` at its kill.
+
+When the agent itself ends the hook with `TERM`, the program does the same with its children and logs `host-term`.

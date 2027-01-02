@@ -13,8 +13,9 @@
 ## CLI grammar
 
 ```text
-aw-hook <event> --provider <claude|codex|cursor|antigravity> [--sandbox] [--exclude <csv>] [--raw]
-aw-hook exec --provider <p> [--event <e>] [--raw] <script> [args...] [# aw:<id>]
+aw-hook <event> --provider <claude|codex|cursor|antigravity> [--sandbox] [--only <csv>] [--exclude <csv>] [--raw]
+aw-hook dispatch --provider <p> [--event <e>] [--raw] [--only <csv>]   # takes the event from the payload
+aw-hook install --provider <p>[,<p>...] [--packs <csv>] [--target-dir <dir>] [--dry-run] [--uninstall]
 aw-hook help | --help
 aw-hook version | --version
 ```
@@ -34,7 +35,66 @@ aw-hook version | --version
 - `--sandbox` or `AW_SANDBOX=1`: Drops the four sandbox-exempt handlers (`external-write-guard`, `record-teammate-name`, `scope-gate`, `send-gate`).
 - `--exclude <csv>`: Excludes additional handler names.
 - `--raw`: Passes raw host stdin through unchanged (probe logging).
-- `aw-hook exec` (PR 1–2 bridge): Rejects any script resolving outside the installed hooks directory (`AW_HOOKS_DIR`, else `$AW_STATE_DIR/hooks`, else `$HOME/.agentic-workflow/hooks`), including relative traversal and symlink escapes.
+- `--only <csv>`: Runs only the named handlers. Every installed entry names its handlers this way.
+- `aw-hook exec` and `AW_HOOK_LEGACY` are retired. The verb is a usage error (exit 2) and the variable fails with `AW-HOOK-012`, because there is no bash hook to fall back to.
+
+## Install
+
+`aw-hook install` writes one entry per event into the agent's own hook file. The entry names the handlers of the chosen packs:
+
+```text
+'<state>/bin/cs/current/aw-hook' pre-tool-use --provider codex --only block-destructive,detect-secrets # aw:native
+```
+
+- Without `--packs` it installs `safety`, `worktree`, `secrets`, `retry`, `fleet`, `judge` and `sindri`. `scope-gate`, `trait-check`, `meta` and `probe` are opt-in, and an opt-in pack that is already there stays.
+- It replaces every entry of the older bash install in place, and leaves other hooks alone. A second run changes nothing.
+- `--uninstall` removes the named packs, or everything of ours without `--packs`.
+- `--target-dir` is one agent's separate home (`settings.json` or `hooks.json` in it). Nothing outside it is written.
+- Codex runs a new or changed command only after you trust it: run `/hooks` in `codex`. The installer prints that when it changed a command. `sindri doctor` reports the state as `codex-hooks-trust`.
+- Exit 0: done. Exit 1: at least one agent failed, the others are done (`AW-HOOK-010`, `AW-HOOK-011`). Exit 2: usage.
+
+### Event mapping
+
+Written from `src/Hooks/Aw.Hooks.Features/Install/HookPacks.cs`, the one source. A dash means the agent has no such event or the handler makes no sense there.
+
+| Pack | Handler | Claude Code | Codex | Cursor | Antigravity |
+|---|---|---|---|---|---|
+| safety | `block-destructive` | PreToolUse | PreToolUse | beforeShellExecution | PreToolUse |
+| safety | `block-push-main` | PreToolUse | PreToolUse | beforeShellExecution | PreToolUse |
+| safety | `rtk-rewrite` | PreToolUse | PreToolUse | preToolUse | PreToolUse |
+| safety | `heavy-nudge` | PreToolUse | PreToolUse | preToolUse | — |
+| safety | `git-context` | SessionStart | SessionStart | sessionStart | SessionStart |
+| safety | `retention` | SessionStart | SessionStart | sessionStart | SessionStart |
+| safety | `winch` | PreToolUse, Stop | — | — | — |
+| safety | `bash-permission` | PermissionRequest | — | — | — |
+| safety | `evolution-agy` | — | — | — | PostToolUse |
+| worktree | `block-worktree-add` | PreToolUse | PreToolUse | beforeShellExecution | PreToolUse |
+| secrets | `detect-secrets` | PreToolUse | PreToolUse | beforeShellExecution | PreToolUse |
+| retry | `retry-gate` | PreToolUse | PreToolUse | preToolUse | — |
+| retry | `retry-record` | PostToolUseFailure, PostToolUse | PostToolUse | postToolUseFailure, postToolUse | — |
+| retry | `dup-script-gate` | PreToolUse | PreToolUse | preToolUse | — |
+| fleet | `fleet-state` | SessionStart, UserPromptSubmit, PermissionRequest, Notification, PreToolUse, PostToolUse, Stop, SessionEnd | SessionStart, UserPromptSubmit, PermissionRequest, PostToolUse, Stop | sessionStart, beforeSubmitPrompt, postToolUse, stop, sessionEnd | SessionStart, PreInvocation, PostToolUse, Stop |
+| judge | `judge-health` | SessionStart | SessionStart | sessionStart | SessionStart |
+| judge | `prompt-sort` | UserPromptSubmit | UserPromptSubmit | — | — |
+| judge | `done-gate` | Stop | Stop | stop | Stop |
+| judge | `done-gate-annotate` | PostToolUse | — | — | — |
+| judge | `external-write-guard` | PreToolUse | PreToolUse | beforeShellExecution, beforeMCPExecution | PreToolUse |
+| judge | `turn-origin` | UserPromptSubmit | UserPromptSubmit | beforeSubmitPrompt | PreInvocation |
+| judge | `context-guard` | PostToolUse | PostToolUse | — | — |
+| judge | `send-gate` | PreToolUse | — | — | — |
+| judge | `record-teammate-name` | PreToolUse | — | — | — |
+| judge | `outbox-flush` | Stop, TeammateIdle | — | — | — |
+| sindri | `sindri-nudge` | SessionStart | SessionStart | sessionStart | SessionStart |
+| sindri | `sindri-tasks` | UserPromptSubmit | UserPromptSubmit | — | — |
+| scope-gate | `scope-gate` | PreToolUse | PreToolUse | subagentStart | — |
+| scope-gate | `subagent-start-map` | SubagentStart | SubagentStart | — | — |
+| trait-check | `trait-check` | PostToolUse, Stop | PostToolUse, Stop | postToolUse, stop | — |
+| meta | `meta-stop-gate` | Stop | — | — | — |
+| meta | `meta-outbox` | PostToolUse | — | — | — |
+| meta | `meta-board-line` | UserPromptSubmit, PostToolUse | — | — | — |
+| meta | `session-id-report` | — | SessionStart | sessionStart | — |
+| meta | `meta-lane-gate` | — | UserPromptSubmit, Stop | sessionStart, postToolUse, afterAgentResponse, stop | — |
+| probe | `probe-log` | UserPromptSubmit, Stop, SubagentStop, TeammateIdle, SubagentStart, PermissionRequest, Notification, SessionStart, SessionEnd, PreToolUse, PostToolUse | UserPromptSubmit, Stop, SubagentStop, SubagentStart, PreToolUse, PostToolUse | beforeSubmitPrompt, stop, subagentStop, subagentStart, preToolUse, postToolUse | — |
 
 ## Frozen contracts preserved
 

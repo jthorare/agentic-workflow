@@ -289,6 +289,7 @@ public static class SindriFeaturesServiceCollectionExtensions
         // a Step session whose agent ended its turn with no report
         _ = services
             .AddScoped<IIdleSessions, IdleSessions>()
+            .AddScoped<IIdleCardAgents, IdleCardAgents>()
             .AddScoped<IWaitingSteps, WaitingSteps>()
             .AddScoped<WaitingLines>()
             .AddScoped<IdleReads>()

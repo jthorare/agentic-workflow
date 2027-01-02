@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # config/lib/heavy-config.sh — the one reader of the box's heavy-slot files and job-type parallelism registry (#2061, #7482),
-# sourced by scripts/heavy.sh, config/lib/locks.sh, and config/hooks/heavy-nudge.sh. Wait loops refresh the files on every pass,
+# sourced by scripts/heavy.sh, and config/lib/locks.sh (aw-hook's heavy-nudge keeps the same rules in C#, src/Hooks/Aw.Hooks.Features/Protocol/Pipeline/HeavyCommands.cs). Wait loops refresh the files on every pass,
 # so a cap lowered, a reserve raised, or a registry edit made while a job waits applies to its next look.
 # Sindri reads the cap/reserve files in HeavyCap.cs.
 #   $AW_STATE_DIR/heavy-slots-cap      the box-wide slot count (the owner's cap; wins over AW_HEAVY_SLOTS)

@@ -6,6 +6,7 @@ internal sealed partial class PhoneViewModel
 {
     private readonly Dictionary<Guid, DateTimeOffset> _seen = [];
     private PendingNavigation? _pending;
+    private bool _waitsForPage;
 
     // A newer tap supersedes an older one, even when the older computer is still connecting.
     internal Task Navigate(PendingNavigation target)
@@ -39,6 +40,13 @@ internal sealed partial class PhoneViewModel
             return;
         }
 
+        if (Busy(target) is { } why)
+        {
+            _waitsForPage = true;
+            Notice(why);
+            return;
+        }
+
         if (Screen is not HomeViewModel home || home.Computer.Id != target.ComputerId)
         {
             await _screens.ConnectForNavigation(target.ComputerId).ConfigureAwait(true);
@@ -58,7 +66,44 @@ internal sealed partial class PhoneViewModel
         }
 
         _pending = null;
-        home.Navigate(target.Tab);
+        home.Navigate(target);
+    }
+
+    // What a person is typing, and a removal, stay. The tap is followed once that page is gone.
+    private string? Busy(PendingNavigation target) => Screen switch
+    {
+        ComputerFormViewModel or RemoveComputerViewModel => PhoneLabels.NoticeWaits,
+        HomeViewModel { HoldsAnswer: true } home when home.Computer.Id != target.ComputerId => PhoneLabels.NoticeWouldDrop(home.Computer),
+        _ => Session.IsSigningInWithPassword ? PhoneLabels.NoticeWaits : null,
+    };
+
+    private void ResumeWaiting()
+    {
+        if (_waitsForPage && OnScreenAndOpen && (_pending is not { } target || Busy(target) is null))
+        {
+            _waitsForPage = false;
+            ClearNotice.Execute(parameter: null);
+            (Screen as HomeViewModel)?.ClearNotice.Execute(parameter: null);
+            new PhoneCommand(ResumeNavigation).Execute(parameter: null);
+        }
+    }
+
+    /// <summary>Whether the person already looks at what a notification is about, so that it needs no banner.</summary>
+    internal bool Covers(ComputerId computer, PhoneTabId tab) =>
+        OnScreenAndOpen && Screen is HomeViewModel { IsLive: true } home && home.Computer.Id == computer && home.Shows(tab);
+
+    /// <summary>Says a line about a tap that leads nowhere, over whatever page is open.</summary>
+    internal void Notice(string line)
+    {
+        if (Screen is HomeViewModel home)
+        {
+            home.NavigationNotice = line;
+        }
+        else
+        {
+            NavigationNotice = line;
+            OnChanged(nameof(ShowsNotice));
+        }
     }
 
     private bool Invalid(PendingNavigation target)
@@ -72,15 +117,7 @@ internal sealed partial class PhoneViewModel
         }
 
         _pending = null;
-        if (Screen is HomeViewModel home)
-        {
-            home.NavigationNotice = reason;
-        }
-        else
-        {
-            NavigationNotice = reason;
-            OnChanged(nameof(ShowsNotice));
-        }
+        Notice(reason);
 
         return true;
     }

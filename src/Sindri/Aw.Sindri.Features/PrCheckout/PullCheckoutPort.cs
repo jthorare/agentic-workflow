@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.PrCheckout;
 /// <param name="forges">Names the repository of a checkout.</param>
 /// <param name="pulls">Reads the pull request.</param>
 /// <param name="heads">Fetches.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class PullCheckoutPort(IApprovedProfile approved, IForgeRepos forges, IPullRequests pulls, IPrHead heads, ICardPullNames cards, ITextScrubber scrubber) : IPullCheckoutPort
 {
     private const int MaxFiles = 300;

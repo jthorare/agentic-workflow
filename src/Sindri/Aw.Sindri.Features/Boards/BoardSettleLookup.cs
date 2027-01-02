@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ledger;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="views">The boards and cards views.</param>
 /// <param name="ledger">The ledger head used to wait for current views before PR lookup.</param>
 /// <param name="progress">The projector status for view freshness.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardSettleLookup(IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
 {
     /// <summary>Finds the stored card whose primary PR matches <paramref name="formattedPr"/> (case-insensitive) once views reach the ledger head.</summary>

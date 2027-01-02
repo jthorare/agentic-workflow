@@ -25,6 +25,7 @@ internal static class SettingsFromEnvironment
                 HeavyJobSlots: slotCount ?? DefaultHeavyJobSlots,
                 IgnoredHeavyJobSlots: slots is not null && slotCount is null ? slots : null)
             {
+                IosSimulator = Path.Combine(locks, "ios-sim"),
                 QaStackHeld = string.Equals(environment("AW_QA_STACK_LOCK_HELD"), "1", StringComparison.Ordinal),
             });
     }

@@ -8,7 +8,7 @@ The other commands are in [evidence.md](evidence.md).
 
 | Command | Does | Exit codes |
 |---|---|---|
-| `ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; reads the phone screens manifest (a problem is a refusal); under both locks runs the manifest's capture program (build, install, fold, one picture and element tree per screen and pose, let go), then checks each frame's layout and decides its visual verdict ("Layout rules" and "The visual verdict" below). Writes `summary.json` and `report.md`; stdout is the summary | 0 every frame was captured, broke no layout rule and is `unchanged` or `looks-right` · 2 a frame failed (`looks-off`, `sloppy` and `unchecked` fail too) · 1 refused (usage, manifest) · 4 errored (the build, the simulator, the fold) · 75 lock busy |
+| `ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]` | Deletes `<run-dir>/summary.json`; reads the phone screens manifest (a problem is a refusal); under the simulator lock and both locks of the other commands runs the manifest's capture program (build, install, fold, one picture and element tree per screen and pose, let go), then checks each frame's layout and decides its visual verdict ("Layout rules" and "The visual verdict" below). Writes `summary.json` and `report.md`; stdout is the summary | 0 every frame was captured, broke no layout rule and is `unchanged` or `looks-right` · 2 a frame failed (`looks-off`, `sloppy` and `unchecked` fail too) · 1 refused (usage, manifest) · 4 errored (the build, the simulator, the fold) · 75 lock busy |
 
 ## How it works
 
@@ -23,7 +23,10 @@ The other commands are in [evidence.md](evidence.md).
 
 **The capture program** is called as `prepare [--device NAME]` (the last line of its output names the simulator), `pose closed|open`, `shoot <screen> <png> <tree.json>` and
 `done`, with a folder for its own state in `AW_IOS_CAPTURE_DIR`. Exit 2 of `shoot` says that the app didn't show the screen: that frame fails and the others go on.
-Any other failure is an errored run. `done` is called after a failure too. `scripts/ios-capture.sh` builds and installs with `scripts/ios-sim.sh --install`.
+Any other failure is an errored run. `done` is called after a failure and after Ctrl-C too, and closes the simulator when `prepare` opened it.
+A Mac runs one simulator at a time. `ios-run` holds the lock `~/.agentic-workflow/locks/ios-sim` from before `prepare` until after `done`, and tells the program with
+`AW_IOS_SIM_LOCK_HELD=1`. `scripts/ios-sim.sh` takes the same lock. When a simulator is open that no run holds, `prepare` names it and fails.
+ `scripts/ios-capture.sh` builds and installs with `scripts/ios-sim.sh --install`.
 `simctl` can't fold the phone, so the one UI test in `scripts/mac/hinge` sets `XCUIHinge.angle` (0 closed, pi open) and keeps running: the outer screen goes dark when the test
 ends. The clock, the battery, the light look and the text size are fixed, so that only the app changes a picture.
 

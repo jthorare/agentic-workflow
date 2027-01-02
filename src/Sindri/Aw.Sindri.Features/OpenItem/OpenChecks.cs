@@ -81,7 +81,7 @@ internal sealed class OpenChecks(IItemResolver items, ILaunchViews launches, Ope
 
     private static Error InProgress(ItemId item, LaunchId launch)
     {
-        var most = (LaunchRules.Deadline + LaunchRules.StopGrace).TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
+        var most = LaunchRules.SettledWithin.TotalSeconds.ToString("0", CultureInfo.InvariantCulture);
         return SindriErrors.LaunchInProgress.With(
             $"{item.Value} already has launch {launch.Value} in progress (fix: wait for it to start or fail, at most {most} s)");
     }

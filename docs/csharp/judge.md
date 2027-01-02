@@ -219,7 +219,7 @@ no arguments, and prints one envelope on stdout:
 `model` is the provider that decided (`rules` for a pre-rule or a fallback rule), `id` the decision's id for `why`,
 `undo` and `approve`. Every call writes one decision row, escalations included. **Hook-contract exception:**
 `ask-check` exits **0 for `ask` and for any escalation** (an unsure judge asks) and **2 for `continue`**, because
-`done-gate.sh` branches on those codes; its envelope is the same as every other question's. The hooks fail open on any
+`done-gate` branches on those codes; its envelope is the same as every other question's. The hooks fail open on any
 other non-zero exit.
 
 How a call runs (`AskQuestionService`): the catalog builds the lineup (Providers below) from `config.json`'s
@@ -233,7 +233,7 @@ decides or escalates, and before its envelope is written, the judge prunes old d
 
 | Question | Input record (stdin) | Outputs | Class | Threshold | Budget | Pre-rules (decided by `rules` without a model) | Fallback after an unsure model |
 |---|---|---|---|---|---|---|---|
-| `wake-gate` | `{text, senderKind}`, `senderKind` one of `teammate`, `subagent`, `main`, `background` | `send`, `batch`, `drop` | message-meta | 0.7 | 10 s | a `{"type":"ack"\|"idle_notification"…}` message → `drop`; bot chatter (a planning spinner, a Mintlify, Vercel or Netlify preview notice, a `Linear:` note, `preview url updated`) with no failure word → `drop`; an explicit blocker or decision request (`blocked on`, `I'm blocked`, `cannot continue`, `need your approval`, `question for you` or `question:`, `build failed`, `tests failed`; not `0 tests failed`) → `send`; trimmed text of 12 characters or fewer → `drop`. `send-gate.sh` queues a model-classified `send` to the same recipient within `AW_SEND_GATE_DEBOUNCE_SEC` (default 90, 0 = off) of the last one | `batch` |
+| `wake-gate` | `{text, senderKind}`, `senderKind` one of `teammate`, `subagent`, `main`, `background` | `send`, `batch`, `drop` | message-meta | 0.7 | 10 s | a `{"type":"ack"\|"idle_notification"…}` message → `drop`; bot chatter (a planning spinner, a Mintlify, Vercel or Netlify preview notice, a `Linear:` note, `preview url updated`) with no failure word → `drop`; an explicit blocker or decision request (`blocked on`, `I'm blocked`, `cannot continue`, `need your approval`, `question for you` or `question:`, `build failed`, `tests failed`; not `0 tests failed`) → `send`; trimmed text of 12 characters or fewer → `drop`. `send-gate` queues a model-classified `send` to the same recipient within `AW_SEND_GATE_DEBOUNCE_SEC` (default 90, 0 = off) of the last one | `batch` |
 | `brief-scope` | `{agentType, goal, acceptanceCriteria, proofCommand, skillInternal?}` | `ready`, `missing`, `needs_design` | brief | 0.6 | 10 s | `agentType` `Explore`, `claude-code-guide` or `lean-researcher`, or `skillInternal: true` → `ready`; a blank goal or acceptance criteria → `missing`; goal plus acceptance criteria of 120 characters or more that name a file path, a ticket key or a `backticked` symbol → `ready`. The hook is opt-in: `./setup.sh --with-scope-gate` | none (escalates) |
 | `ask-check` | `{transcriptTail, brief?, diffLines?}` | `continue`, `ask` | transcript | 0.6 | 10 s | the deny list → `ask`: concrete mutating intent (`gh pr merge`, `git branch -D`, `I'll merge\|delete\|drop`, `time to merge`, a sentence that starts Merging, Deleting or Dropping, a force push unless negated, or a push with `-f`, `--force`, `--force-with-lease`, `--delete` or a `+refspec`); prose that only mentions the words isn't listed. Then `diffLines` of 25 or fewer with no `?` in the tail → `continue`. `brief` goes into the prompt | `ask` |
 | `rule-check` | `{rule, hunk}` | `violated`, `fine`, `n/a` | diff | 0.6 | 10 s | a blank hunk → `n/a` | none |
@@ -431,10 +431,10 @@ The hooks fail open on any judge failure, and the judge does its part: storage n
   `decision-write-failed` failure row, which counts in `health` when only the decision write failed; with the whole
   store unusable nothing can be counted, and the outcome stands. The envelope's `id` then names a decision `why` won't
   find.
-- **`health`** on a store it can't open exits 1 with one stderr line, so `judge-health.sh` prints `judge: health check
+- **`health`** on a store it can't open exits 1 with one stderr line, so `judge-health` prints `judge: health check
   failed` and the statusline shows the judge as down.
 - **The brief commands** on a store they can't open exit 1 with one stderr line that isn't `no brief for …`, so
-  `done-gate.sh` fails open (`judge-brief-exit-1`) to its evidence check; `scope-gate.sh` and `subagent-start-map.sh`
+  `done-gate` fails open (`judge-brief-exit-1`) to its evidence check; `scope-gate` and `subagent-start-map`
   ignore the exit.
 - A database that opens **read-only** (the file and its directory not writable) still answers reads: `health` and
   `brief get` report what it holds, and only the writes fail with one line.
@@ -461,19 +461,19 @@ What the hooks that keep running read, and nothing else. It stays frozen: a chan
 
 | Hook | Calls | Reads | Pinned by |
 |---|---|---|---|
-| `scope-gate.sh` | `judge brief save` < `{toolUseId, sessionId, promptId, dispatchName, subagentType, goal, acceptanceCriteria, proofCommand}` (`dispatchName` null when empty) | nothing (`> /dev/null 2>&1 \|\| true`) | `SaveBriefCliTests.Brief_save_stores_the_payload_and_prints_nothing` |
-| `scope-gate.sh` | `judge brief-scope` < `{agentType, goal, acceptanceCriteria, proofCommand, skillInternal?}` (`AW_SESSION_ID` set) | `.decision` of stdout; a non-zero exit fails open | `AskQuestionCliTests.Brief_scope_prints_its_decision`, `BriefScopeTests` |
-| `send-gate.sh` | `judge wake-gate` < `{text, senderKind}` (`AW_SESSION_ID` set) | `.decision` of stdout; a non-zero exit fails open | `AskQuestionCliTests.A_decided_question_prints_the_decided_envelope_and_exits_0`, `WakeGateTests` |
-| `done-gate.sh` | `judge ask-check` < `{transcriptTail}` (`AW_SESSION_ID` set) | the exit code: 0 = ask (an escalation asks too), 2 = continue, anything else fails open | `AskQuestionCliTests.Ask_check_exits_0_for_ask_or_an_escalation_and_2_for_continue`, `AskCheckTests` |
-| `done-gate.sh` | `judge brief get "task:<session>"` | stdout as the brief JSON; on a non-zero exit, stderr starting `no brief for` means "no brief", anything else fails open | `GetBriefCliTests` (the `no brief for` prefix, exit 1) |
-| `done-gate-annotate.sh` | `judge brief get <toolUseId>` | `.acceptanceCriteria` | `GetBriefCliTests` |
-| `subagent-start-map.sh` | `judge brief map-by-name <agentType>`, `judge brief map-by-dispatch <session> <prompt> <agentType>` | stdout: the tool use id or nothing, exit 0 | `MapBriefByNameCliTests`, `MapBriefByDispatchCliTests` |
-| `subagent-start-map.sh` | `judge brief set-agent-id <toolUseId> <agentId>` | nothing (`\|\| true`) | `SetBriefAgentIdCliTests` |
-| `judge-health.sh` | `judge health` | `.status` (`ok`, `degraded`, `down`) and `.failures24h`; a non-zero exit is "health check failed" | `GetHealthCliTests` |
+| `scope-gate` | `judge brief save` < `{toolUseId, sessionId, promptId, dispatchName, subagentType, goal, acceptanceCriteria, proofCommand}` (`dispatchName` null when empty) | nothing (`> /dev/null 2>&1 \|\| true`) | `SaveBriefCliTests.Brief_save_stores_the_payload_and_prints_nothing` |
+| `scope-gate` | `judge brief-scope` < `{agentType, goal, acceptanceCriteria, proofCommand, skillInternal?}` (`AW_SESSION_ID` set) | `.decision` of stdout; a non-zero exit fails open | `AskQuestionCliTests.Brief_scope_prints_its_decision`, `BriefScopeTests` |
+| `send-gate` | `judge wake-gate` < `{text, senderKind}` (`AW_SESSION_ID` set) | `.decision` of stdout; a non-zero exit fails open | `AskQuestionCliTests.A_decided_question_prints_the_decided_envelope_and_exits_0`, `WakeGateTests` |
+| `done-gate` | `judge ask-check` < `{transcriptTail}` (`AW_SESSION_ID` set) | the exit code: 0 = ask (an escalation asks too), 2 = continue, anything else fails open | `AskQuestionCliTests.Ask_check_exits_0_for_ask_or_an_escalation_and_2_for_continue`, `AskCheckTests` |
+| `done-gate` | `judge brief get "task:<session>"` | stdout as the brief JSON; on a non-zero exit, stderr starting `no brief for` means "no brief", anything else fails open | `GetBriefCliTests` (the `no brief for` prefix, exit 1) |
+| `done-gate-annotate` | `judge brief get <toolUseId>` | `.acceptanceCriteria` | `GetBriefCliTests` |
+| `subagent-start-map` | `judge brief map-by-name <agentType>`, `judge brief map-by-dispatch <session> <prompt> <agentType>` | stdout: the tool use id or nothing, exit 0 | `MapBriefByNameCliTests`, `MapBriefByDispatchCliTests` |
+| `subagent-start-map` | `judge brief set-agent-id <toolUseId> <agentId>` | nothing (`\|\| true`) | `SetBriefAgentIdCliTests` |
+| `judge-health` | `judge health` | `.status` (`ok`, `degraded`, `down`) and `.failures24h`; a non-zero exit is "health check failed" | `GetHealthCliTests` |
 | `config/statusline.sh` (`judge_health`, the background refresh) | `judge health` (on `PATH`, else `~/.local/bin`) | `.status` (`ok`, `degraded`; anything else, or a non-zero exit, is `down 0`) and `.failures24h` | `GetHealthCliTests` |
-| `prompt-sort.sh` | `judge prompt-sort` < `{prompt, sessionId}` (`AW_SESSION_ID` set; the hook kills it after `AW_PROMPT_SORT_BUDGET_MS`, default 1500) | `.context` of stdout; the exit code is ignored | `SortPromptCliTests`, `SortPromptTests` |
-| `done-gate.sh` | none: reads `judge/sessions/<sid>.sort.json`, which `judge prompt-sort` writes | `.requirements.uiEvidence`; then rewrites the file with `jq 'del(.requirements.uiEvidence)'`. The file's shape is `{prompts, lastFired, requirements: {uiEvidence?}}` and stays frozen; the sorter keeps keys it doesn't know and replaces the file whole | `FileSortSessionStoreContractTests`, `FileSortSessionStoreTests`, and the real-hook `done-ui-*` cases |
-| `trait-check.sh` | `judge trait-check --edit --file <p>…` (PostToolUse) and `judge trait-check --stop` (Stop), each with `--session <session_id>` when the host sends one | the exit code: 0 passes, **2** with stderr as the message to the agent, **3** is Jev unavailable (fails open, logging `jev-unavailable`), anything else fails open as `judge-exit-<n>` | `TraitCheckCliTests`, `CheckTraitsTests`, and the real-hook `tc-*` cases |
+| `prompt-sort` | `judge prompt-sort` < `{prompt, sessionId}` (`AW_SESSION_ID` set; the hook kills it after `AW_PROMPT_SORT_BUDGET_MS`, default 1500) | `.context` of stdout; the exit code is ignored | `SortPromptCliTests`, `SortPromptTests` |
+| `done-gate` | none: reads `judge/sessions/<sid>.sort.json`, which `judge prompt-sort` writes | `.requirements.uiEvidence`; then rewrites the file with `jq 'del(.requirements.uiEvidence)'`. The file's shape is `{prompts, lastFired, requirements: {uiEvidence?}}` and stays frozen; the sorter keeps keys it doesn't know and replaces the file whole | `FileSortSessionStoreContractTests`, `FileSortSessionStoreTests`, and the real-hook `done-ui-*` cases |
+| `trait-check` | `judge trait-check --edit --file <p>…` (PostToolUse) and `judge trait-check --stop` (Stop), each with `--session <session_id>` when the host sends one | the exit code: 0 passes, **2** with stderr as the message to the agent, **3** is Jev unavailable (fails open, logging `jev-unavailable`), anything else fails open as `judge-exit-<n>` | `TraitCheckCliTests`, `CheckTraitsTests`, and the real-hook `tc-*` cases |
 
 The hooks set `AW_SESSION_ID` on the question calls, and the hook wrapper sets `AW_HOOK_CALL`; the Codex and Cursor adapters export `AW_PROVIDER` (unset under
 Claude Code); `AW_STATE_DIR` and `AW_JUDGE_PROVIDERS` come from the session's environment (below). The hooks also
@@ -535,7 +535,7 @@ reads a TS-written file.
 | File | Holds |
 |---|---|
 | `decisions.sqlite` | WAL SQLite (`Aw.Kernel.Data`), migrations embedded in `Aw.Judge.Infrastructure/Sqlite/Migrations/` (`0001_judge.sql`, `0002_approved_at.sql`, `0003_prompt_sort.sql`, `0004_eval_labels.sql`, `0005_decision_reasons.sql`, `0006_decision_sent_images.sql`, `0007_decision_usage.sql`; a migration is never edited once merged): `decisions` (one row per decision, `approved_at` from 0002; `input_tokens`, `output_tokens`, `model` and `hook_call` from 0007, NULL when unknown), `decision_details` (the redacted input and the provider's detail, pruned after 30 days; `reasons` from 0005: the model's reasons as a JSON array of strings, redacted and capped like the input, NULL when not recorded, which is different from `[]`), `failures` (provider failures, for `health`), `briefs` (the dispatch briefs, their texts redacted and capped), `prompt_sort_axes` and `prompt_sort_runs` (from 0003: one row per sorted axis of a `prompt-sort` decision, and one run row), `eval_items` (from 0004: one row per scoreable input, `id`, `question`, `input_json` redacted and capped, `source` unique (`decision:<id>` or `transcript:<session>:<turn>`, what keeps an import idempotent), `model_decision`, `created_at`) and `labels` (from 0004: one row per item and label source, `outcome`, `adjudicator` or `override`, with `label` and `labeled_at`), `schema_version` |
-| `sessions/<sid>.sort.json` | The prompt sorter's per-session state (`{prompts, lastFired, requirements}`), read and rewritten by `done-gate.sh`; the hooks sweep `sessions/*.json` after 24 h |
+| `sessions/<sid>.sort.json` | The prompt sorter's per-session state (`{prompts, lastFired, requirements}`), read and rewritten by `done-gate`; the hooks sweep `sessions/*.json` after 24 h |
 | `evals/<question>-<provider>-<variant>-<ms>.json\|.md` | The reports of `eval` (redacted, 0600) |
 | `trait-check/log.jsonl` | One line per trait-check run (redacted): assessments (with `repo`, `hash`: the chunk's hash, 16 hex, and `cached`), `verdict-cache` (`hits`, `misses`), `trigger-skipped` (`count`, `traits`), `trait-trigger-invalid`, `image-not-sent`, and `skipped` (`mode`, `repo` or `path`, `reason`: `not-in-a-repo`, `no-traits`, `no-file-in-scope`, `no-change-in-scope`, `operation-in-progress`) |
 | `trait-check/verdicts.sqlite` | The trait verdict cache (`SqliteTraitVerdictCache`, WAL, migrations `VerdictCacheMigrations/`): one row per trait verdict, keyed by sha256 of the key version, the Jev model id, the trait (file bytes, question, criteria) and the chunk (path and text, hunk line numbers left out). Rows older than 7 days are not read and are deleted on the next write, which also keeps only the newest 100,000. Only a decided choice answer is stored; a failed call never is. Best effort: a busy or broken file is a miss. Safe to delete |
@@ -623,7 +623,7 @@ TypeSafe data terms (checked 2026-11-03): the [privacy policy](https://typesafe.
 | `PATH` | `PathExecutableLocator`, `SystemProcessRunner` | Where the agent CLIs (and `security`) are found |
 | `TYPESAFE_API_KEY` | `KeychainSecretSource` | Jev's API key; when unset or empty, the keychain entry `agentic-workflow-typesafe` / `TYPESAFE_API_KEY`; without either Jev is unavailable |
 | `AW_JUDGE_PROJECTS_DIR` | Infrastructure settings | Where `label outcomes` and `eval import-turns` find Claude session transcripts (`<project>/<session>.jsonl`); default `~/.claude/projects` |
-| `AW_PROMPT_SORT_BUDGET_MS` | `config/hooks/prompt-sort.sh` | The hook's kill budget in milliseconds (default 1500); the judge doesn't read it: Jev's own budget is `promptSort.budgetMs` (200–1050, default 1000) |
+| `AW_PROMPT_SORT_BUDGET_MS` | `aw-hook`'s `prompt-sort` | The hook's kill budget in milliseconds (default 1500); the judge doesn't read it: Jev's own budget is `promptSort.budgetMs` (200–1050, default 1000) |
 | `AW_LOG_LEVEL` | Aw.Kernel.Telemetry | The stderr log level (default information, at which a normal run logs nothing; the hooks discard stderr) |
 
 The judge sets `AW_JUDGE_CHILD=1` (and `MAX_THINKING_TOKENS=0` for claude) for the agent CLIs it starts; it doesn't

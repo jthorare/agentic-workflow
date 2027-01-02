@@ -2,6 +2,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -41,10 +42,13 @@ internal sealed partial class PhoneScreens
             Calls,
             Pages,
             Live,
+            book.Snapshots,
             ports.Clock));
-        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
+        Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
+        _ = ShowNotices();
     }
 
     private LiveReads Live(SindriApiClient api, Func<Uri> address, Func<Task<long>> readAll) =>
@@ -66,7 +70,11 @@ internal sealed partial class PhoneScreens
     internal void NetworkChanged() => _link.NetworkChanged();
 
     /// <summary>The app is back on the screen.</summary>
-    internal void Returned() => _link.Away(away: false);
+    internal void Returned()
+    {
+        _link.Away(away: false);
+        _ = ShowNotices();
+    }
 
     private List<PhonePage> Pages(Computer computer, SindriApiClient api, Func<Uri> address, Action<PhonePage> show)
     {
@@ -79,8 +87,10 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartSent,
                 sent => _book.NoteStartSent(computer.Id, sent)),
             ChatFolder = _ports.Store.ChatFolder,
+            Snapshots = new ComputerSnapshots(_book.Snapshots, computer.Id.Value),
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => kind.Page(context))];
+        pages.ForEach(p => p.Arrive = context.Arrive);
         context.Select = id => show(pages.Single(p => p.Id == id));
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
@@ -125,13 +135,17 @@ internal sealed partial class PhoneScreens
     /// <summary>The lock closed every link: a screen that followed one that was never up has nothing to show any more.</summary>
     internal void Locked()
     {
+        _link.Locked();
         if (_opened is null && !_session.WasConnected)
         {
             ShowComputers();
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+    private void Fill() =>
+        _computers.Show([.. _book.Data.Computers.Select(Row)],
+        PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data
+        .LockAfter), _book.Data.SetAside, NoticesLine());
 
     private void SeenSetAside()
     {
@@ -141,8 +155,11 @@ internal sealed partial class PhoneScreens
 
     private ComputerRow Row(SavedComputer saved)
     {
-        var (line, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow(), _ports.System.DayBeforeMonth);
-        return new ComputerRow(saved.Computer.Name, line, tone, new PhoneCommand(() => Tap(saved)));
+        var (address, status, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow(), _ports.System.DayBeforeMonth);
+        return new ComputerRow(saved.Computer.Name, address, status, tone, new PhoneCommand(() => Tap(saved)))
+        {
+            Waiting = tone == PhoneTone.Ok ? _link.Waiting(saved.Computer.Id) : null,
+        };
     }
 
     private Task Tap(SavedComputer saved)
@@ -160,6 +177,17 @@ internal sealed partial class PhoneScreens
         }
 
         return Start(saved.Computer, _session.Connect);
+    }
+
+    /// <summary>The app was opened: the computer that was connected last comes up with what its tabs showed then, and connects. Without that the list stays.</summary>
+    /// <returns>Ends when the link rests.</returns>
+    internal Task OpenLast()
+    {
+        var last = _book.Data.Computers.Where(static c => c is { HasKey: true, LastConnected: not null }).MaxBy(static c => c.LastConnected);
+        return last is not null && ReferenceEquals(Screen, _computers) && _session.Current is null
+            && _book.Snapshots.Has<BoardsSnapshot>(last.Computer.Id.Value)
+            ? Start(last.Computer, _session.Connect)
+            : Task.CompletedTask;
     }
 
     internal Task ConnectForNavigation(ComputerId id) => _book.Find(id) is { HasKey: true } saved
@@ -222,6 +250,12 @@ internal sealed partial class PhoneScreens
             }
         }
 
+        if (state.Failure == LinkFailure.AccessEnded)
+        {
+            _book.NoteAccessEnded(id);
+        }
+
+        Notices.Follow(id, state.Phase);
         Fill();
         Follow();
     }

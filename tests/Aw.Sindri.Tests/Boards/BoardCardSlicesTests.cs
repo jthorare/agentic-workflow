@@ -201,11 +201,16 @@ public sealed class BoardCardSlicesTests
             Assert.Equal(SindriErrors.AuthRefused.Code, (await service.Handle(request, Token)).Error.Code);
         }
 
-        // why refused too: no run of a workflow that the owner turned on asks for it
-        var slice = h.Boards.Slice;
-        var authority = new OwnerWorkflowAuthority(new InMemoryWorkflowRunStore(slice.Clock), new InMemoryWorkflowStore(slice.Clock), slice.Store, slice.Events);
-        var byWorkflow = await new WorkflowBoardCardLinker(h.Cards(gate), callers, gate, authority).Link(new BoardCardToLink(card, BoardCardLinkKind.Evidence, request.Reference, Primary: false, From: null), Token);
-        Assert.Equal(SindriErrors.AuthRefused.Code, byWorkflow.Error.Code);
+        var authority = new OwnerWorkflowAuthority(new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), new InMemoryWorkflowStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events);
+        var withoutRun = await new WorkflowBoardCardLinker(h.Cards(gate), callers, gate, authority)
+            .Link(new BoardCardToLink(card, BoardCardLinkKind.Evidence, request.Reference, Primary: false, From: null), Token);
+        Assert.Equal(SindriErrors.AuthRefused.Code, withoutRun.Error.Code);
+
+        using (callers.EnterService("workflow"))
+        {
+            var byWorkflow = await service.Handle(request, Token);
+            Assert.True(byWorkflow.IsSuccess, byWorkflow.IsError ? byWorkflow.Error.ToString() : null);
+        }
     }
 
     [Fact, Trait("Lane", "unit")]
