@@ -5,7 +5,7 @@ These three starters run on demand. Each needs a stored card on a board scoped t
 | Template | When to run | Result |
 |---|---|---|
 | `board-project-stage` | Start a project or continue after accepting the last deliverable. | One local report for scope, technical design, system design, ticket breakdown or integrated QA. |
-| `board-plan-build` | Plan a tracker issue with a versioned brief. | A question in Needs-you. Build starts a local implementation and independent review. Revise re-runs the plan step with your note and asks again. Stop ends the run. A timeout sends a note and ends the run. |
+| `board-plan-build` | Plan a tracker issue with a versioned brief. | Three committee reviews of the plan, then a question in Needs-you. Build starts a local implementation and independent review. Revise re-runs the plan step with your note and asks again. Stop ends the run. A timeout sends a note and ends the run. |
 | `board-pr-follow-up` | Bring a failed check, conflict, queue ejection, written review or merged PR to the bound card. | A local diagnosis or a candidate regression test. An ignored event stops before the agent. |
 
 ## Bind a revision
@@ -27,7 +27,28 @@ Review the saved prompt, repository mapping and agent settings before activation
 
 ## What a run says about its end
 
-A `board-plan-build` run that succeeds records an [outcome](block-run_outcome.md). It is `done` after a build and its review. It is `stopped` after a stop, a revision request, an unanswered plan, or a build or review that reports it is blocked. It is `nothing` when the card needs no build. The status stays `succeeded`, so read the outcome to know whether anything was built.
+A `board-plan-build` run that succeeds records an [outcome](block-run_outcome.md). It is `done` after a build and its review. It is `stopped` after a stop, a plan the committee did not pass, a revision request, an unanswered plan, or a build or review that reports it is blocked. It is `nothing` when the card needs no build. The status stays `succeeded`, so read the outcome to know whether anything was built.
+
+## The flagship committee
+
+After the plan step, `board-plan-build` has the plan reviewed by three agents: `claude-code`, `codex` and `antigravity`. Each one works alone and read-only, in its own worktree. Sindri asks you about the plan only when all three pass it.
+
+- **You need all three agents.** Each one must be installed and signed in on the computer that runs the workflow. Nothing skips a missing one.
+- **The model.** A reviewer runs on the profile's `workflow.agent.pin` for its agent while `workflow.agent.pick` is `on`. Without a pin it runs on a model of the strong tier. That tier can hold more than the flagship. For Antigravity it can hold a Claude model, so pin it to have three model families. A pin counts for every step of that agent, not only for the committee:
+
+  ```yaml
+  workflow:
+    agent:
+      pick: on
+      pin:
+        claude-code: opus
+        codex: gpt-6.3-astra
+        antigravity: gemini-4-neon-high
+  ```
+- **A CRITICAL or HIGH finding, a verdict other than PASS, or an incomplete review.** The run stops before your question. A note says who found what, and the outcome is `stopped`. Change the brief, then start a new plan run.
+- **A dropout.** A review step that fails, for example with no usage left or after its hour, fails the run. The error names the step and the reason. Re-run from that step: the reviews that are done stay.
+- **A replaced agent.** When an agent runs out of usage, Sindri can continue its step on another agent. Each review names the program that wrote it, so the plan stops with `codex dropped out: claude-code reviewed in its place`. The name is what the agent reports about itself.
+- **The time.** The three steps don't depend on each other, but a run works on one step at a time. So they run one after another, at most an hour each.
 
 ## Give the workflow a card
 

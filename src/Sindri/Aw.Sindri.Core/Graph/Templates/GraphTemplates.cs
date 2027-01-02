@@ -30,7 +30,13 @@ public static partial class GraphTemplates
             "A tool for agents (workflow_call with 'pull'): the failed checks of a pull request's newest head, each with the few lines of its log that explain the failure. It only reads.",
             """{"version":1,"name":"Failed checks of a pull request","concurrency":"unlimited","nodes":[ {"id":"start","type":"manual","title":"Which pull request","config":{"inputs":{"pull":"string"}}}, {"id":"failed","type":"pr_failed_checks","title":"Read the failed checks","config":{"pull":"{{trigger.payload.pull}}"}} ],"edges":[ {"from":"start","to":"failed"} ],"result":"failed"}"""),
         (BoardPipeline.Project, "Produce scope, technical design, system design, tickets or alpha QA for a board card. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.Project)),
-        (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.Plan)),
+        (
+            BoardPipeline.Plan,
+            "Plan a card, have Claude Code, Codex and Antigravity each review the plan, wait for human approval, "
+            + "build locally and review the commit independently. It needs all three agents. "
+            + "Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, "
+            + "in the step 'Check the binding and select work'.",
+            BoardPipeline.Json(BoardPipeline.Plan)),
         (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.FollowUp)),
         (DeterministicProofGate.Name, DeterministicProofGate.Description, DeterministicProofGate.Json),
         (BoardAutoFill.Name, BoardAutoFill.Description, BoardAutoFill.Json),
