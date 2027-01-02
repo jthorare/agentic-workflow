@@ -112,6 +112,7 @@ internal static class BoardEndpoints
                 MemoryNames = body.MemoryNames,
                 MemoryLimit = body.MemoryLimit,
                 ClearMemoryNames = body.ClearMemoryNames,
+                WorkflowOrder = body.WorkflowOrder,
             };
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
@@ -202,7 +203,8 @@ internal static class BoardEndpoints
         IReadOnlyList<string>? Workflows = null,
         IReadOnlyList<string>? MemoryNames = null,
         int? MemoryLimit = null,
-        bool ClearMemoryNames = false);
+        bool ClearMemoryNames = false,
+        EnterWorkflowOrder? WorkflowOrder = null);
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 

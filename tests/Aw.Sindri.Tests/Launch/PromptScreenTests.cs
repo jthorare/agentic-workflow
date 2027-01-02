@@ -48,6 +48,22 @@ public sealed class PromptScreenTests
     public void Only_what_somebody_typed_counts_as_a_draft(string box, string typed) =>
         Assert.Equal(typed, PromptScreen.Read("Done." + Rule + box + Rule + "  -- INSERT --\n").Typed);
 
+    // `rex capture` writes bright black as 38;5;8 and can write a blank as a cursor move; the first box is copied from a real Mate
+    [Theory]
+    [InlineData("\u001b[0m\u001b[38;5;12m>\u001b[1C\u001b[0m\u001b[38;5;8mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)\u001b[0m\r", "")]
+    [InlineData("\u001b[0m\u001b[38;5;12m>\u001b[0m \u001b[0m\u001b[38;5;8mPlan mode: research & plan only (shift+tab to cycle)\u001b[0m\r", "")]
+    [InlineData("\u001b[38;5;12m>\u001b[C\u001b[38:5:8mAccept-edits mode: file edits auto-approved (shift+tab to cycle)\u001b[0m\r", "")]
+    [InlineData("\u001b[0m\u001b[38;5;12m>\u001b[1C\u001b[0mPlan mode: my own words\r", "Planmode:myownwords")]
+    [InlineData("\u001b[38;5;12m>\u001b[1C\u001b[38;5;8mhint \u001b[38;5;7mmine\u001b[0m\r", "mine")]
+    public void Antigravitys_hint_in_a_rex_capture_is_no_draft(string box, string typed) =>
+        Assert.Equal(typed, PromptScreen.Read("Done.\r" + Rule + box + Rule + "\u001b[1m\u001b[38;5;8m-- INSERT --\u001b[0m\n").Typed);
+
+    [Theory]
+    [InlineData("a\u001b[3Cb", "a   b")]
+    [InlineData("a\u001b[0Cb", "a b")]
+    [InlineData("a\u001b[99999999999Cb", "a b")]
+    public void A_cursor_move_to_the_right_reads_as_blanks(string styled, string text) => Assert.Equal(text, PromptScreen.Read(styled).Text);
+
     [Theory]
     [InlineData("  -- INSERT -- ⏵⏵ bypass permissions on", "Insert")]
     [InlineData("  -- VISUAL -- ⏵⏵ bypass permissions on", "Visual")]

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
@@ -10,7 +11,7 @@ namespace Aw.Sindri.Features.Launching;
 /// <summary>
 /// One tick of the launcher service (UI spec E-1; caller 'service:launcher'): the start-up sweep once, then each tick reads the ledger from the cursor,
 /// fails the requests past their deadline that nobody claimed (SND-LAUNCH-007, under the shared 'launch.outcome' key), polls the viewers still
-/// 'unconfirmed' (appending 'launch.viewer-attached' once), and hands out the requests that are new. It launches nothing itself: the host runs
+/// 'unconfirmed' (appending 'launch.viewer-attached' once), and hands out the oldest requests while a place is free. It launches nothing itself: the host runs
 /// <see cref="ProcessLaunch"/> for each, so a slow takeover never holds up the expiry.
 /// </summary>
 /// <param name="recovery">The start-up sweep.</param>
@@ -55,7 +56,7 @@ internal sealed class RunLaunch(LaunchRecovery recovery, LaunchIntake intake, La
             return polled.Error;
         }
 
-        var due = work.TakeDue();
+        var due = work.TakeDue(timings);
         await Probe(request.Grant, cancellationToken).ConfigureAwait(false);
         return new RunLaunchResponse(due);
     }
@@ -72,10 +73,10 @@ internal sealed class RunLaunch(LaunchRecovery recovery, LaunchIntake intake, La
 
     private async ValueTask<Result<Unit>> Expire(LeaseGrant grant, CancellationToken cancellationToken)
     {
-        foreach (var pending in work.Expired(timings))
+        foreach (var (pending, queued) in work.Expired(timings))
         {
             var failed = new LaunchFailed(pending.Request.Launch, pending.Request.Item, SindriErrors.LaunchInterrupted.Code,
-                "The launch did not start within 60 s (fix: open the item again)");
+                queued ? Waited(timings.QueueLimit) : Slow(timings.Deadline));
             var appended = await outcomes.Failed(grant, failed, cancellationToken).ConfigureAwait(false);
             if (appended.IsError)
             {
@@ -87,6 +88,12 @@ internal sealed class RunLaunch(LaunchRecovery recovery, LaunchIntake intake, La
 
         return Unit.Value;
     }
+
+    private static string Waited(TimeSpan limit) =>
+        string.Create(CultureInfo.InvariantCulture, $"The launch waited {limit.TotalMinutes:0} min while other agents started (fix: open the item again)");
+
+    private static string Slow(TimeSpan deadline) =>
+        string.Create(CultureInfo.InvariantCulture, $"The launch did not start within {deadline.TotalSeconds:0} s (fix: open the item again)");
 
     private async ValueTask<Result<Unit>> Poll(LeaseGrant grant, CancellationToken cancellationToken)
     {

@@ -1,6 +1,7 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Host.Listeners;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -26,6 +27,8 @@ internal sealed partial class MateForwarderService(IServiceProvider services, IM
     private readonly SemaphoreSlim _gate = new(1, 1);
     private int _disposed;
     private WebApplication? _app;
+    public LaunchId? Launch => launch.Current?.Launch;
+
     public int? Port { get; private set; }
 
     /// <summary>How long one start of the listener may take. It normally takes well under a second.</summary>

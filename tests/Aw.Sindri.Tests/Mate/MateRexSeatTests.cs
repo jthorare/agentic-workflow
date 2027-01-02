@@ -25,6 +25,7 @@ public sealed class MateRexSeatTests
     [Fact, Trait("Lane", "unit")]
     public async Task A_mate_whose_rex_block_is_not_placed_yet_reads_running_with_nothing_to_attach_to()
     {
+        _records.Record = new MateRecord(Wanted: true) { ForwarderPort = 4242, Launch = A.FirstLaunchId };
         var status = await Read(new QuietRex(presence: true)).Handle(new GetMateRequest(), Token);
 
         Assert.Equal("running", status.Value.State);

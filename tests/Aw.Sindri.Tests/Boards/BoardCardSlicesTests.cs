@@ -4,6 +4,8 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
@@ -15,6 +17,7 @@ using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Ledger;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -50,7 +53,7 @@ public sealed class BoardCardSlicesTests
         var targets = new CardReplyTargets(views, new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events, none, new FakeLaunchFiles());
         var composer = new OpenPrBoardComposer(views, new FakeReviewFacts(), new NoSummaries(), h.Boards.Slice.Profiles, h.Boards.Slice.Clock, new BoardLiveSources(new FakeFleetStates(), new InMemorySessionSnapshot()));
         var boards = new BoardReading(views, composer, new CardStatuses(new InMemorySessionSnapshot(), h.Boards.Slice.Clock));
-        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, new CardExtras(seats ?? new NoCardSeat(), new CardReplyServiceTests.SaidBrief(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CardExtras>.Instance));
+        return new(h.Cards(), h.Boards.Views.Progress, h.Boards.Slice.Callers, new CardReplyReader(new BoardReplyHistory(views), none, targets, views, new NothingSaid(), wakes ?? new NoWakes()), boards, new CardExtras(seats ?? new NoCardSeat(), new CardReplyServiceTests.SaidBrief(), NullLogger<CardExtras>.Instance));
     }
 
     [Fact, Trait("Lane", "integration")]
@@ -153,7 +156,7 @@ public sealed class BoardCardSlicesTests
         var add = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "k-session"), Token);
         Assert.True(add.IsSuccess, add.IsError ? add.Error.ToString() : null);
         var card = add.Value.Card.Id.Value;
-        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
+        var link = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance).Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
         var reopen = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers).Handle(new ReopenBoardCardRequest(card, "again"), Token);
         await h.Boards.CatchUp();
         var read = await Read(h).Handle(new GetBoardCardRequest(card), Token);
@@ -171,13 +174,45 @@ public sealed class BoardCardSlicesTests
         Assert.Equal(SindriErrors.CardNotFound.Code, missing.Error.Code);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("proof-passed:")]
+    [InlineData("reviewed-sha:")]
+    public async Task Only_a_workflow_links_a_proof_or_review_mark(string prefix)
+    {
+        var h = await BoardCardsHarness.Start();
+        BoardCardId card;
+        using (h.Boards.Human())
+        {
+            card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "marked"), Token)).Value.Card.Id;
+        }
+
+        await h.Boards.CatchUp();
+        var gate = h.Gate();
+        var callers = h.Boards.Slice.Callers;
+        var request = new LinkBoardCardRequest(card.Value, BoardCardLinkKind.Evidence, prefix + "0123456789abcdef0123456789abcdef01234567@run");
+        var service = new LinkBoardCardService(h.Cards(gate), gate, h.Boards.Views.Views, callers, NullLogger<LinkBoardCardService>.Instance);
+
+        using (h.Boards.Session())
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await service.Handle(request, Token)).Error.Code);
+        }
+
+        using (callers.EnterService("host"))
+        {
+            Assert.Equal(SindriErrors.AuthRefused.Code, (await service.Handle(request, Token)).Error.Code);
+        }
+
+        var byWorkflow = await new WorkflowBoardCardLinker(h.Cards(gate), callers, gate).Link(new BoardCardToLink(card, BoardCardLinkKind.Evidence, request.Reference, Primary: false, From: null), Token);
+        Assert.True(byWorkflow.IsSuccess, byWorkflow.IsError ? byWorkflow.Error.ToString() : null);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_session_link_to_nothing_sindri_launched_is_kept_with_a_warning()
     {
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Title", LocalKey: "warned"), Token)).Value.Card.Id.Value;
-        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance);
 
         var unknown = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Session, "sindri-0123456789ab"), Token);
         var run = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Run, "r1"), Token);
@@ -196,7 +231,7 @@ public sealed class BoardCardSlicesTests
 
         var added = await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "owner-card"), Token);
         var card = added.Value.Card.Id.Value;
-        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers)
+        var linked = await new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance)
             .Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Pr, "jthorare/agentic-workflow#101", Primary: true, From: "run:r1"), Token);
         var reopened = await new ReopenBoardCardService(h.Cards(), h.Gate(), h.Boards.Slice.Callers)
             .Handle(new ReopenBoardCardRequest(card, "QA regression"), Token);
@@ -231,7 +266,7 @@ public sealed class BoardCardSlicesTests
         var h = await BoardCardsHarness.Start();
         using var human = h.Boards.Human();
         var card = (await Upsert(h).Handle(new UpsertBoardCardRequest(BoardCardsHarness.Work.Value, "Login times out", LocalKey: "linked"), Token)).Value.Card.Id.Value;
-        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers);
+        var link = new LinkBoardCardService(h.Cards(), h.Gate(), h.Boards.Views.Views, h.Boards.Slice.Callers, NullLogger<LinkBoardCardService>.Instance);
 
         var first = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/41"), Token);
         var second = await link.Handle(new LinkBoardCardRequest(card, BoardCardLinkKind.Evidence, "https://github.com/acme/api/issues/42"), Token);

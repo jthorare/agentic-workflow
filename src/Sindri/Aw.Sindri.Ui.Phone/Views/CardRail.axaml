@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:b="using:Aw.Sindri.Ui.ViewModels.Board"
+             x:Class="Aw.Sindri.Ui.Phone.Views.CardRail"
+             x:DataType="vm:CardLook"
+             AutomationProperties.Name="{Binding RailSpoken}">
+  <!-- Todo, Agent, PR, Merged. Each state has its own mark, so the colour only repeats it. -->
+  <UserControl.Styles>
+    <Style Selector="StackPanel.stage TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Caption}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.InkSubtle}" />
+    </Style>
+    <Style Selector="StackPanel.stage.done TextBlock.mark, StackPanel.stage.open TextBlock.mark"><Setter Property="Foreground" Value="{DynamicResource Brush.Success}" /></Style>
+    <Style Selector="StackPanel.stage.active TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Link}" /></Style>
+    <Style Selector="StackPanel.stage.waiting TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
+    <Style Selector="StackPanel.stage.failed TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.ErrorChipText}" /></Style>
+  </UserControl.Styles>
+  <ItemsControl ItemsSource="{Binding Rail}" AutomationProperties.AccessibilityView="Raw">
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="b:BoardLifecycleStage">
+        <StackPanel Classes="stage" Orientation="Horizontal" Spacing="3" Margin="0,0,8,2"
+                    Classes.done="{Binding IsDone}" Classes.open="{Binding IsOpen}" Classes.active="{Binding IsActive}" Classes.waiting="{Binding IsWaiting}" Classes.failed="{Binding IsFailed}">
+          <TextBlock Classes="mark" Text="{Binding Glyph}" />
+          <TextBlock Text="{Binding Label}" />
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

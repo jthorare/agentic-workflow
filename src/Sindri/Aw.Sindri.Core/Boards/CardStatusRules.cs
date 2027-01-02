@@ -81,6 +81,8 @@ public static class CardStatusRules
     {
         { QueuedLine: { } queued } => New(CardStatusWord.Waiting, CardStatusTone.Quiet, queued, facts.QueuedSince),
         { Finished: true } => Finished(facts),
+        { StartFailedAt: { } failed } when facts.Run is null || facts.Run.StartedAt < failed =>
+            New(CardStatusWord.Stopped, CardStatusTone.Failed, "Stopped · the agent didn't start", failed),
         { BackgroundSince: { } since } when EndedInIdle(facts.Run) => New(CardStatusWord.Running, CardStatusTone.Quiet, "Running · work runs in the background", since),
         _ => AfterLastRun(facts.Run),
     };

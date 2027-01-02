@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Events;
 
 namespace Aw.Sindri.Features.Boards;
 
@@ -45,6 +46,10 @@ internal sealed partial class CardAgentStarts
 
         return (await TellWithSlot(card, message, cancellationToken).ConfigureAwait(false)).Map(static t => (CardAgentTold?)t);
     }
+
+    /// <inheritdoc cref="CardFirstLook.Late"/>
+    internal async ValueTask<Result<ItemOpenRequested?>> Late(CardWake wake, int most, CancellationToken cancellationToken) =>
+        first is null ? Results.Success<ItemOpenRequested?>(value: null) : await first.Late(wake, most, cancellationToken).ConfigureAwait(false);
 
     // a start that came to nothing gives its slot back
     private async ValueTask<Result<CardAgentTold>> TellWithSlot(BoardCardDetail card, NewCardWake message, CancellationToken cancellationToken)

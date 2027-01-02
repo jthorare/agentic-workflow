@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Testing;
@@ -68,6 +69,8 @@ public sealed class MateStuckStartTests
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public ManualResetEventSlim Release { get; } = new();
+
+        public LaunchId? Launch => null;
 
         public int? Port => null;
 

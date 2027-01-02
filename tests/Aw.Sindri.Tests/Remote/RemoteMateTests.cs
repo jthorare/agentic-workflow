@@ -188,6 +188,7 @@ public sealed class RemoteMateTests : IAsyncLifetime
         var (_, credential) = await _host.Device();
         var mate = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
         var running = (await _sessions.Start(mate, TimeSpan.FromSeconds(1), ct)).Value;
+        _records.Record = new MateRecord(Wanted: true) { ForwarderPort = 45_001, Launch = Testing.A.FirstLaunchId };
 
         var start = await _host.Remote.Ask(CallerRequests.Post(Restart + "?onlyIfStopped=true", "{}", RemoteHost.Bearer(credential)));
 
@@ -206,7 +207,12 @@ public sealed class RemoteMateTests : IAsyncLifetime
         var (_, credential) = await _host.Device();
         var mate = new HostSession(MateSession.Name, "/tmp", ["agent"], new Dictionary<string, string>(StringComparer.Ordinal));
         _ = await _sessions.Start(mate, TimeSpan.FromSeconds(1), ct);
-        _records.Record = new MateRecord(Wanted: true, Agent: AgentId.From("claude-code"), Note: Note) { Model = "opus" };
+        _records.Record = new MateRecord(Wanted: true, Agent: AgentId.From("claude-code"), Note: Note)
+        {
+            Model = "opus",
+            ForwarderPort = 45_001,
+            Launch = Testing.A.FirstLaunchId,
+        };
 
         var phone = await _host.Remote.Ask(CallerRequests.Get(State, RemoteHost.Bearer(credential)));
         var owner = await _host.Owner.Ask(CallerRequests.Get(State, CallerRequests.Human(_host.Token.Value)));

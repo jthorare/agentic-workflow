@@ -9,6 +9,20 @@ namespace Aw.Sindri.Core.Mate;
 /// <param name="Note">What the owner should know about the last start, such as that it began a new conversation because the last one could not be resumed; else null.</param>
 public sealed record MateRecord(bool Wanted, AgentId? Agent = null, SessionId? Conversation = null, string? Note = null)
 {
+    /// <summary>The loopback port written to this Mate's MCP configuration, or null for older records.</summary>
+    public int? ForwarderPort { get; init; }
+
+    /// <summary>The launch whose credentials the forwarder used at start. The secret stays in memory.</summary>
+    public LaunchId? Launch { get; init; }
+
+    /// <summary>The block returned by Rex at launch, or null for tmux and older records.</summary>
+    public string? RexBlock { get; init; }
+
+    /// <summary>Whether the listener still serves this launch, even if a later listener reused the port.</summary>
+    public bool Matches(IMateForwarder forwarder, MateRexBlock? rex) =>
+        ForwarderPort is { } port && port == forwarder.Port && Launch is { } launch && launch == forwarder.Launch
+        && (rex is null || string.Equals(RexBlock, rex.Block, StringComparison.Ordinal));
+
     /// <summary>The conversations with the agents that were the Mate before, by agent id (issue 5696); null when there is none. The one with <see cref="Agent"/> is never in it.</summary>
     public IReadOnlyDictionary<string, SessionId>? Others { get; init; }
 

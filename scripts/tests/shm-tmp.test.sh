@@ -65,8 +65,8 @@ bash "$SHM" true 2>/dev/null; [ "$?" = 2 ] && ok "no -- is a usage error" || fai
 bash "$SHM" --min-free-mb x -- true 2>/dev/null; [ "$?" = 2 ] && ok "a size that is no number is a usage error" || fail "usage, size"
 
 # 7. CI uses it on the step that runs the .NET tests, and nowhere else.
-[ "$(grep -cE '^ +run: bash scripts/ci/shm-tmp\.sh -- ' "$CI")" = 1 ] \
-  && grep -qF 'run: bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test ' "$CI" \
+[ "$(grep -cE '^ +(run: )?bash scripts/ci/shm-tmp\.sh -- ' "$CI")" = 1 ] \
+  && grep -qF 'bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test ' "$CI" \
   && ok "ci.yml runs the test step through it" || fail "ci.yml does not use shm-tmp.sh on exactly the test step"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }

@@ -230,6 +230,7 @@ internal sealed class OpenPrBoardComposer(
     private async ValueTask<Result<List<BoardCardView>>> WithEndedAgents(
         List<BoardCardView> cards, (List<BoardCardRow> Rows, CardLaunches Launched) read, CancellationToken cancellationToken)
     {
+        cards = [.. cards.Select(c => read.Launched.StartFailedAt(c.Card.Id) is { } failed ? c with { StartFailedAt = failed } : c)];
         if (sources.Ended is not { } agents)
         {
             return cards;

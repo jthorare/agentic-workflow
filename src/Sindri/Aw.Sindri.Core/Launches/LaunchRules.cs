@@ -5,8 +5,14 @@ namespace Aw.Sindri.Core.Launches;
 /// <summary>The timing rules of a launch request (UI spec E-1). Pure.</summary>
 public static class LaunchRules
 {
-    /// <summary>How long a request stays fresh: the launcher acts on it, or expires it as SND-LAUNCH-007, within this time.</summary>
-    public static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(60);
+    /// <summary>How long a start may take once the launcher has taken it out of its queue.</summary>
+    public static TimeSpan StartDeadline { get; } = TimeSpan.FromSeconds(120);
+
+    /// <summary>How long a request may wait in the launcher's queue while other agents start. With the start itself it stays under <see cref="StalledAfter"/>.</summary>
+    public static TimeSpan QueueLimit { get; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long a request stays fresh, its wait in the queue included: the launcher acts on it, or expires it as SND-LAUNCH-007, within this time.</summary>
+    public static TimeSpan Deadline => QueueLimit + StartDeadline;
 
     /// <summary>How long past its deadline a request still counts as in flight: a launch cut at its limit is stopped, which may take 16 s, before its failure is written.</summary>
     public static TimeSpan StopGrace { get; } = TimeSpan.FromSeconds(20);

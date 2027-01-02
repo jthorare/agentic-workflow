@@ -170,15 +170,26 @@ internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry
             return read.IsError || read.Value is not { } now ? (read.IsError ? read.Error : Results.Success(value: false)) : await act(now).ConfigureAwait(false);
         }, cancellationToken);
 
+    /// <inheritdoc cref="CardColumnStarts.Again"/>
+    internal ValueTask<Result<Unit>> Again(BoardCardDetail card, CardWake wake, bool held, CancellationToken cancellationToken)
+    {
+        ValueTask<Result<Unit>> Ask(BoardCardDetail now) =>
+            starts is null ? ValueTask.FromResult(Results.Success(Unit.Value)) : starts.Again(now, wake, cancellationToken);
+        return held ? Ask(card) : Back(wake, Ask, cancellationToken);
+    }
+
     /// <summary>
     /// <see cref="Start"/> under the card's lock, so no run opens between the look for an agent and the start. A message of a card that automation
     /// must leave alone stays in the queue.
     /// </summary>
-    internal async ValueTask<Result<Unit>> Back(CardWake wake, CancellationToken cancellationToken)
+    internal ValueTask<Result<Unit>> Back(CardWake wake, CancellationToken cancellationToken) =>
+        Back(wake, now => Start(now, wake, cancellationToken), cancellationToken);
+
+    private async ValueTask<Result<Unit>> Back(CardWake wake, Func<BoardCardDetail, ValueTask<Result<Unit>>> ask, CancellationToken cancellationToken)
     {
         var started = await Under(wake, async now =>
         {
-            var back = now.Card.HandsOff || now.Card.Archived ? Results.Success(Unit.Value) : await Start(now, wake, cancellationToken).ConfigureAwait(false);
+            var back = now.Card.HandsOff || now.Card.Archived ? Results.Success(Unit.Value) : await ask(now).ConfigureAwait(false);
             return back.IsError ? back.Error : true;
         }, cancellationToken).ConfigureAwait(false);
         return !started.IsError || string.Equals(started.Error.Code, Core.SindriErrors.CardHandsOff.Code, StringComparison.Ordinal) ? Unit.Value : started.Error;

@@ -22,7 +22,7 @@ The Mate is one persistent, repo-less coordinator agent. It has the owner's righ
 3. The control plane's `/sindri/mate/mcp` route is guarded by `MateLaunchAuthMiddleware`, which runs before `UseMcpCaller` (that middleware strips the secret header). It needs the Mate launch id and the secret that matches the stored hash. Anything else is `403 SND-AUTH-003` and never reaches MCP. Another launch's secret is refused too.
 4. On that route `tools/list` shows every Sindri tool and the tools of running toolkits (`MateToolPolicy`). The verified call is a person with `IsMate` set. Only this route sets `IsMate`, so an agent that the Mate starts is an ordinary session.
 5. `sindri mate status [--json]` (`GET /sindri/mate`) reads the session and the forwarder port and starts nothing. The terminal route `GET /sindri/sessions/claude-code/snd-mate/terminal` streams the session. The state is `running`, `stale` (the agent runs but this control plane has no forwarder for it) or `stopped`. A Mate whose agent ended reads `stopped` and keeps its `attach` command, so its last output stays readable (issue 5955).
-6. The forwarder port and the secret live in memory, so a control plane restart leaves the Mate without tools. Sindri brings it back by itself (issue 5966, below).
+6. The listener closes and the secret expires when the control plane restarts. The surviving Mate loses its tools. Sindri brings it back by itself (issue 5966, below).
 
 | Agent | Sindri's tools | Instructions | Your own MCP servers |
 |---|---|---|---|
@@ -33,11 +33,14 @@ The Mate is one persistent, repo-less coordinator agent. It has the owner's righ
 
 ### Across a control plane restart (issue 5966)
 
-Each start saves `<home>/mate/state.json`: `wanted`, the `agent`, its `conversation` id and a `note`.
+Each start saves `wanted`, the `agent`, its `conversation` id and a `note` in `<home>/mate/state.json`.
+It also saves the MCP port (`forwarderPort`), the launch ID (`launch`) and the block Rex created (`rexBlock`). The secret stays in memory.
+A live Mate reads `stale` until the port and launch ID match the current forwarder. This also covers older records and port reuse.
+When Rex reports a placed block, its ID must match too. The status response still shows the current listener's port and the live session's attach command.
 
 - **Resume.** `sindri mate restart` hands the saved id to the agent's own resume command from the launcher catalog: `claude --resume <id>`, `codex resume <id>`, `agy --conversation <id>`. Claude Code gets an id Sindri chose (`--session-id`) at the first start. Codex and Antigravity report theirs: every 30 seconds the record takes the id the session collector sees for the agent in `<home>/mate` (a session tmux reports must be `snd-mate`).
 - **Fresh.** `sindri mate restart --fresh` (`POST /sindri/mate/restart?fresh=true`) begins a new conversation.
-- **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A live session is replaced, not kept: its MCP config names the old port.
+- **By itself.** After serve starts and holds the lease, `MateHost` waits for the collector's first pass (20 seconds at most). A Mate with `wanted: true` whose agent still runs, or whose tmux session is gone with the computer's restart, is then replaced by a start that resumes its conversation, with a new forwarder port and secret. A manual restart that already restored the Mate prevents a second start. If Rex shows a stale block later, the next 30-second check replaces it while the Mate is still wanted.
 - **Stays stopped.** A Mate whose agent ended is recorded as `wanted: false` and is not started. Only the 30-second look and the recovery record that, after Rex and tmux both said so twice: a host that does not answer ends nothing (`SND-MATE-008`, tried again). A Rex session whose block is not placed yet counts as a running Mate. A home from before `state.json` starts only a Mate that still runs.
 - **Can't resume.** A start that can't resume (no conversation with that agent, no id, an id that fails the catalog's pattern) begins a new conversation. A resumed agent that ends within 3 seconds is followed by one new conversation, never by a second resume. Both put the reason in `note` of the status; the drawer shows it under the title.
 - **Failure.** Nothing is stopped or started while the forwarder can't listen (`SND-MATE-003`) or Rex or tmux don't answer (`SND-MATE-008`), tried 5 times, 2 seconds apart. Any other failure is one warning in serve's log: run `sindri mate restart`.

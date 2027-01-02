@@ -7,7 +7,13 @@ namespace Aw.Sindri.Testing.Mate;
 /// <summary>Each Mate home starts empty and keeps only its last saved record.</summary>
 public abstract class MateRecordStoreContract
 {
-    private static readonly MateRecord _running = new(Wanted: true, AgentId.From("codex"), SessionId.From("0a1b2c3d-0000-4000-8000-00000000000a"), "This is a new conversation: a reason.");
+    private static readonly MateRecord _running = new(
+        Wanted: true, AgentId.From("codex"), SessionId.From("0a1b2c3d-0000-4000-8000-00000000000a"), "This is a new conversation: a reason.")
+    {
+        ForwarderPort = 4242,
+        Launch = A.FirstLaunchId,
+        RexBlock = "block:01a2951f-49fe-79e7-84b0-b9300f3a87e0",
+    };
 
     /// <summary>Opens the same home on every call within a test.</summary>
     /// <returns>The store for that home.</returns>

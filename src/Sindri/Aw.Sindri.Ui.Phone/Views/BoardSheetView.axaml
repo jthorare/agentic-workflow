@@ -1,0 +1,130 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.BoardSheetView"
+             x:DataType="vm:BoardSheet">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:BoardMenuSheet">
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PhoneChoice"><Button Classes="phone row" HorizontalContentAlignment="Left" Content="{Binding Label}" Command="{Binding Open}" /></DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:AddCardSheet">
+      <StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+        <TextBlock Classes="phone-caption" Text="A title, or an issue's key or link for that issue's card" TextWrapping="Wrap" />
+        <TextBox Classes="phone" Padding="12,10" MaxHeight="160" MaxLength="500" Text="{Binding Name}" PlaceholderText="Title" TextWrapping="Wrap" AutomationProperties.Name="Title" />
+        <v:PickOneView DataContext="{Binding Column}" />
+        <Button Classes="phone primary" Content="Add card" Command="{Binding Add}" IsEnabled="{Binding CanAdd}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:NewBoardSheet">
+      <StackPanel Spacing="8" IsEnabled="{Binding IsIdle}">
+        <TextBlock Classes="phone-caption" Text="Name" />
+        <TextBox Classes="phone" MaxLength="200" Text="{Binding Name}" PlaceholderText="Sprint" AutomationProperties.Name="Name" />
+        <TextBlock Classes="phone-caption" Text="GitHub repo, for its open pull requests (optional)" TextWrapping="Wrap" />
+        <TextBox Classes="phone" Text="{Binding Repo}" PlaceholderText="owner/name" AutomationProperties.Name="GitHub repo" />
+        <TextBlock Classes="phone-caption" Text="Columns, with a comma between them. Empty takes the usual ones." TextWrapping="Wrap" />
+        <TextBox Classes="phone" Text="{Binding Columns}" PlaceholderText="To Do, In Progress, Done" AutomationProperties.Name="Columns" />
+        <Button Classes="phone primary" Margin="0,8,0,0" Content="Create board" Command="{Binding Create}" IsEnabled="{Binding CanCreate}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:EditCardSheet">
+      <StackPanel Spacing="8" IsEnabled="{Binding IsIdle}">
+        <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-caption" Text="Notes" />
+        <TextBox Classes="phone" Padding="12,10" MinHeight="88" MaxHeight="220" MaxLength="8000" AcceptsReturn="True" TextInputOptions.ReturnKeyType="Return" TextWrapping="Wrap" Text="{Binding Notes}" AutomationProperties.Name="Notes" />
+        <TextBlock Classes="phone-caption" Text="Priority" />
+        <TextBox Classes="phone" MaxLength="300" Text="{Binding Priority}" PlaceholderText="High" AutomationProperties.Name="Priority" />
+        <TextBlock Classes="phone-caption" Text="Due" />
+        <TextBox Classes="phone" MaxLength="300" Text="{Binding Due}" PlaceholderText="2027-01-15" AutomationProperties.Name="Due" />
+        <TextBlock Classes="phone-caption" Text="Labels, with a comma between them" TextWrapping="Wrap" />
+        <TextBox Classes="phone" MaxLength="300" Text="{Binding Labels}" PlaceholderText="ios, polish" AutomationProperties.Name="Labels" />
+        <Button Classes="phone primary" Margin="0,8,0,0" Content="Save" Command="{Binding Save}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:LinkCardSheet">
+      <StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+        <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <v:PickOneView DataContext="{Binding Kind}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Hint}" TextWrapping="Wrap" />
+        <TextBox Classes="phone" Text="{Binding Reference}" AutomationProperties.Name="Reference" />
+        <Button Classes="phone primary" Content="Link" Command="{Binding Link}" IsEnabled="{Binding CanLink}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:CardProofSheet"><v:CardProofView /></DataTemplate>
+
+    <DataTemplate DataType="vm:CardMergeSheet">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="phone-problem" Text="{Binding Blocker}" TextWrapping="Wrap" IsVisible="{Binding Blocker, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Spacing="8" IsVisible="{Binding CanMerge}" IsEnabled="{Binding IsIdle}">
+          <TextBlock Classes="phone-caption" Text="{Binding GateLabel}" TextWrapping="Wrap" />
+          <Button Classes="phone primary" Content="Merge" Command="{Binding Merge}" />
+          <Button Classes="phone" Content="Not now" Command="{Binding Close}" />
+        </StackPanel>
+        <Button Classes="phone" Content="Check again" Command="{Binding Check}" IsVisible="{Binding CanCheck}" />
+        <Button Classes="phone primary" Content="Done" Command="{Binding Close}" IsVisible="{Binding IsMerged}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:RemoveCardSheet">
+      <StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+        <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-text" Text="It leaves the board, and its workflows no longer run. You can put it back from Removed and finished cards." TextWrapping="Wrap" />
+        <Button Classes="phone primary" Content="Keep card" Command="{Binding Close}" />
+        <TextBlock Classes="phone-caption" Margin="0,12,0,0" Text="{Binding GateLabel}" TextWrapping="Wrap" />
+        <Button Classes="phone danger" Content="Remove card" Command="{Binding Remove}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:BoardSettingsSheet"><v:BoardSettingsView /></DataTemplate>
+
+    <DataTemplate DataType="vm:PastCard">
+      <Border Classes="phone-card" Padding="12" Margin="0,0,0,8">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+          <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
+          <Button Classes="phone small" Content="Put back" Command="{Binding Restore}" AutomationProperties.Name="{Binding Spoken}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:PastCardsSheet">
+      <StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+        <StackPanel Spacing="12" IsVisible="{Binding IsRead}">
+          <TextBlock Classes="phone-heading" Text="{Binding RemovedHead}" TextWrapping="Wrap" />
+          <TextBlock Classes="phone-caption" Text="No card was removed." TextWrapping="Wrap" IsVisible="{Binding !Removed.Count}" />
+          <ItemsControl ItemsSource="{Binding Removed}" />
+          <TextBlock Classes="phone-heading" Text="{Binding FinishedHead}" TextWrapping="Wrap" />
+          <TextBlock Classes="phone-caption" Text="No finished card was put away." TextWrapping="Wrap" IsVisible="{Binding !Finished.Count}" />
+          <ItemsControl ItemsSource="{Binding Finished}" />
+        </StackPanel>
+        <Button Classes="phone small" Content="Read again" Command="{Binding Again}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <StackPanel Spacing="12" Margin="0,8,0,16" MaxWidth="600">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding AsksDiscard}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-strong" Text="Discard what you typed?" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+        <v:AnswerRow>
+          <Button Classes="phone small primary" Content="Keep editing" Command="{Binding KeepEditing}" />
+          <Button Classes="phone small danger" Content="Discard" Command="{Binding Discard}" />
+        </v:AnswerRow>
+      </StackPanel>
+    </Border>
+    <ProgressBar IsIndeterminate="True" MinWidth="0" IsVisible="{Binding IsBusy}" AutomationProperties.Name="Working" />
+    <TextBlock Classes="phone-problem" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Assertive" />
+    <TextBlock Classes="phone-text" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+    <ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch" />
+  </StackPanel>
+</UserControl>

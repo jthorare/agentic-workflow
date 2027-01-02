@@ -19,6 +19,9 @@ internal sealed class FileMateRecordStore(string folder) : IMateRecordStore
     private const string Agent = "agent";
     private const string Conversation = "conversation";
     private const string Note = "note";
+    private const string ForwarderPort = "forwarderPort";
+    private const string Launch = "launch";
+    private const string RexBlock = "rexBlock";
     private const string Model = "model";
     private const string Effort = "effort";
     private const string Picked = "picked";
@@ -41,6 +44,9 @@ internal sealed class FileMateRecordStore(string folder) : IMateRecordStore
             var root = document.RootElement;
             return Results.Success<MateRecord?>(new MateRecord(root.GetProperty(Wanted).GetBoolean(), Id(root), SessionIdRules.Parse(Text(root, Conversation)), Text(root, Note))
             {
+                ForwarderPort = Port(root),
+                RexBlock = Text(root, RexBlock),
+                Launch = LaunchId.TryFrom(Text(root, Launch), out var launch) ? launch : null,
                 Model = Text(root, Model),
                 Effort = Text(root, Effort),
                 Picked = Flag(root, Picked),
@@ -69,6 +75,13 @@ internal sealed class FileMateRecordStore(string folder) : IMateRecordStore
                 writer.WriteString(Agent, record.Agent?.Value);
                 writer.WriteString(Conversation, record.Conversation?.Value);
                 writer.WriteString(Note, record.Note);
+                if (record.ForwarderPort is { } port)
+                {
+                    writer.WriteNumber(ForwarderPort, port);
+                }
+
+                writer.WriteString(Launch, record.Launch?.Value);
+                writer.WriteString(RexBlock, record.RexBlock);
                 WriteSwitches(writer, record);
                 writer.WriteEndObject();
             }
@@ -142,6 +155,9 @@ internal sealed class FileMateRecordStore(string folder) : IMateRecordStore
 
         return found.Count > 0 ? found : null;
     }
+
+    private static int? Port(JsonElement root) =>
+        root.TryGetProperty(ForwarderPort, out var port) && port.TryGetInt32(out var number) ? number : null;
 
     private static AgentId? Id(JsonElement of) => AgentId.TryFrom(Text(of, Agent), out var id) ? id : null;
 
