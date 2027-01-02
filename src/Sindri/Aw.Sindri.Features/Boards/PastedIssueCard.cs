@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Ids;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="pasted">Reads the issue.</param>
 /// <param name="cards">The card writer.</param>
 /// <param name="gate">The card's lock.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class PastedIssueCard(PastedIssue pasted, IBoardCards cards, ICardAutomationGate gate)
 {
     /// <summary>Whether the title is nothing but an issue key or link on this board.</summary>

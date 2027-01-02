@@ -43,6 +43,8 @@ Read from the iPhone Duo simulator, iOS 27.1, Xcode 27.1, scale 3:
 - A form or a page of buttons gets the class `column` in `PhoneView.axaml`, which stops it at 600 points. A list, a board or a terminal takes the whole width.
 - `PhoneView.Fit` is the only place that keeps clear of the safe area. `TopLevel.AutoSafeAreaPadding` stays off: with both, the right column was taken off twice and the closed phone lost 85 points.
 
+When a tab reads, and for how long: `docs/ios/tab-reads.md`.
+
 ## Tests
 
 `ScreenTests` draws every fixture closed, open and upright, at normal and at 1.5x text. Add each new screen to `PhoneFixtures`: the tests and the Mac's screenshots both read that list. A headless test has no safe area, so only a simulator can prove the insets.
@@ -52,7 +54,8 @@ Read from the iPhone Duo simulator, iOS 27.1, Xcode 27.1, scale 3:
 A PR that changes a phone screen shows it closed and open on the iPhone Duo simulator, from a Mac. A builder on Linux writes "not seen on the Duo" and the fixture names in the PR, and the Mac session adds the pictures.
 
 - The Duo has two displays. `xcrun simctl io <udid> enumerate` lists them; pass the lit one to `screenshot --display=<port uuid>`. Without it, simctl shoots the inner screen, which is black when the phone is closed.
-- `simctl` can't fold the phone. Use the fold and unfold buttons of Device Hub.
+- `ui-evidence ios-run docs/sindri/ui-evidence/ios-screens.json <run-dir>` shoots every screen in its manifest closed and open and fails on a layout or pixel regression (`docs/csharp/evidence-ios.md`). Add each new screen to that manifest.
+- `simctl` can't fold the phone. `scripts/ios-capture.sh` does it with a UI test; by hand, use the fold and unfold buttons of Device Hub.
 - Open and close the phone once with the changed screen showing. Don't only start the app in each pose.
 
 ## Building

@@ -11,7 +11,7 @@
 #   AW_NO_SYSTEM_INSTALL=1    never install: print the exact command and return 1 (for CI and boxes you don't administer).
 #   AW_DEPS_OS                overrides `uname -s` (tests).
 #
-# Logical names: jq build-tools tmux bubblewrap secret-tool clang zlib-dev lsof curl git socat python3 pip docker java.
+# Logical names: jq build-tools tmux bubblewrap secret-tool clang zlib-dev lsof curl git socat sqlite3 python3 pip docker java.
 # `java` is a JDK/JRE 21 (TLC needs 11 or newer); under Homebrew it is keg-only, so scripts/install-deps.sh links it onto PATH.
 # A name with no package on a platform (bubblewrap on macOS, build-tools under Homebrew) is skipped there.
 
@@ -45,6 +45,7 @@ _aw_sys_pkg() {
     apt-get:zlib-dev) echo "zlib1g-dev" ;;
     pacman:zlib-dev) echo "zlib" ;;
     *:zlib-dev) echo "zlib-devel" ;;
+    dnf:sqlite3|yum:sqlite3|pacman:sqlite3) echo "sqlite" ;;
     pacman:python3) echo "python" ;;
     pacman:pip) echo "python-pip" ;;
     *:pip) echo "python3-pip" ;;

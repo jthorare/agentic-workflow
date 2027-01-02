@@ -38,12 +38,25 @@ internal static class BoardEndpoints
         _ = group.MapGet("/boards/{board}/agents", static async (string board, IService<ListBoardAgentsRequest, ListBoardAgentsResponse> service, CancellationToken ct)
             => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapBoardNumbers();
+        _ = group.MapBoardOutcomes();
         _ = group.MapGet("/board-cards/{card}/merge", static async (string card, IService<GetCardMergeRequest, GetCardMergeResponse> service, CancellationToken ct)
             => (await service.Handle(new GetCardMergeRequest(card), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/board-cards/{card}", static async Task<IResult> (string card, string? fence, long? beforeSeq, int? limit, IService<GetBoardCardRequest, GetBoardCardResponse> service, ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
         {
             var read = await service.Handle(new GetBoardCardRequest(card) { BeforeSeq = beforeSeq, Limit = limit ?? 25 }, ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Card(read.Value) : read.ToHttpResult();
+        });
+        return group;
+    }
+
+    private static RouteGroupBuilder MapBoardOutcomes(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/boards/{board}/outcomes", static async Task<IResult> (
+            string board, string? fence, IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse> service,
+            ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardOutcomesRequest(board), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Outcomes(read.Value) : read.ToHttpResult();
         });
         return group;
     }
@@ -112,6 +125,7 @@ internal static class BoardEndpoints
                 MemoryNames = body.MemoryNames,
                 MemoryLimit = body.MemoryLimit,
                 ClearMemoryNames = body.ClearMemoryNames,
+                WorkflowOrder = body.WorkflowOrder,
             };
             var written = await service.Handle(request, ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BindingWritten(written.Value) : written.ToHttpResult();
@@ -202,7 +216,8 @@ internal static class BoardEndpoints
         IReadOnlyList<string>? Workflows = null,
         IReadOnlyList<string>? MemoryNames = null,
         int? MemoryLimit = null,
-        bool ClearMemoryNames = false);
+        bool ClearMemoryNames = false,
+        EnterWorkflowOrder? WorkflowOrder = null);
 
     internal sealed record SetBoardBindingStateBody(bool Paused = false, bool Disabled = false);
 

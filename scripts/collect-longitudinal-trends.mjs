@@ -296,11 +296,12 @@ function readWaits(stateDir, nowMs) {
   }
   const waits = [];
   for (const line of log.split("\n")) {
-    const m = /^(\d+) (\d+) (.+)$/.exec(line.trim());
+    // "since until cwd", then a tab and the pool, a tab and the kind of command; older lines end with the cwd.
+    const m = /^(\d+) (\d+) ([^\t]+)(?:\t([^\t]+)\t([^\t]+))?$/.exec(line.trim());
     if (!m) continue;
     const from = Number(m[1]) * 1000;
     const to = Number(m[2]) * 1000;
-    if (from <= to && to <= nowMs + 1000) waits.push({ from, to, cwd: m[3] });
+    if (from <= to && to <= nowMs + 1000) waits.push({ from, to, cwd: m[3], pool: m[4] ?? null, command: m[5] ?? null });
   }
   return waits;
 }
@@ -413,9 +414,9 @@ function ruleGlobs(text) {
   return [...block.matchAll(/^\s+-\s*["']?(.+?)["']?\s*$/gm)].map((m) => m[1]);
 }
 
-// firstHalf is null when the review archive starts after the first half: no data is not zero findings.
-function ruleHealth(guidance, touches, findings, middle) {
-  const knownFirstHalf = findings.some((f) => f.at < middle);
+// firstHalf is null when the review archive covers less than half of it: a few hours of data against 15 days looks like a steep rise.
+function ruleHealth(guidance, touches, findings, windowStart, middle) {
+  const knownFirstHalf = findings.some((f) => f.at < (windowStart + middle) / 2);
   const rules = [];
   const allTouches = sum([...touches.values()]);
   const overall = allTouches > 0 ? (100 * findings.length) / allTouches : 0;
@@ -502,6 +503,22 @@ function recurringFailures(runs, revisions, windowStart, nowMs) {
       successesSince: runs.filter((r) => r.slug === g.workflow && r.status === "succeeded" && r.to > g.last).length,
     }))
     .sort((a, b) => b.failures - a.failures || b.survivedDays - a.survivedDays || (a.workflow < b.workflow ? -1 : 1));
+}
+
+// Who waited for which slots. A line of an older heavy.sh names neither, so both are null.
+function waitsPerCommand(waits, window, scrubText) {
+  const groups = new Map();
+  for (const w of waits.filter((x) => inside(x.to, window))) {
+    const key = JSON.stringify([w.pool, w.command]);
+    const g = groups.get(key) ?? { pool: w.pool && clip(scrubText(w.pool)), command: w.command && clip(scrubText(w.command)), waits: 0, seconds: 0 };
+    g.waits += 1;
+    g.seconds += Math.round((w.to - w.from) / 1000);
+    groups.set(key, g);
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.seconds - a.seconds)
+    .slice(0, TOP)
+    .map(({ seconds, ...g }) => ({ ...g, waitHours: round(seconds / 3600) }));
 }
 
 function heavyBottlenecks(waits, window, scrubText) {
@@ -715,7 +732,7 @@ async function collect(opts) {
       oversized: { count: over.length, top: over.slice(0, TOP * 2) },
       topGrowth: growers,
       unreferencedSkills: unreferenced && { count: unreferenced.length, names: unreferenced.slice(0, TOP * 2).map((n) => clip(scrubText(n), 60)) },
-      rules: review && commits ? ruleHealth(guidanceNow, touches, findings, middle).slice(0, 15) : null,
+      rules: review && commits ? ruleHealth(guidanceNow, touches, findings, windowStart, middle).slice(0, 15) : null,
     };
   }
 
@@ -762,6 +779,7 @@ async function collect(opts) {
         coverageHours: HEAVY_LOG_HOURS,
         delta: delta(waitStats(waits, current), heavyKnown(previous) ? waitStats(waits, previous) : null),
         otherRepos: waitStats(allWaits.filter((w) => !inRepo(w.cwd)), current),
+        commands: waitsPerCommand(waits, current, scrubText),
         ...heavyBottlenecks(waits, current, scrubText),
       },
     },

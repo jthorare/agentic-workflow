@@ -92,7 +92,8 @@ internal sealed class WorkflowResumeHarness
         ItemId? itemId = null,
         int? loopItem = null,
         string? batchWorkflow = null,
-        string? triggerJson = null)
+        string? triggerJson = null,
+        bool humanOnly = false)
     {
         var grant = await Slice.HoldLease();
         if ((await Workflows.Get(Workflow, ct)).IsError)
@@ -111,6 +112,7 @@ internal sealed class WorkflowResumeHarness
         {
             Item = loopItem,
             BatchWorkflow = batchWorkflow,
+            HumanOnly = humanOnly,
         };
         var appended = (await Slice.Store.Append(Slice.Events.Entry(EventTypes.WorkflowQuestion, question,
             WorkflowResumeKeys.Question(run.Id, AskNode, loopItem)), grant, ct)).Value;

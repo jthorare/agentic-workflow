@@ -6,24 +6,24 @@ using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Core;
-using Aw.Sindri.Core.Workshop;
-using Aw.Sindri.Core.Workshop.Otel;
-using Aw.Sindri.Core.Workshop.Proxy;
 using Aw.Sindri.Features.GetWorkshopXray;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workshop;
-using Aw.Sindri.Infrastructure.Workshop.Otel;
-using Aw.Sindri.Infrastructure.Workshop.Proxy;
 using Aw.Sindri.Testing;
+using Aw.Workshop.Core;
+using Aw.Workshop.Core.Otel;
+using Aw.Workshop.Core.Proxy;
+using Aw.Workshop.Infrastructure;
+using Aw.Workshop.Infrastructure.Otel;
+using Aw.Workshop.Infrastructure.Proxy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Workshop;
 
 /// <summary>Verifies WorkshopRunner proxy + OTLP wiring, env injection, token masking, socket cleanup, and GetWorkshopXray correlation.</summary>
+[Collection(WorkshopLoopbackPorts.Name)]
 public sealed class WorkshopRunnerXrayTests
 {
     [Fact, Trait("Lane", "integration")]
@@ -131,7 +131,7 @@ public sealed class WorkshopRunnerXrayTests
         Assert.Equal(["SELECT * FROM orders WHERE id = ?"], entry.SqlQueries);
 
         var unknown = await service.Handle(new GetWorkshopXrayRequest("missing"), ct);
-        Assert.Equal(SindriErrors.WorkshopRunUnknown.Code, unknown.Error.Code);
+        Assert.Equal(WorkshopErrors.WorkshopRunUnknown.Code, unknown.Error.Code);
     }
 
     [Fact, Trait("Lane", "unit")]

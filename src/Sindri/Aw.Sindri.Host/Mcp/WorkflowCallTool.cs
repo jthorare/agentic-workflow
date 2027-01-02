@@ -27,7 +27,7 @@ internal static class WorkflowCallTool
     private const int DefaultWaitSeconds = 45;
 
     // why: under the five minutes Claude Code lets an HTTP tool call stay silent, for a client whose limit was raised
-    private const int MaxWaitSeconds = 240;
+    internal const int MaxWaitSeconds = 240;
 
     private const string AnsweredBy = "A person answers, in the Sindri app or with 'sindri answer'. Do not answer it for them. Stop calling: tell them, and call again with the same requestId only after they answered.";
 

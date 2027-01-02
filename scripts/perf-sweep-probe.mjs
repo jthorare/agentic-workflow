@@ -28,7 +28,7 @@ function heavyWaits(stateDir) {
   }
   // heavy.sh retains completed waits by end time and only prunes on a new wait.
   for (const line of log.split(/\r?\n/)) {
-    const match = /^(\d+) (\d+) (.+)$/.exec(line);
+    const match = /^(\d+) (\d+) ([^\t]+)/.exec(line);
     if (!match) continue;
     const start = Number(match[1]);
     const end = Number(match[2]);
@@ -124,6 +124,8 @@ try {
   }));
 } catch (error) {
   // The workflow forwards stderr. Child diagnostics can contain local paths and test output.
-  console.error("perf-sweep: failed at " + step + " (" + (error.code ?? error.status ?? "invalid input") + ")");
+  console.error(error.code === "ENOENT" && error.path === "sqlite3"
+    ? "perf-sweep: sqlite3 is missing (install sqlite3)"
+    : "perf-sweep: failed at " + step + " (" + (error.code ?? error.status ?? "invalid input") + ")");
   process.exitCode = 1;
 }

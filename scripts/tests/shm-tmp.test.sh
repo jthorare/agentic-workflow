@@ -64,11 +64,10 @@ bash "$SHM" --root "$T" --min-free-mb 999999999 -- touch "$W/ran" 2>"$W/err"; rc
 bash "$SHM" true 2>/dev/null; [ "$?" = 2 ] && ok "no -- is a usage error" || fail "usage"
 bash "$SHM" --min-free-mb x -- true 2>/dev/null; [ "$?" = 2 ] && ok "a size that is no number is a usage error" || fail "usage, size"
 
-# 7. CI uses it on the two steps that run the .NET tests, and nowhere else.
-[ "$(grep -cE '^ +run: bash scripts/ci/shm-tmp\.sh -- ' "$CI")" = 2 ] \
-  && grep -qF 'run: bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test ' "$CI" \
-  && grep -qF 'run: bash scripts/ci/shm-tmp.sh -- node scripts/ci/lane-budgets.mjs ' "$CI" \
-  && ok "ci.yml runs the two test steps through it" || fail "ci.yml does not use shm-tmp.sh on exactly the two test steps"
+# 7. CI uses it on the step that runs the .NET tests, and nowhere else.
+[ "$(grep -cE '^ +(run: )?bash scripts/ci/shm-tmp\.sh -- ' "$CI")" = 1 ] \
+  && grep -qF 'bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test ' "$CI" \
+  && ok "ci.yml runs the test step through it" || fail "ci.yml does not use shm-tmp.sh on exactly the test step"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all passed"

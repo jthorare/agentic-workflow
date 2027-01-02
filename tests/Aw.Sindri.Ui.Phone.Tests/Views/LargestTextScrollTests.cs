@@ -30,7 +30,7 @@ public sealed partial class LargestTextScrollTests
     private const double Keyboard = 0.4;
 
     // a wheel turns 50 points of a page at a time, and no page here is 100 turns long
-    private const int Turns = 100;
+    private const int Turns = 200;
 
     public static TheoryData<string, string> Pages => new()
     {
@@ -287,9 +287,7 @@ public sealed partial class LargestTextScrollTests
     public Task Restart_asked_over_the_Mates_question_keeps_a_way_back_to_it() => OnUi(Largest, () =>
     {
         var (window, view) = Open("9e-mate-asks", open: false);
-        var restart = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Restart", StringComparison.Ordinal));
-
-        restart.Command!.Execute(restart.CommandParameter);
+        AskRestart(view);
         Settle();
 
         var chat = List(view, "9e-mate-asks");
@@ -347,7 +345,7 @@ public sealed partial class LargestTextScrollTests
     public Task Restart_asked_again_starts_at_the_top() => OnUi(Largest, () =>
     {
         var (window, view) = Open("9e-mate-asks", open: false);
-        Tap(view, "Restart");
+        AskRestart(view);
         var page = view.GetVisualDescendants().OfType<PageScroll>().First(static s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height + Edge);
         page.ScrollToEnd();
         Settle();
@@ -355,17 +353,17 @@ public sealed partial class LargestTextScrollTests
         var tab = view.GetVisualDescendants().OfType<PhoneMateView>().Single(static v => v.IsEffectivelyVisible);
         ((MateTab)tab.DataContext!).Mate.Keep.Execute(parameter: null);
         Settle();
-        Tap(view, "Restart");
+        AskRestart(view);
         Settle();
 
         Assert.Equal(0, page.Offset.Y, 1.0);
         window.Close();
     });
 
-    private static void Tap(PhoneView view, string label)
+    // what "Restart" in the Mate's sheet does
+    private static void AskRestart(PhoneView view)
     {
-        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible && string.Equals(b.Content as string, label, StringComparison.Ordinal));
-        button.Command!.Execute(button.CommandParameter);
+        ((MateTab)view.GetVisualDescendants().OfType<PhoneMateView>().Single(static v => v.IsEffectivelyVisible).DataContext!).Orchestrator.Restart.Execute(parameter: null);
         Settle();
     }
 

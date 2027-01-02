@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -17,6 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Evaluates bindings inside <see cref="ICardAutomationGate.Automated"/> and releases the non-reentrant per-card lock before invoking
 /// <see cref="IGraphRunStarter.Start"/> (which acquires the same gate via <c language="text">GraphRunStarter.WithCard</c>).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class BoardBindingDispatcher(
     BoardBindings store,
     IGraphRunStarter starter,
@@ -101,7 +103,7 @@ internal sealed partial class BoardBindingDispatcher(
         List<BoardBindingDispatchEntry> entries = [];
         List<DispatchPlan> plans = [];
         var context = new PlanContext(card, board, transition, activeMap.Value);
-        foreach (var binding in ordered.Where(static b => b.Skills is null))
+        foreach (var binding in ordered.Where(b => RunsWorkflow(b, transition)))
         {
             var step = await PlanOne(binding, context, ct).ConfigureAwait(false);
             if (step.IsError)
@@ -125,12 +127,14 @@ internal sealed partial class BoardBindingDispatcher(
     }
 
     private static bool NeedsWorkflowLookup(BoardBindingRow binding, BoardCardRow card, BoardRow board, BoardBindingTransition transition) =>
-        binding.Skills is null && BoardBindingRules.Evaluate(binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
+        binding.Workflow is not null
+        && BoardBindingRules.Evaluate(
+            binding, card, board, transition, new BoardBindingWorkflowState(binding.WorkflowRevision, binding.SpecHash)).ShouldDispatch;
 
     private async ValueTask<Result<(BoardBindingDispatchEntry? Entry, DispatchPlan? Plan)>> PlanOne(BoardBindingRow binding, PlanContext context, CancellationToken ct)
     {
         var active = context.ActiveMap.GetValueOrDefault(binding.Workflow?.Value ?? string.Empty);
-        var decision = BoardBindingRules.Evaluate(binding, context.Card, context.Board, context.Transition, new BoardBindingWorkflowState(active?.Record?.ActiveRevision, active?.SpecHash));
+        var decision = BoardBindingRules.Evaluate(binding, context.Card, context.Board, context.Transition, State(binding, context));
         if (ResolveCandidate(decision, active) is not { } candidate)
         {
             return (SkipEntry(binding, decision), null);
@@ -215,7 +219,7 @@ internal sealed partial class BoardBindingDispatcher(
         }
 
         var runId = started.Value.RunId;
-        // why: only a rule with skills has no spec hash, and it starts no run
+        // why: only a rule with no workflow has no spec hash, and it starts no run
         var record = new BoardBindingDispatched(plan.Binding.Id, plan.Binding.Revision, plan.BoardId, plan.CardId, plan.CardVersion, plan.Event, plan.Binding.Column, plan.Workflow.Slug, plan.Binding.WorkflowRevision, plan.Binding.SpecHash!, plan.DedupeKey, runId);
         var appended = await store.Ledger.Append(store.Events.Entry(EventTypes.BoardBindingDispatched, record, plan.DedupeKey), grant, ct).ConfigureAwait(false);
         if (appended.IsError)
@@ -275,9 +279,10 @@ internal sealed partial class BoardBindingDispatcher(
             [CardBoundRun.StampedField] = card.Id.Value,
             ["payload"] = payload,
         };
-        if (binding.OutcomeDestination is { Length: > 0 })
+        if (binding.OutcomeDestination is { Length: > 0 } || binding.Skills is not null)
         {
-            trigger[BoardRunTrigger.CardVersionField] = card.Version;   // why: the outcome move (issue 5567) happens only when nobody moved the card since this version
+            // why: the outcome move (issue 5567) and the skills after the run happen only when nobody moved the card since this version
+            trigger[BoardRunTrigger.CardVersionField] = card.Version;
         }
 
         return trigger.ToJsonString();

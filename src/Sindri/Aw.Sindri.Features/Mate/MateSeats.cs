@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Sessions;
 
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Mate;
 /// <param name="processes">Tells which processes run, and which files one has open.</param>
 /// <param name="clock">Spaces out the questions to Rex.</param>
 /// <param name="rex">Knows the Mate's Rex block.</param>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class MateSeats(ISessionSnapshot snapshot, IMateTerminal terminal, IProcessTable processes, TimeProvider clock, IMateRexHost? rex = null)
 {
     // why: a question to Rex starts three processes, and an open chat asks every second

@@ -213,6 +213,8 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROOF-006` | The card has no check, or no picture of that commit. | Run `sindri board card proof-check <card> --file <path>`. |
 | `SND-PROOF-007` | The proof head, digest or runner does not match. | Rerun the proof on the current PR head. |
 | `SND-PROOF-008` | The outcome is invalid or the pack has no objective comparison. | Include a valid before and after comparison or invariant. |
+| `SND-PROOF-009` | The board's proof command ended with another code than 0, ran too long or could not start. | Read the message, correct the code or the command, and run the proof again. |
+| `SND-PROOF-010` | The board has no proof command, or its repository is not one of the profile's. | Run `sindri board settings <board> --proof-runner-cmd <program> <arguments>`, or add the repository to the profile. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
@@ -233,7 +235,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-LAUNCH-003` | The agent's program is not installed, did not start, or no agent of that name is in the catalog. | Run `sindri launch show`, then install the agent or name one from the list. If no agent is set, run `sindri profile set workflow.agent.target <id>`. |
 | `SND-LAUNCH-004` | The repo of this work is not in the profile or not on disk, or its worktree or branch can't be used. | Do what the message names. To add a repo, run `sindri repo add <path>`. |
 | `SND-LAUNCH-006` | No session can be resumed or attached to, or its conversation can't go on. | Attach if the session still runs. Otherwise open the item again for a new session. |
-| `SND-LAUNCH-007` | Sindri restarted during the start, or the start took too long. Sindri does not try it again by itself. | Run `sindri agents` to see if a session started. If none did, start it again. |
+| `SND-LAUNCH-007` | Sindri restarted during the start, the start took too long, or it waited 5 minutes for other starts. A message on a board card starts its agent again by itself, 3 starts at most. Nothing else is tried again. | Run `sindri agents` to see if a session started. If none did, start it again. |
 | `SND-LAUNCH-008` | A start is already under way for this item. | Wait until it starts or fails, then look again. If a session already works on it, write in that session. |
 | `SND-LAUNCH-009` | The start took too long, or tmux did not start the session. A session or a window may have opened. | Run `sindri agents` first. If the message names tmux, do what it says. |
 | `SND-LAUNCH-010` | The agent has used its budget for today, or it has a budget and Sindri can't read its spend. | Budget used: wait for tomorrow, raise `agents.<id>.dailyBudget` or pick another agent. Spend can't be read: remove that key or pick another agent. |
@@ -546,6 +548,19 @@ The message of each code carries ssh's own last line when ssh said something.
 | `SND-WORKSHOP-019` | Cross-board or out-of-scope Workshop tool access was refused. | Stay within the caller's authorized board and repository scope. |
 | `SND-WORKSHOP-020` | The requested Workshop evidence, capsule, or operation was not found. | Verify the key within your board scope. |
 | `SND-WORKSHOP-021` | The Workshop tool request arguments are invalid. | Check the tool's input schema and required parameters. |
+| `SND-CHAOS-001` | The rule would change a foreign or preview origin. | Use a read-only rule. |
+| `SND-CHAOS-002` | The chaos rule is invalid. | Correct the rule fields named in the error. |
+| `SND-CHAOS-003` | A rule already uses this ID. | Choose another rule ID. |
+| `SND-CHAOS-004` | The rule table is full. | Remove an unused rule. |
+| `SND-MV-001` | Multiverse needs two or three worlds. | Choose two or three branches. |
+| `SND-MV-002` | Two worlds have the same ID. | Give each world a unique ID. |
+| `SND-MV-003` | This world is outside the session. | Select an existing world in this session. |
+| `SND-MV-004` | Replay paused on a missing target. | Resolve the missing target and resume replay. |
+| `SND-MV-005` | The target has no locator. | Supply a test ID, ARIA role and name, app key or CSS selector. |
+| `SND-PERSONA-001` | A persona already uses this ID. | Choose another persona ID. |
+| `SND-PERSONA-002` | Two personas share a storage partition. | Give each persona its own storage key. |
+| `SND-PERSONA-003` | No active persona matches the ID. | Select an active persona. |
+| `SND-PERSONA-004` | Persona fields are invalid or all panes are occupied. | Check the fields or close an unused pane. |
 
 ## SND-WF (the old recipe workflow)
 

@@ -2,7 +2,7 @@
 
 What you can do in the Sindri app on the iPhone after you [pair it](pair-your-phone.md). Names on this page are samples.
 
-The app has five tabs: **Boards**, **Needs You**, **Wall**, **Mate** and **Usage**. The computer's name is at the top. Tap the name to see **Computers**.
+The app has seven tabs: **Boards**, **Projects**, **Reviews**, **Needs You**, **Mate**, **Wall** and **Usage**. On the closed phone, **Wall** and **Usage** are under the three dots at the top. The computer's name is at the top. Tap the name to see **Computers**.
 
 The app is light or dark, as the iPhone is. It follows the iPhone's text size. VoiceOver names each button's card or session, and reads new errors. A finger that stops a rolling list presses nothing.
 
@@ -33,6 +33,49 @@ To move a card, open **Move to** and tap a column.
 
 **PRs left behind** appears beside the columns when there are such pull requests.
 
+## Follow your projects
+
+1. Tap **Projects**. The number on the tab counts the projects with a PR that waits on you.
+2. Tap **Needs Me**, **My Work** or **All**. In **All**, **Finished** and **Hidden** open with a tap.
+3. Tap a project.
+
+Type in **Search** to narrow the list. Tap **Sort** to change the order and the groups.
+
+On a project's page you can:
+
+- start an agent in its repo, ask the Mate about it, or make a board from it
+- tap a PR to go to it in **Reviews**
+- edit the notes. When the project changed on the computer meanwhile, the page shows the newer notes first. Your text stays
+- hide a project that you lead in Linear, or remove any other project from the page
+
+**Add project** takes one from Linear or one you write by hand. Adding and removing ask for Touch ID or your passcode.
+
+## Triage Linear issues
+
+1. Tap **Projects**, then **Triage**.
+2. On an issue, tap **Send to board**, **Accept** or **Snooze**. **Decline…** asks once more.
+
+When a tap fails, tap the same button again. Sindri does it only once.
+
+**Turn on auto-triage** lets Sindri start on new bugs by itself. It asks for Touch ID or your passcode.
+
+## Review a pull request
+
+1. Tap **Reviews**. The number on the tab counts the pull requests that wait on you.
+2. Tap **Waiting on you** or **Yours**. Tap a repo to see only that one.
+3. Tap a pull request. It has three parts:
+   - **Guide** says what to read first. Tap a file to see it in the diff
+   - **Panels** has the checks, the design doc, the test plan, CI, evidence, risks and comments
+   - **Diff** has the changed lines. Swipe a block sideways, or tap **Wrap**
+4. Tap the box beside a file when you have read it. The mark stays on this phone until new commits come.
+5. Tap **Review**. Choose **Approve**, **Request changes** or **Comment**, then send it.
+
+To write on one line, tap the line. **Comment on GitHub** posts it there. **Send as fix task** gives it to an agent.
+
+**Merge…** needs a board card that holds the pull request. A review, a comment on GitHub, a merge and your GitHub login ask for Touch ID or your passcode.
+
+When new commits come while you write, nothing is sent and your text stays. Look at the commits, then tap **Review** again.
+
 ## Reply to a card's agent
 
 1. Open the card.
@@ -53,7 +96,8 @@ If the last reply's fate is not known, tap **Release**, then **Yes, release**. L
 
 A paste of more than one line asks you first. Tap **Paste** to send it.
 
-The terminal keeps its size on the computer until you tap **Fit to phone**. Swipe down to read older lines.
+The terminal takes the phone's size while you watch it. Tap **Fit to phone** to turn that off: it then keeps the computer's size, and you pan it.
+Swipe down to read older lines. A session you leave on the Wall stays connected for 30 seconds, so switching back shows it at once.
 
 ## Start an agent
 
@@ -125,7 +169,7 @@ When the app is locked, tap **Unlock with Face ID**. Tap **Use passcode** if Fac
 
 | Page | Closed | Open |
 |---|---|---|
-| **Boards** and **Needs You** | A list, then one item | The list and one item side by side |
+| **Boards**, **Projects**, **Reviews** and **Needs You** | A list, then one item | The list and one item side by side |
 | **Wall** | One session | Two sessions side by side |
 | **Mate** and a session | The chat or the terminal | The chat and the terminal side by side |
 

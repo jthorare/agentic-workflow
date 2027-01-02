@@ -1,7 +1,7 @@
 # Workflow graphs (Sindri, issue 2258 PR 5)
 
-A workflow is a JSON document Sindri stores as revisions. This page covers what PR 5 ships: the spec, the validator,
-`{{...}}` interpolation and the revision store. Nothing runs a graph yet (PR 6).
+A workflow is a JSON document Sindri stores as revisions. This page covers the spec, validator,
+`{{...}}` interpolation, revisions and blocks. See [proof and merge](sindri-proof-blocks.md).
 
 ## The spec
 
@@ -161,14 +161,7 @@ It does not notice these:
 
 **No question at the terminal (issue 6647).** Nobody sits at the terminal of a `run_agent` step. Its brief tells the agent to write a question into an output of its report and to run the report command. A node that declares a boolean output `blocked` is told to report it as true. For Claude Code, the step's settings file also denies the tool `AskUserQuestion` (`StepPolicy.DeniedTools`, set by `RunAgentLaunches.RequestFor`). A `run_skill` session keeps the tool, because its owner answers it.
 
-**Switching agents (#5696).** A `run_agent` or `run_skill` node can continue once on another agent: `codex` after `claude-code`, else `claude-code`. The node closes the first session, confirms with the launcher that it is stopped, and starts the continuation in the same worktree and branch, with its own launch id, its own model pick, a five-line handoff and what is left of the node's timeout. If the first session left every declared output (or a finished skill result), the node completes from it instead. A node a person holds is left alone.
-
-It starts in two ways:
-
-- **Usage limit.** Claude Code's `StopFailure` hook writes `limit` into the launch's `.turn-failed` file when the error type is `rate_limit` or `billing_error`, or when a local proxy returns HTTP 400 `unknown provider for model <model>`. Codex has no such hook: the watch reads the session's rollout for a `task_complete` whose `codex_error_info` is `usage_limit_exceeded`. Cursor and Antigravity report an error with no type that names a usage limit, so their limits are not detected. `workflow.agent.switchOnLimit: off` in the profile turns this off; the session then ends as before.
-- **By hand.** `sindri wf switch <run> <node> [--item <index>]` writes a marker the node's watch reads. The profile setting doesn't block it.
-
-Not built: quota metering and budgets in the choice, more than one switch, a switch on a stall, and a choice of the target agent.
+**[Switching agents (#5696)](sindri-graph-switching.md).** A run can switch agents up to four times across its `run_agent` nodes, including loop items. A `run_skill` node keeps its single continuation. Use `sindri wf switch <run> <node> [--item <index>]` to request a switch at the next turn boundary. A stall or a usage limit can also trigger a switch.
 
 **Agent state events (#3151).** Each `run_agent` node run writes a `workflow.node.agent.changed` ledger event about the run's item every time its session changes state, waiting-on text or last tool (`NodeAgentRecorder`). The Agents page reads these to show a workflow session as a row. The public shape carries only `runId`, `nodeId` and `itemIndex`; the full payload (`WorkflowNodeAgentChangedPayload`) is private. The private payload has these fields: `runId`, `nodeId`, `itemIndex` (0 outside a loop), `state` (below), `waitingOn` (text or null), `lastTool` and `lastToolAt` (or null), `launchId` (null before launch), `branch`, `deadline` (null before launch) and `by` (who recorded it). The idempotency key is `workflow.node.agent.changed:<run>:<node>:<item index>:<sequence>`. The sequence is counted in the workflow, so a replay writes the same keys and the ledger keeps each event once. A history recorded before the events (patch `node-agent-events-1`) writes none.
 

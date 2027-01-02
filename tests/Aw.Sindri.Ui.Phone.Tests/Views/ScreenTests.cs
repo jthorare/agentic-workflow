@@ -42,6 +42,32 @@ public sealed class ScreenTests
 
     public static MatrixTheoryData<string, string, double, bool> Screens => new(PhoneFixtures.Names, _poses.Keys, [1, 1.5], [false, true]);
 
+    public static MatrixTheoryData<string, double, bool> SiriSizes => new(_poses.Keys, [1, 1.5], [false, true]);
+
+    [Theory]
+    [MemberData(nameof(SiriSizes))]
+    public Task Siri_phrases_fit_and_stay_tappable_in_both_themes(string pose, double scale, bool light) => OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, scale);
+        var window = Open("L4-siri-shortcuts", pose);
+        try
+        {
+            window.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            Check(window);
+            var sheet = Assert.Single(window.GetVisualDescendants().OfType<SiriShortcutsSheet>());
+            var buttons = sheet.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null).ToList();
+            _ = Assert.Single(buttons, static b => string.Equals(b.Content as string, "Back", StringComparison.Ordinal));
+            Assert.Equal(6, buttons.Count(static b => b.Classes.Contains("row")));
+        }
+        finally
+        {
+            window.Close();
+            PhoneTextScale.Apply(resources, 1);
+        }
+    });
+
     [Theory]
     [MemberData(nameof(Screens))]
     public Task A_screen_fits_the_phone_and_its_controls_are_named_and_big_enough(string name, string pose, double scale, bool light) => OnUi(() =>
@@ -285,8 +311,9 @@ public sealed class ScreenTests
         }
     }
 
-    // A scrollable key can cross the viewport edge. Its full touch target still has to fit a finger.
-    private static bool Swiped(Control control) => control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5;
+    // A scrollable key and a board's column can cross the viewport edge. Its full touch target still has to fit a finger.
+    private static bool Swiped(Control control) => (control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5)
+        || control.FindAncestorOfType<BoardKanbanView>() is not null;
 
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ScreenTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
 }

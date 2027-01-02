@@ -369,43 +369,173 @@ $OUT"
   echo "PASS: test_a_listed_test_project_is_its_own_row_outside_the_package_sum"
 }
 
-test_frame_suites_have_separate_90_second_rows() {
+test_frame_suites_have_separate_180_second_rows() {
   local d="$WORK/frames" p
   make_fixture "$d"
-  local projects=(Aw.Sindri.Ui.Frames.Tests Aw.Sindri.Ui.Frames.Panels.Tests Aw.Sindri.Ui.Frames.Home.Tests
-                  Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Workflows.Tests Aw.Sindri.Ui.Frames.Shell.Tests
-                  Aw.Sindri.Ui.Frames.Services.Tests Aw.Sindri.Ui.Frames.SystemPage.Tests)
+  local projects=(Aw.Sindri.Ui.Frames.Pages.Tests Aw.Sindri.Ui.Frames.Panels.Tests
+                  Aw.Sindri.Ui.Frames.Shell.Tests Aw.Sindri.Ui.Frames.Workflows.Tests)
   printf '  - id: SindriUi\n    kind: package\n    tier: 4\n    projectPrefix: Aw.Sindri.Ui\n' >> "$d/deps.yaml"
   for p in Aw.Sindri.Ui.Tests "${projects[@]}"; do
     grep -Fq "Path=\"tests/$p/$p.csproj\"" "$ROOT/AgenticWorkflow.slnx" || fail "CI does not run $p from the solution"
     mkdir -p "$d/tests/$p"; echo '<Project />' > "$d/tests/$p/$p.csproj"
     perl -pi -e 's#^(\s*)</Folder>#$1  <Project Path="tests/'"$p"'/'"$p"'.csproj" />\n$1</Folder>#' "$d/AgenticWorkflow.slnx"
   done
+  # One UI thread per assembly and four cores per runner: a fifth assembly only adds start-up time.
+  [ "$(grep -c 'Path="tests/Aw\.Sindri\.Ui\.Frames\.' "$ROOT/AgenticWorkflow.slnx")" = "${#projects[@]}" ] || fail "the solution has another number of frame assemblies than ${#projects[@]}"
   run_check "$d"
   [ "$RC" -eq 0 ] || fail "frame fixture failed: $OUT"
   for p in "${projects[@]}"; do
-    printf '%s\n' "$OUT" | has -E "^ok +${p//./[.]} +integration +[0-9.]+ s +limit 90 s +\\(1 project\\)" || fail "missing separate 90 s row for $p: $OUT"
+    printf '%s\n' "$OUT" | has -E "^ok +${p//./[.]} +integration +[0-9.]+ s +limit 180 s +\\(1 project\\)" || fail "missing separate 180 s row for $p: $OUT"
   done
   printf '%s\n' "$OUT" | has -E '^ok +SindriUi +integration +[0-9.]+ s +limit 130 s +\(1 project\)' || fail "frame tests counted twice: $OUT"
-  echo "PASS: test_frame_suites_have_separate_90_second_rows"
+  echo "PASS: test_frame_suites_have_separate_180_second_rows"
 }
 
-test_frame_suites_have_separate_90_second_rows
+test_frame_suites_have_separate_180_second_rows
 
-# #5561: the lanes are timed in a job of their own, and a job that "CI result" does not need could go red unnoticed.
-test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job() {
-  local ci="$ROOT/.github/workflows/ci.yml" jobs needs job
+# A job that "CI result" does not need could go red unnoticed (#5561).
+test_ci_times_the_lanes_from_the_test_reports_and_ci_result_needs_every_job() {
+  local ci="$ROOT/.github/workflows/ci.yml" jobs needs job step
   jobs="$(awk '/^jobs:/ { on = 1; next } on && /^  [a-z0-9-]+:$/ { sub(/:$/, "", $1); print $1 }' "$ci")"
   needs="$(awk '/^  ci-result:/ { on = 1 } on && /^    needs:/ { gsub(/^ *needs: *\[|\] *$/, ""); gsub(/, */, "\n"); print; exit }' "$ci")"
   for job in $jobs; do
     [ "$job" = ci-result ] || has -x "$job" <<<"$needs" || fail "CI result does not need the job '$job'"
   done
-  awk '/^  [a-z0-9-]+:$/ { job = $1 } /scripts\/ci\/lane-budgets\.mjs/ && /run:/ { print job }' "$ci" | has -x 'dotnet-budgets:' \
-    || fail "lane budgets are not timed in the dotnet-budgets job"
-  echo "PASS: test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job"
+  has -x dotnet-budgets <<<"$jobs" && fail "the dotnet-budgets job is back: it builds and runs every test a second time"
+  step="$(awk '/^      - / { if (on) exit; buf = "" } { buf = buf $0 "\n" } /run: node scripts\/ci\/lane-budgets\.mjs --from-results TestResults$/ { on = 1 } END { if (on) printf "%s", buf }' "$ci")"
+  [ -n "$step" ] || fail "no step reads the lane times from TestResults"
+  has -F 'always()' <<<"$step" || fail "the lane times must be read after a red test run too:
+$step"
+  echo "PASS: test_ci_times_the_lanes_from_the_test_reports_and_ci_result_needs_every_job"
 }
 
-test_ci_times_the_lanes_in_their_own_job_and_ci_result_needs_every_job
+# --- --from-results: the lane times come from the CTRF reports of a test run that is already done ---
+
+# report <dir> <project> <test>...   a test is name:lane:status:start:stop (milliseconds)
+report() {
+  local dir="$1" project="$2"; shift 2
+  mkdir -p "$dir"
+  printf '%s\n' "$@" | jq -Rn --arg p "$project" '{results: {
+    extra: {suites: [{id: "s", filePath: ("/x/artifacts/bin/" + $p + "/release/" + $p + ".dll")}]},
+    tests: [inputs | select(. != "") | split(":") | {name: ($p + "." + .[0]), status: .[2], start: (.[3] | tonumber), stop: (.[4] | tonumber),
+      labels: {Lane: .[1]}} + (if .[2] == "failed" then {message: ("broken " + .[0]), trace: "at Frame.Of"} else {} end)]}}' > "$dir/runner_$project.ctrf"
+}
+# every project of the fixture, with one quick unit test
+reports() { local p; for p in Aw.Foo.Tests Aw.Foo.Core.Tests Aw.Foo.Data.Tests Aw.Architecture.Tests; do report "$1" "$p" quick:unit:passed:1000:1100; done; }
+run_from() { # <fixture> <results> [args...]; sets OUT, RC and SUMMARY. No dotnet may run.
+  local d="$1" r="$2"; shift 2
+  RC=0; : > "$WORK/summary"; : > "$WORK/log"
+  OUT="$(GITHUB_ACTIONS='' GITHUB_STEP_SUMMARY="$WORK/summary" STUB_LOG="$WORK/log" node "$CHECK" --root "$d" --dotnet "$WORK/dotnet" --from-results "$r" "$@" 2>&1)" || RC=$?
+  SUMMARY="$(cat "$WORK/summary")"
+  [ ! -s "$WORK/log" ] || fail "--from-results must run no test"
+}
+
+test_from_results_counts_overlapping_tests_once() {
+  local d="$WORK/fr-union" r="$WORK/fr-union-r"; make_fixture "$d"; reports "$r"
+  # 0-4 s, 1-3 s inside it, 3-5 s overlapping, a gap, 7-8 s: 6 s of clock, 9 s when summed. The integration test is not unit time.
+  report "$r" Aw.Foo.Tests a:unit:passed:0:4000 b:unit:passed:1000:3000 c:unit:passed:3000:5000 d:unit:skipped:7000:8000 e:integration:passed:0:20000
+  run_from "$d" "$r" --budget unit=60,integration=60
+  [ "$RC" -eq 0 ] || fail "green reports must exit 0, got $RC:
+$OUT"
+  # Foo is Aw.Foo.Tests (6 s) and Aw.Foo.Core.Tests (0.1 s)
+  [ "$(secs_of Foo unit)" = 6.1 ] || fail "Foo unit must be 6.1 s, the joined intervals of each project:
+$OUT"
+  [ "$(secs_of Foo integration)" = 20 ] || fail "Foo integration must be 20 s:
+$OUT"
+  [ "$(secs_of FooData unit)" = 0.1 ] || fail "the project comes from the suite's filePath, and Aw.Foo.Data.Tests is FooData:
+$OUT"
+  has -F 'Scope: full-solution (4 test projects)' <<<"$SUMMARY" || fail "the step summary must name the scope:
+$SUMMARY"
+  echo "PASS: test_from_results_counts_overlapping_tests_once"
+}
+
+test_from_results_over_budget_warns() {
+  local d="$WORK/fr-over" r="$WORK/fr-over-r"; make_fixture "$d"; reports "$r"
+  report "$r" Aw.Foo.Data.Tests slow:unit:passed:0:12000
+  run_from "$d" "$r"
+  [ "$RC" -eq 0 ] || fail "over budget is a warning, got $RC:
+$OUT"
+  grep -F 'warning: LANE-PKG-001 FooData unit lane: 12 s, limit 10 s' <<<"$OUT" | has -F 'dotnet test --project tests/Aw.Foo.Data.Tests/Aw.Foo.Data.Tests.csproj' \
+    || fail "LANE-PKG-001 must name the lane, both times and the command:
+$OUT"
+  echo "PASS: test_from_results_over_budget_warns"
+}
+
+test_from_results_a_failed_test_fails() {
+  local d="$WORK/fr-red" r="$WORK/fr-red-r"; make_fixture "$d"; reports "$r"
+  report "$r" Aw.Foo.Tests ok:unit:passed:0:10 bad:integration:failed:0:10
+  run_from "$d" "$r"
+  [ "$RC" -eq 1 ] || fail "a failed test must exit 1, got $RC:
+$OUT"
+  has -E '^LANE-PKG-002 Aw\.Foo\.Tests: 1 failed test' <<<"$OUT" || fail "LANE-PKG-002 must name the project:
+$OUT"
+  has -F '| failed Aw.Foo.Tests.bad' <<<"$OUT" && has -F 'broken bad' <<<"$OUT" || fail "the failed test and its message must be printed:
+$OUT"
+  echo "PASS: test_from_results_a_failed_test_fails"
+}
+
+test_from_results_a_project_without_a_report_fails() {
+  local d="$WORK/fr-gone" r="$WORK/fr-gone-r"; make_fixture "$d"; reports "$r"
+  rm "$r/runner_Aw.Foo.Core.Tests.ctrf"
+  run_from "$d" "$r"
+  [ "$RC" -eq 1 ] || fail "a missing report must exit 1, got $RC:
+$OUT"
+  has -E '^LANE-PKG-002 Aw\.Foo\.Core\.Tests: no test report' <<<"$OUT" || fail "the project without a report must be named:
+$OUT"
+  # a host that died while it wrote
+  printf '{"results": {"tests": [' > "$r/runner_Aw.Foo.Core.Tests.ctrf"
+  run_from "$d" "$r"
+  [ "$RC" -eq 1 ] && has -F 'runner_Aw.Foo.Core.Tests.ctrf' <<<"$OUT" && has -E '^LANE-PKG-002 Aw\.Foo\.Core\.Tests: no test report' <<<"$OUT" \
+    || fail "a cut-off report must be named and count as missing, got $RC:
+$OUT"
+  run_from "$d" "$WORK/none"
+  [ "$RC" -eq 1 ] && [ "$(grep -c '^LANE-PKG-002 .*no test report' <<<"$OUT")" -eq 4 ] || fail "without a results folder every project is missing, got $RC:
+$OUT"
+  echo "PASS: test_from_results_a_project_without_a_report_fails"
+}
+
+test_from_results_projects_narrows_the_run() {
+  local d="$WORK/fr-some" r="$WORK/fr-some-r"; make_fixture "$d"
+  report "$r" Aw.Foo.Tests a:unit:passed:0:10
+  run_from "$d" "$r" --projects Aw.Foo.Tests
+  [ "$RC" -eq 0 ] || fail "only the listed projects need a report, got $RC:
+$OUT"
+  has -F 'Scope: affected (1 of 4 test projects). Skipped packages: (Aw.Architecture.Tests), FooData' <<<"$SUMMARY" || fail "the summary must name what was skipped:
+$SUMMARY"
+  has -E '^ok +FooData' <<<"$OUT" && fail "a skipped package must have no row:
+$OUT"
+  run_from "$d" "$r" --projects tests/Aw.Foo.Tests/Aw.Foo.Tests.csproj,Aw.Foo.Core.Tests
+  [ "$RC" -eq 1 ] && has -E '^LANE-PKG-002 Aw\.Foo\.Core\.Tests: no test report' <<<"$OUT" || fail "a listed project needs its report, got $RC:
+$OUT"
+  report "$r" Aw.Foo.Data.Tests a:unit:passed:0:10
+  run_from "$d" "$r" --projects Aw.Foo.Tests
+  [ "$RC" -eq 1 ] && has -F 'Aw.Foo.Data.Tests: has a report but is not in this run' <<<"$OUT" || fail "a report of another run must not pass, got $RC:
+$OUT"
+  run_from "$d" "$r" --projects Aw.Nope.Tests
+  [ "$RC" -eq 2 ] || fail "an unknown project must exit 2, got $RC"
+  run_from "$d" "$r" --projects ''
+  [ "$RC" -eq 2 ] || fail "an empty list must exit 2, got $RC"
+  run_check "$d" --projects Aw.Foo.Tests
+  [ "$RC" -eq 2 ] || fail "--projects without --from-results must exit 2, got $RC"
+  echo "PASS: test_from_results_projects_narrows_the_run"
+}
+
+test_from_results_a_test_without_times_is_a_tool_error() {
+  local d="$WORK/fr-drift" r="$WORK/fr-drift-r"; make_fixture "$d"; reports "$r"
+  jq 'del(.results.tests[0].start)' "$r/runner_Aw.Foo.Tests.ctrf" > "$WORK/drift" && mv "$WORK/drift" "$r/runner_Aw.Foo.Tests.ctrf"
+  run_from "$d" "$r"
+  [ "$RC" -eq 2 ] || fail "a report format without start times must not read as 0 s, got $RC:
+$OUT"
+  echo "PASS: test_from_results_a_test_without_times_is_a_tool_error"
+}
+
+test_ci_times_the_lanes_from_the_test_reports_and_ci_result_needs_every_job
+test_from_results_counts_overlapping_tests_once
+test_from_results_over_budget_warns
+test_from_results_a_failed_test_fails
+test_from_results_a_project_without_a_report_fails
+test_from_results_projects_narrows_the_run
+test_from_results_a_test_without_times_is_a_tool_error
 test_sums_each_package_and_passes_under_budget
 test_sindri_ui_budgets_are_130_s_and_17_s
 test_sindri_budgets_are_195_s_and_37_s

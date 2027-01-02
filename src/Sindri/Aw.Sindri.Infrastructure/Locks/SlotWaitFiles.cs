@@ -13,16 +13,20 @@ internal sealed class SlotWaitFiles(string locks, IProcessProbe processes) : ISl
     private static readonly TimeSpan _startTolerance = TimeSpan.FromSeconds(5);
 
     public TimeSpan Waited(string worktree, DateTimeOffset since, DateTimeOffset now) =>
-        SlotWaits.Waited(Finished(), Waiting(), worktree, since, now);
+        SlotWaits.Waited(Finished(), Folders(), worktree, since, now);
 
-    public DateTimeOffset? WaitingSince(string worktree) => SlotWaits.WaitingSince(Waiting(), worktree);
+    public DateTimeOffset? WaitingSince(string worktree) => SlotWaits.WaitingSince(Folders(), worktree);
+
+    public int WaitingJobs() => Waiting().Count(static j => !string.Equals(j.Lock, "session", StringComparison.Ordinal));
+
+    private IEnumerable<(DateTimeOffset Since, string Folder)> Folders() => Waiting().Select(static j => (j.Since, j.Folder));
 
     private string[] Finished() => Text(Path.Combine(locks, "heavy-waited.log"))?.Split('\n') ?? [];
 
     // One JSON file per job that waits now; a job that took its slot while we looked, or a file being written, is skipped.
-    private List<(DateTimeOffset Since, string Folder)> Waiting()
+    private List<Job> Waiting()
     {
-        List<(DateTimeOffset, string)> waiting = [];
+        List<Job> waiting = [];
         var folder = Path.Combine(locks, "heavy-wait");
         foreach (var file in Directory.Exists(folder) ? Directory.EnumerateFiles(folder) : [])
         {
@@ -30,14 +34,14 @@ internal sealed class SlotWaitFiles(string locks, IProcessProbe processes) : ISl
             // process took started after the wait did.
             if (Read(Text(file)) is { } job && processes.Facts(job.Pid) is { Running: true } writer && !(writer.StartedAt > job.Since + _startTolerance))
             {
-                waiting.Add((job.Since, job.Folder));
+                waiting.Add(job);
             }
         }
 
         return waiting;
     }
 
-    private static (DateTimeOffset Since, string Folder, int Pid)? Read(string? json)
+    private static Job? Read(string? json)
     {
         try
         {
@@ -46,7 +50,7 @@ internal sealed class SlotWaitFiles(string locks, IProcessProbe processes) : ISl
                 && job.TryGetProperty("since", out var since) && since.TryGetDateTimeOffset(out var from)
                 && job.TryGetProperty("cwd", out var cwd) && cwd.GetString() is { } where
                 && job.TryGetProperty("pid", out var pid) && pid.TryGetInt32(out var writer)
-                    ? (from, where, writer)
+                    ? new Job(from, where, writer, job.TryGetProperty("lock", out var pool) ? pool.GetString() : null)
                     : null;
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
@@ -54,6 +58,8 @@ internal sealed class SlotWaitFiles(string locks, IProcessProbe processes) : ISl
             return null;
         }
     }
+
+    private sealed record Job(DateTimeOffset Since, string Folder, int Pid, string? Lock);
 
     private static string? Text(string path)
     {

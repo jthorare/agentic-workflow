@@ -8,7 +8,7 @@ namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri wf switch &lt;run&gt; &lt;node&gt; [--item &lt;index&gt;]': asks a running 'run_agent' or 'run_skill' node to close its session and continue on another agent in the same worktree. It writes one
-/// marker file in this process; the node's watch reads it. A node continues once. Exit 0 asked, 2 refused or invalid.
+/// marker file in this process; the node's watch reads it. An agent switches at a turn boundary. Exit 0 asked, 2 refused or invalid.
 /// </summary>
 internal static class WfSwitchCommand
 {
@@ -35,14 +35,15 @@ internal static class WfSwitchCommand
 
         var address = NodeRunAddress.Of(runId, nodeId, item);
         var files = services.GetRequiredService<ILaunchFiles>();
-        if (files.IsOpen(address.PivotLaunch()))
+        var active = address.Launches().LastOrDefault(files.IsOpen, address.Launch());
+        if (active == address.PivotLaunch(NodeRunAddress.MaxPivots))
         {
-            return await output.Error(SindriErrors.InvalidInput.With($"node '{node}' already continues on another agent, and a node continues once")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.InvalidInput.With($"node '{node}' has reached its switch limit")).ConfigureAwait(false);
         }
 
         // why: the marker is per launch, and a timer follow-up has its own; say so instead of asking a closed session
-        return files.IsOpen(address.Launch()) && files.RequestSwitch(address.Launch())
-            ? await output.Text($"asked: node '{node}' continues on another agent once its session is closed\n", 0).ConfigureAwait(false)
+        return files.IsOpen(active) && files.RequestSwitch(active)
+            ? await output.Text($"asked: node '{node}' continues on another agent after its turn ends\n", 0).ConfigureAwait(false)
             : await output.Error(SindriErrors.InvalidInput.With($"run '{run}' has no open session for node '{node}' (fix: check 'sindri wf run-show {run}')")).ConfigureAwait(false);
     }
 }

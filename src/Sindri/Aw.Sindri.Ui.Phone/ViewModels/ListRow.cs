@@ -3,11 +3,14 @@ using Aw.Sindri.Ui.ViewModels;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>One row of the list beside the picked item. It stays the same row, and so the same button, while its item's words change.</summary>
-internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
+internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject, IListRow
 {
     public string Title { get; private set => Set(ref field, value); } = string.Empty;
 
     public string Summary { get; private set => Set(ref field, value); } = string.Empty;
+
+    /// <summary>Gets a third line, or null.</summary>
+    public string? Detail { get; private set => Set(ref field, value); }
 
     /// <summary>Gets a value indicating whether its item is the picked one.</summary>
     public bool IsOn { get; private set => Set(ref field, value); }
@@ -22,12 +25,13 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject
     public PhoneCommand Open { get; } = open;
 
     /// <summary>Gets which item it stands for.</summary>
-    internal string Id { get; } = id;
+    public string Id { get; } = id;
 
     internal void Show(IListed item, bool isOn)
     {
-        (Title, Summary, IsOn, Problem) = (item.Title, item.Summary, isOn, ProblemOf(item));
-        Spoken = string.Join(", ", new[] { Title, Summary, Problem ?? string.Empty, isOn ? "selected" : string.Empty }.Where(static t => t.Length > 0));
+        (Title, Summary, Detail, IsOn, Problem) = (item.Title, item.Summary, item.Detail, isOn, ProblemOf(item));
+        Spoken = string.Join(", ", new[] { Title, Summary, item.DetailSpoken ?? string.Empty, Problem ?? string.Empty, isOn ? "selected" : string.Empty }
+            .Where(static t => t.Length > 0));
     }
 
     private static string? ProblemOf(IListed item) =>

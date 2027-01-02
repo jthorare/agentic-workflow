@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the CLI with synthetic waits, live WAL files and a stub Release build.
 set -euo pipefail
+command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 is missing: install it to run this suite" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -13,6 +14,11 @@ probe() { node scripts/perf-sweep-probe.mjs --json "$@"; }
 check() { jq -se "length == 1 and (.[0] | $1)" >/dev/null; }
 
 probe | check '.regressions == 0 and .sampleCount == 0 and .heavyWaitP95Sec == 0 and .sqliteStatus == "skipped" and .laneOverBudget == 0 and .delivery.cycle.status == "skipped" and .delivery.ci.flakeRatePercent == null'
+mkdir -p "$work/node-only" "$work/no-sqlite"
+ln -s "$(command -v node)" "$work/node-only/node"
+: > "$work/no-sqlite/ledger.db"
+if PATH="$work/node-only" probe --sindri-home "$work/no-sqlite" >output 2>err; then exit 1; fi
+grep -qx 'perf-sweep: sqlite3 is missing (install sqlite3)' err || { cat err >&2; exit 1; }
 log="$AW_STATE_DIR/locks/heavy-waited.log"
 : > "$log"
 probe --skip-lane-budgets | check '.sampleCount == 0 and .heavyWaitMaxSec == 0'
@@ -23,10 +29,10 @@ now=$(date +%s)
   echo "not a wait"
   for ((i=1; i<=18; i++)); do echo "$((now-i)) $now /private/repo"; done
   echo "$((now-120)) $now /private/repo"
-  echo "$((now-500)) $now /private/secret/my repo"
+  echo "$((now-500)) $now /private/secret/my repo	box-wide	solution-build"
 } > "$log"
 report=$(probe)
-check '.windowHours == 48 and .sampleCount == 20 and .heavyWaitP50Sec == 10 and .heavyWaitP95Sec == 120 and .heavyWaitMaxSec == 500 and .regressions == 0' <<< "$report"
+check '.details.longestWaits[0].repo == "my repo" and .windowHours == 48 and .sampleCount == 20 and .heavyWaitP50Sec == 10 and .heavyWaitP95Sec == 120 and .heavyWaitMaxSec == 500 and .regressions == 0' <<< "$report"
 [[ "$report" == *'my repo'* && "$report" != *private* && "$report" != *secret* ]]
 echo "$((now-121)) $now /private/repo" >> "$log"
 probe | check '.heavyWaitP95Sec == 121 and .regressions == 1'

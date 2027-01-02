@@ -20,6 +20,11 @@ public sealed class SlotWaitsTests
     public void Waits_of_the_worktree_and_of_folders_under_it_are_summed_and_overlaps_count_once() =>
         Assert.Equal(TimeSpan.FromSeconds(300), Waited([Line(0, 100, "/r/wt"), Line(50, 200, "/r/wt/src"), Line(400, 500, "/r/wt")]));
 
+    // heavy.sh adds the pool and the kind of command behind the folder, each after a tab; older lines end with the folder
+    [Fact]
+    public void A_line_that_names_its_pool_and_command_counts_for_its_folder() =>
+        Assert.Equal(TimeSpan.FromSeconds(200), Waited([Line(0, 100, "/r/wt\tbox-wide\tsolution-build"), Line(400, 500, "/r/wt/src\tlight\tproject-build")]));
+
     [Fact]
     public void Another_folder_a_broken_line_and_time_before_the_step_do_not_count() =>
         Assert.Equal(TimeSpan.FromSeconds(40), Waited([Line(0, 100, "/r/wt2"), "half a li", Line(-100, 40, "/r/wt"), string.Empty]));
@@ -70,6 +75,27 @@ public sealed class SlotWaitsTests
             File.WriteAllText(Path.Combine(locks, "heavy-wait", "8"), "{half");
 
             Assert.Equal(TimeSpan.FromSeconds(200), new SlotWaitFiles(locks, new Writers()).Waited("/r/wt", _start, _start.AddSeconds(1000)));
+        }
+        finally
+        {
+            Directory.Delete(locks, recursive: true);
+        }
+    }
+
+    // why: a job behind another one of its own session says nothing about the slots the computer shares (#7566)
+    [Fact]
+    public void The_jobs_that_wait_for_a_shared_slot_are_counted()
+    {
+        var locks = Directory.CreateTempSubdirectory("aw-slot-waits-").FullName;
+        try
+        {
+            _ = Directory.CreateDirectory(Path.Combine(locks, "heavy-wait"));
+            foreach (var pool in new[] { "box-wide", "light", "session" })
+            {
+                File.WriteAllText(Path.Combine(locks, "heavy-wait", pool), $$"""{"pid":7,"lock":"{{pool}}","since":"1970-01-12T14:01:40Z","cwd":"/r/wt"}""");
+            }
+
+            Assert.Equal(2, new SlotWaitFiles(locks, new Writers()).WaitingJobs());
         }
         finally
         {

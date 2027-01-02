@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Asked before a card brings an ended agent back by itself: the repo's folder must be in the settings and usable, and a step's agent, which comes back with
 /// its step's settings, must have a step Sindri can still read (issue 6752).
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profiles, IWorkflowRunStore runs, IWorkflowStore workflows, IRepoCheckouts folders)
 {
     private const string Unknown = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";

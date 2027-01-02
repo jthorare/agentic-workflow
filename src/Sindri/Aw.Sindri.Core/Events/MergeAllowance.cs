@@ -18,4 +18,12 @@ public enum MergeAllowance
     /// <summary>A permission given before.</summary>
     [JsonStringEnumMemberName("permission")]
     Permission,
+
+    /// <summary>The board lets a workflow merge what is proven and reviewed.</summary>
+    [JsonStringEnumMemberName("workflowProven")]
+    WorkflowProven,
+
+    /// <summary>The owner's answer to a workflow's question.</summary>
+    [JsonStringEnumMemberName("workflowApproved")]
+    WorkflowApproved,
 }

@@ -81,7 +81,7 @@ internal sealed class MateSwitchWorld : IDisposable
     public async Task Runs(string agent = "claude-code", string talk = ClaudeTalk)
     {
         _ = await Host.Start(new HostSession("snd-mate", Path.Combine(_home, "mate"), [agent], new Dictionary<string, string>(StringComparer.Ordinal)), TimeSpan.FromSeconds(1), CancellationToken.None);
-        Records.Record = new MateRecord(Wanted: true, AgentId.From(agent), SessionId.From(talk));
+        Records.Record = new MateRecord(Wanted: true, AgentId.From(agent), SessionId.From(talk)) { ForwarderPort = 4242, Launch = A.FirstLaunchId };
     }
 
     public void Says(SessionState state, string agent = "claude-code", string talk = ClaudeTalk) => Snapshot.Publish(new SessionSnapshot(
@@ -92,7 +92,7 @@ internal sealed class MateSwitchWorld : IDisposable
 
     public static MateLine Mate(int minute, string text) => new(minute, Yours: false, KnownInstants.Epoch.AddMinutes(minute), text);
 
-    public MateKeeper Keeper() => new(Runner(), Seat(), Records, _launch, Sight(), Switcher());
+    public MateKeeper Keeper() => new(Runner(), Seat(), Records, Sight(), Switcher());
 
     public GetMateService Get(CallerContext? caller = null) => new(Seat(), new FakeMateForwarder(4242), new FixedCallerContextAccessor(caller ?? A.Caller().Human().Build()), Records);
 

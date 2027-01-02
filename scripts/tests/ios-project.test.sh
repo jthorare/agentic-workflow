@@ -52,6 +52,10 @@ if scene.get("UIApplicationSupportsMultipleScenes") is False and not scene.get("
 PY
 )"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
+# What the tabs showed last is work data: the shared code asks for both, and only this adapter can do them.
+ok "snapshots are written with complete file protection" 1 "$(grep -c 'NSDataWritingOptions.Atomic | NSDataWritingOptions.FileProtectionComplete,' "$DIR/Adapters/ProtectedFiles.cs")"
+ok "snapshots stay out of backups" 1 "$(grep -c 'SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true), out' "$DIR/Adapters/ProtectedFiles.cs")"
+ok "the app keeps its snapshots there" 1 "$(grep -c 'IProtectedFiles? Snapshots { get; } = new ProtectedFiles();' "$DIR/Adapters/PhoneFile.cs")"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$([ "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ")" = 1 ] && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
 # The icon: the project names the set, takes the catalog, and the one image is 1024x1024 with no transparency (the App Store refuses anything else).
@@ -77,4 +81,25 @@ ok "no workflow builds an iPhone app" "" "$(grep -rnE 'Ui\.iOS|workload (install
 for p in $(grep -rlF 'InternalsVisibleTo Include="Aw.Sindri.Ui.Phone.Tests"' src --include='*.csproj' | sort); do
   ok "$(basename "$p" .csproj) shows the app what it shows the phone tests" 1 "$(grep -cF 'InternalsVisibleTo Include="Aw.Sindri.Ui.iOS.Host"' "$p")"
 done
+ok "Swift bridge is statically linked with bundled metadata" yes "$(python3 - "$PROJ" <<'PY'
+import sys, xml.etree.ElementTree as t
+project = t.parse(sys.argv[1])
+symbol = project.find("./ItemGroup/ReferenceNativeSymbol[@Include='sindri_intents_register']")
+target = project.find("./Target[@Name='BuildSwiftIntents']")
+if target is not None:
+    native = target.find("./ItemGroup/NativeReference")
+    metadata = target.find("./ItemGroup/BundleResource")
+    if (symbol is not None and symbol.get("SymbolType") == "Function" and symbol.get("SymbolMode") is None
+            and native is not None and native.get("Include", "").endswith("libSindriIntents.a")
+            and native.get("ForceLoad") == "true" and "-framework AppIntents" in native.get("LinkerFlags", "")
+            and metadata is not None and "Metadata.appintents/" in metadata.get("LogicalName", "")):
+        print("yes")
+PY
+)"
+ok "no new entitlements" 1 "$(find "$DIR" -name '*.entitlements' | wc -l | tr -d ' ')"
+ok "no links in the iOS sources" "" "$(find "$DIR" -type l)"
+# shellcheck source=scripts/mac/common.sh
+. scripts/mac/common.sh
+ok "Swift diagnostics survive the build log filter" 'Bridge.swift:14:9: error: invalid type' \
+  "$(aw_build_errors /dev/stdin <<< 'Bridge.swift:14:9: error: invalid type [Phone.csproj]')"
 echo "$PASS passed, 0 skipped, $FAIL failed"; [ "$FAIL" = 0 ]

@@ -29,6 +29,14 @@
         "connection:github"
       ],
       "lastRunAt": null
+    },
+    {
+      "id": "D",
+      "title": "Deterministic proof gate",
+      "trigger": "manual",
+      "steps": 10,
+      "needs": [],
+      "lastRunAt": null
     }
   ],
   "starters": [
@@ -76,6 +84,11 @@
       "name": "board-pr-follow-up",
       "title": "Follow up on a card's pull request",
       "description": "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
+    },
+    {
+      "name": "deterministic-proof-gate",
+      "title": "Deterministic proof gate",
+      "description": "Proves a board card without a model: runs the proof command you set on the board (sindri board settings <board> --proof-runner-cmd ...) on a clean checkout of the pull request's head, and asks you only when the result needs a look. Bind it to a column."
     },
     {
       "name": "board-auto-fill",

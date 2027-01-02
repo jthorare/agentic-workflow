@@ -19,7 +19,7 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
     /// <inheritdoc />
     protected override AppBuilder CreateAppBuilder()
     {
-        var app = new PhoneApp(Composition.Ports());
+        var app = Intents.IntentNativeBridge.CreateApp();
         _app = app;
         _cover = new SwitcherCover(new CoverViews(() => app.Canvas), app.Drawn);
         Watch();
@@ -44,6 +44,8 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         _watches.Add(center.AddObserver(UIApplication.DidFinishLaunchingNotification, _ => Started()));
         _watches.Add(center.AddObserver(UIApplication.DidEnterBackgroundNotification, _ => Leave(UIApplication.SharedApplication)));
         _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
+        // why: iOS also starts the app behind the screen for Siri, and then it must not connect by itself
+        _watches.Add(center.AddObserver(UIApplication.DidBecomeActiveNotification, _ => _app?.Launched()));
         _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
     }
 

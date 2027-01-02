@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Hermetic tests for scripts/lib/pr-metrics.mjs through both collectors, with a stub gh and a synthetic ledger.
 set -euo pipefail
+command -v sqlite3 >/dev/null 2>&1 || { echo "sqlite3 is missing: install it to run this suite" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -67,6 +68,14 @@ check "$report" '.regressions == 0 and .delivery.windowHours == 48 and .delivery
 # A broken GitHub read costs only the numbers, and its message stays out of the report.
 report=$(GH_BROKEN=1 friction)
 check "$report" '.clusterCount == 0 and ([.delivery.cycle, .delivery.ci, .delivery.tokens] | map(.status) == ["failed", "failed", "failed"]) and .delivery.cycle.p50Minutes == null and (tostring | contains("secret") | not)'
+
+# Without sqlite3 the token numbers are skipped, and one sentence says why.
+mkdir -p "$work/no-sqlite"
+for tool in node git bash cat; do ln -s "$(command -v "$tool")" "$work/no-sqlite/$tool"; done
+ln -s "$work/bin/gh" "$work/no-sqlite/gh"
+report=$(PATH="$work/no-sqlite" friction 2>"$work/err")
+check "$report" '.delivery.tokens.status == "skipped" and .delivery.cycle.status == "ok"'
+grep -qx 'sqlite3 is missing: token use is skipped (install sqlite3)' "$work/err" || { cat "$work/err" >&2; exit 1; }
 
 rm "$AW_SINDRI_HOME/ledger.db"
 check "$(friction)" '.delivery.tokens.status == "skipped" and .delivery.cycle.status == "ok"'

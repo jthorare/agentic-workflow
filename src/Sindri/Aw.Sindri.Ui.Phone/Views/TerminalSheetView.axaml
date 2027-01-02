@@ -4,5 +4,5 @@
              xmlns:t="using:Aw.Sindri.Ui.Phone.Terminal"
              x:Class="Aw.Sindri.Ui.Phone.Views.TerminalSheetView"
              x:DataType="t:TerminalSheet">
-  <v:KeptHost Kept="{Binding View}" Margin="12,8,8,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  <v:KeptHost Kept="{Binding View}" Margin="4,8,4,0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 </UserControl>

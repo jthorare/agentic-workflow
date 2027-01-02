@@ -42,6 +42,9 @@ public sealed record LaunchRequest(
     [System.Text.Json.Serialization.JsonIgnore]
     public NodeRunAddress? Node { get; init; }
 
+    /// <summary>The original task's floor when a timer replaces the brief with its reminder.</summary>
+    public ModelTier OriginalFloor { get; init; }
+
     /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
     public NodeRunAddress? Continues { get; init; }
 

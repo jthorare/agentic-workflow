@@ -19,12 +19,16 @@
     </Style>
   </UserControl.Styles>
   <ItemsControl x:Name="RowList" ItemsSource="{Binding Rows}">
+    <!-- Only the rows near the screen are made: half a screen on each side, so that VoiceOver finds the next one. The scroll viewer around the list is
+         the one it scrolls in. -->
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
         <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
           <StackPanel Spacing="2">
             <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
             <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+            <TextBlock Classes="phone-caption" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Button>
