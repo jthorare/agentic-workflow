@@ -15,8 +15,13 @@ public static class OwnerOnlySteps
     /// <summary>Whether an evidence reference vouches for a commit.</summary>
     /// <param name="reference">The reference, with its values filled in.</param>
     /// <returns>True for a reserved start.</returns>
-    public static bool IsReserved(string? reference) =>
-        reference?.Trim() is { } text && _reserved.Any(p => text.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+    public static bool IsReserved(string? reference) => ReservedStart(reference) is not null;
+
+    /// <summary>The reserved start of an evidence reference.</summary>
+    /// <param name="reference">The reference, with its values filled in.</param>
+    /// <returns>The start, or null when the reference vouches for nothing.</returns>
+    public static string? ReservedStart(string? reference) =>
+        reference?.Trim() is { } text ? Array.Find(_reserved, p => text.StartsWith(p, StringComparison.OrdinalIgnoreCase)) : null;
 
     /// <summary>The step that makes this an owner's workflow, or null. A reference that is filled in later is checked when the link is made.</summary>
     /// <param name="spec">The revision's spec.</param>
