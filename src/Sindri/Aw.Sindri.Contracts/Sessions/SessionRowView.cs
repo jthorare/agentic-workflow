@@ -22,6 +22,7 @@ namespace Aw.Sindri.Contracts.Sessions;
 /// <param name="Pid">Pid, as served; null for a session caller.</param>
 /// <param name="Launch">Launch: the Step an engine launch started it for; null when no launch row is known, all-null members for an attended launch.</param>
 /// <param name="BoardAgent">A card's own agent, outside a workflow.</param>
+/// <param name="Quota">Quota: what the daily cap says; null (omitted) while the session's requests fit.</param>
 /// <param name="Sandbox">Sandbox: the session's sandbox state and memory; null (omitted) for a row with no Sindri launch.</param>
 public sealed record SessionRowView(
     string Ref,
@@ -46,4 +47,6 @@ public sealed record SessionRowView(
     SessionLaunchView? Launch = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     Sandbox.SessionSandboxView? Sandbox = null,
-    bool BoardAgent = false);
+    bool BoardAgent = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Quota.SessionQuotaView? Quota = null);

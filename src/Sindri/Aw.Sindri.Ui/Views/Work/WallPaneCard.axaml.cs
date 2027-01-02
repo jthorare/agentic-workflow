@@ -18,6 +18,9 @@ internal sealed partial class WallPaneCard : UserControl
     internal static readonly RoutedEvent<RoutedEventArgs> ZoomRequestedEvent =
         RoutedEvent.Register<WallPaneCard, RoutedEventArgs>(nameof(ZoomRequested), RoutingStrategies.Bubble);
 
+    internal static readonly RoutedEvent<RoutedEventArgs> QuotaRequestedEvent =
+        RoutedEvent.Register<WallPaneCard, RoutedEventArgs>("QuotaRequested", RoutingStrategies.Bubble);
+
     private readonly TerminalTyping _typing;
     private WallPaneCardViewModel? _bound;
     private bool _wasVisible;
@@ -48,6 +51,9 @@ internal sealed partial class WallPaneCard : UserControl
         add => AddHandler(ZoomRequestedEvent, value);
         remove => RemoveHandler(ZoomRequestedEvent, value);
     }
+
+    /// <summary>The Sindri launch of the card's session, or null.</summary>
+    internal string? LaunchId => _bound?.LaunchId;
 
     /// <summary>Moves keyboard focus to this card's header / container landmark.</summary>
     internal void FocusCard() => _ = PaneCardBorder.Focus(NavigationMethod.Directional);
@@ -132,6 +138,9 @@ internal sealed partial class WallPaneCard : UserControl
 
     private void OnToggleZoom(object? sender, RoutedEventArgs e) =>
         RaiseEvent(new RoutedEventArgs(ZoomRequestedEvent, this));
+
+    private void OnQuotaAlert(object? sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(QuotaRequestedEvent, this));
 
     private void OnPaneKeyDown(object? sender, KeyEventArgs e)
     {

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
@@ -34,73 +33,6 @@ internal sealed partial class TelemetryDatabase
         finally
         {
             _ = _gate.Release();
-        }
-    }
-
-    private async Task<Result<QuotaReservation>> TryReserveAsync(
-        string run,
-        long worstMicroUsd,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var conn = OpenConnection();
-        await using (conn.ConfigureAwait(false))
-        {
-            await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
-            var tx = await BeginImmediateAsync(conn, cancellationToken).ConfigureAwait(false);
-            await using (tx.ConfigureAwait(false))
-            {
-                var utcDay = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                var (spent, held) = await GetDayTotalsAsync(conn, tx, utcDay, cancellationToken).ConfigureAwait(false);
-
-                if (spent + held + worstMicroUsd > _dailyCapMicroUsd)
-                {
-                    await tx.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                    return SindriErrors.QuotaCapReached.With(
-                        string.Create(CultureInfo.InvariantCulture, $"Spent {spent} and held {held} of {_dailyCapMicroUsd} micro-USD; {worstMicroUsd} more does not fit."));
-                }
-
-                var reservation = new QuotaReservation(
-                    QuotaReservationId.From($"q_{Guid.NewGuid():N}"),
-                    run,
-                    FromMicroUsd(worstMicroUsd),
-                    now + _leaseTtl,
-                    QuotaReservationState.Held);
-                await InsertReservationAsync(conn, tx, new ReservationInsert(reservation, utcDay, worstMicroUsd, now), cancellationToken).ConfigureAwait(false);
-                await PruneProxyCallsAsync(conn, tx, now, cancellationToken).ConfigureAwait(false);
-                await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-                return reservation;
-            }
-        }
-    }
-
-    private readonly record struct ReservationInsert(
-        QuotaReservation Reservation,
-        string UtcDay,
-        long WorstMicroUsd,
-        DateTimeOffset Now);
-
-    private static async Task InsertReservationAsync(
-        SqliteConnection conn,
-        SqliteTransaction tx,
-        ReservationInsert insert,
-        CancellationToken cancellationToken)
-    {
-        var cmd = conn.CreateCommand();
-        await using (cmd.ConfigureAwait(false))
-        {
-            cmd.Transaction = tx;
-            cmd.CommandText =
-                "INSERT INTO quota_reservations (id, run_id, utc_day, worst_micro_usd, actual_micro_usd, state, expires_at, created_at, updated_at) " +
-                "VALUES (@id, @run, @day, @worst, 0, @state, @expires, @now, @now);";
-            _ = cmd.Parameters.AddWithValue("@id", insert.Reservation.Id.Value);
-            _ = cmd.Parameters.AddWithValue("@run", insert.Reservation.Run);
-            _ = cmd.Parameters.AddWithValue("@day", insert.UtcDay);
-            _ = cmd.Parameters.AddWithValue("@worst", insert.WorstMicroUsd);
-            _ = cmd.Parameters.AddWithValue("@state", (int)QuotaReservationState.Held);
-            _ = cmd.Parameters.AddWithValue("@expires", insert.Reservation.ExpiresAt.ToUnixTimeMilliseconds());
-            _ = cmd.Parameters.AddWithValue("@now", insert.Now.ToUnixTimeMilliseconds());
-            _ = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 

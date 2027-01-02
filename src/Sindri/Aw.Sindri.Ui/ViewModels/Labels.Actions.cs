@@ -203,6 +203,7 @@ internal static partial class Labels
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
         ["PickSessionModel"] = "Switch a step's agent after its turn",
+        ["DecideExtraUsage"] = "Answer for an agent at the daily cap",
         ["CancelModelPick"] = "Keep a step's agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
         ["ReviveSession"] = "Bring back a lost agent",

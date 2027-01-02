@@ -44,4 +44,7 @@ public sealed record SessionRow(
     /// <summary>True for an agent working on a board card outside a workflow.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool BoardAgent { get; init; }
+
+    /// <summary>What the daily cap says about the session's launch; null, and left out, while its requests fit.</summary>
+    public Quota.SessionQuotaView? Quota { get; init; }
 }

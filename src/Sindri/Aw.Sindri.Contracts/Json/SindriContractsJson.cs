@@ -19,6 +19,7 @@ public static class SindriContractsJson
         MemoryJsonContext.Default,
         NoticesJsonContext.Default,
         ProjectsJsonContext.Default,
+        QuotaJsonContext.Default,
         ResourcesJsonContext.Default,
         ReviewsJsonContext.Default,
         SandboxJsonContext.Default,
