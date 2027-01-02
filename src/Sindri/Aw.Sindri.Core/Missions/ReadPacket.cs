@@ -17,4 +17,8 @@ public sealed record ReadPacket(
     string TasksJson,
     string TasksHash,
     string DecisionsJson,
-    RuleFailure? Failure);
+    RuleFailure? Failure)
+{
+    /// <summary>What the mission must change, as the packet says it.</summary>
+    public IReadOnlyList<MissionProofCriterion> ProofCriteria { get; init; } = [];
+}

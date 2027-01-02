@@ -1,8 +1,10 @@
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.Commands;
+using Aw.Sindri.Features.ExpireProofImages;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Features;
@@ -18,6 +20,8 @@ internal static class FixProofServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         return services
             .AddScoped<CardWorkplaces>()
+            .AddScoped<IScheduledService, ExpireProofImagesService>()
+            .AddSingleton(ExpireProofImagesService.BuiltIn)   // runs without a profile entry
             .AddScoped<ProofRecorder>()
             .AddScoped<ProofRunner>()
             .AddScoped<ProofPulls>()

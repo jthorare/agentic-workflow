@@ -68,7 +68,7 @@ internal sealed partial class BoardBindings(
     internal async ValueTask<Result<BoardSettingsResponse>> SetAutoMove(SetBoardSettingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request is { AutoMove: null, MaxConcurrentAgents: null, AutoMergeProven: null, ClosePolicy: null, ProofRunner: null }
+        if (request is { AutoMove: null, MaxConcurrentAgents: null, AutoMergeProven: null, ClosePolicy: null, ProofRunner: null, NewColumn: null }
             or { MaxConcurrentAgents: < 0 })
         {
             return SindriErrors.InvalidInput.With(
@@ -94,7 +94,7 @@ internal sealed partial class BoardBindings(
 
         var payload = new BoardSettingsUpdated(board.Value.Id, request.AutoMove ?? board.Value.AutoMove,
             request.AutoMergeProven, request.ClosePolicy, request.ProofRunner)
-        { MaxConcurrentAgents = request.MaxConcurrentAgents };
+        { MaxConcurrentAgents = request.MaxConcurrentAgents, Columns = request.NewColumn is { } added ? board.Value.ColumnsWith(added) : null };
         var entry = Events.Entry(EventTypes.BoardSettingsUpdated, payload, string.Create(CultureInfo.InvariantCulture, $"board.settings.updated:{board.Value.Id.Value}:{payload.AutoMove}:{payload.MaxConcurrentAgents}:{clock.GetUtcNow().UtcTicks}"));
         var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
         return appended.IsError

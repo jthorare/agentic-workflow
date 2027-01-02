@@ -35,6 +35,7 @@ internal static partial class Labels
         ["SaveBoardBinding"] = "Save stage workflow binding",
         ["SetBoardBindingState"] = "Update stage workflow binding",
         ["SetBoardSettings"] = "Update board settings",
+        ["EnableBoardProofGate"] = "Turn on the proof gate",
         ["ArchiveBoard"] = "Archive board",
         ["FreezeProofCheck"] = "Hand in a check",
         ["ProveFix"] = "Prove a repair",

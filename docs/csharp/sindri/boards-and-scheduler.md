@@ -261,13 +261,40 @@ checks the marker against the ledger before publishing or discarding the staged 
 | `sindri board card proof-run <card> --head <sha>` | `POST /sindri/board-cards/proof-run` (a job) | you, or a `proof_evaluate` step | 0 proven, 1 refused or failed, 2 error |
 | `sindri board card proof-ingest <card> --pack <path> --owner-attest` | `POST /sindri/board-cards/proof-ingest` | you | 0 proven, 1 refused, 2 error |
 | `sindri board card merge <card> --head <sha>` | `POST /sindri/board-cards/merge` | you, or a `board_card_merge` step | 0 merged, 1 held, 2 error |
+| `sindri board enable-proof-gate <board>` | `POST /sindri/boards/{board}/proof-gate` | you | 0 on, 1 refused, 2 error |
 | `sindri board outcomes <board>` | `GET /sindri/boards/{board}/outcomes`, MCP `board_outcomes` | anyone (fenced for sessions) | 0 all proven, 1 not all, 2 error |
 
-An agent session and the home Mate get `SND-AUTH-002` for the first two and `SND-MERGE-001` for the merge.
+An agent session and the home Mate get `SND-AUTH-002` for the first two and for `enable-proof-gate`, and `SND-MERGE-001` for the merge.
 
 `DeterministicProofRunner` runs the board's command. What it does, step by step, is on the [`proof_evaluate`](../../workflows/blocks/proof_evaluate.md) page.
 It never runs the check that an agent froze on the card. `proof-ingest` sends the pack's text and no path, so the service opens no file that a caller names.
 What a merge by a workflow needs is on the [`board_card_merge`](../../workflows/blocks/board_card_merge.md) page. `OwnerWorkflowAuthority` is the check that you turned the workflow on.
+
+### Turn the proof gate on for a board
+
+`sindri board enable-proof-gate <board> --auto-merge-proven --proof-runner-cmd bash /path/to/prove.sh` does this, in order:
+
+1. It makes five workflows for the board's own repository, named after the first 8 characters of the board's id. `proof-gate-…`, `merge-proven-…` and `close-proof-…` are turned on. `build-proof-…` and `review-2x-…` start agents, so they stay off until you turn them on.
+2. It saves the settings you named and adds the column `Proof Gate` before `Ready to merge`, or before the last column. It only switches things on. `sindri board settings` switches one off.
+3. It binds `Proof Gate` and `Ready to merge` to their workflows, and adds the action `Verify & Close Board` to the last column. A column that has a rule for that event keeps it.
+
+You can run it again. It keeps the workflows and rules it finds, also when you edited them. If a step fails, correct the cause and run it again. The board needs a repository that is in the profile.
+
+`merge-proven-…` proves the head again and then merges when the board allows it (`--auto-merge-proven`). Otherwise it asks you. `close-proof-…` checks that your checkout is at `origin/main`, every card is proven, every pull request is merged, and the sweeps (`--require-sweeps`) and pictures (`--require-live-app-pack`) are there. It needs `jq` and `gh`.
+
+It also needs a proven card named `Post-Ship Perf & Sprawl Audit`, on every board and with no setting to turn that off. The newest proof of that card must hold three objective outcomes, found by the first word of their `metric`:
+
+| `metric` starts with | What it must show |
+|---|---|
+| `Live delivery` | The main flow works end to end in the running product. A unit test doesn't count. Sindri can't tell the two apart, so the reviewer of the audit checks that. |
+| `Sprawl` | `after` is 0: no dead shim, duplicate code or duplicate docs is left in the merged diff. |
+| `Perf` | A value before and a value after: latency, memory, build time or tokens. |
+
+How to do the audit is in [`closing-sweeps.md`](../../../skills/_shared/closing-sweeps.md). `packet_cards.py` makes the card. Sindri doesn't stop you from archiving a board without this check.
+
+### How long proof screenshots stay
+
+The built-in service `proof-images-expire` runs once a day. It deletes PNG files older than 30 days under `proofs/staging` and `proofs/cards` in Sindri's folder, and under each repo's `verification` folder in `~/.agentic-workflow`. It follows no link. The before and after values in `proofs.jsonl` stay, and the card's newest proof then says `artifactPruned: true`.
 
 The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
 `sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.

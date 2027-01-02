@@ -38,12 +38,21 @@ Sindri neighbors: callers, readers and writers of each touched symbol.
 
 ## Proof of Completion
 ### Objective
-- `<deterministic command, test suite, benchmark budget, or real-app verification pack.json at HEAD>`
+- <metric>: <baseline> -> <target> (check: <command>)
+- <invariant that holds at HEAD> (check: <command>)
 
 ### Subjective
 - (optional; include only when human visual/UX judgment is genuinely needed, e.g. HIG polish or overlay UX)
 ```
 
-Old cards without `deps`, `writes`, and `merge_suggest` still build with `needs:` or legacy `size:` alone; `write_packet.py` skips generating `plan/` files for them. If any card declares `deps`, `writes`, or `merge_suggest`, every card must declare `deps`, `writes`, `size`, and at least one `### Objective` item under `## Proof of Completion`, or `write_packet.py` refuses and names the incomplete cards.
+`## Proof of Completion` is required on every card, with at least one objective criterion. Without one `write_packet.py` writes nothing and names the cards. One item per line:
+
+- `- <metric>: <baseline> -> <target> (check: <command>)` is a before and after. `→` works too.
+- An item with no arrow is an invariant: baseline "not proven", target "holds at HEAD".
+- `(check: ...)` is optional. An item that is only one backticked command is its own hint. A hint is display text only: nothing runs it.
+
+The criteria go to `proof_criteria` in `packet.json`, `Proof:` lines in `doc.md` and the board card notes, and `proofCriteria` in `plan/mission.json`.
+
+Old cards without `deps`, `writes`, and `merge_suggest` still build with `needs:` or legacy `size:` alone; `write_packet.py` skips generating `plan/` files for them. If any card declares `deps`, `writes`, or `merge_suggest`, every card must declare `deps`, `writes`, and `size`, or `write_packet.py` refuses and names the incomplete cards.
 
 Screenshots of the pages a PR touches: pass `--shots shots.json`, a list of `{"prs": [4], "file": "shots/orders.png", "caption": "...", "page": "...", "route": "..."}` (`file` relative to the manifest). They render above the `deep dive`.

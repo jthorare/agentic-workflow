@@ -141,6 +141,11 @@ internal static class BoardEndpoints
                 body.AutoMergeProven, body.ClosePolicy, body.ProofRunner), ct).ConfigureAwait(false);
             return !written.IsError && Fenced(callers, fence) ? fencing.BoardSettings(written.Value) : written.ToHttpResult();
         });
+        // why no fence: only the owner gets an answer, and it holds the board's own name
+        _ = group.MapPost("/boards/{board}/proof-gate", static async Task<IResult> (string board, EnableProofGateBody body,
+            IService<EnableBoardProofGateRequest, EnableBoardProofGateResponse> service, CancellationToken ct) =>
+            (await service.Handle(new EnableBoardProofGateRequest(board, body.AutoMergeProven, body.RequireSweeps, body.RequireLiveAppPack,
+                body.ProofRunner), ct).ConfigureAwait(false)).ToHttpResult());
         return MapBoardArchiveWrites(group);
     }
 
@@ -223,6 +228,9 @@ internal static class BoardEndpoints
 
     internal sealed record SetBoardSettingsBody(bool? AutoMove = null, int? MaxConcurrentAgents = null,
         bool? AutoMergeProven = null, BoardClosePolicy? ClosePolicy = null, ProofRunnerConfig? ProofRunner = null);
+
+    internal sealed record EnableProofGateBody(
+        bool AutoMergeProven = false, bool RequireSweeps = false, bool RequireLiveAppPack = false, ProofRunnerConfig? ProofRunner = null);
 
     internal sealed record ArchiveBoardBody(bool Archived = true);
 
