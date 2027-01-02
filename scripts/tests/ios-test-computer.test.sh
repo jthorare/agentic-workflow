@@ -60,6 +60,13 @@ case "$1 ${2:-}" in
   *) : ;;
 esac
 STUB
+mkdir -p "$TMP/hook"
+cat > "$TMP/hook/aw-hook" <<'STUB'
+#!/bin/sh
+here="$(dirname "$0")"
+cat >> "$here/payloads"; echo "$AW_FLEET_DIR" >> "$here/fleet-dirs"
+STUB
+chmod 755 "$TMP/hook/aw-hook"
 cat > "$TMP/stubs/sshd" <<'STUB'
 #!/bin/bash
 # Listens where the config says; the file `listen` next to it names another address, the file `refuse` makes it fail.
@@ -102,6 +109,7 @@ run() {
   (cd "$TMP" && env -u AW_STATE_DIR -u AW_SINDRI_HOME HOME="$TMP/owner" PATH="$SAFE_PATH" GH_TOKEN=s1 ANTHROPIC_API_KEY=s2 OPENAI_API_KEY=s3 SSH_AUTH_SOCK=/s4 \
     TZ="${ZONE:-UTC}" AW_FLEET_DIR=/s5 CLAUDECODE=1 LINEAR_API_KEY=s6 AW_TEST_SECRET=s7 \
     IOS_TEST_DIR="${DIR:-$TMP/c}" IOS_TEST_SINDRI="${BUILD:-$TMP/stubs/sindri}" IOS_TEST_SSHD="$TMP/stubs/sshd" IOS_TEST_SSH="$TMP/stubs/ssh" \
+    IOS_TEST_AW_HOOK="${HOOK:-$TMP/hook/aw-hook}" \
     IOS_TEST_PORT="${P:-$PORT}" IOS_TEST_REMOTE_PORT="$REMOTE" IOS_TEST_SSH_PORT="$SSHPORT" bash "${UNDER_TEST:-$SCRIPT}" "$@") 2>&1
 }
 alive() { kill -0 "$1" 2> /dev/null && echo yes || echo no; }
@@ -165,9 +173,7 @@ ok "PATH is the test bin and the system's" "$TMP/c/bin:/usr/bin:/bin:/usr/sbin:/
 has "a terminal with the stand-in claude is asked for" "-L stand-in new-session -d -s stand-in" "$(cat "$TMP/owner-bin/tmux.calls" 2> /dev/null)"
 
 echo "The_stand_in_claude_writes_what_it_is_told_into_its_transcript"
-# The stand-in as the Mate runs it: in a terminal, with the Mate's arguments and no TMPDIR. The hook's jq keeps what it is given.
-mkdir -p "$TMP/hook"
-printf '#!/bin/sh\ncat >> "$(dirname "$0")/payloads"\nexit 1\n' > "$TMP/hook/jq"; chmod 755 "$TMP/hook/jq"
+# The stand-in as the Mate runs it: in a terminal, with the Mate's arguments and no TMPDIR. The stub aw-hook keeps what it is given.
 cat > "$TMP/type.py" <<'PY'
 # type.py <file of lines to type> <command...>: runs the command in a terminal and types each line once the one before is answered.
 import os, pty, select, sys, termios, time
@@ -202,7 +208,7 @@ PY
 # talk <file of lines> <arguments of claude...>
 talk() {
   local lines="$1"; shift
-  (cd "$TMP/c/user/work" && env -i HOME="$TMP/c/user" PATH="$TMP/hook:$TMP/c/bin:/usr/bin:/bin" AW_STATE_DIR="$TMP/c/state" LANG=en_US.UTF-8 \
+  (cd "$TMP/c/user/work" && env -i HOME="$TMP/c/user" PATH="$TMP/c/bin:/usr/bin:/bin" AW_STATE_DIR="$TMP/c/state" LANG=en_US.UTF-8 \
     python3 "$TMP/type.py" "$lines" "$TMP/c/bin/claude" "$@")
 }
 ID=mate-conversation-1
@@ -243,13 +249,12 @@ has "and where its transcript is" "\"transcript_path\":\"$TRANSCRIPT\"" "$(cat "
 
 echo "A_stand_in_started_by_hand_writes_only_in_the_test_folder"
 # Another HOME, no AW_STATE_DIR and no TMPDIR. This jq answers, so the hook goes on to write its file.
-mkdir -p "$TMP/elsewhere" "$TMP/answers"
-printf '#!/bin/sh\necho "{}"\n' > "$TMP/answers/jq"; chmod 755 "$TMP/answers/jq"
+mkdir -p "$TMP/elsewhere"
 # by_hand <stand-in> <file of lines> <arguments...>
 by_hand() {
   local p="$1" lines="$2"; shift 2
   (cd "$TMP/c/user/work" && python3 "$TMP/type.py" "$lines" /usr/bin/env -i HOME="$TMP/elsewhere" \
-    PATH="$TMP/answers:$TMP/c/bin:/usr/bin:/bin" LANG=en_US.UTF-8 "$TMP/c/bin/$p" "$@")
+    PATH="$TMP/c/bin:/usr/bin:/bin" LANG=en_US.UTF-8 "$TMP/c/bin/$p" "$@")
 }
 by_hand claude "$TMP/again" --session-id by-hand > /dev/null; ok "claude answers" 0 $?
 # A Tab is part of the text for every other stand-in.
@@ -258,7 +263,7 @@ out="$(by_hand codex "$TMP/tab")"; ok "codex answers" 0 $?
 has "and gets a Tab as it is typed" "got: a"$'\t'"b" "$out"
 ok "nothing is written in that HOME" "" "$(find "$TMP/elsewhere" -mindepth 1 | sed "s|^$TMP/||" | tr '\n' ' ')"
 ok "the transcript is in the test home" yes "$([ -s "$TMP/c/user/.claude/projects/stand-in/by-hand.jsonl" ] && echo yes || echo no)"
-ok "and the hook's file in the test state" yes "$([ -f "$TMP/c/state/fleet/claude-code/by-hand.json" ] && echo yes || echo no)"
+ok "and the hook writes to the test state" "$TMP/c/state/fleet" "$(tail -n 1 "$TMP/hook/fleet-dirs" 2> /dev/null)"
 
 echo "No_owner_token_is_in_its_environment"
 ALLOWED='^(HOME|PATH|SHELL|TERM|LANG|TMPDIR|USER|LOGNAME|DOTNET_ROOT|DOTNET_CLI_TELEMETRY_OPTOUT|AW_SINDRI_HOME|AW_SINDRI_PORT|AW_SINDRI_REMOTE_PORT|AW_STATE_DIR|AW_SINDRI_APP_NO_MCP|AW_TOOLKIT|TMUX_TMPDIR|GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM|GIT_SSH_COMMAND|GIT_TERMINAL_PROMPT|PWD|SHLVL|_|OLDPWD|__CF_USER_TEXT_ENCODING|SSH_CONNECTION)='
@@ -376,11 +381,11 @@ echo "A_path_with_a_space_and_an_apostrophe"
 ODD="$TMP/o'neil s repo"
 mkdir -p "$ODD/scripts" "$ODD/build"
 cp "$SCRIPT" "$ODD/scripts/"; cp "$TMP/stubs/sindri" "$ODD/build/"
-out="$(UNDER_TEST="$ODD/scripts/ios-test-computer.sh" BUILD="$ODD/build/sindri" run start)"; rc=$?
+out="$(UNDER_TEST="$ODD/scripts/ios-test-computer.sh" BUILD="$ODD/build/sindri" HOOK="$ODD/build/aw-hook" run start)"; rc=$?
 ok "start" 0 "$rc"; [ "$rc" = 0 ] || echo "$out"
 ok "the toolkit folder arrives whole" "$ODD" "$(sed -n 's/^AW_TOOLKIT=//p' "$TMP/c/s/env.txt" 2> /dev/null)"
 for f in bin/sindri bin/claude bin/tmux ssh/command; do bash -n "$TMP/c/$f" 2> /dev/null; ok "$f is a script a shell can read" 0 $?; done
-has "the stand-in names the hook by that path" "o'\\''neil s repo/config/hooks/fleet-state.sh" "$(cat "$TMP/c/bin/claude" 2> /dev/null)"
+has "the stand-in names the hook by that path" "o'\\''neil s repo/build/aw-hook" "$(cat "$TMP/c/bin/claude" 2> /dev/null)"
 run stop > /dev/null
 
 echo "macOS refuses a user's sshd"

@@ -13,7 +13,7 @@
 # It is not a sandbox: whoever holds a key in the folder's authorized_keys has a shell as this user. sshd starts the forced
 # command through this user's login shell, so zsh reads the real ~/.zshenv before the clean environment begins.
 # Exit: 0 ok, 1 it could not start or stop, or (status) does not run, 2 refused or bad arguments.
-# Test hooks (scripts/tests/ios-test-computer.test.sh): IOS_TEST_SSHD, IOS_TEST_SSH. macOS bash 3.2.
+# Test hooks (scripts/tests/ios-test-computer.test.sh): IOS_TEST_SSHD, IOS_TEST_SSH, IOS_TEST_AW_HOOK. macOS bash 3.2.
 set -uo pipefail
 umask 077
 
@@ -188,6 +188,8 @@ quoted() { local v q="'\\''"; while IFS= read -r v; do printf " '%s'" "${v//\'/$
 # script <file> <what follows the environment>
 script() { { echo '#!/bin/sh'; printf 'exec /usr/bin/env -i%s %s\n' "$(environment | quoted)" "$2"; } > "$1" && chmod 700 "$1"; }
 
+# The stand-ins report through the installed hook.
+AW_HOOK="${IOS_TEST_AW_HOOK:-$HOME/.agentic-workflow/bin/cs/current/aw-hook}"
 hook_provider() { case "$1" in codex) echo codex ;; cursor-agent) echo cursor ;; agy) echo antigravity ;; *) echo claude ;; esac; }
 
 # Folders, stand-ins, the ssh server's keys and config. Everything is written again on each start.
@@ -249,7 +251,7 @@ if [ -t 0 ]; then
   : >> "\$transcript"
   report() {
     printf '{"session_id":"%s","hook_event_name":"%s","cwd":"%s","transcript_path":"%s"}' "\$id" "\$1" "\$PWD" "\$transcript" |
-      HOME="\$home" AW_FLEET_DIR=${state# } AW_HOOK_PROVIDER=$(hook_provider "$p") bash $(quoted <<< "$ROOT/config/hooks/fleet-state.sh") > /dev/null 2>&1
+      HOME="\$home" AW_FLEET_DIR=${state# } $(quoted <<< "$AW_HOOK") dispatch --provider $(hook_provider "$p") --only fleet-state > /dev/null 2>&1
   }
   # It answers nothing on its own, so it stops at once and waits for a line. Without a stop, the Mate reads "Working..." for ever.
   report SessionStart; report UserPromptSubmit; report Stop

@@ -52,10 +52,13 @@ jobs:
             echo "== $smoke"
             bash "$smoke"
           done
-      - name: Hook contract (real hooks against the C# judge)
-        run: AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh
-      - name: Hook contract, sindri
-        run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
+      - name: Hook contract
+        run: AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook bash config/hooks/tests/run-native.sh
+      - name: Hook contract, judge
+        # The one with sindri runs in main-watch.yml, which publishes it.
+        run: |
+          AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge \
+            bash config/hooks/tests/run-native.sh config/lib/tests/judge-cs-hook-surface.test.sh
       - name: Bash suites that build a .NET tool
         run: |
           bash scripts/tests/forge-fixture.test.sh

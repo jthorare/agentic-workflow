@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # config/lib/tests/judge-cs-hook-surface.test.sh — the frozen hook surface (spec §4a step 3, §4c).
 # The contract is only what the hooks read (spec §4c); the rest of the C# CLI is its own design.
-# Runs the real hook scripts in config/hooks/ with the C# judge (src/Judge) first on PATH, offline
+# Run it through config/hooks/tests/run-native.sh: aw-hook's handlers with the C# judge (src/Judge) first on PATH, offline
 # (AW_JUDGE_PROVIDERS=rules: pre-rules and rule fallbacks only, no model call), and checks each
 # hook's stdout, exit code and the files it leaves in a scratch AW_STATE_DIR.
 #
@@ -12,8 +12,7 @@
 # Three stub `claude` CLIs (answering 'continue', answering 'batch', and one that exits 1) reach the branches the
 # offline rules can't: ask-check continue, send-gate's batch queue and flush, and a degraded health.
 #
-# AW_JUDGE_CS_BIN  a built C# judge (the NativeAOT publish or the JIT apphost); first choice (CI). Unset: the installed
-#                  `judge` on PATH; none: the test builds src/Judge/Aw.Judge.Host in Release into a temp dir (needs dotnet 10).
+# AW_JUDGE_CS_BIN  a built C# judge (the NativeAOT publish or the JIT apphost).
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/../../../scripts/lib/test-grep.sh"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -21,14 +20,7 @@ HOOKS="$ROOT/config/hooks"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-if [ -z "${AW_JUDGE_CS_BIN:-}" ] && command -v judge > /dev/null 2>&1; then
-  AW_JUDGE_CS_BIN="$(command -v judge)"
-fi
-if [ -z "${AW_JUDGE_CS_BIN:-}" ]; then
-  dotnet build "$ROOT/src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj" -c Release -o "$WORK/cs-build" -warnaserror -nologo -v quiet > "$WORK/build.log" 2>&1 \
-    || { cat "$WORK/build.log"; echo "FAIL: could not build the C# judge"; exit 1; }
-  AW_JUDGE_CS_BIN="$WORK/cs-build/judge"
-fi
+: "${AW_JUDGE_CS_BIN:?set AW_JUDGE_CS_BIN to a built C# judge}"
 [ -x "$AW_JUDGE_CS_BIN" ] || { echo "FAIL: no C# judge at $AW_JUDGE_CS_BIN"; exit 1; }
 # Absolute, so the PATH shim works from whatever directory a hook runs `judge` in.
 AW_JUDGE_CS_BIN="$(cd "$(dirname "$AW_JUDGE_CS_BIN")" && pwd)/$(basename "$AW_JUDGE_CS_BIN")"
@@ -67,6 +59,8 @@ judge_on() { local side="$1" state="$2"; shift 2; PATH="$WORK/shim-$side:${XPATH
 FAILS=0
 fail() { echo "FAIL: $*"; FAILS=$((FAILS + 1)); }
 
+# An allow prints nothing, or JSON that doesn't deny.
+allowed() { [ -z "$(out_of "$1")" ] || out_of "$1" | jq -e '(.hookSpecificOutput.permissionDecision // "allow") == "allow"' > /dev/null; }
 rc_of() { cat "$WORK/$1.cs.rc"; }
 out_of() { cat "$WORK/$1.cs.out"; }
 err_of() { cat "$WORK/$1.cs.err"; }
@@ -76,26 +70,26 @@ no_failopen() { local c; for c in "$@"; do [ -z "$(failopen_log "$c")" ] || fail
 
 # ---- send-gate (wake-gate) ----
 for side in cs; do
-  s="$(fresh "$side" send-urgent)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"blocked: need your review"}}' send-urgent
-  s="$(fresh "$side" send-ack)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"ok"}}' send-ack
-  s="$(fresh "$side" send-undecided)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"still working through the second task now"}}' send-undecided
+  s="$(fresh "$side" send-urgent)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"blocked: need your review"}}' send-urgent
+  s="$(fresh "$side" send-ack)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"ok"}}' send-ack
+  s="$(fresh "$side" send-undecided)"; hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"still working through the second task now"}}' send-undecided
   # batch (a stub claude decides it): queued in judge/outbox/s1.jsonl; the next urgent send in the same
   # state dir flushes the queue and attaches it.
   s="$(fresh "$side" send-batch)"
-  XPATH="$WORK/claude-batch" AW_JUDGE_PROVIDERS=rules,claude-cli hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"still working through the second task now"}}' send-batch
+  XPATH="$WORK/claude-batch" AW_JUDGE_PROVIDERS=rules,claude-cli hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"still working through the second task now"}}' send-batch
   cp "$s/judge/outbox/s1.jsonl" "$WORK/send-batch.$side.outbox" 2> /dev/null || : > "$WORK/send-batch.$side.outbox"
-  hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_input":{"to":"main","message":"blocked: need your review"}}' send-flush
+  hook "$side" "$s" send-gate.sh '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"blocked: need your review"}}' send-flush
 done
-out_of send-urgent | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || fail "send-urgent: expected allow, got $(out_of send-urgent)"
+allowed send-urgent || fail "send-urgent: expected allow, got $(out_of send-urgent)"
 out_of send-ack | jq -e '.hookSpecificOutput.permissionDecision == "deny"' > /dev/null || fail "send-ack: expected deny (pure ack dropped), got $(out_of send-ack)"
 # rules-only chain: no pre-rule settles it and no model is allowed, so wake-gate escalates (exit 2) and
 # send-gate takes its fail-open path: allow, logging judge-exit-2 (not some other exit: the judge ran).
-out_of send-undecided | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || fail "send-undecided: expected allow, got $(out_of send-undecided)"
+allowed send-undecided || fail "send-undecided: expected allow, got $(out_of send-undecided)"
 failopen_log send-undecided | has 'judge-exit-2' || fail "send-undecided: expected the escalation's judge-exit-2 fail-open, got '$(failopen_log send-undecided)'"
 out_of send-batch | jq -e '.hookSpecificOutput.permissionDecision == "deny"' > /dev/null || fail "send-batch: expected deny (queued), got $(out_of send-batch)"
 [ "$(wc -l < "$WORK/send-batch.cs.outbox" | tr -d ' ')" = 1 ] || fail "send-batch: expected one outbox line, got '$(cat "$WORK/send-batch.cs.outbox")'"
 jq -e '.text == "still working through the second task now" and .agentType == "builder-a"' "$WORK/send-batch.cs.outbox" > /dev/null || fail "send-batch: outbox line $(cat "$WORK/send-batch.cs.outbox")"
-out_of send-flush | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null || fail "send-flush: expected allow, got $(out_of send-flush)"
+allowed send-flush || fail "send-flush: expected allow, got $(out_of send-flush)"
 out_of send-flush | has 'queued progress, now attached' || fail "send-flush: expected the queued message attached, got $(out_of send-flush)"
 [ ! -s "$WORK/state-cs-send-batch/judge/outbox/s1.jsonl" ] || fail "send-flush: the outbox wasn't emptied"
 no_failopen send-urgent send-ack send-batch
@@ -104,10 +98,10 @@ for c in send-urgent send-ack send-undecided send-batch send-flush; do [ "$(rc_o
 # ---- scope-gate (brief-scope + brief save) ----
 for side in cs; do
   s="$(fresh "$side" scope-exempt)"
-  hook "$side" "$s" scope-gate.sh '{"session_id":"s1","prompt_id":"p1","tool_use_id":"tu-x","tool_input":{"subagent_type":"Explore","name":"scout","description":"find the config loader","prompt":"Acceptance: list the files. Proof: rg config"}}' scope-exempt
+  hook "$side" "$s" scope-gate.sh '{"session_id":"s1","prompt_id":"p1","tool_use_id":"tu-x","tool_name":"Agent","tool_input":{"subagent_type":"Explore","name":"scout","description":"find the config loader","prompt":"Acceptance: list the files. Proof: rg config"}}' scope-exempt
   judge_on "$side" "$s" brief get tu-x > "$WORK/scope-exempt.$side.brief" 2>&1 || true
   s="$(fresh "$side" scope-empty)"
-  hook "$side" "$s" scope-gate.sh '{"session_id":"s1","prompt_id":"p1","tool_use_id":"tu-y","tool_input":{"subagent_type":"general-purpose","description":"","prompt":""}}' scope-empty
+  hook "$side" "$s" scope-gate.sh '{"session_id":"s1","prompt_id":"p1","tool_use_id":"tu-y","tool_name":"Agent","tool_input":{"subagent_type":"general-purpose","description":"","prompt":""}}' scope-empty
 done
 out_of scope-exempt | jq -e '(.hookSpecificOutput.permissionDecision // "allow") == "allow"' > /dev/null 2>&1 || [ -z "$(out_of scope-exempt)" ] || fail "scope-exempt: expected allow, got $(out_of scope-exempt)"
 out_of scope-empty | jq -e '.hookSpecificOutput.permissionDecision == "deny"' > /dev/null || fail "scope-empty: expected deny, got $(out_of scope-empty)"
@@ -343,7 +337,7 @@ PY
     jq -nc '{type:"user", message:{role:"user", content:[{type:"tool_result", tool_use_id:"tu", content:"ok"}]}}' >> "$1"
     jq -nc '{type:"assistant", message:{content:[{type:"text", text:"I will look at the logs next."}]}}' >> "$1"
   }
-  # done-gate prints this on every exit 2 (config/hooks/done-gate.sh); anything else on stderr is a leak.
+  # done-gate prints this on every exit 2 (aw-hook's done-gate); anything else on stderr is a leak.
   CONTINUE_NOTICE="Next step already authorized by the brief or plan — continuing without asking."
   jev_env() { TYPESAFE_API_KEY=stub-key AW_JUDGE_JEV_IMAGES=1 AW_JUDGE_PROVIDERS=rules,jev AW_JUDGE_JEV_URL="http://127.0.0.1:$(cat "$WORK/jev.port")/v1/systemone" "$@"; }
 

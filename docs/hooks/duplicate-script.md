@@ -1,11 +1,11 @@
 # Duplicate-script gate
 
 Before an agent writes or runs a script that redoes a helper the command catalogs already have, the gate points at that
-helper with its exact invocation (issue 4221, section 3). Hook: `config/hooks/dup-script-gate.sh`, with the work after its
-pre-filter in `config/lib/dup-script.sh`. Policy: `duplicate-script/1`.
+helper with its exact invocation (issue 4221, section 3). Hook: `aw-hook`'s `dup-script-gate`, with the work after its
+pre-filter in `HookCall.Duplicate.cs`. Policy: `duplicate-script/1`.
 
 It covers Claude Code's PreToolUse `Bash` and `Write`, Codex's shell and `apply_patch`, and Cursor's `preToolUse` Shell and
-Write (through the adapters). `scripts/install-dup-script-guard.sh` registers it; every provider's `install.sh` runs it.
+Write. `aw-hook install --packs retry` registers it, and `setup.sh` runs that.
 Running a scratch script and the prompt to register a new helper come in a later part of the issue.
 
 ## Coverage
@@ -63,15 +63,12 @@ another program. Those calls pass with no check.
 
 ## Mode
 
-`ds_mode` in the lib calls `policy_mode duplicate-script/1` from `config/lib/policy.sh` (#4257). The installer ships
-`policy.sh` and `config/policy/interventions.json` beside the gate. The first source that is set decides:
+The policy is `duplicate-script/1` (#4257). The first source that is set decides:
 `AW_POLICY_DUPLICATE_SCRIPT_1_MODE`, then `$AW_STATE_DIR/policy/duplicate-script-1.mode`, then interventions.json (advisory).
 
 - `off`: the gate does nothing: no advice, no deny, no state write.
 - `advisory` (the default): unambiguous matches get the suggestion, uncertain ones advice once.
 - `block`: unambiguous matches are denied; uncertain ones still get advice only.
-
-An install older than `lib/policy.sh` reads the env var with the same rule.
 
 ## The exception
 

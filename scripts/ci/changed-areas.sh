@@ -10,7 +10,7 @@
 #   tla=true|false       the TLA+ specs need a TLC run (specs/tla/, scripts/tlc-check.sh, skills/formal-verify/)
 #   scaffold=true|false  the scaffold generators need their end-to-end run (what scripts/scaffold/e2e.sh reads)
 #   aot_packages=<Meta ...> the folders under src/ whose NativeAOT smoke needs to run, space separated. A whole-solution run runs every smoke
-#   judge_hooks=true|false  the hook contracts need the NativeAOT judge: judge, a hook or a library that hooks source changed
+#   judge_hooks=true|false  the hook contracts need the NativeAOT aw-hook and judge: src/Hooks, src/Judge, or a file that a hook suite runs or reads changed
 #   tool_suites=true|false  the bash suites that build a .NET tool need to run (src/Forge, src/BugFix and their scripts)
 # and, from scripts/ci/affected-projects.mjs:
 #   dotnet_full=true|false  the whole solution is built and tested. false: only the projects below
@@ -75,11 +75,10 @@ classify_changes() {
       specs/tla/*|scripts/tlc-check.sh|skills/formal-verify/*) tla=true ;;  # the TLA+ job (scripts/tlc-check.sh); scripts/ and skills/ also run the bash tests below
     esac
     case "$file" in
-      # The dotnet job's hook-contract step runs these hooks against the C# judge
-      # (config/lib/tests/judge-cs-hook-surface.test.sh|config/lib/tests/sindri-cs-hook-surface.test.sh); bash-tests.sh leaves that test to it.
-      config/hooks/*|config/statusline.sh|config/lib/failopen.sh|config/lib/locks.sh|config/lib/heavy-config.sh|config/lib/tests/judge-cs-hook-surface.test.sh)
+      # The dotnet job's hook-contract steps run these suites against the built aw-hook, and read these files; bash-tests.sh leaves them to it.
+      config/hooks/*|config/policy/*|config/settings.json|config/statusline.sh|config/lib/locks.sh|config/lib/heavy-config.sh|config/lib/tests/*|scripts/replay/*|scripts/retry-guard-capture.sh|scripts/tests/replay-hooks.test.sh|scripts/tests/retry-guard-capture.test.sh)
         dotnet=true; judge_hooks=true ;;
-      config/lib/tests/sindri-cs-hook-surface.test.sh|src/Judge/*) judge_hooks=true ;;
+      src/Hooks/*|src/Judge/*) judge_hooks=true ;;
     esac
     case "$file" in
       src/*/AGENTS.md|src/*/CLAUDE.md) ;;

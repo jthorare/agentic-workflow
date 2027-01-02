@@ -101,7 +101,7 @@ The toolkit treats Claude Code, Codex, Cursor and the Antigravity CLI (`agy`) as
 | Invocation | `/<name>` | `$<name>` | `/<name>` | `/<name>` |
 | Skills installed to | `~/.claude/skills/` | `~/.codex/skills/` | `~/.cursor/skills/` | `~/.gemini/config/skills/` |
 | Repo instructions | `CLAUDE.md` (symlink to `AGENTS.md`) + `.claude/rules` (symlink) | `AGENTS.md` (Rules Index) | `AGENTS.md` + `.cursor/rules/*.mdc` (symlinks) | `GEMINI.md` / `AGENTS.md` |
-| Safety hooks (`config/hooks/`) | Native | Via adapter (`config/hooks/adapters/codex.sh`); trust with `/hooks` | Via adapter (`config/hooks/adapters/cursor.sh`) | Via adapter (`config/hooks/adapters/antigravity.sh`); base hooks only, no lever hooks yet |
+| Hooks (`aw-hook`, `src/Hooks`) | `~/.claude/settings.json` | `~/.codex/hooks.json`; trust with `/hooks` | `~/.cursor/hooks.json` | `~/.gemini/config/hooks.json` |
 | MCP servers (serena, …) | `claude mcp add --scope user` | `codex mcp add` | merged into `~/.cursor/mcp.json` (may need `cursor-agent mcp enable <name>`) | merged into `~/.gemini/config/mcp_config.json` |
 | Judge model provider | `claude-cli` | `codex-cli` | `cursor-cli` | — |
 | Statusline + shell integration | Yes | — | — | — |
@@ -113,8 +113,8 @@ The per-provider paths, tool names, and hook event names are recorded in [`plann
 
 - **Stable toolkit path.** `setup.sh` creates `~/.agentic-workflow/toolkit` as a symlink to this repo. Skills find shared fragments through `~/.agentic-workflow/toolkit/skills/`, never through a provider's skills directory, so every provider resolves them the same way. That includes the shared preamble (`_preamble.md`, and `_design-preamble.md` for design skills), which each `SKILL.md` references instead of embedding.
 - **Provider registry.** `~/.agentic-workflow/providers` lists each installed provider and its skills directory, one per line.
-- **Per-provider installers.** Provider-specific logic lives in `providers/<name>/install.sh` (skills, MCP registration, config) and `providers/<name>/install-hooks.sh` (hook wiring).
-- **Hooks.** The canonical hook scripts in `config/hooks/` speak the Claude Code hook protocol (JSON on stdin, exit 2 = deny). Claude Code runs them directly. For Codex and Cursor, a small adapter translates each provider's hook input and exit codes to that protocol, so there is only one copy of the safety logic. Lever hooks install with `scripts/install-*.sh --provider <name>`. The event mapping is in [`config/hooks/adapters/README.md`](config/hooks/adapters/README.md).
+- **Per-provider installers.** Provider-specific logic lives in `providers/<name>/install.sh` (skills, MCP registration, config). `aw-hook install` writes the hook entries.
+- **Hooks.** One program, `aw-hook`, holds every hook. It reads the payload of Claude Code, Codex, Cursor or Antigravity and answers in that agent's format, so there is only one copy of the safety logic. `aw-hook install --provider <name> [--packs <csv>]` registers it. The event mapping is in [`docs/csharp/hooks.md`](docs/csharp/hooks.md).
 - **Repo instructions.** `AGENTS.md` and `.agents/rules/` are the only copies. `scripts/sync-rules.sh` symlinks `CLAUDE.md` → `AGENTS.md`, `.claude/rules` → `.agents/rules`, and each `.cursor/rules/<name>.mdc` → `.agents/rules/<name>.md`. It also regenerates the Rules Index table in `AGENTS.md` for Codex. `/bootstrap` produces this same layout in any target repo.
 
 ### Per-provider setup
@@ -154,7 +154,7 @@ The setup script:
 - Checks hard prerequisites (`jq`, Docker) and detects which provider CLIs are installed (or uses `--providers`)
 - Creates the `~/.agentic-workflow/toolkit` symlink and writes the `~/.agentic-workflow/providers` registry
 - Symlinks native skills, `/bootstrap`, and the external packs (four cloned at pinned commits from `EXTERNAL_PINS.env`; ui-sdk from `vercel-labs/ui` is unpinned by the owner's decision and follows the upstream default branch) into each selected provider's skills directory
-- Installs the safety hooks (`block-destructive.sh`, `block-push-main.sh`, `detect-secrets.sh`, `rtk-rewrite.sh`) and session-context hooks for each provider. Claude Code uses them natively; Codex and Cursor go through their hook adapters.
+- Installs the safety hooks (`block-destructive`, `block-push-main`, `detect-secrets`, `rtk-rewrite`) and session-context hooks for each provider. Each agent calls the same program, `aw-hook`.
 - Publishes the C# binaries (`sindri`, `sindri-ui`, `judge`, `aw-packets`, `bugfix-state`, `ui-evidence`, `aw-readiness`) with `scripts/install-cs.sh` into `$AW_STATE_DIR/bin/cs/` and links them into `~/.local/bin`; removes what an older TypeScript install left (`scripts/cutover-clean-ts.sh`)
 - Builds the Serena Docker images (base TS/Python image; opt-in C# and Swift extensions) and installs the `serena-docker` wrapper to `~/.local/bin/`
 - Registers the MCP server `serena` with each selected provider. `xcodebuildmcp` is opt-in: `--with-ios` registers it on macOS, and a run without that flag removes the registration an older setup made (every other server stays). Setup also removes old `agentic-bridge` and `headroom` registrations and the leftover `mcp-bridge/` build output (the MCP bridge was retired)
@@ -284,11 +284,8 @@ The statusline reads the size of the tty its own Claude Code process is attached
 bash scripts/verify-changed.sh   # the checks and tests your diff affects; CI runs the whole solution
 bash providers/tests/install.test.sh
 bash scripts/tests/sync-rules.test.sh
-bash config/hooks/tests/codex-adapter.test.sh
-bash config/hooks/tests/cursor-adapter.test.sh
-bash config/hooks/tests/provider-install-hooks.test.sh
-bash config/lib/tests/merge-hook.test.sh
-bash config/hooks/tests/probe-log.test.sh
+bash src/Hooks/aot-smoke/run.sh   # builds aw-hook
+AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook bash config/hooks/tests/run-native.sh
 scripts/sync-rules.sh --check
 ```
 
@@ -302,8 +299,8 @@ agentic-workflow/
 ├── .agents/rules/           # Glob-scoped rules, the only copy (.claude/rules, .cursor/rules/*.mdc are symlinks)
 ├── skills/                  # 64 native skills (+ _shared/ fragments, incl. capabilities.md)
 ├── bootstrap/               # /bootstrap — repo documentation generator
-├── providers/<name>/        # Per-provider installers: install.sh, install-hooks.sh (claude, codex, cursor)
-├── config/                  # Settings, MCP config, statusline, hooks (+ hooks/adapters/ for codex, cursor)
+├── providers/<name>/        # Per-provider installers: install.sh
+├── config/                  # Settings, MCP config, statusline, hook policy and contract suites
 ├── src/ · tests/            # The C# build: judge, Sindri, evidence, bugfix, packets, readiness, meta, forge
 ├── scripts/                 # sync-rules.sh, serena-docker, probe.sh, install-*.sh, refresh-external-pins.sh
 ├── planning/                # Project documentation (see planning/PROVIDERS.md)

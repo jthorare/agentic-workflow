@@ -117,16 +117,16 @@ public sealed class NativeGuardTests
             File.WriteAllText(Path.Combine(outside.FullName, "escape.png"), "private");
             _ = Directory.CreateSymbolicLink(Path.Combine(dir.FullName, "link"), outside.FullName);
             var escape = Path.Combine(dir.FullName, "link", "escape.png");
-            Assert.Empty(files.Images(dir.FullName, escape));
+            Assert.Empty(files.Images("done-gate", dir.FullName, escape));
             var paths = Enumerable.Range(0, 5).Select(i => Path.Combine(dir.FullName, string.Create(CultureInfo.InvariantCulture, $"{i}.png"))).ToArray();
             foreach (var path in paths)
             {
                 File.WriteAllText(path, "x");
             }
 
-            Assert.Equal(4, files.Images(dir.FullName, string.Join(' ', paths)).Count);
+            Assert.Equal(4, files.Images("done-gate", dir.FullName, string.Join(' ', paths)).Count);
             File.WriteAllBytes(paths[0], new byte[4194305]);
-            Assert.Empty(files.Images(dir.FullName, paths[0]));
+            Assert.Empty(files.Images("done-gate", dir.FullName, paths[0]));
         }
         finally
         {

@@ -62,7 +62,7 @@
   description: Aw.Packets (handoff packet schema, validate, freeze)
 - name: "area:hooks"
   color: 006b75
-  description: Safety and context hooks under config/hooks
+  description: Safety and context hooks (src/Hooks, aw-hook)
 - name: "area:statusline"
   color: 006b75
   description: The statusline

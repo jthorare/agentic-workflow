@@ -15,8 +15,30 @@ internal sealed partial class HookCall
     private string MetaLane => Field(Parse(Files.Read(Env("AW_META_CONFIG"))), "metaLane") is { Length: > 0 } lane ? lane : "meta";
     private bool InLane => LaneName.Length > 0 && Env("AW_META_TEAM").Length > 0;
 
-    private Task<ProcessRunResult> MetaRun(string[] args, string? stdin = null) => Run(MetaBin, args, stdin, 10000,
-        new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none", ["AW_META_HOOK"] = Event });
+    private Task<ProcessRunResult> MetaRun(string[] args, string? stdin = null)
+    {
+        var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["AW_LOG_LEVEL"] = "none", ["AW_META_HOOK"] = Event };
+        if (Env("AW_META_TEAM").Length == 0 && SocketTeam() is { Length: > 0 } team)
+        {
+            env["AW_META_TEAM"] = team;
+        }
+
+        return Run(MetaBin, args, stdin, 10000, env);
+    }
+
+    // The launcher names a team's tmux socket after the team. It counts only when that team exists on disk, as in scripts/meta-team-lib.sh.
+    private string SocketTeam()
+    {
+        var socket = Env("TMUX").Split(',')[0];
+        var name = socket[(socket.LastIndexOf('/') + 1)..];
+        if (name == "default" || !Matches(name, @"^[a-z0-9][a-z0-9-]*\z"))
+        {
+            return "";
+        }
+
+        var root = State + "/meta";
+        return Files.Exists(root + "/teams/" + name + "/team.json") || Field(Parse(Files.Read(root + "/team.json")), "team") == name ? name : "";
+    }
 
     private bool _traceFailed;
 

@@ -261,7 +261,10 @@ rm -f "$RG/s-1.json" "$RG/s-1.synced"
 # stub pgrep records the pid it is asked about and waits for $HOLD.go, and it ignores TERM, as the stopped aw-meta does. The hook runs
 # in its own session: in a group of this session the kernel would end the stopped process itself (HUP and CONT to a group that loses
 # its last parent here) and hide the leak.
-if PERL="$(type -P perl)"; then
+if [ "${AW_NATIVE_CONTRACT:-}" = 1 ] && [ "$(uname -s)" = Darwin ]; then
+  # waitid on macOS also returns for a stopped child, so aw-hook ends it at once and there is no gap to hold open.
+  skip "a group TERM while aw-meta is stopped (macOS: aw-hook ends a stopped aw-meta at once)"
+elif PERL="$(type -P perl)"; then
   HOLDPG="$WORK/holdpg"; mkdir -p "$HOLDPG"; HOLD="$WORK/hold"
   printf '#!/usr/bin/env bash\ntrap "" TERM\necho "$2" > "%s.held"\ni=0; while [ ! -e "%s.go" ] && [ "$i" -lt 400 ]; do sleep 0.05; i=$((i + 1)); done\nexec "%s" "$@"\n' \
     "$HOLD" "$HOLD" "$(type -P pgrep)" > "$HOLDPG/pgrep"; chmod +x "$HOLDPG/pgrep"

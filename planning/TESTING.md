@@ -32,7 +32,7 @@ Main has three workflows of its own:
 |---|---|---|
 | `main-build.yml` | each push | the restore and the `-warnaserror` build, so a main that doesn't compile turns red soon |
 | `main-watch.yml` | every 6 hours | every C# test, the sandbox tests and the whole format check; keeps the test reports for 14 days |
-| `nightly-heavy.yml` | 03:00 UTC | the NativeAOT smokes, the hook contracts, the scaffold generators and each package's lane times |
+| `nightly-heavy.yml` | 03:00 UTC | the NativeAOT smokes, the hook contracts (the one with sindri is in `main-watch.yml`), the scaffold generators and each package's lane times |
 
 The last two open an issue when they fail. They run no bash suite, TLA+ spec or gate check on main: `scripts/main-watch.sh --full` on the linux computer does (`docs/teams/protocol.md` section 6).
 

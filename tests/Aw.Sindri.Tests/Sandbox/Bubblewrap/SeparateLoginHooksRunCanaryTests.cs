@@ -9,44 +9,15 @@ using Aw.Sindri.Testing.Sandbox;
 namespace Aw.Sindri.Tests.Sandbox.Bubblewrap;
 
 /// <summary>
-/// Issue #1602: under the separate-login source the sandbox binds only the agent home and points CLAUDE_CONFIG_DIR at it, so the hooks-run canary must run the hooks
-/// 'sindri sandbox login' installed there, not look for them in '$HOME/.claude/hooks' (absent by design). A fixture home keeps the owner's own '~/.claude' out of it.
+/// Issue #1602: under the separate-login source the sandbox binds only the agent home and points CLAUDE_CONFIG_DIR at it, so the hooks-run canary must need nothing
+/// of '$HOME/.claude' (absent by design): it runs the aw-hook of the mounted C# build. A fixture home keeps the owner's own '~/.claude' out of it.
 /// </summary>
 [Lane(TestLane.Integration)]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class SeparateLoginHooksRunCanaryTests
 {
-    private static string RepoRoot()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AgenticWorkflow.slnx")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("The repository root was not found above " + AppContext.BaseDirectory);
-    }
-
-    // What 'providers/claude/install-hooks.sh --target-dir <home>' leaves: config/hooks/*.sh in <home>/hooks and config/lib/failopen.sh in <home>/hooks/lib.
-    private static void InstallHooks(string agentHome)
-    {
-        var hooks = Path.Combine(agentHome, "hooks");
-        _ = Directory.CreateDirectory(Path.Combine(hooks, "lib"));
-        var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-        foreach (var script in Directory.GetFiles(Path.Combine(RepoRoot(), "config", "hooks"), "*.sh", SearchOption.TopDirectoryOnly))
-        {
-            var target = Path.Combine(hooks, Path.GetFileName(script));
-            File.Copy(script, target);
-            File.SetUnixFileMode(target, mode);
-        }
-
-        var failopen = Path.Combine(hooks, "lib", "failopen.sh");
-        File.Copy(Path.Combine(RepoRoot(), "config", "lib", "failopen.sh"), failopen);
-        File.SetUnixFileMode(failopen, mode);
-    }
-
     [Fact]
-    public async Task Hooks_run_passes_with_the_hooks_sandbox_login_installed_in_the_agent_home()
+    public async Task Hooks_run_passes_with_only_the_agent_home_bound()
     {
         Assert.SkipUnless(BubblewrapBox.Unavailable is null, BubblewrapBox.Unavailable ?? string.Empty);
         var ct = TestContext.Current.CancellationToken;
@@ -68,7 +39,6 @@ public sealed class SeparateLoginHooksRunCanaryTests
             var expires = RealTime.NowOffset.AddHours(8).ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
             await File.WriteAllTextAsync(agentHome + "/.credentials.json", $"{{\"claudeAiOauth\":{{\"accessToken\":\"fixture\",\"refreshToken\":\"fixture\",\"expiresAt\":{expires}}}}}", ct);
             File.SetUnixFileMode(agentHome + "/.credentials.json", UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            InstallHooks(agentHome);
             var prepared = await new SeparateLoginCredentialSource(box.SindriHome, RealTime.Clock).Prepare(target, box.WriteScope().Launch, ct);
             Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.ToString() : null);
 

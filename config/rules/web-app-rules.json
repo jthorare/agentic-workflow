@@ -22,13 +22,13 @@
     {
       "id": "hooks-fail-open",
       "description": "Every `aw:*` hook must fail open (allow, or a silent exit 0) on a judge/sqlite failure — never block the user's agents by throwing or hanging.",
-      "glob": "config/hooks/*.sh",
+      "glob": "src/Hooks/**/*.cs",
       "deterministicCheck": null
     },
     {
       "id": "hooks-tagged-and-guarded",
-      "description": "Every `aw:*` hook starts with `[ -n \"${AW_JUDGE_CHILD:-}\" ] && exit 0` and is tagged `# aw:<name>` in its installed settings.json entry.",
-      "glob": "config/hooks/*.sh",
+      "description": "Every hook handler is silent when `AW_JUDGE_CHILD` is set, and its installed entry ends in `# aw:native`.",
+      "glob": "src/Hooks/**/*.cs",
       "deterministicCheck": null
     },
     {

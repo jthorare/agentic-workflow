@@ -81,8 +81,10 @@ jobs:
           path: TestResults/*.ctrf
           if-no-files-found: ignore
           retention-days: 14
-      - name: The native judge, for the hooks in the sandbox
-        run: bash src/Judge/aot-smoke/run.sh
+      - name: The native judge and aw-hook, for the hooks in the sandbox
+        run: |
+          bash src/Judge/aot-smoke/run.sh
+          bash src/Hooks/aot-smoke/run.sh
       - name: Install bubblewrap and socat
         # After the steps above, as in ci.yml: they run on the runner as it ships. The profile is explained there.
         run: |
@@ -93,15 +95,20 @@ jobs:
           bwrap --ro-bind / / --unshare-user --unshare-net true && echo "bwrap: user namespace ok"
       - name: Sindri host smoke
         run: bash src/Sindri/aot-smoke/run.sh
+      - name: Hook contract, sindri
+        # Here and not in nightly-heavy.yml, because it needs the sindri that the step above published.
+        run: |
+          AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook AW_SINDRI_CS_BIN=artifacts/aot-sindri-smoke/bin/sindri \
+            bash config/hooks/tests/run-native.sh config/lib/tests/sindri-cs-hook-surface.test.sh
       - name: Tests that need a real sandbox
         # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
         # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
         run: |
-          bash providers/claude/install-hooks.sh
           stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
           mkdir -p "$stamp"
-          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. artifacts/aot-hooks-smoke/bin/. "$stamp/"
           ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          "$stamp/aw-hook" install --provider claude
           bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
 
   format:
