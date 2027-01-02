@@ -178,9 +178,9 @@ expect "a lookalike prefix is not an area" \
   "$(printf 'bash=false\ndotnet=false\ntla=false')"
 
 # The whole output of a change that only the bash tests need, and of one that runs everything.
-SHELL_ONLY="$(printf '%s=false\n' dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox)"
-SHELL_ONLY="bash=true"$'\n'"$SHELL_ONLY"$'\nprojects=\nsandbox_projects='
-EVERYTHING="$(printf '%s=true\n' bash dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox)"$'\nprojects=\nsandbox_projects='
+SHELL_ONLY="$(printf '%s=false\n' dotnet tla scaffold judge_hooks tool_suites dotnet_full sandbox)"
+SHELL_ONLY="$(printf 'bash=true\n%s' "$SHELL_ONLY" | sed $'s/^dotnet_full/aot_packages=\\\ndotnet_full/')"$'\nprojects=\nsandbox_projects='
+EVERYTHING="$(printf '%s=true\n' bash dotnet tla scaffold judge_hooks tool_suites dotnet_full sandbox)"$'\naot_packages=\nprojects=\nsandbox_projects='
 
 # A throwaway git repo with git's defaults pinned on (rename detection, quoted
 # paths), so the real `main` diff is exercised, not just classify_changes.
@@ -318,30 +318,31 @@ echo "PASS: a push runs the scaffold job"
 
 # The parts of the .NET job that a narrowed run leaves out.
 part() { local key="$1"; shift; printf '%s\n' "$@" | tr '\n' '\0' | classify_changes | grep "^$key=" || true; }
-parts() { # <files> <wanted aot, judge_hooks, tool_suites>
+parts() { # <files> <wanted aot_packages, judge_hooks, tool_suites>
   local got="" key
   # shellcheck disable=SC2086  # a list of paths
-  for key in aot judge_hooks tool_suites; do got="$got$(part "$key" $1 | cut -d= -f2) "; done
-  [ "$got" = "$2 " ] || { echo "FAIL: $1 gives aot, judge_hooks, tool_suites = $got, want $2"; exit 1; }
+  for key in aot_packages judge_hooks tool_suites; do got="$got$(part "$key" $1 | cut -d= -f2) "; done
+  [ "$got" = "$2 " ] || { echo "FAIL: $1 gives aot_packages, judge_hooks, tool_suites = $got, want $2"; exit 1; }
 }
-parts config/hooks/send-gate.sh "false true false"
-parts config/statusline.sh "false true false"
-parts config/lib/failopen.sh "false true false"
-parts config/lib/tests/sindri-cs-hook-surface.test.sh "false true false"
-parts config/lib/merge-hook.sh "false false false"
-parts src/Judge/Aw.Judge.Host/Program.cs "true true false"
-parts src/Judge/AGENTS.md "false true false"
-parts src/Meta/Aw.Meta.Core/Gate/CiStanding.cs "true false false"
-parts src/Aw.Kernel.AotSmoke/run.sh "true false false"
-parts src/Sindri/Aw.Sindri.Ui.AotSmoke/run.sh "true false false"
-parts src/Sindri/Aw.Sindri.Ui/Shell/Main.cs "false false false"
-parts src/Forge/Aw.Forge.Core/Pull.cs "false false true"
-parts scripts/cutover-clean-ts.sh "false false true"
-parts docs/a.md "false false false"
-# A package that gets a smoke must be in the list, or a change to its source runs none. Sindri's run with the sandbox or at night.
+parts config/hooks/send-gate.sh " true false"
+parts config/statusline.sh " true false"
+parts config/lib/failopen.sh " true false"
+parts config/lib/tests/sindri-cs-hook-surface.test.sh " true false"
+parts config/lib/merge-hook.sh " false false"
+parts src/Judge/Aw.Judge.Host/Program.cs "Judge true false"
+parts src/Judge/AGENTS.md " true false"
+parts src/Meta/Aw.Meta.Core/Gate/CiStanding.cs "Meta false false"
+parts "src/Meta/a.cs src/Packets/b.cs src/Meta/c.cs" "Meta Packets false false"
+parts src/Sindri/Aw.Sindri.Ui.AotSmoke/run.sh "Sindri false false"
+parts src/Sindri/Aw.Sindri.Ui/Shell/Main.cs " false false"
+parts src/Forge/Aw.Forge.Core/Pull.cs " false true"
+parts scripts/cutover-clean-ts.sh " false true"
+parts docs/a.md " false false"
+# A package that gets a smoke must be in the list, or a change to its source runs none.
 for smoke in "$DIR"/../../src/*.AotSmoke/run.sh "$DIR"/../../src/*/*.AotSmoke/run.sh "$DIR"/../../src/*/aot-smoke/run.sh; do
   package="$(cut -d/ -f1 <<<"${smoke#"$DIR/../../src/"}")"
-  [ "$package" = Sindri ] || [ "$(part aot "src/${package%.AotSmoke}/a.cs")" = aot=true ] || { echo "FAIL: src/$package has a smoke, and a change there does not run it"; exit 1; }
+  case "$package" in Sindri|Redaction|Aw.Kernel*) continue ;; esac   # Sindri's: the sandbox step or the night. The others: a whole run
+  [ "$(part aot_packages "src/$package/a.cs")" = "aot_packages=$package" ] || { echo "FAIL: src/$package has a smoke, and a change there does not run it"; exit 1; }
 done
 echo "PASS: hooks, judge, smokes and the suites that build a .NET tool are named"
 
@@ -365,7 +366,7 @@ test_a_csharp_change_names_its_projects() {
   echo '<Project/>' > "$repo/Directory.Packages.props"; git -C "$repo" add -A && git -C "$repo" commit -qm versions
   got="$(cd "$repo" && main pull_request "$base" trunk trunk | tr '\n' ' ')"
   case "$got" in
-    *"aot=true judge_hooks=true tool_suites=true dotnet_full=true sandbox=true"*) ;;
+    *"judge_hooks=true tool_suites=true aot_packages= dotnet_full=true sandbox=true"*) ;;
     *) echo "FAIL: a whole-solution run must be the whole .NET job: $got"; exit 1 ;;
   esac
   if (cd "$repo" && PATH=/usr/bin:/bin CHANGED_AREAS_DIR=/nowhere main pull_request "$base" trunk trunk) > /dev/null 2>&1; then echo "FAIL: no answer about the projects must fail the step"; exit 1; fi

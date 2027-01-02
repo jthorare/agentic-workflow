@@ -9,7 +9,7 @@
 #   dotnet=true|false    the .NET solution needs to build (spikes/ never counts)
 #   tla=true|false       the TLA+ specs need a TLC run (specs/tla/, scripts/tlc-check.sh, skills/formal-verify/)
 #   scaffold=true|false  the scaffold generators need their end-to-end run (what scripts/scaffold/e2e.sh reads)
-#   aot=true|false          the NativeAOT smokes need to run: a package that has one changed
+#   aot_packages=<Meta ...> the folders under src/ whose NativeAOT smoke needs to run, space separated. A whole-solution run runs every smoke
 #   judge_hooks=true|false  the hook contracts need the NativeAOT judge: judge, a hook or a library that hooks source changed
 #   tool_suites=true|false  the bash suites that build a .NET tool need to run (src/Forge, src/BugFix and their scripts)
 # and, from scripts/ci/affected-projects.mjs:
@@ -27,14 +27,14 @@
 CHANGED_AREAS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 print_all() {
-  printf '%s=true\n' bash dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox
-  printf 'projects=\nsandbox_projects='
+  printf '%s=true\n' bash dotnet tla scaffold judge_hooks tool_suites dotnet_full sandbox
+  printf 'aot_packages=\nprojects=\nsandbox_projects='
 }
 
 # Reads changed paths, NUL-separated (git diff -z), on stdin and prints the outputs.
 # NUL separation means no quoting: a non-ASCII or oddly named path arrives verbatim.
 classify_changes() {
-  local bash=false dotnet=false tla=false scaffold=false aot=false judge_hooks=false tool_suites=false file
+  local bash=false dotnet=false tla=false scaffold=false judge_hooks=false tool_suites=false aot_packages=" " package file
   while IFS= read -r -d '' file || [ -n "$file" ]; do
     [ -n "$file" ] || continue
     case "$file" in
@@ -84,7 +84,10 @@ classify_changes() {
     case "$file" in
       src/*/AGENTS.md|src/*/CLAUDE.md) ;;
       # The packages with a smoke. The UI package's own smoke also runs at night (nightly-heavy.yml), not for each view change.
-      src/Aw.Kernel*|src/Redaction/*|src/BugFix/*|src/Hooks/*|src/Judge/*|src/Meta/*|src/Packets/*|src/Readiness/*|src/*AotSmoke/*|src/*/aot-smoke/*) aot=true ;;
+      # A change of the kernel or Redaction runs the whole solution.
+      src/BugFix/*|src/Hooks/*|src/Judge/*|src/Meta/*|src/Packets/*|src/Readiness/*|src/*/*AotSmoke/*)
+        package="${file#src/}" package="${package%%/*}"
+        case "$aot_packages" in *" $package "*) ;; *) aot_packages="$aot_packages$package " ;; esac ;;
     esac
     case "$file" in
       src/Forge/*|src/BugFix/*|scripts/forge-fixture.sh|scripts/tests/forge-fixture.test.sh|scripts/cutover-clean-ts.sh|scripts/tests/cutover-clean-ts.test.sh) tool_suites=true ;;
@@ -115,8 +118,8 @@ classify_changes() {
       tests/fixtures/fleet/*|tests/fixtures/fleet-input/*|tests/fixtures/sessions/*) bash=true ;;
     esac
   done
-  printf 'bash=%s\ndotnet=%s\ntla=%s\nscaffold=%s\naot=%s\njudge_hooks=%s\ntool_suites=%s' \
-    "$bash" "$dotnet" "$tla" "$scaffold" "$aot" "$judge_hooks" "$tool_suites"
+  printf 'bash=%s\ndotnet=%s\ntla=%s\nscaffold=%s\njudge_hooks=%s\ntool_suites=%s\naot_packages=%s' \
+    "$bash" "$dotnet" "$tla" "$scaffold" "$judge_hooks" "$tool_suites" "$(echo $aot_packages)"
 }
 
 # The test projects of a change, as outputs. Runs in the checkout at the newer commit.
@@ -146,7 +149,7 @@ main() {
   esac
   # A whole-solution run is the whole .NET job: a package version can break a smoke or a hook that no changed path names.
   case "$projects" in
-    dotnet_full=true*) areas="$(sed -E 's/^(aot|judge_hooks|tool_suites)=false$/\1=true/' <<<"$areas")" ;;
+    dotnet_full=true*) areas="$(sed -E 's/^(judge_hooks|tool_suites)=false$/\1=true/' <<<"$areas")" ;;
   esac
   printf '%s\n' "$areas" "$projects"
 }

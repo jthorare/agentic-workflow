@@ -45,7 +45,7 @@ jobs:
       dotnet: ${{ steps.detect.outputs.dotnet }}
       tla: ${{ steps.detect.outputs.tla }}
       scaffold: ${{ steps.detect.outputs.scaffold }}
-      aot: ${{ steps.detect.outputs.aot }}
+      aot_packages: ${{ steps.detect.outputs.aot_packages }}
       judge_hooks: ${{ steps.detect.outputs.judge_hooks }}
       tool_suites: ${{ steps.detect.outputs.tool_suites }}
       sandbox: ${{ steps.detect.outputs.sandbox }}
@@ -239,7 +239,7 @@ jobs:
       # FULL: the whole solution. Else PROJECTS, the test projects the change can reach; it can be empty, as for a hook change.
       FULL: ${{ needs.changes.outputs.dotnet_full }}
       PROJECTS: ${{ needs.changes.outputs.projects }}
-      AOT: ${{ needs.changes.outputs.aot }}
+      AOT_PACKAGES: ${{ needs.changes.outputs.aot_packages }}
       JUDGE_HOOKS: ${{ needs.changes.outputs.judge_hooks }}
       SANDBOX: ${{ needs.changes.outputs.sandbox }}
       SANDBOX_PROJECTS: ${{ needs.changes.outputs.sandbox_projects }}
@@ -418,23 +418,31 @@ jobs:
           [ "$FULL" = true ] || only=(--projects "${PROJECTS// /,}")
           node scripts/ci/lane-budgets.mjs --from-results TestResults "${only[@]}"
       - name: NativeAOT smoke tests
-        if: steps.sln.outputs.run == 'true' && (env.AOT == 'true' || env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
+        if: steps.sln.outputs.run == 'true' && (env.FULL == 'true' || env.AOT_PACKAGES != '' || env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Each publishes for the runner's own RID (linux-x64), runs the native binary and
         # compares its output; clang and zlib1g-dev are on ubuntu runners. The Sindri host's smoke
         # needs bubblewrap, so it runs after the hook contracts below. The smokes are found by
         # location (src/<Project>.AotSmoke/, src/<Pkg>/<Project>.AotSmoke/ or src/<Pkg>/aot-smoke/), so
-        # a new package's smoke needs no edit here. A change of hooks or of what runs in the sandbox needs only the native judge.
+        # a new package's smoke needs no edit here. A narrowed run takes the changed packages' own, and
+        # the judge's for hooks and the sandbox; nightly-heavy.yml runs every one.
         run: |
           shopt -s nullglob
           smokes=(src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh)
-          [ "$AOT" = true ] || smokes=(src/Judge/aot-smoke/run.sh)
+          if [ "$FULL" != true ]; then
+            smokes=()
+            for package in $AOT_PACKAGES; do
+              [ "$package" = Judge ] || smokes+=("src/$package"/*.AotSmoke/run.sh "src/$package"/aot-smoke/run.sh)
+            done
+            # A change of src/Judge sets JUDGE_HOOKS too.
+            [ "$JUDGE_HOOKS$SANDBOX" = falsefalse ] || smokes+=(src/Judge/aot-smoke/run.sh)
+          fi
           for smoke in "${smokes[@]}"; do
             [ "$smoke" != src/Sindri/aot-smoke/run.sh ] || continue
             echo "== $smoke"
             bash "$smoke"
           done
       - name: Hook contract (real hooks against the C# judge)
-        if: steps.sln.outputs.run == 'true' && (env.AOT == 'true' || env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
+        if: steps.sln.outputs.run == 'true' && (env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Spec §4c: the bash hooks keep running through the switch, so what they read from judge is frozen.
         # Runs config/hooks/* with the C# judge first on PATH, offline, and checks only the hook-read points.
         # Spec §4a step 3 and §4b.5: the real hooks run against the NativeAOT binary, the one the NativeAOT smoke step
