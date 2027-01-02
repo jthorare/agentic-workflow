@@ -1,7 +1,8 @@
 # Workflow graphs (Sindri, issue 2258 PR 5)
 
-A workflow is a JSON document Sindri stores as revisions. This page covers what PR 5 ships: the spec, the validator,
-`{{...}}` interpolation and the revision store. Nothing runs a graph yet (PR 6).
+A workflow is a JSON document Sindri stores as revisions. This page covers the spec, the validator,
+`{{...}}` interpolation, the revision store and how a run walks the graph. [sindri-workflow-patches.md](sindri-workflow-patches.md)
+says which Temporal patches older runs still need.
 
 ## The spec
 
