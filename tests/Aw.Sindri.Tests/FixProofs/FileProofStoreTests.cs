@@ -99,6 +99,35 @@ public sealed class FileProofStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Evidence_names_only_files_that_sindri_keeps_inside_the_proofs_folder()
+    {
+        var home = new FakeSindriHome(_home.Path);
+        using var store = new FileProofStore(home);
+        Assert.True((await new FileProofPacks(home, new ProofAttestationKey()).Stage(_card, new string('b', 40), "run", "{}"u8.ToArray(), Token)).IsSuccess);
+        var folder = Path.Combine(_home.Path, "proofs", "staging", "run");
+        _ = File.CreateSymbolicLink(Path.Combine(folder, "link.json"), Path.Combine(folder, "pack.json"));
+        var cards = Path.Combine(_home.Path, "proofs", "cards", _card.Value);
+        _ = Directory.CreateDirectory(cards);
+        await File.WriteAllBytesAsync(Path.Combine(cards, "new.png"), [1], Token);
+        await File.WriteAllBytesAsync(Path.Combine(cards, "visual-home-after.png"), [1], Token);
+        static ProofOutcome Of(string reference) => new("Size", "KB", "65.8", "9.4", "-86%", reference, ProofOutcomeKind.Objective);
+        var proof = Proof("verified", [ProofSide.New]) with
+        {
+            Kind = ProofKind.VerificationPack,
+            Provenance = "sindri:run",
+            PackDigest = "sha256:" + new string('a', 64),
+            Outcomes = [Of("pack.json"), Of("pack.json"), Of("after.png"), Of("before.png"), Of("link.json"), Of("shots/gone.png"), Of("visual-home-after.png")],
+            VisualBaselines = [new ProofVisualBaselineSummary("home", DiffScore: null, 0, "looks-right")],
+        };
+
+        var found = store.Evidence(proof);
+
+        Assert.Equal(["pack.json", "after.png", "before.png", "link.json", "shots/gone.png", "visual-home-after.png"], found.Select(static e => e.Ref), StringComparer.Ordinal);
+        Assert.Equal([Path.Combine(folder, "pack.json"), Path.Combine(cards, "new.png"), null, null, null, Path.Combine(cards, "visual-home-after.png")], found.Select(static e => e.Path), StringComparer.Ordinal);
+        Assert.All(found, e => Assert.True(e.Path?.StartsWith(e.Root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ?? true));
+    }
+
+    [Fact]
     public async Task A_pack_must_match_the_staged_bytes_card_head_and_runner()
     {
         var folder = Path.Combine(_home.Path, "proofs", "staging", "run");

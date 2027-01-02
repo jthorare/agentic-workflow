@@ -56,4 +56,9 @@ public interface IProofStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The PNG, or null when the proof has no such screen or picture.</returns>
     public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, string key, CancellationToken cancellationToken);
+
+    /// <summary>Where the evidence of the card's newest proof is. Nothing is opened.</summary>
+    /// <param name="proof">The card's newest proof.</param>
+    /// <returns>One entry for each reference its comparisons name.</returns>
+    public IReadOnlyList<ProofEvidence> Evidence(FixProof proof);
 }

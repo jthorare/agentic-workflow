@@ -36,7 +36,8 @@
       "outcomeCount": 1,
       "hasPictures": false,
       "provenance": "sindri:run-1",
-      "recordedAt": "2026-01-01T00:00:00.0000000Z"
+      "recordedAt": "2026-01-01T00:00:00.0000000Z",
+      "verdict": "fixed"
     },
     {
       "card": "crd-unproven",

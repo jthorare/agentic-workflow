@@ -18,7 +18,7 @@ internal sealed partial class BoardHubViewModel
     internal async Task SaveDetails(BoardCardViewModel card, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (_url is not { } url || card.UnsavedDetails(card.Id) is not { } typed)
+        if (card.IsReadOnly || _url is not { } url || card.UnsavedDetails(card.Id) is not { } typed)
         {
             return;
         }
