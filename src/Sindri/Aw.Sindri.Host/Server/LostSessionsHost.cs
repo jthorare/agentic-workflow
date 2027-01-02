@@ -72,7 +72,8 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
     [LoggerMessage(Level = LogLevel.Information, Message = "{Count} launched session(s) ended a turn without reporting and were ended as idle")]
     private static partial void LogIdle(ILogger logger, int count);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} card agent(s) stayed idle without an outcome for their column's skill, and their cards wait for a person")]
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "{Count} card agent(s) stayed idle without an outcome for their column's skill, and their cards wait for a person")]
     private static partial void LogSilent(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The silent-session sweep threw {Type}: {Detail}; trying again")]

@@ -11,7 +11,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Finds the column skills that wait for an agent's word. It names the same agent that <see cref="FinishColumnSkillService"/> takes the word from.</summary>
 [AwService(AwServiceLifetime.Scoped, typeof(IUnreportedColumnSkills))]
-internal sealed class UnreportedColumnSkills(BoardBindings store, ICardWakes wakes, IBoardCards cards, ICardAutomationGate gate, ICardColumnEntry entries) : IUnreportedColumnSkills
+internal sealed class UnreportedColumnSkills(
+    BoardBindings store, ICardWakes wakes, IBoardCards cards, ICardAutomationGate gate, ICardColumnEntry entries) : IUnreportedColumnSkills
 {
     public async ValueTask<Result<IReadOnlyList<UnreportedColumnSkill>>> Of(IReadOnlyCollection<LaunchId> launches, CancellationToken cancellationToken)
     {
@@ -54,7 +55,8 @@ internal sealed class UnreportedColumnSkills(BoardBindings store, ICardWakes wak
         List<BoardCardRow> open, IReadOnlyList<LaunchRow> rows, IReadOnlyCollection<LaunchId> launches, CancellationToken cancellationToken)
     {
         // why: a workflow step's agent reports to its run, so only an agent outside one is asked for a column's outcome
-        var asked = rows.Where(r => r.Step is { Instance: null, Run: null } && launches.Contains(r.Id)).Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
+        var asked = rows.Where(r => r.Step is { Instance: null, Run: null } && launches.Contains(r.Id))
+            .Select(static r => r.Id.Value).ToHashSet(StringComparer.Ordinal);
         List<UnreportedColumnSkill> found = [];
         foreach (var card in open)
         {
@@ -92,7 +94,8 @@ internal sealed class UnreportedColumnSkills(BoardBindings store, ICardWakes wak
     }
 
     // the card's current skill, or null when the card left the column it was sent for
-    private async ValueTask<Result<UnreportedColumnSkill?>> Skill(BoardCardRow card, ColumnSequence run, (LaunchId Launch, DateTimeOffset? Sent) to, CancellationToken cancellationToken)
+    private async ValueTask<Result<UnreportedColumnSkill?>> Skill(
+        BoardCardRow card, ColumnSequence run, (LaunchId Launch, DateTimeOffset? Sent) to, CancellationToken cancellationToken)
     {
         var here = await Here(card, run, cancellationToken).ConfigureAwait(false);
         if (here.IsError || !here.Value)
@@ -101,7 +104,8 @@ internal sealed class UnreportedColumnSkills(BoardBindings store, ICardWakes wak
         }
 
         var ask = await Ask(card, run, cancellationToken).ConfigureAwait(false);
-        return ask.IsError ? ask.Error : new UnreportedColumnSkill(card.Id, to.Launch, run.Entry, run.Position, run.Skills[run.Position - 1].Skill, ask.Value, to.Sent);
+        return ask.IsError ? ask.Error
+            : new UnreportedColumnSkill(card.Id, to.Launch, run.Entry, run.Position, run.Skills[run.Position - 1].Skill, ask.Value, to.Sent);
     }
 
     // why: a card keeps its last run after it leaves the column, and that run asks for nothing any more
@@ -125,7 +129,8 @@ internal sealed class UnreportedColumnSkills(BoardBindings store, ICardWakes wak
 
     private async ValueTask<Result<string>> Ask(BoardCardRow card, ColumnSequence run, CancellationToken cancellationToken)
     {
-        var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, card.Board.Value, cancellationToken).ConfigureAwait(false);
+        var rules = await store.Views.Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, card.Board.Value, cancellationToken)
+            .ConfigureAwait(false);
         if (rules.IsError)
         {
             return rules.Error;

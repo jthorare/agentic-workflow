@@ -15,7 +15,9 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="launcher">Stops a session; null in a test that has none.</param>
 /// <param name="terminals">Which sessions a person has open in the app or on the phone.</param>
 /// <param name="skills">The column skills without an outcome; null in a test that has none.</param>
-internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null, TerminalInputTimes? terminals = null, IUnreportedColumnSkills? skills = null)
+internal sealed class StepTakeovers(
+    ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null,
+    TerminalInputTimes? terminals = null, IUnreportedColumnSkills? skills = null)
 {
     private static readonly TimeSpan _shownFor = TimeSpan.FromMinutes(30);
 
@@ -46,7 +48,8 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
         // resumed is nobody's, unless somebody has a terminal open on it: it ends as idle like a step's (issue 6752)
         if (row is { Step: { Instance: null, Run: null } })
         {
-            return row.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false) || await Unreported(launch, cancellationToken).ConfigureAwait(false);
+            return row.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false)
+                || await Unreported(launch, cancellationToken).ConfigureAwait(false);
         }
 
         return row.Step.Instance is { } address && await TakenOver(address, cancellationToken).ConfigureAwait(false);

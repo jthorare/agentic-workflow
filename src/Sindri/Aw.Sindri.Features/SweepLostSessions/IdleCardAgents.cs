@@ -14,7 +14,9 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="reads">What is known about a session.</param>
 /// <param name="takeovers">Whether a person is at the session.</param>
 /// <param name="skills">The skills without an outcome.</param>
-internal sealed class IdleCardAgents(LaunchLiveness liveness, TimeProvider clock, ISessionNudges nudges, IdleReads reads, StepTakeovers takeovers, IUnreportedColumnSkills skills) : IIdleCardAgents
+internal sealed class IdleCardAgents(
+    LaunchLiveness liveness, TimeProvider clock, ISessionNudges nudges, IdleReads reads,
+    StepTakeovers takeovers, IUnreportedColumnSkills skills) : IIdleCardAgents
 {
     public async ValueTask<int> Sweep(CancellationToken cancellationToken)
     {
@@ -66,7 +68,8 @@ internal sealed class IdleCardAgents(LaunchLiveness liveness, TimeProvider clock
     {
         // why: only a finished or failed turn shows that the agent reads what is typed, a usage limit refuses every prompt, and nothing is typed into a terminal that a person has open.
         // Each still counts as reminded, so the card asks the person in the end
-        if ((inputs.TurnEnded ?? inputs.TurnFailed) is not null && !reads.Limited(skill.Launch) && !await takeovers.Open(skill.Launch, cancellationToken).ConfigureAwait(false))
+        if ((inputs.TurnEnded ?? inputs.TurnFailed) is not null && !reads.Limited(skill.Launch)
+            && !await takeovers.Open(skill.Launch, cancellationToken).ConfigureAwait(false))
         {
             _ = await nudges.Send(skill.Launch, Text(skill, inputs), cancellationToken).ConfigureAwait(false);
         }
