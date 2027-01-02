@@ -4,7 +4,8 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CI="$ROOT/.github/workflows/ci.yml"
-LONG="bash-tests-linux bash-tests-macos dotnet dotnet-format scaffold tla"
+OPTIONAL="dotnet-tests dotnet-hooks dotnet-sandbox dotnet-aot scaffold"   # scripts/ci/plan-jobs.mjs chooses them
+LONG="bash-tests-linux bash-tests-macos dotnet dotnet-format tla $OPTIONAL"
 fails=0
 ok()   { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
@@ -16,9 +17,11 @@ grep -qF 'types: [opened, synchronize, reopened, ready_for_review]' "$CI" && ok 
 for id in bash-tests-linux bash-tests-macos dotnet dotnet-format tla; do
   grep -qF 'if: ${{ !github.event.pull_request.draft }}' <<<"$(job "$id")" && ok "$id skips a draft" || fail "$id runs on a draft"
 done
-grep -qF "if: \${{ !github.event.pull_request.draft && needs.changes.outputs.scaffold == 'true' }}" <<<"$(job scaffold)" \
-  && ok "scaffold skips a draft and a change it can't see" || fail "scaffold's condition"
-grep -qF 'scaffold: ${{ steps.detect.outputs.scaffold }}' <<<"$(job changes)" && ok "changes hands scaffold on" || fail "no scaffold output"
+for id in $OPTIONAL; do
+  grep -qF "if: \${{ !github.event.pull_request.draft && contains(fromJSON(needs.changes.outputs.jobs || '[]'), '$id') }}" <<<"$(job "$id")" \
+    && ok "$id skips a draft and a change that doesn't need it" || fail "$id's condition"
+done
+grep -qF 'jobs: ${{ steps.plan.outputs.jobs }}' <<<"$(job changes)" && ok "changes hands the chosen jobs on" || fail "no jobs output"
 for id in changes gate pr-description; do
   grep -qF 'pull_request.draft' <<<"$(job "$id")" && fail "$id skips a draft" || ok "$id runs on a draft"
 done
@@ -47,20 +50,22 @@ needs() {
   done
   echo "$out}"
 }
-# result <draft> <event> <scaffold output> <jobs skipped> [<result of gate>]
-result() { NEEDS="$(needs "$4" "${5:-}")" DRAFT="$1" EVENT="$2" SCAFFOLD="$3" bash -c "$step" >/dev/null 2>&1; echo $?; }
+# result <draft> <chosen jobs, as JSON> <jobs skipped> [<result of gate>]
+result() { NEEDS="$(needs "$3" "${4:-}")" DRAFT="$1" JOBS="$2" bash -c "$step" >/dev/null 2>&1; echo $?; }
 is() { local want="$1" what="$2"; shift 2; [ "$(result "$@")" = "$want" ] && ok "$what" || fail "$what"; }
 
-is 0 "a draft with skipped long jobs passes" true pull_request true "$LONG"
-is 1 "a draft with a red quick job fails" true pull_request true "$LONG" failure
-is 0 "a ready PR with every job green passes" false pull_request true ""
-is 0 "a ready PR passes without a scaffold run it didn't need" false pull_request false "scaffold"
-is 1 "a scaffold job that had to run and was skipped is red" false pull_request true "scaffold"
-is 1 "a scaffold skip with no answer from changes is red" false pull_request "" "scaffold"
-for id in bash-tests-linux bash-tests-macos dotnet dotnet-format tla; do
-  is 1 "a ready PR with $id skipped is red" false pull_request false "$id"
+ALL="$(printf '%s\n' $OPTIONAL | jq -Rnc '[inputs]')"
+is 0 "a draft with skipped long jobs passes" true "$ALL" "$LONG"
+is 1 "a draft with a red quick job fails" true "$ALL" "$LONG" failure
+is 0 "a ready PR with every job green passes" false "$ALL" ""
+is 0 "a ready PR passes without the optional jobs it didn't need" false '[]' "$OPTIONAL"
+for id in $OPTIONAL; do
+  is 1 "$id is red when it had to run and was skipped" false "$ALL" "$id"
+  is 1 "a skip of $id with no answer from changes is red" false "" "$id"
 done
-is 1 "a skipped scaffold job on a push is red" false push false "scaffold"
+for id in bash-tests-linux bash-tests-macos dotnet dotnet-format tla; do
+  is 1 "a ready PR with $id skipped is red" false '[]' "$id"
+done
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all passed"
