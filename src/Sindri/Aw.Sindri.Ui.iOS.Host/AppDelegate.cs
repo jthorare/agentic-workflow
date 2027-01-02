@@ -104,6 +104,8 @@ internal sealed class AppDelegate : AvaloniaAppDelegate<PhoneApp>
         _watches.Add(center.AddObserver(UIApplication.WillEnterForegroundNotification, _ => Return()));
         _watches.Add(center.AddObserver(UIApplication.DidBecomeActiveNotification, _ => FollowDoor()));
         _watches.Add(center.AddObserver(WidgetDoors.Left, _ => FollowDoor()));
+        // why: iOS also starts the app behind the screen for Siri, and then it must not connect by itself
+        _watches.Add(center.AddObserver(UIApplication.DidBecomeActiveNotification, _ => _app?.Launched()));
         _watches.Add(center.AddObserver(UIApplication.ContentSizeCategoryChangedNotification, _ => ScaleText()));
     }
 

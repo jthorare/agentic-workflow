@@ -49,7 +49,7 @@ internal sealed partial class CardTalk
             _ = _unanswered.Remove(settled);
         }
 
-        return IsSending ? Task.CompletedTask : Again() is { } again ? again() : Seat.Wakes ? Wake() : Deliver();
+        return IsSending || IsHeld ? Task.CompletedTask : Again() is { } again ? again() : Seat.Wakes ? Wake() : Deliver();
     }
 
     // why: this request is the first one again, byte for byte, so it can't fail a check that Sindri makes before it looks the id up: the first passed them.

@@ -68,6 +68,11 @@ internal sealed partial class BoardsViewModel
 
     private void Present(Func<BoardSheetPorts, BoardSheet> make)
     {
+        if (!CanChange)
+        {
+            return;   // why: every sheet can lead to a write, and a kept board may say what is no longer so
+        }
+
         // why: a late answer of a sheet that was closed must not close the one that shows now
         BoardSheet? mine = null;
         mine = make(new BoardSheetPorts(_api, _address, _doors.Gate, _doors.Explain, Load, () =>
@@ -93,7 +98,7 @@ internal sealed partial class BoardsViewModel
 
     private async Task TurnHandsOff(PhoneBoardCard shown)
     {
-        if (shown.Facts.Stored is not { } card)
+        if (!CanChange || shown.Facts.Stored is not { } card)
         {
             return;
         }

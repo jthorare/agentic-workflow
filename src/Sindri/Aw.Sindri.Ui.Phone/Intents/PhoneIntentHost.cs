@@ -17,7 +17,9 @@ internal sealed partial class PhoneIntentHost : IDisposable
         Ports = ports;
         Book = new PhoneBook(ports.Store);
         _runner = new PhoneIntentRunner(ports, Book, () => _phone?.Session);
-        _dispatcher = new PhoneIntentDispatcher(_runner, Book, new BoardCache(), new IntentSpokenFormatter(), ports.Clock);
+        var boards = new BoardCache();
+        Book.Snapshots.Wiped = boards.Invalidate;   // the names that Siri knows are read from the computer too
+        _dispatcher = new PhoneIntentDispatcher(_runner, Book, boards, new IntentSpokenFormatter(), ports.Clock);
         Widgets = widgets is null ? null : new WidgetSnapshotBuilder(widgets, Book, ReadForWidgets, ports.Clock);
     }
 
