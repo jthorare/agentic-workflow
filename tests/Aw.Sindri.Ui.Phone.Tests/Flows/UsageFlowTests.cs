@@ -213,7 +213,7 @@ public sealed class UsageFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = new Computer(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
         var context = new PhoneTabContext(computer, RemoteSindri.Client(_http, secrets, computer.Id, _clock), static () => RemoteSindri.Address(5000), new FakeAppLock(), secrets, _clock, shown.Add) { Select = selected.Add };
-        var tab = Assert.IsType<UsageViewModel>(Ui.Phone.Views.PhoneTabs.All.Single(static k => k.Id == PhoneTabId.Usage).Page(context).Model);
+        var tab = Assert.IsType<UsageViewModel>(Phone.Views.PhoneTabs.All.Single(static k => k.Id == PhoneTabId.Usage).Page(context).Model);
 
         await tab.Load();
         await tab.Stops[0].Open.Run();
