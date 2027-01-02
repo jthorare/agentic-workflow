@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflow;
 
@@ -15,13 +16,16 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 /// </summary>
 /// <param name="home">Sindri's folder; each run has a folder of its own under 'proofs/runs'.</param>
 /// <param name="runner">Starts the command.</param>
+/// <param name="scrubber">Takes secrets out of what a failed command printed.</param>
 /// <param name="environment">This process's environment.</param>
-internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner, Func<IReadOnlyDictionary<string, string>>? environment = null)
+internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner, ITextScrubber scrubber, Func<IReadOnlyDictionary<string, string>>? environment = null)
     : IProofCommands
 {
     private const int PictureLimit = 5 * 1024 * 1024;
 
-    private const int ErrorShown = 400;
+    private const int ErrorShown = 1024;
+
+    private const int ErrorRead = 4096;
 
     private static readonly TimeSpan _checkout = TimeSpan.FromMinutes(2);
 
@@ -101,12 +105,12 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
     {
         if (Program(ask.Config.Command[0], tree) is not { } program)
         {
-            return SindriErrors.ProofCommandFailed.With(
+            return SindriErrors.ProofToolError.With(
                 "The proof command names a program outside the checkout (fix: use a name on PATH, an absolute path, or a path in the repository)");
         }
 
         var limit = TimeSpan.FromSeconds(ask.Config.TimeoutSeconds);
-        var options = new ToolRunOptions(Environment: Variables(ask, written), WorkingDirectory: tree, StandardOutputTail: StdoutOutcomeParser.MaxCharacters);
+        var options = new ToolRunOptions(Environment: Variables(ask, written), WorkingDirectory: tree, StandardOutputTail: StdoutOutcomeParser.MaxCharacters, StandardErrorTail: ErrorRead);
         ToolRun run;
         try
         {
@@ -122,14 +126,14 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
         return run.Outcome switch
         {
             ToolOutcome.Exited => run,
-            ToolOutcome.TimedOut => SindriErrors.ProofCommandFailed.With(string.Create(CultureInfo.InvariantCulture,
+            ToolOutcome.TimedOut => SindriErrors.ProofToolError.With(string.Create(CultureInfo.InvariantCulture,
                 $"The proof command ran longer than {ask.Config.TimeoutSeconds} s and was stopped")),
-            ToolOutcome.Missing => SindriErrors.ProofCommandFailed.With($"The program '{ask.Config.Command[0]}' of the proof command was not found"),
-            ToolOutcome.Cancelled or _ => SindriErrors.ProofCommandFailed.With("The proof command was stopped before it ended"),
+            ToolOutcome.Missing => SindriErrors.ProofToolError.With($"The program '{ask.Config.Command[0]}' of the proof command was not found"),
+            ToolOutcome.Cancelled or _ => SindriErrors.ProofToolError.With("The proof command was stopped before it ended"),
         };
     }
 
-    private static async ValueTask<Result<ProofCommandRun>> Collect(ProofRunnerMode mode, ToolRun run, string written, CancellationToken cancellationToken)
+    private async ValueTask<Result<ProofCommandRun>> Collect(ProofRunnerMode mode, ToolRun run, string written, CancellationToken cancellationToken)
     {
         var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
         ReadOnlyMemory<byte>? pack = null;
@@ -150,15 +154,23 @@ internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner
                     .ConfigureAwait(false);
                 if (read.IsError)
                 {
-                    return read.Error;
+                    return SindriErrors.ProofToolError.With("The proof command ended with 0 and left no pack.json that can be read in $SINDRI_PROOF_DIR");
                 }
 
                 pack = read.Value;
             }
         }
 
-        var error = run.Error.Trim();
-        return new ProofCommandRun(run.ExitCode, run.Output, error.Length <= ErrorShown ? error : error[^ErrorShown..], pack, pictures);
+        // why only then: the outcomes of a proof are scrubbed field by field when they are recorded
+        var output = run.ExitCode == 0 ? run.Output : scrubber.Scrub(run.Output);
+        return new ProofCommandRun(run.ExitCode, output, Complaint(run.Error), pack, pictures);
+    }
+
+    // why in this order: a cut before the scrub could leave half a secret
+    private string Complaint(string error)
+    {
+        var text = SafeText.Escape(scrubber.Scrub(error)).Trim();
+        return text.Length <= ErrorShown ? text : text[^ErrorShown..];
     }
 
     // why: a relative program is looked up from this process's folder, not from the checkout it is meant to come from

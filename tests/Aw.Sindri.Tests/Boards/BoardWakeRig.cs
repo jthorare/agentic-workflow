@@ -103,6 +103,9 @@ internal sealed class BoardWakeRig : IDisposable
 
     internal ValueTask<Result<BoardWoken>> WakeConflict(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { Conflict = true }, Token);
 
+    /// <summary>What the wake node of a proof run of the card decides.</summary>
+    internal ValueTask<Result<BoardWoken>> ProofFailed(WorkflowRunId run) => Waker().Wake(new BoardWakeAsk(run, _wake, Pr, Sha) { ProofFailed = true }, Token);
+
     /// <summary>A running run a comment on the pull request started.</summary>
     internal Task<WorkflowRunId> CommentRun(string body = "please rename this") =>
         Run(_comments, _commentSlug, new JsonObject { ["repo"] = "acme/api", ["number"] = 42, ["body"] = body, ["kind"] = "connection_event", ["event"] = "github.pr.comment" });

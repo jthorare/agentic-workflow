@@ -142,6 +142,31 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         await Unproven(card);
     }
 
+    [Theory]
+    [InlineData(2, ProofFailureKind.AssertionFailed)]
+    [InlineData(1, ProofFailureKind.ToolError)]
+    [InlineData(0, ProofFailureKind.None)]
+    public async Task The_gate_says_whether_the_change_or_the_command_failed(int exit, ProofFailureKind kind)
+    {
+        var card = await Card();
+        var complaint = exit == 0 ? string.Empty : "no database";
+        _commands.Answer = _commands.Answer with { ExitCode = exit, Stderr = complaint };
+
+        var read = (await Gate().Evaluate(card, _head, run: true, Token)).Value;
+
+        Assert.Equal((kind, exit, exit == 0, complaint), (read.FailureKind, read.ExitCode, read.Proven, read.StderrTail));
+    }
+
+    [Fact]
+    public async Task The_gate_blames_nobody_for_a_commit_that_was_replaced()
+    {
+        var card = await Card();
+
+        var read = (await Gate().Evaluate(card, _pushed, run: true, Token)).Value;
+
+        Assert.Equal((ProofFailureKind.MissingProof, -1), (read.FailureKind, read.ExitCode));
+    }
+
     [Fact]
     public async Task A_proof_the_ledger_refused_is_proven_by_the_next_run()
     {
@@ -210,8 +235,7 @@ public sealed class DeterministicProofRunnerTests : IDisposable
     {
         var slice = _rig.H.Boards.Slice;
         using var entered = slice.Callers.Enter(by == "service:workflow" ? CallerContext.Service("workflow", slice.Ids) : (caller ?? A.Caller().Human()).Build());
-        var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
-        return await new DeterministicProofRunner(slice.Callers, Targets(), repos, _commands, Recorder(), slice.Ids).Handle(new RunBoardProofRequest(card.Value, head ?? _head), Token);
+        return await ProofRunner().Handle(new RunBoardProofRequest(card.Value, head ?? _head), Token);
     }
 
     private async Task<Result<ProveFixResult>> Ingest(BoardCardId card, string pack, bool attest, CallerContextBuilder? caller = null)
@@ -220,6 +244,16 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         using var entered = slice.Callers.Enter((caller ?? A.Caller().Human()).Build());
         return await new IngestProofPackService(slice.Callers, Targets(), Recorder(), slice.Ids).Handle(new IngestProofPackRequest(card.Value, pack, attest), Token);
     }
+
+    private DeterministicProofRunner ProofRunner()
+    {
+        var slice = _rig.H.Boards.Slice;
+        var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
+        return new(slice.Callers, Targets(), repos, _commands, Recorder(), slice.Ids);
+    }
+
+    private CardProofGate Gate() =>
+        new(ProofRunner(), Targets(), _rig.H.Boards.Slice.Callers, _rig.H.Boards.Views.Views, _rig.H.Boards.Slice.Store, _rig.H.Progress());
 
     private ProofTargets Targets() => new(_rig.H.Cards(), _rig.H.Boards.Views.Views, _pulls);
 

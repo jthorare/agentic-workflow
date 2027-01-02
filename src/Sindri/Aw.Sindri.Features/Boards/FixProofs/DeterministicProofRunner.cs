@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Features.Boards.FixProofs;
 
@@ -25,59 +26,78 @@ internal sealed class DeterministicProofRunner(
     ProofPackRecorder recorder, IIdGenerator ids)
     : IService<RunBoardProofRequest, ProveFixResult>
 {
+    private const int ErrorInReason = 400;
+
     public async ValueTask<Result<ProveFixResult>> Handle(RunBoardProofRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return (await Attempt(request, cancellationToken).ConfigureAwait(false)).Made;
+    }
+
+    /// <summary>Runs the command and keeps how it ended beside the proof, for a caller that has to say why there is none.</summary>
+    /// <param name="request">The card and the commit.</param>
+    /// <param name="cancellationToken">Stops the command.</param>
+    /// <returns>The attempt.</returns>
+    internal async ValueTask<ProofAttempt> Attempt(RunBoardProofRequest request, CancellationToken cancellationToken)
+    {
         if (!string.Equals(callers.Current?.Actor, WorkflowBoardCardMover.Actor, StringComparison.Ordinal)
             && OwnerCaller.RefusalUnlessOwner(callers, "running a board's proof command") is { } refused)
         {
-            return refused;
+            return new ProofAttempt(refused);
         }
 
         var target = await targets.Find(request.Card, request.Head ?? string.Empty, cancellationToken).ConfigureAwait(false);
         if (target.IsError)
         {
-            return target.Error;
+            return new ProofAttempt(target.Error);
         }
 
         if (target.Value.Board.ProofRunner is not { } config || !config.IsValid())
         {
-            return SindriErrors.ProofCommandMissing.With(
+            return new ProofAttempt(SindriErrors.ProofCommandMissing.With(
                 $"The board {target.Value.Board.Id.Value} has no proof command "
-                + $"(fix: sindri board settings {target.Value.Board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>)");
+                + $"(fix: sindri board settings {target.Value.Board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>)"));
         }
 
         var path = await Checkout(target.Value, cancellationToken).ConfigureAwait(false);
-        return path.IsError ? path.Error : await Prove(target.Value, config, path.Value, cancellationToken).ConfigureAwait(false);
+        return path.IsError ? new ProofAttempt(path.Error) : await Prove(target.Value, config, path.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<ProveFixResult>> Prove(ProofTarget target, ProofRunnerConfig config, string path, CancellationToken cancellationToken)
+    private async ValueTask<ProofAttempt> Prove(ProofTarget target, ProofRunnerConfig config, string path, CancellationToken cancellationToken)
     {
         var run = ProofSources.RunName + ids.New<CommandId>().Value.ToString("N", CultureInfo.InvariantCulture);
         var ran = await commands.Run(new ProofCommandAsk(path, target.Pull, target.Head, target.Card.Id, run, config), cancellationToken).ConfigureAwait(false);
         if (ran.IsError)
         {
-            return ran.Error;
+            return new ProofAttempt(ran.Error);
         }
 
         var (content, pack) = Read(target, config, ran.Value);
         if (content.IsError)
         {
-            return ran.Value is { ExitCode: not 0, Stderr.Length: > 0 }
-                ? SindriErrors.ProofCommandFailed.With($"{content.Error.Message}: {SafeLine(ran.Value.Stderr)}")
-                : content.Error;
+            return new ProofAttempt(Why(content.Error, ran.Value), ran.Value);
         }
 
         // why again: the command may run for minutes, and a proof of a head that was replaced meanwhile proves nothing about the card
         var now = await targets.Find(target.Card.Id.Value, target.Head, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
         {
-            return now.Error;
+            return new ProofAttempt(now.Error, ran.Value);
         }
 
         var found = content.Value with { NeedsSubjective = content.Value.NeedsSubjective || config.NeedsSubjective };
         var source = new ProofPackSource(run, "The board's proof command passed on a clean checkout", ran.Value.Pictures);
-        return await recorder.Record(target, pack, found, source, cancellationToken).ConfigureAwait(false);
+        return new ProofAttempt(await recorder.Record(target, pack, found, source, cancellationToken).ConfigureAwait(false), ran.Value);
+    }
+
+    // why: a command that ended with 0 and left nothing usable is as broken as one that crashed; only a failed proof is the change's fault
+    private static Error Why(Error error, ProofCommandRun ran)
+    {
+        var code = ProofFailures.Of(error.Code) == ProofFailureKind.AssertionFailed ? SindriErrors.ProofCommandFailed : SindriErrors.ProofToolError;
+        var complaint = SafeText.Line(ran.Stderr, int.MaxValue);
+        return ran.ExitCode == 0 || complaint.Length == 0
+            ? code.With(error.Message)
+            : code.With($"{error.Message}: {(complaint.Length <= ErrorInReason ? complaint : complaint[^ErrorInReason..])}");
     }
 
     // why the exit code first in every mode: a pack that was written before the command failed proves nothing
@@ -113,6 +133,4 @@ internal sealed class DeterministicProofRunner(
             ? checkout.Path
             : SindriErrors.ProofCommandMissing.With($"No repository of the profile is {repo}, so there is no checkout to prove it from");
     }
-
-    private static string SafeLine(string text) => new([.. text.Select(static c => char.IsControl(c) ? ' ' : c)]);
 }

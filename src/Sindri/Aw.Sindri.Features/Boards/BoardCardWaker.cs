@@ -72,7 +72,6 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
 
         var now = ask with { HeadSeen = true };
 
-        var why = ask.Conflict ? "the pull request no longer conflicts at this commit" : "the commit is no longer the red head of an open pull request";
         if (MovedOn(ask, read.Value))
         {
             if (!ask.Conflict)
@@ -81,7 +80,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
                 _ = await messenger.Drop(ask, card, cancellationToken).ConfigureAwait(false);
             }
 
-            return (now, new BoardWoken(BoardWakeBranch.Skip, card, why), default);
+            return (now, new BoardWoken(BoardWakeBranch.Skip, card, WhyOver(ask)), default);
         }
 
         if (ask.Conflict)
@@ -95,8 +94,13 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         }
 
         // why: read here, before the card's lock
-        return (now, null, ask.Conflict ? default : await mainRed.FailsToo(link, read.Value, cancellationToken).ConfigureAwait(false));
+        return (now, null, ask.RedChecks ? await mainRed.FailsToo(link, read.Value, cancellationToken).ConfigureAwait(false) : default);
     }
+
+    private static string WhyOver(BoardWakeAsk ask) =>
+        ask.Conflict ? "the pull request no longer conflicts at this commit"
+        : ask.ProofFailed ? "the commit is no longer the head of an open pull request"
+        : "the commit is no longer the red head of an open pull request";
 
     // why: a comment asks for work whatever the head and the checks say. It brings no head, so the forge's says whether the card waits for the base branch
     private static (BoardWakeAsk Ask, BoardWoken? Skip, BaseRed There) Commented(BoardWakeAsk ask, BoardCardId card, PullView pull) =>
@@ -128,7 +132,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
     private static bool MovedOn(BoardWakeAsk ask, PullView pull) =>
         pull.State != PullState.Open
         || !pull.HeadSha.StartsWith(ask.HeadSha, StringComparison.OrdinalIgnoreCase)
-        || (ask.Conflict ? pull.Mergeable == true : NothingFailed(pull.Checks, pull.HeadSha));
+        || (ask.Conflict ? pull.Mergeable == true : ask.RedChecks && NothingFailed(pull.Checks, pull.HeadSha));
 
     // why: a cancelled check ran nothing to the end, so the card names it as cancelled and not as CI failing (#6883). There is nothing for the agent to fix
     private static bool NothingFailed(PullChecks checks, string head) =>
@@ -160,7 +164,7 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
             return new BoardWoken(BoardWakeBranch.Skip, card.Id, busy.Reason) { AskAgain = busy.AskAgain };
         }
 
-        var waits = ask.Conflict || ask.Comment ? Results.Success(value: false) : await mainRed.Say(ask, card, there, cancellationToken).ConfigureAwait(false);
+        var waits = ask.RedChecks ? await mainRed.Say(ask, card, there, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
         if (waits.IsError || waits.Value)
         {
             return waits.IsError ? waits.Error : await WaitForBase(ask, card.Id, cancellationToken).ConfigureAwait(false);
@@ -176,10 +180,13 @@ internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pul
         return older.IsError ? older.Error : new BoardWoken(BoardWakeBranch.Skip, card, "the base branch fails the same check") { AskAgain = true };
     }
 
+    // why a failed proof always steps aside: its run is a run of the card, so an event run that only waits would wait for it in turn
     // why: a conflict or a comment does not wait behind a red-check run that only waits for the base branch
     private async ValueTask<Result<(BoardWakeBusy? Busy, bool CardRun)>> ReadRuns(BoardWakeAsk ask, BoardCardId card, CancellationToken cancellationToken)
     {
-        var aside = ask.Conflict || ask.Comment ? await mainRed.Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false) : Results.Success(value: false);
+        var aside = ask.ProofFailed || ask.RedChecks
+            ? Results.Success(value: ask.ProofFailed)
+            : await mainRed.Waits(ask.Pr, ask.HeadSha, card, cancellationToken).ConfigureAwait(false);
         return aside.IsError ? aside.Error : await runs.Read(ask, card, aside.Value, cancellationToken).ConfigureAwait(false);
     }
 

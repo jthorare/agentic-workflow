@@ -1,9 +1,11 @@
 using Aw.Kernel.Testing;
+using Aw.Redaction;
 using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Infrastructure.FixProofs;
 using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;
@@ -56,6 +58,23 @@ public sealed class CheckoutProofCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failed_command_hands_on_the_end_of_its_complaint_without_secrets_or_control_characters()
+    {
+        using var repo = await TempGitRepo.Create();
+        var secret = "ghp_" + new string('a', 36);
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "prove.sh"), $"i=0; while [ $i -lt 3000 ]; do echo \"noise $i\" >&2; i=$((i+1)); done\nprintf 'token {secret}\\n\\033[31mno database\\n' >&2\nexit 1\n", Token);
+        _ = await repo.Git("add", ".");
+        await TempGitRepo.GitAs(repo.Path, "commit", "-qm", "prove");
+
+        var ran = (await Run(repo.Path, (await repo.Git("rev-parse", "HEAD")).Trim(), ProofRunnerMode.CliStdout, "sh", "prove.sh")).Value;
+
+        Assert.Equal(1, ran.ExitCode);
+        Assert.EndsWith("\\x1B[31mno database", ran.Stderr, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, ran.Stderr, StringComparison.Ordinal);
+        Assert.InRange(ran.Stderr.Length, 1, 1024);
+    }
+
+    [Fact]
     public async Task A_commit_the_repository_lacks_and_a_program_outside_the_checkout_never_run()
     {
         using var repo = await TempGitRepo.Create();
@@ -90,7 +109,7 @@ public sealed class CheckoutProofCommandsTests : IDisposable
     {
         // why set here: the runner removes a variable by name, so the parent must be seen to have it
         var parent = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "x", ["SECRET_TOKEN"] = "x", ["NAMED"] = "x" };
-        return new CheckoutProofCommands(new FakeSindriHome(_home.Path), new ProcessToolRunner(), () => parent)
+        return new CheckoutProofCommands(new FakeSindriHome(_home.Path), new ProcessToolRunner(), new RedactingScrubber(Redactor.Default), () => parent)
             .Run(new ProofCommandAsk(repo, 1, head, BoardCardId.From("crd-a"), "run-1", new ProofRunnerConfig(command, mode, TimeoutSeconds: 30)), Token);
     }
 }

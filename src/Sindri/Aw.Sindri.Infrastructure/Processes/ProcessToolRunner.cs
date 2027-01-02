@@ -70,7 +70,7 @@ internal sealed class ProcessToolRunner : IToolRunner
         var standardErrorLine = options?.StandardErrorLine;
         Feed(process, options?.StandardInput);
         var output = options?.StandardOutputTail is { } tail ? ReadTail(process.StandardOutput, tail) : process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var error = DrainLines(process.StandardError, standardErrorLine);
+        var error = DrainLines(process.StandardError, standardErrorLine, options?.StandardErrorTail);
         var killedByCancel = false;
         using var registration = cancellationToken.Register(() =>
         {
@@ -123,19 +123,45 @@ internal sealed class ProcessToolRunner : IToolRunner
         return cut ? "(cut) " + kept : kept.ToString();
     }
 
-    private static async Task<string> DrainLines(StreamReader reader, Action<string>? onLine)
+    private static async Task<string> DrainLines(StreamReader reader, Action<string>? onLine, int? tail)
     {
         var kept = new StringBuilder();
         while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
         {
             onLine?.Invoke(line);
-            if (kept.Length < ErrorCap)
+            if (tail is { } keep)
+            {
+                _ = kept.Append(line).Append('\n');
+                if (kept.Length > keep * 2)
+                {
+                    CutFront(kept, keep);
+                }
+            }
+            else if (kept.Length < ErrorCap)
             {
                 _ = kept.Append(line).Append('\n');   // the rest is still drained so the tool never blocks on a full pipe
             }
         }
 
+        if (tail is { } last)
+        {
+            CutFront(kept, last);
+        }
+
         return kept.ToString();
+    }
+
+    // why whole lines: half a secret at the cut would not be recognised as one
+    private static void CutFront(StringBuilder kept, int keep)
+    {
+        if (kept.Length <= keep)
+        {
+            return;
+        }
+
+        var text = kept.ToString(kept.Length - keep, keep);
+        var line = text.IndexOf('\n', StringComparison.Ordinal) + 1;
+        _ = kept.Clear().Append(line < text.Length ? text[line..] : text);
     }
 
     private static void Kill(Process process)

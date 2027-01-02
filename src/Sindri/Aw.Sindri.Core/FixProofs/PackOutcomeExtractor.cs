@@ -18,7 +18,7 @@ public static class PackOutcomeExtractor
     /// <param name="pack">The file's bytes.</param>
     /// <param name="card">The card.</param>
     /// <param name="head">The commit, as 40 hex characters.</param>
-    /// <returns>The outcomes, SND-PROOF-007 when the pack is about something else, or SND-PROOF-008 when it proves nothing.</returns>
+    /// <returns>The outcomes, SND-PROOF-007 when the pack is about something else, SND-PROOF-009 when it says that the change failed, or SND-PROOF-008 when it proves nothing.</returns>
     public static Result<ProofPackContent> Extract(ReadOnlyMemory<byte> pack, BoardCardId card, string head)
     {
         if (pack.Length is 0 or > MaxBytes)
@@ -62,6 +62,11 @@ public static class PackOutcomeExtractor
         if (Other(root, card, head) is { } why)
         {
             return Mismatch(why);
+        }
+
+        if (Is(root, "verdict", "FAIL"))
+        {
+            return SindriErrors.ProofCommandFailed.With("The pack's verdict is FAIL");
         }
 
         if (!Is(root, "verdict", "PASS"))

@@ -2002,6 +2002,13 @@
               "required": false,
               "caption": "Run the board's proof command first",
               "advanced": false
+            },
+            {
+              "name": "toolErrorBranch",
+              "type": "boolean",
+              "required": false,
+              "caption": "Leave by 'tool_error' when the command itself is broken",
+              "advanced": false
             }
           ],
           "outputs": {
@@ -2012,7 +2019,10 @@
             "headline": "string",
             "before": "string",
             "after": "string",
-            "provenance": "string"
+            "provenance": "string",
+            "failureKind": "string",
+            "exitCode": "number",
+            "stderrTail": "string"
           },
           "branches": [
             "proven",
