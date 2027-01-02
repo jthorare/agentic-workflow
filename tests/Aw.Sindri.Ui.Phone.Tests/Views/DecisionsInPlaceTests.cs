@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
@@ -25,7 +26,10 @@ public sealed class DecisionsInPlaceTests
     {
         var window = Show("9-mate", Closed);
         var first = Bubbles(window)[0];
-        Assert.InRange(Top(first, window), 0, 75);
+        // why: the chat opens at its end, and the first message may have rolled up
+        first.FindAncestorOfType<ScrollViewer>()!.Offset = default;
+        Settle();
+        Assert.InRange(Top(first, window), 50, 75);
         window.Close();
     });
 
@@ -61,7 +65,7 @@ public sealed class DecisionsInPlaceTests
     {
         var window = Show("12-session-chat", width);
         var last = Bubbles(window)[^1];
-        var box = Assert.Single(Shown<TextBox>(window));
+        var box = Assert.Single(Shown<TextBox>(window), static b => string.Equals(b.Name, "Message", StringComparison.Ordinal));
         Assert.InRange(Top(box, window) - Top(last, window) - last.Bounds.Height, 0, 60);
         window.Close();
     });
@@ -83,8 +87,10 @@ public sealed class DecisionsInPlaceTests
         var none = Assert.Single(AnswerButtons.Named(window, "None"));
         Assert.True(Top(write, window) >= Top(none, window) + none.Bounds.Height, "the box comes before a choice");
 
-        write.Command!.Execute(write.CommandParameter);
-        Dispatcher.UIThread.RunJobs();
+        Assert.True(write.Focus());
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, keySymbol: null);
+        Settle();
 
         var box = Assert.Single(Shown<TextBox>(window));
         Assert.True(box.IsFocused, "the keyboard doesn't open");

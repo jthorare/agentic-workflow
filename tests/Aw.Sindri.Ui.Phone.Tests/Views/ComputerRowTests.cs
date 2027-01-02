@@ -39,10 +39,10 @@ public sealed class ComputerRowTests
                 // why: on the closed phone a terminal covers the chat, and the model's button waits behind it
                 Assert.Equal(!open && string.Equals(fixture, "9c-mate-terminal", StringComparison.Ordinal) ? 1 : 2, buttons.Count);
                 Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(new Point(b.Bounds.Width, 0), window)!.Value.X, 0, width));
-                // with "Type" and "Fit to phone" on the title's row the computer is beside the buttons, else it is on that row, over them
+                // the computer shares the row of the title with the buttons
                 if (text <= 1)
                 {
-                    var beside = string.Equals(fixture, "9c-mate-terminal", StringComparison.Ordinal) ? 0 : pill.Bounds.Height;
+                    const double beside = 0;
                     Assert.All(buttons, b => Assert.InRange(b.TranslatePoint(default, window)!.Value.Y - pill.TranslatePoint(default, window)!.Value.Y, beside - 4, beside + 4));
                 }
             }

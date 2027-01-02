@@ -160,7 +160,7 @@ public sealed partial class LargestTextScrollTests
     [InlineData("7c-needs-you-not-sent", "The list moved", false)]
     [InlineData("7c-needs-you-not-sent", "The list moved", true)]
     // why: this page has several cards, so the one picked is far down the list
-    [InlineData("7b-needs-you-choices", "The list moved", true)]
+    [InlineData("7f-needs-you-writing", "The list moved", true)]
     public Task With_a_note_up_the_closed_phone_opens_at_the_note(string fixture, string first, bool picks) => OnUi(Largest, () =>
     {
         var (window, view) = Open(fixture, open: picks);
@@ -376,7 +376,7 @@ public sealed partial class LargestTextScrollTests
     [InlineData(2.0, true)]
     public Task The_answer_box_shows_when_the_keyboard_makes_a_page_with_a_note_long(double size, bool open) => OnUi(size, () =>
     {
-        var (window, view) = Open("7b-needs-you-choices", open);
+        var (window, view) = Open("7f-needs-you-writing", open);
 
         // why: the open phone shows one card beside the list, and the one with a box may be another
         foreach (var row in view.GetVisualDescendants().OfType<PickList>()

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.Phone.SessionPage;
+using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
@@ -27,6 +28,15 @@ internal sealed partial class SessionPageView : UserControl
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
     }
+
+    /// <summary>The page of a session, with the button to its terminal beside its name.</summary>
+    /// <param name="title">Its name.</param>
+    /// <param name="tab">The session.</param>
+    /// <returns>The page.</returns>
+    internal static PhonePage Page(string title, SessionTab tab) => new(title, tab, static () => new SessionPageView())
+    {
+        Beside = static () => new SessionSwitchView(),
+    };
 
     // why: before the panes are measured. Learned afterwards, the chat is laid out once at the whole width, and its rows far from the end keep it
     /// <inheritdoc />

@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.NeedsYouCardView"
+             x:DataType="vm:NeedsYouCard">
+  <!-- One thing that waits, with its answers: in Needs You, and on the page of the card it is about. Every text here is somebody else's data. -->
+  <UserControl.Styles>
+    <!-- One under the other, words of several lines read from the left. Short ones side by side stand in the middle. -->
+    <Style Selector="ContentPresenter.stacked Button"><Setter Property="HorizontalContentAlignment" Value="Left" /></Style>
+    <Style Selector="ContentPresenter.stacked Button TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="6">
+    <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+    <TextBlock Classes="phone-caption" Text="{Binding Context}" TextWrapping="Wrap" IsVisible="{Binding Context, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Border Classes="chip warning" HorizontalAlignment="Left" IsVisible="{Binding IsHighRisk}"><TextBlock Text="high risk" /></Border>
+    <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" IsVisible="{Binding ShowsLine}" />
+    <TextBlock Classes="phone-text" Text="{Binding Question}" TextWrapping="Wrap" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <TextBlock Classes="phone-caption" Text="Open Sindri on the computer to act on this." IsVisible="{Binding OnComputerOnly}" />
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Why.Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Classes="phone-problem on-change" Margin="0" VerticalAlignment="Center" Text="{Binding Why.Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+      <Button Grid.Column="1" Classes="phone small" VerticalAlignment="Center" Content="Close" Command="{Binding Why.Close}" />
+    </Grid>
+    <ItemsControl ItemsSource="{Binding Choices}" ItemsPanel="{x:Static v:NeedsYouCardView.Answers}" IsVisible="{Binding !!Choices.Count}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:NeedsYouChoice">
+          <Button Classes="phone small" Classes.primary="{Binding IsYes}" HorizontalAlignment="Stretch" Command="{Binding Send}" AutomationProperties.Name="{Binding Label}">
+            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <!-- Under the choices, which take one tap. Most answers need no keyboard, so the box waits for a tap too. -->
+    <Button Classes="phone nav" Padding="0" HorizontalAlignment="Left" Content="Write an answer" Command="{Binding Write}" Click="OnWrite" IsVisible="{Binding Draft.CanOpen}" />
+    <StackPanel Classes="keep" Spacing="6" IsVisible="{Binding Draft.IsOpen}">
+      <TextBox x:Name="Words" Classes="phone" Padding="12,8" MaxHeight="120" Text="{Binding Draft.Text}" PlaceholderText="Your answer" TextWrapping="Wrap" AutomationProperties.Name="{Binding BoxName}" />
+      <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Draft.Note}" TextWrapping="Wrap" IsVisible="{Binding Draft.Changed}" AutomationProperties.LiveSetting="Assertive" />
+      <Button Classes="phone small primary" HorizontalAlignment="Stretch" Content="Send answer" Command="{Binding SendReply}" IsEnabled="{Binding Draft.CanSend}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

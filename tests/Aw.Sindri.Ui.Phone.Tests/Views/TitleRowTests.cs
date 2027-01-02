@@ -178,10 +178,10 @@ public sealed partial class TitleRowTests
         window.Close();
     });
 
-    // why: with "Type" and "Fit to phone" in the title's row the computer has a row of its own, whether they show or not
+    // why: on the closed phone "Type" and "Fit to phone" stand under the computer's row, and nothing of that row moves when they go
     [Theory]
     [MemberData(nameof(Sizes))]
-    public Task With_the_Mate_s_terminal_open_the_computer_stands_under_the_name_and_stays(double text, bool open) => WallScreen.OnUi(text, async () =>
+    public Task With_the_Mate_s_terminal_open_the_computer_stands_beside_the_name_and_stays(double text, bool open) => WallScreen.OnUi(text, async () =>
     {
         var (window, _, view) = Open("9c-mate-terminal", open);
         for (var i = 0; i < 500 && !Buttons(window).Any(static b => Named(b, "Type")); i++)
@@ -191,7 +191,8 @@ public sealed partial class TitleRowTests
         }
 
         Dispatcher.UIThread.RunJobs();
-        Assert.True(Area(Pill(window), window).Top >= Area(Title(window), window).Bottom - 0.5, $"the computer is at {Area(Pill(window), window)}");
+        Assert.InRange(Area(Pill(window), window).Center.Y - Area(Title(window), window).Center.Y, -1, 1);
+        Assert.True(Area(Pill(window), window).Right <= Area(Title(window), window).Left, $"the computer is at {Area(Pill(window), window)}");
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"title-row-mate-terminal-{(open ? "open" : "closed")}-{text * 10}"));
         string?[] labels = ["Hide terminal", "Chat"];
         List<Button> still = [Pill(window), .. Buttons(window).Where(b => labels.Contains(b.Content as string, StringComparer.Ordinal) || string.Equals(b.Name, "Sheet", StringComparison.Ordinal))];

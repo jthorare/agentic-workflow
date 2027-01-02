@@ -25,6 +25,7 @@ internal sealed class AnswerRow : Panel
         var (width, height) = (0.0, 0.0);
         foreach (var child in Children)
         {
+            child.Classes.Set("stacked", !_side);   // why: words of several lines read from the left, and short ones side by side from the middle
             child.Measure(new Size(_side ? column : availableSize.Width, double.PositiveInfinity));
             width = Math.Max(width, child.DesiredSize.Width);
             height = _side ? Math.Max(height, child.DesiredSize.Height) : height + child.DesiredSize.Height + (height > 0 ? Gap : 0);
@@ -48,5 +49,6 @@ internal sealed class AnswerRow : Panel
         return finalSize;
     }
 
-    private double Column(double width) => Math.Max(0, width - (Gap * (Children.Count - 1))) / Math.Max(1, Children.Count);
+    // why: whole points, or rounding puts the last button's edge outside
+    private double Column(double width) => Math.Floor(Math.Max(0, width - (Gap * (Children.Count - 1))) / Math.Max(1, Children.Count));
 }

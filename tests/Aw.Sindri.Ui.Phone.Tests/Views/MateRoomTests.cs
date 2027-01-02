@@ -82,7 +82,7 @@ public sealed class MateRoomTests
     [InlineData(381, 678, 1.5)]
     [InlineData(866, 669, 1)]
     [InlineData(866, 669, 1.5)]
-    public Task Terminal_and_the_model_stand_on_the_second_row(double width, double height, double text) => OnUi(text, () =>
+    public Task Terminal_and_the_model_share_the_computer_s_row_where_all_of_it_fits(double width, double height, double text) => OnUi(text, () =>
     {
         var (window, _) = Open("9-mate", width, height);
         var pill = Assert.Single(Buttons(window), static b => b.Classes.Contains("pill"));
@@ -93,7 +93,8 @@ public sealed class MateRoomTests
         Assert.All(buttons, b =>
         {
             var area = Area(b, window);
-            Assert.True(area.Top >= chip.Bottom - 0.5, $"{b.Name ?? b.Content} is at {area}, the computer's chip at {chip}");
+            var fits = text <= 1 || width > 700;
+            Assert.True(fits ? Math.Abs(area.Center.Y - chip.Center.Y) <= 1 && area.Left >= chip.Right : area.Top >= chip.Bottom - 0.5, $"{b.Name ?? b.Content} is at {area}, the computer's chip at {chip}");
             Assert.True(area.Right <= width - 15.5 && area.Height >= 44, $"{b.Name ?? b.Content} is at {area}");
         });
 
@@ -105,8 +106,8 @@ public sealed class MateRoomTests
     [Theory]
     [InlineData("7d-needs-you-refused", 1)]
     [InlineData("7d-needs-you-refused", 1.5)]
-    [InlineData("7b-needs-you-choices", 1)]
-    [InlineData("7b-needs-you-choices", 1.5)]
+    [InlineData("7f-needs-you-writing", 1)]
+    [InlineData("7f-needs-you-writing", 1.5)]
     public Task Send_answer_stays_above_the_keyboard_on_the_closed_phone(string fixture, double text) => OnUi(text, () =>
     {
         var (window, view) = Open(fixture, 381, 678);

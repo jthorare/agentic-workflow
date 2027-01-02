@@ -43,6 +43,10 @@
     <Style Selector="v|PhoneView.composing Button#More">
       <Setter Property="Margin" Value="0,0,60,0" />
     </Style>
+    <!-- In a row that holds the Mate's buttons too, "Hide keyboard" takes the place of "More", so that no button there moves. -->
+    <Style Selector="v|PhoneView.composing l|TitleRow.one > Button#More">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <!-- It says which page shows as a tab does: by its ink, with no box round it. -->
     <Style Selector="Button#More Path"><Setter Property="Stroke" Value="{DynamicResource Brush.InkSubtle}" /></Style>
     <Style Selector="Button#More.on Path"><Setter Property="Stroke" Value="{DynamicResource Brush.Link}" /></Style>
@@ -96,7 +100,7 @@
     <Panel x:Name="ScreenArea" Classes="screen">
     <DockPanel x:Name="TabPage" IsEnabled="{Binding IsLive}" IsVisible="{Binding !HasSheet}" Classes="content">
       <!-- The page's name (first, for a screen reader), the computer, what the page puts on its row (the Mate's terminal has "Type" and "Fit to phone"), then what
-           the tab that shows puts beside the computer. Those last buttons are always on the second row, so they never move. -->
+           the tab that shows puts beside the computer. Those last buttons are on the name's row where all of it fits. -->
       <l:TitleRow DockPanel.Dock="Top" HasTools="{Binding HasTools}" Title="{Binding Title}">
         <!-- As wide as the widest tab's name, so that the computer stands in the same place on every tab. -->
         <Panel TextElement.FontSize="{DynamicResource Phone.Size.Body}" TextElement.FontWeight="SemiBold">
@@ -165,6 +169,9 @@
           <v:TitleText Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.closes="{Binding Sheet.Closes}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>
         <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
+        <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet}" Margin="0,0,8,0">
+          <ContentControl.ContentTemplate><v:PhonePageTemplate IsBeside="True" /></ContentControl.ContentTemplate>
+        </ContentControl>
       </l:NameAndTools>
       <!-- What needs the computer is off while it is away; "Back" stays, as leaving needs none. -->
       <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">

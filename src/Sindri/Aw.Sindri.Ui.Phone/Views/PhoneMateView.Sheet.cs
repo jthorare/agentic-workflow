@@ -37,7 +37,7 @@ internal sealed partial class PhoneMateView
         Follow(home: null);
         _sheet = tab?.Orchestrator;
         _sheet?.PropertyChanged += OnSheet;
-        ChipRow.Content = tab is null ? null : Row(tab.Chips);
+        _chat.Chips.Content = tab is null ? null : Row(tab.Chips);
 
         // why: the row above this page, with the button that opens the sheet, isn't there yet
         Dispatcher.UIThread.Post(Present, DispatcherPriority.Loaded);
