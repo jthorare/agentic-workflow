@@ -268,7 +268,7 @@ internal sealed partial class GhCalls
         {
             Refuse("wrapped");
         }
-        else if (words is ["gh", ..] && words.Skip(1).Take(words.Length > 1 && words[1] == "pr" ? 2 : 1).Any(static w => w.Contains('$', StringComparison.Ordinal)))
+        else if (words is ["gh", ..] && words.Skip(1).Take(words is [_, "pr", ..] ? 2 : 1).Any(static w => w.Contains('$', StringComparison.Ordinal)))
         {
             Refuse("dynamic");
         }
@@ -288,11 +288,13 @@ internal sealed partial class GhCalls
         }
     }
 
-    [GeneratedRegex("^(-|[A-Za-z0-9_.,/~+:@%=][A-Za-z0-9_.,/~+:@%=-]*)\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex("^(-|[A-Za-z0-9_.,/~+:@%=][A-Za-z0-9_.,/~+:@%=-]*)\\z",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex PlainTarget { get; }
 
     // The gated commands in a text, with any flags (and their values) between the words.
-    [GeneratedRegex("gh[ \\t\\n]+(-[^ \\t\\n]*[ \\t\\n]+([^- \\t\\n][^ \\t\\n]*[ \\t\\n]+)?)*pr[ \\t\\n]+(-[^ \\t\\n]*[ \\t\\n]+([^- \\t\\n][^ \\t\\n]*[ \\t\\n]+)?)*(merge|comment|review)",
+    [GeneratedRegex("gh[ \\t\\n]+(-[^ \\t\\n]*[ \\t\\n]+([^- \\t\\n][^ \\t\\n]*[ \\t\\n]+)?)*pr[ \\t\\n]+"
+        + "(-[^ \\t\\n]*[ \\t\\n]+([^- \\t\\n][^ \\t\\n]*[ \\t\\n]+)?)*(merge|comment|review)",
         RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex Gated { get; }
 }

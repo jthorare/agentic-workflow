@@ -62,7 +62,8 @@ internal static class JsonText
         }
 
         var shorter = Splice(utf8, start, member.End, "");
-        return Comma(utf8, container.Members[at - 1].End) is { } before && before < start ? Splice(Encoding.UTF8.GetBytes(shorter), before, before + 1, "") : shorter;
+        return Comma(utf8, container.Members[at - 1].End) is { } before && before < start
+            ? Splice(Encoding.UTF8.GetBytes(shorter), before, before + 1, "") : shorter;
     }
 
     private static Container? Find(byte[] utf8, string? parent)

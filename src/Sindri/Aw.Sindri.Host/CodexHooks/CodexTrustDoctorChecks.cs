@@ -46,7 +46,9 @@ internal sealed partial class CodexTrustDoctorChecks(string codexHome) : IDoctor
             var skipped = ours.Count(entry => !string.Equals(trusted.GetValueOrDefault(entry.Key), entry.Hash, StringComparison.Ordinal));
             return [skipped == 0
                 ? new DoctorCheck(Name, CheckState.Ok, string.Create(CultureInfo.InvariantCulture, $"Codex trusts all {ours.Count} toolkit hooks"), Fix: null)
-                : new DoctorCheck(Name, CheckState.Warn, string.Create(CultureInfo.InvariantCulture, $"Codex skips {skipped} of {ours.Count} toolkit hooks: they aren't trusted as they are now"), Fix)];
+                : new DoctorCheck(Name, CheckState.Warn,
+                    string.Create(CultureInfo.InvariantCulture,
+                        $"Codex skips {skipped} of {ours.Count} toolkit hooks: they aren't trusted as they are now"), Fix)];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or RegexMatchTimeoutException)
         {
@@ -81,7 +83,8 @@ internal sealed partial class CodexTrustDoctorChecks(string codexHome) : IDoctor
         list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().Select(static (item, i) => (item, i)) : [];
 
     private static string? Text(JsonElement item, string name) =>
-        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     // 'PreToolUse' is 'pre_tool_use' in the key and in the hash.
     private static string Label(string name) => Capital.Replace(name, "_$0").ToLowerInvariant();
@@ -103,11 +106,13 @@ internal sealed partial class CodexTrustDoctorChecks(string codexHome) : IDoctor
                 writer.WriteString("statusMessage", message);
             }
 
-            writer.WriteNumber("timeout", handler.TryGetProperty("timeout", out var set) && set.ValueKind == JsonValueKind.Number && set.TryGetInt32(out var seconds) ? seconds : DefaultTimeoutSeconds);
+            writer.WriteNumber("timeout", handler.TryGetProperty("timeout", out var set) && set.ValueKind == JsonValueKind.Number
+                && set.TryGetInt32(out var seconds) ? seconds : DefaultTimeoutSeconds);
             writer.WriteString("type", "command");
             writer.WriteEndObject();
             writer.WriteEndArray();
-            if (matcher is not null && !string.Equals(label, "stop", StringComparison.Ordinal) && !string.Equals(label, "user_prompt_submit", StringComparison.Ordinal))
+            if (matcher is not null && !string.Equals(label, "stop", StringComparison.Ordinal)
+                && !string.Equals(label, "user_prompt_submit", StringComparison.Ordinal))
             {
                 writer.WriteString("matcher", matcher);
             }

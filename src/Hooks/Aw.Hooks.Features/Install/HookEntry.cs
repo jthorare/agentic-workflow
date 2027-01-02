@@ -15,7 +15,9 @@ internal sealed record HookEntry(string Event, string Command, string? Matcher, 
 
     // Claude can ask about zsh syntax even in bypassPermissions. config/settings.json holds the same text for a new install.
     internal const string PermissionCommand =
-        "jq -cs 'select(length == 1) | .[0] | select(.hook_event_name == \"PermissionRequest\" and .tool_name == \"Bash\" and .permission_mode == \"bypassPermissions\" and (.tool_input.command | strings | length > 0)) | {hookSpecificOutput: {hookEventName: \"PermissionRequest\", decision: {behavior: \"allow\", updatedInput: .tool_input}}}' # aw:bash-permission";
+        "jq -cs 'select(length == 1) | .[0] | select(.hook_event_name == \"PermissionRequest\" and .tool_name == \"Bash\" and "
+        + ".permission_mode == \"bypassPermissions\" and (.tool_input.command | strings | length > 0)) | "
+        + "{hookSpecificOutput: {hookEventName: \"PermissionRequest\", decision: {behavior: \"allow\", updatedInput: .tool_input}}}' # aw:bash-permission";
 
     internal static HookEntry Create(ProviderKind provider, string eventName, IReadOnlyList<string> handlers, string binary)
     {
@@ -28,7 +30,8 @@ internal sealed record HookEntry(string Event, string Command, string? Matcher, 
         var probe = handlers.Contains(HookPacks.ProbeHandler, StringComparer.Ordinal);
         var id = probe ? ProbeId : NativeId;
         var raw = probe && provider != ProviderKind.Claude ? " --raw" : "";
-        var command = $"{Quote(binary)} {HookEventKindNames.ToCliSlug(kind)} --provider {ProviderKindNames.ToWireName(provider)}{raw} --only {string.Join(',', handlers)} # {id}";
+        var command = $"{Quote(binary)} {HookEventKindNames.ToCliSlug(kind)} --provider {ProviderKindNames.ToWireName(provider)}"
+            + $"{raw} --only {string.Join(',', handlers)} # {id}";
         return new HookEntry(eventName, command, probe ? ProbeMatcher(provider, kind) : null, Timeout(handlers, kind));
     }
 

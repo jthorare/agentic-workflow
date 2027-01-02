@@ -50,16 +50,19 @@ internal static partial class OwnedCommands
             : null;
     }
 
-    [GeneratedRegex("aw-hook[\"']? .*--only (?<ids>[a-z0-9,-]+) # aw:(native|probe)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex("aw-hook[\"']? .*--only (?<ids>[a-z0-9,-]+) # aw:(native|probe)$",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex Native { get; }
 
     [GeneratedRegex("# aw:(?<id>[a-z0-9-]+)$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex Tag { get; }
 
     // The base entries had no tag: the whole command was one script path, '~/.claude/hooks/<name>.sh' or '<separate home>/hooks/<name>.sh'.
-    [GeneratedRegex("^[\"']?(~|\\$HOME|/)[^;|&<>]*/hooks/(?<name>[a-z0-9-]+)\\.sh[\"']?$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex("^[\"']?(~|\\$HOME|/)[^;|&<>]*/hooks/(?<name>[a-z0-9-]+)\\.sh[\"']?$",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex Script { get; }
 
-    [GeneratedRegex("/hooks/prism-route/on_prompt\\.py([\\s'\"]|$)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex("/hooks/prism-route/on_prompt\\.py([\\s'\"]|$)",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex PrismRoute { get; }
 }

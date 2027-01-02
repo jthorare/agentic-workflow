@@ -42,7 +42,8 @@ internal static class HookPacks
         new("retry", "retry-record", "PostToolUseFailure PostToolUse", "PostToolUse", "postToolUseFailure postToolUse"),
         new("retry", "dup-script-gate", "PreToolUse", "PreToolUse", "preToolUse"),
         new("fleet", "fleet-state", "SessionStart UserPromptSubmit PermissionRequest Notification PreToolUse PostToolUse Stop SessionEnd",
-            "SessionStart UserPromptSubmit PermissionRequest PostToolUse Stop", "sessionStart beforeSubmitPrompt postToolUse stop sessionEnd", "SessionStart PreInvocation PostToolUse Stop"),
+            "SessionStart UserPromptSubmit PermissionRequest PostToolUse Stop",
+            "sessionStart beforeSubmitPrompt postToolUse stop sessionEnd", "SessionStart PreInvocation PostToolUse Stop"),
         new("judge", "judge-health", "SessionStart", "SessionStart", "sessionStart", "SessionStart"),
         new("judge", "prompt-sort", "UserPromptSubmit", "UserPromptSubmit"),
         new("judge", "done-gate", "Stop", "Stop", "stop", "Stop"),
@@ -63,8 +64,11 @@ internal static class HookPacks
         new("meta", "meta-board-line", "UserPromptSubmit PostToolUse"),
         new("meta", "session-id-report", "", "SessionStart", "sessionStart"),
         new("meta", "meta-lane-gate", "", "UserPromptSubmit Stop", "sessionStart postToolUse afterAgentResponse stop"),
-        new(Probe, ProbeHandler, "UserPromptSubmit Stop SubagentStop TeammateIdle SubagentStart PermissionRequest Notification SessionStart SessionEnd PreToolUse PostToolUse",
-            "UserPromptSubmit Stop SubagentStop SubagentStart PreToolUse PostToolUse", "beforeSubmitPrompt stop subagentStop subagentStart preToolUse postToolUse"),
+        new(Probe, ProbeHandler,
+            "UserPromptSubmit Stop SubagentStop TeammateIdle SubagentStart PermissionRequest Notification SessionStart SessionEnd "
+            + "PreToolUse PostToolUse",
+            "UserPromptSubmit Stop SubagentStop SubagentStart PreToolUse PostToolUse",
+            "beforeSubmitPrompt stop subagentStop subagentStart preToolUse postToolUse"),
     ];
 
     private static readonly string[] _alone = [ProbeHandler, Permission];

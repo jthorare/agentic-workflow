@@ -67,7 +67,8 @@ internal sealed class SandboxLoginRunner(string sindriHome, Func<string, string?
             cancellationToken).ConfigureAwait(false);
         return hooks.IsError || hooks.Value == 0
             ? hooks
-            : SindriErrors.LaunchLoginUnavailable.With($"{dispatcher} install exited {hooks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}, so {home} has no hooks");
+            : SindriErrors.LaunchLoginUnavailable.With(
+                $"{dispatcher} install exited {hooks.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}, so {home} has no hooks");
     }
 
     /// <summary>Links the toolkit's skills into the home ('providers/install-skills.sh --target-dir'); the result is the installer's exit code, 0 when the skills are there.</summary>

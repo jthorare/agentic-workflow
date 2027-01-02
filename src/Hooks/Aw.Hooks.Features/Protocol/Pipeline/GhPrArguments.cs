@@ -19,7 +19,8 @@ internal sealed partial class GhPrArguments
     {
         (_shortValued, _shortPlain, _valued, _plain) = verb switch
         {
-            "merge" => ("bFRAt", "dmrs", ["body", "body-file", "repo", "author-email", "match-head-commit", "subject"], ["delete-branch", "merge", "rebase", "squash"]),
+            "merge" => ("bFRAt", "dmrs", ["body", "body-file", "repo", "author-email", "match-head-commit", "subject"],
+                ["delete-branch", "merge", "rebase", "squash"]),
             "comment" => ("bFR", "ew", ["body", "body-file", "repo", "attach"], ["create-if-none", "delete-last", "edit-last", "editor", "web", "yes"]),
             _ => ("bFR", "acr", (string[])["body", "body-file", "repo"], (string[])["approve", "comment", "request-changes"]),
         };
@@ -157,6 +158,7 @@ internal sealed partial class GhPrArguments
     [GeneratedRegex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex OwnerAndName { get; }
 
-    [GeneratedRegex("^https?://github\\.com/(?<repo>[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/[0-9]+", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
+    [GeneratedRegex("^https?://github\\.com/(?<repo>[A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/[0-9]+",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 500)]
     private static partial Regex Link { get; }
 }

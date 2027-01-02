@@ -22,7 +22,8 @@ public static class HookInventory
         new("context-guard/state", StatePathKind.ReadWrite, "context-guard writes per-session state"),
         new("teams", StatePathKind.Absent, "git-context and context-guard only check for a team's handoff note: a Step leads no team and reads no notes"),
         new("retry-guard", StatePathKind.PerLaunchDir, "retry-record writes, and retry-gate reads, the session's failed calls; a Step starts with none"),
-        new("problem-feed", StatePathKind.PerLaunchDir, "context-guard writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none"),
+        new("problem-feed", StatePathKind.PerLaunchDir,
+            "context-guard writes, and meta-stop-gate and turn-origin read, a producer's problems per session; a Step starts with none"),
         new("duplicate-script", StatePathKind.PerLaunchDir, "dup-script-gate records its matches and exceptions per session"),
         new("fleet", StatePathKind.ReadWrite, "fleet-state writes this session's state file for Sindri's session collector"),
         new("locks", StatePathKind.ReadWrite, "heavy: mkdir mutexes, heavy-job.lock and heavy-session"),
@@ -36,7 +37,9 @@ public static class HookInventory
         new("meta", StatePathKind.Absent, "meta-outbox, meta-stop-gate and meta-lane-gate do nothing without it, by design"),
         new("bin/aw-meta", StatePathKind.Absent, "meta hooks exit at once when aw-meta is not executable"),
         new("bin/cs/current/aw-evolution", StatePathKind.Absent, "evolution-agy exits at once when the aw-evolution worker is missing, by design: a Step records no Evolution samples"),
-        new("hook-costs", StatePathKind.Absent, "aw-hook writes nothing without it, by design: a Step keeps no hook cost records, so the watchdog marker hook-costs/wd/<call> that done-gate, prompt-sort, sindri-tasks and sindri-nudge leave on a timeout is skipped too"),
+        new("hook-costs", StatePathKind.Absent,
+            "aw-hook writes nothing without it, by design: a Step keeps no hook cost records, "
+            + "so the watchdog marker hook-costs/wd/<call> that done-gate, prompt-sort, sindri-tasks and sindri-nudge leave on a timeout is skipped too"),
         new("sindri-app", StatePathKind.Absent, "sindri-tasks exits at once in a Step (AW_SINDRI_CHILD), and Sindri's home there is an empty tmpfs, so no fix-tasks are read"),
     ];
 

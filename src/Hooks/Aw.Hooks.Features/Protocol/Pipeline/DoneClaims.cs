@@ -68,12 +68,15 @@ internal static partial class DoneClaims
     [GeneratedRegex(",\\s+(?:and|but|so)\\s|\\s+[-\u2014]\\s+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex ClauseEnd { get; }
 
-    [GeneratedRegex("^\\s*([-*+]|[0-9]+[.)])?\\s*(done|finished|shipped|merged|ready for review)" + Blank, RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
+    [GeneratedRegex("^\\s*([-*+]|[0-9]+[.)])?\\s*(done|finished|shipped|merged|ready for review)" + Blank,
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
     private static partial Regex Opening { get; }
 
-    [GeneratedRegex(Blank + "(" + Pair + Blank + "|" + Terse + ")", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
+    [GeneratedRegex(Blank + "(" + Pair + Blank + "|" + Terse + ")",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
     private static partial Regex Claim { get; }
 
-    [GeneratedRegex("[^\\p{L}](not|nothing|no|yet|never|none)[^\\p{L}]|n't", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
+    [GeneratedRegex("[^\\p{L}](not|nothing|no|yet|never|none)[^\\p{L}]|n't",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
     private static partial Regex Negation { get; }
 }

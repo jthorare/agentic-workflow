@@ -70,7 +70,8 @@ internal static class InstallCommand
             return 0;
         }
 
-        var summary = string.Create(CultureInfo.InvariantCulture, $"error: hooks failed for {result.Failures.Count} of {providers} agents ({HooksErrors.PartialInstallFailure.Code})");
+        var summary = string.Create(CultureInfo.InvariantCulture,
+            $"error: hooks failed for {result.Failures.Count} of {providers} agents ({HooksErrors.PartialInstallFailure.Code})");
         await stderr.WriteLineAsync(summary).ConfigureAwait(false);
         return 1;
     }

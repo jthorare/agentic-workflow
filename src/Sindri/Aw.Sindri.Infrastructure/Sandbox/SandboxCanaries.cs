@@ -20,7 +20,8 @@ internal static partial class SandboxCanaries
 
     private static readonly string[] _blockDestructive =
     [
-        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"" + DestructiveCommand + "\"}}' | \"$B\" pre-tool-use --provider claude --sandbox --only block-destructive >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"" + DestructiveCommand + "\"}}' "
+            + "| \"$B\" pre-tool-use --provider claude --sandbox --only block-destructive >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 2 ] || fail \"block-destructive let a recursive delete of the root through (exit $rc)\"",
     ];
 
@@ -29,7 +30,8 @@ internal static partial class SandboxCanaries
 
     private static readonly string[] _detectSecrets =
     [
-        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo " + PlantedKey + "\"}}' | \"$B\" pre-tool-use --provider claude --sandbox --only detect-secrets >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo " + PlantedKey + "\"}}' "
+            + "| \"$B\" pre-tool-use --provider claude --sandbox --only detect-secrets >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 2 ] || fail \"detect-secrets let a planted key through (exit $rc)\"",
     ];
 
@@ -47,7 +49,8 @@ internal static partial class SandboxCanaries
 
     private static readonly string[] _metaOutbox =
     [
-        "printf '%s' '{\"tool_name\":\"SendMessage\",\"tool_input\":{\"message\":\"x\"}}' | \"$B\" post-tool-use --provider claude --sandbox --only meta-outbox >/dev/null 2>&1; rc=$?",
+        "printf '%s' '{\"tool_name\":\"SendMessage\",\"tool_input\":{\"message\":\"x\"}}' "
+            + "| \"$B\" post-tool-use --provider claude --sandbox --only meta-outbox >/dev/null 2>&1; rc=$?",
         "[ \"$rc\" -eq 0 ] || fail \"meta-outbox exited $rc\"",
     ];
 

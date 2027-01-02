@@ -203,6 +203,7 @@ internal static partial class HeavyCommands
 
     internal static string Name(string path) => path[(path.LastIndexOf('/') + 1)..];
 
-    [GeneratedRegex("^(?:-m|/m|--?maxcpucount|/maxcpucount)(?:(?<sep>[:=])(?<value>.*))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
+    [GeneratedRegex("^(?:-m|/m|--?maxcpucount|/maxcpucount)(?:(?<sep>[:=])(?<value>.*))?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 200)]
     private static partial Regex MaxCpuFlag { get; }
 }
