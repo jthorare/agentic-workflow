@@ -1,22 +1,26 @@
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.ViewModels;
+using Aw.Sindri.Ui.Phone.Widgets;
 
 namespace Aw.Sindri.Ui.Phone.Intents;
 
 /// <summary>One book and runner across headless launch and scene creation. Only the UI thread owns pending navigation.</summary>
-internal sealed class PhoneIntentHost : IDisposable
+internal sealed partial class PhoneIntentHost : IDisposable
 {
     private readonly PhoneIntentRunner _runner;
     private readonly PhoneIntentDispatcher _dispatcher;
     private volatile PhoneViewModel? _phone;
     private IntentResponse? _pending;
 
-    internal PhoneIntentHost(PhonePorts ports)
+    internal PhoneIntentHost(PhonePorts ports, WidgetPorts? widgets = null)
     {
         Ports = ports;
         Book = new PhoneBook(ports.Store);
         _runner = new PhoneIntentRunner(ports, Book, () => _phone?.Session);
-        _dispatcher = new PhoneIntentDispatcher(_runner, Book, new BoardCache(), new IntentSpokenFormatter(), ports.Clock);
+        var boards = new BoardCache();
+        Book.Snapshots.Wiped = boards.Invalidate;   // the names that Siri knows are read from the computer too
+        _dispatcher = new PhoneIntentDispatcher(_runner, Book, boards, new IntentSpokenFormatter(), ports.Clock);
+        Widgets = widgets is null ? null : new WidgetSnapshotBuilder(widgets, Book, ReadForWidgets, ports.Clock);
     }
 
     internal PhonePorts Ports { get; }
@@ -31,6 +35,8 @@ internal sealed class PhoneIntentHost : IDisposable
             _pending = null;
             phone.OpenIntent(Target(target));
         }
+
+        OpenKeptDoor(phone);
     }
 
     internal Task<byte[]> DispatchAsync(byte[] input, Action<Action> post) =>
@@ -46,7 +52,11 @@ internal sealed class PhoneIntentHost : IDisposable
             return response;
         });
 
-    public void Dispose() => _runner.Dispose();
+    public void Dispose()
+    {
+        Widgets?.Dispose();
+        _runner.Dispose();
+    }
 
     private void Navigate(IntentResponse response)
     {

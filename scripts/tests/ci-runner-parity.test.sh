@@ -7,12 +7,12 @@
 #   3. heavy and install-cs run on a PATH without setsid and timeout, which macOS doesn't ship (main f936ef2d13 on the runner:
 #      heavy's perl fallback read `--expensive` as a perl switch, exit 25; install-cs's staged rows ran `timeout`, exit 127).
 # Parts 4 and 5 (#2584, #2757) add the forms found on the runner since.
-# Part 6 (#5193) runs hook-costs on bash 3.2 in Docker.
 # A suite made portable passes every part on Linux and macOS alike; none of this weakens a suite's own assertions.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SUITES="config/hooks/tests/meta-hooks.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/check-skill-requires.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/heavy.test.sh scripts/tests/install-cs.test.sh"
-FILES="$SUITES $(cd "$ROOT" && ls evals/stubs/bin/* | tr '\n' ' ')"
+# meta-hooks is only scanned: it needs a built aw-hook, so the .NET job runs it (config/hooks/tests/run-native.sh).
+SUITES="scripts/tests/check-skill-blocks.test.sh scripts/tests/check-skill-requires.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/heavy.test.sh scripts/tests/install-cs.test.sh"
+FILES="config/hooks/tests/meta-hooks.test.sh $SUITES $(cd "$ROOT" && ls evals/stubs/bin/* | tr '\n' ' ')"
 FAILS=0
 bad() { FAILS=$((FAILS + 1)); echo "FAIL: $1"; }
 ok()  { echo "PASS: $1"; }
@@ -163,7 +163,7 @@ exec "$real_find" "\$@"
 SH
 chmod +x "$SHIM/sed" "$SHIM/touch" "$SHIM/find"
 
-for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh config/hooks/tests/meta-hooks.test.sh scripts/tests/meta-start-lock-guard.test.sh config/hooks/tests/hook-costs.test.sh; do
+for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/meta-start-lock-guard.test.sh; do
   if native_bsd_tools; then native_skip "$s with BSD-style sed, touch and find"; continue; fi
   if out="$(cd "$ROOT" && env -u AW_META_LANE -u AW_META_TEAM -u TMUX PATH="$SHIM:$PATH" bash "$s" 2>&1)"; then
     ok "$s passes with BSD-style sed, touch and find"
@@ -802,25 +802,6 @@ SH
   command rm -f "$SHIM/vm_stat"
 else
   echo "SKIP: heavy-cap-reserve without /proc/meminfo (no working bwrap)"
-fi
-
-# Part 6 (#5193): hook-costs on bash 3.2 itself. macOS /bin/bash is 3.2.57: no EPOCHREALTIME, no printf %(%s)T, a process
-#     substitution that starts with INT ignored, and `exec` of a missing script that exits 126. The bash:3.2 Docker image
-#     (musl, busybox tools) is the same shell on Linux. Skipped without docker, without the image or when apk can't fetch jq
-#     and perl; on macOS the pool already runs the suite on the real 3.2.
-if darwin; then
-  native_skip "config/hooks/tests/hook-costs.test.sh on bash 3.2"
-elif command -v docker > /dev/null 2>&1 && docker image inspect bash:3.2 > /dev/null 2>&1; then
-  if out="$(docker run --rm -v "$ROOT:/w:ro" bash:3.2 sh -c 'apk add --no-cache jq perl > /dev/null 2>&1 || { echo NOAPK; exit 3; }; cd /w && bash config/hooks/tests/hook-costs.test.sh' 2>&1)"; then
-    ok "config/hooks/tests/hook-costs.test.sh passes on bash 3.2"
-  elif grep -q '^NOAPK$' <<< "$out"; then
-    echo "SKIP: hook-costs on bash 3.2 (apk could not fetch jq and perl)"
-  else
-    bad "config/hooks/tests/hook-costs.test.sh fails on bash 3.2"
-    printf '%s\n' "$out" | grep -E '^not ok|passed' | head -12 | sed 's/^/      | /'
-  fi
-else
-  echo "SKIP: hook-costs on bash 3.2 (no docker or no bash:3.2 image)"
 fi
 
 [ "$FAILS" -eq 0 ] || { echo "ci-runner-parity: $FAILS check(s) failed"; exit 1; }

@@ -115,25 +115,7 @@ cursor_prune_plugins() {
   done
 }
 
-cursor_install_hooks() {
-  local hooks_script="$TOOLKIT_DIR/providers/cursor/install-hooks.sh"
-  echo ""
-  if [ -f "$hooks_script" ]; then
-    TOOLKIT_DIR="$TOOLKIT_DIR" AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$hooks_script"
-  else
-    echo "  (no providers/cursor/install-hooks.sh — skipping)"
-  fi
-  # judge's SessionStart health hook (honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-judge-hooks.sh" --provider cursor
-  # sindri's SessionStart nudge (honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-sindri-hooks.sh" --provider cursor
-  # The retry guard (issue 4248; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-retry-guard.sh" --provider cursor
-  # The duplicate-script gate (#4221; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-dup-script-guard.sh" --provider cursor
-  # The heavy-nudge hook (#7482; honors AW_DRY_RUN itself).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-heavy-nudge.sh" --provider cursor
-}
+cursor_install_hooks() { aw_install_hooks cursor; }
 
 cursor_install_agents() {
   local manifest="$AW_STATE_ROOT/managed/agents-cursor.json"
@@ -177,7 +159,6 @@ cursor_install() {
   aw_install_skills_into "$(cursor_skills_dir)"
   cursor_install_hooks
   cursor_install_voice
-  aw_install_levers cursor
   cursor_register_mcp
   cursor_prune_plugins
 }

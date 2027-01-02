@@ -16,6 +16,9 @@ public interface IPhoneStore
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder => null;
 
+    /// <summary>Gets the files that the phone encrypts, for what the tabs showed last, or null on a phone that keeps none.</summary>
+    public IProtectedFiles? Snapshots => null;
+
     /// <summary>Removes what the chats of one computer kept, as the computer is removed.</summary>
     /// <param name="computer">The computer's id.</param>
     public void ForgetChats(string computer)

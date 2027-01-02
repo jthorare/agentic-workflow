@@ -5,7 +5,7 @@ using Aw.Sindri.Ui.Phone.Platform;
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>The phone app's own words. The failures have theirs in <see cref="FailureText"/>.</summary>
-internal static class PhoneLabels
+internal static partial class PhoneLabels
 {
     internal const string Computers = "Computers";
     internal const string AddComputer = "Add computer";
@@ -80,6 +80,9 @@ internal static class PhoneLabels
     internal static string SignedIn(string user) => $"Signed in as {user}";
 
     internal static string StillStarting(string name) => $"{name} is still starting. This phone tries again by itself.";
+
+    /// <summary>Under a tab that shows what was kept on the phone, until the computer was read again.</summary>
+    internal static string Kept(string time) => $"As of {time}. Buttons work after the next read.";
 
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
 

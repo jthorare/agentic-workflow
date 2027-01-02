@@ -24,6 +24,7 @@
         </StackPanel>
       </Border>
       <TextBlock Classes="phone-caption" Text="Loading…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Classes="phone-caption" Text="{Binding KeptLine}" TextWrapping="Wrap" IsVisible="{Binding KeptLine, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock x:Name="Updated" Classes="phone-caption" Text="{Binding Updated}" IsVisible="{Binding Updated, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <l:TwoColumns>
         <!-- Who is stopped comes first: it is what a person can act on. -->

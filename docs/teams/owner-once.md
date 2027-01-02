@@ -18,7 +18,7 @@ TEAM=linux
 [ "$(gh api user --jq .login)" = jthorare ] &&
 cd "$REPO" &&
 git pull --ff-only &&
-bash scripts/install-external-write-guard.sh --provider all &&
+bash scripts/install-cs.sh &&
 tmux new -A -s "$TEAM" "claude --permission-mode bypassPermissions 'Read docs/teams/$TEAM/start.md and go.'" ||
 echo "Stopped. The last message above says why."
 ```

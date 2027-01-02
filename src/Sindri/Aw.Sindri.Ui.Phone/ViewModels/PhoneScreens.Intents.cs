@@ -1,3 +1,5 @@
+using Aw.RemoteLink.Core;
+
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 internal sealed partial class PhoneScreens
@@ -11,7 +13,7 @@ internal sealed partial class PhoneScreens
             return;
         }
 
-        if (Screen is not HomeViewModel current || current.Computer.Id != saved.Computer.Id)
+        if (!HasLinkTo(saved.Computer.Id))
         {
             await Start(saved.Computer, _session.Connect).ConfigureAwait(true);
         }
@@ -23,6 +25,9 @@ internal sealed partial class PhoneScreens
 
         await ShowIntent(home, target, stillOpen).ConfigureAwait(true);
     }
+
+    // why: tabs that show only what was kept have no link yet, and what the intent asks for needs one
+    private bool HasLinkTo(ComputerId id) => Screen is HomeViewModel current && current.Computer.Id == id && (current.IsLive || _session.WasConnected);
 
     private async Task ShowIntent(HomeViewModel home, IntentTarget target, Func<bool> stillOpen)
     {

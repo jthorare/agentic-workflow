@@ -89,9 +89,8 @@ EOF
 # Advises: exit 0 with text on stderr.
 printf '#!/usr/bin/env bash\ncat >/dev/null\necho "consider a backoff" >&2\nexit 0\n' > "$HOOKS/advises.sh"
 chmod +x "$HOOKS"/*.sh
-# The repo's block-destructive hook, so test fixtures can name it beside the test hooks.
-cp "$REPO/config/hooks/block-destructive.sh" "$HOOKS/"
-mkdir -p "$WORK/lib" && cp "$REPO/config/lib/failopen.sh" "$WORK/lib/"
+# block-destructive beside the test hooks: the runner clears the environment, so it names the dispatcher itself.
+printf '#!/usr/bin/env bash\nexec "%s" pre-tool-use --provider claude --only block-destructive\n' "$AW_HOOK_BIN" > "$HOOKS/block-destructive.sh"
 
 check "the runner exists" "$([ -f "$RUNNER" ] && echo y)" "y"
 check "the fake judge exists" "$([ -f "$REPO/scripts/replay/fake-judge.sh" ] && echo y)" "y"
@@ -186,9 +185,8 @@ check "judge: the fake judge refuses outside replay" \
   "$(echo '{}' | env -u AW_REPLAY "$BASH" "$REPO/scripts/replay/fake-judge.sh" ask-check >/dev/null 2>&1; echo $?)" "2"
 
 # --- reset: session gives later payloads a new session id; corrupt-state breaks the state file. ---
-for p in claude codex cursor; do
+for p in claude codex; do   # a test hook reads the raw payload, and Cursor's has no session_id
   case $p in
-    cursor) P1='{"conversation_id":"c1","generation_id":"g1","hook_event_name":"beforeShellExecution","command":"ls","cwd":"/tmp"}'; H=beforeShellExecution ;;
     *) P1='{"session_id":"c1","turn_id":"t1","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}'; H=PreToolUse ;;
   esac
   fx "$p/reset/session" "$(jq -n --argjson p "$P1" --arg h "$H" '{events:[{n:1,hook:$h,script:"session.sh",payload:$p},{n:2,reset:"session"},
@@ -236,7 +234,7 @@ for p in claude codex cursor; do
     {n:4,hook:$h,script:"block-destructive.sh",payload:{session_id:"s1",hook_event_name:$h,tool_name:"Bash",tool_input:"ls"}},
     {n:5,hook:$h,script:"block-destructive.sh",padBytes:2097152,payload:{session_id:"s1",conversation_id:"s1",hook_event_name:$h,tool_name:"Bash",tool_input:{command:"ls"},command:"ls"}}],
     expect:[{event:1,decision:"abstain"},{event:2,decision:"abstain"},{event:3,decision:"abstain"},{event:4,decision:$x4},{event:5,decision:"allow"}]}')"
-  run "$WORK/fx/$p/malformed" --out "$WORK/results.jsonl" --hooks-dir "$HOOKS"
+  run "$WORK/fx/$p/malformed" --out "$WORK/results.jsonl"
   check "malformed $p: exit 0" "$RC" "0"
   check "malformed $p: every line passes" "$(jq -r .status "$WORK/results.jsonl" 2>/dev/null | sort -u | tr '\n' ' ')" "pass "
   check "malformed $p: no deny" "$(jq -r .decision "$WORK/results.jsonl" 2>/dev/null | grep -c deny)" "0"
@@ -248,7 +246,7 @@ for p in claude codex cursor; do
   fx "$p/bigdeny/rm" "$(jq -n --arg h "$H" '{events:[
     {n:1,hook:$h,script:"block-destructive.sh",padBytes:2097152,payload:{session_id:"s1",conversation_id:"s1",hook_event_name:$h,tool_name:"Bash",tool_input:{command:"rm -rf build"},command:"rm -rf build"}}],
     expect:[{event:1,decision:"deny",textContains:"is destructive"}]}')"
-  run "$WORK/fx/$p/bigdeny" --out "$WORK/results.jsonl" --hooks-dir "$HOOKS"
+  run "$WORK/fx/$p/bigdeny" --out "$WORK/results.jsonl"
   check "2 MB destructive $p: exit 0" "$RC" "0"
   check "2 MB destructive $p: denied" "$(jq -r .decision "$WORK/results.jsonl" 2>/dev/null | tr '\n' ' ')" "deny "
   check "2 MB destructive $p: the row passes" "$(jq -r .status "$WORK/results.jsonl" 2>/dev/null | tr '\n' ' ')" "pass "
@@ -292,7 +290,7 @@ printf 'not json' > "$WORK/fx/claude/bad/broken.json"
 run "$WORK/fx/claude/bad" --out "$WORK/results.jsonl"
 check "refuse: a fixture that is not JSON -> exit 2" "$RC" "2"
 fx claude/badscript/missing '{"events":[{"n":1,"hook":"PreToolUse","script":"no-such-hook.sh","payload":{}}],"expect":[{"event":1,"decision":"allow"}]}'
-run "$WORK/fx/claude/badscript" --out "$WORK/results.jsonl"
+run "$WORK/fx/claude/badscript" --out "$WORK/results.jsonl" --hooks-dir "$HOOKS"
 check "refuse: a script that is not in the hooks dir -> exit 2" "$RC" "2"
 
 check "the runner left no case dir behind" "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'aw-replay.*' -newer "$WORK/fx" 2>/dev/null | wc -l | tr -d ' ')" "0"

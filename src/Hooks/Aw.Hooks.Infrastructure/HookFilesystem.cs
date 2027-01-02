@@ -7,8 +7,7 @@ using Aw.Hooks.Core.Ports;
 namespace Aw.Hooks.Infrastructure;
 
 /// <summary>
-/// Filesystem adapter for 'aw-hook': enforces installed-hooks-dir containment for 'aw-hook exec',
-/// extracts last assistant text from Cursor transcripts (tail up to 1 MiB), and supports 'AW_HOOK_CAPTURE_DIR'.
+/// Filesystem adapter for 'aw-hook': extracts last assistant text from Cursor transcripts (tail up to 1 MiB), and supports 'AW_HOOK_CAPTURE_DIR'.
 /// </summary>
 internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine json, TimeProvider clock) : IHookFilesystem
 {
@@ -17,38 +16,6 @@ internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine jso
     private readonly IHookJsonEngine _json = json;
     private readonly TimeProvider _clock = clock;
     private int _captureCounter;
-
-    public ScriptResolution ResolveHookScript(string scriptPath)
-    {
-        if (string.IsNullOrWhiteSpace(scriptPath))
-        {
-            return new ScriptResolution(Allowed: false, ResolvedPath: null, FailOpenCauses.ArgsInvalid, "Missing hook script path.");
-        }
-
-        var hooksDir = _settings.InstalledHooksDirectory();
-        if (string.IsNullOrEmpty(hooksDir))
-        {
-            return new ScriptResolution(Allowed: false, ResolvedPath: null, FailOpenCauses.HookScriptMissing, "Installed hooks directory is not configured.");
-        }
-
-        var canonicalRoot = ResolveCanonicalPath(hooksDir);
-        var candidate = Path.IsPathRooted(scriptPath) ? scriptPath : Path.Combine(canonicalRoot, scriptPath);
-        if (!File.Exists(candidate))
-        {
-            return new ScriptResolution(Allowed: false, ResolvedPath: null, FailOpenCauses.HookScriptMissing, $"adapter: hook script not found: {candidate}");
-        }
-
-        var canonicalTarget = ResolveCanonicalPath(candidate);
-        if (!IsInsideDirectory(canonicalTarget, canonicalRoot))
-        {
-            return new ScriptResolution(Allowed: false, ResolvedPath: null, FailOpenCauses.ScriptOutsideHooksDir, $"Refused script outside installed hooks directory: {scriptPath}");
-        }
-
-        return new ScriptResolution(Allowed: true, canonicalTarget, FailOpenCause: null, ErrorMessage: null);
-    }
-
-    public bool DirectoryExists(string? directoryPath) =>
-        !string.IsNullOrEmpty(directoryPath) && Directory.Exists(directoryPath);
 
     public string? ReadLastCursorAssistantText(string? transcriptPath)
     {
@@ -188,77 +155,5 @@ internal sealed class HookFilesystem(HooksSettings settings, IHookJsonEngine jso
         }
 
         return item.TryGetProperty("text", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
-    }
-
-    private static string ResolveCanonicalPath(string path)
-    {
-        var full = Path.GetFullPath(path);
-        return ResolveAllLinks(full).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-    }
-
-    private static string ResolveAllLinks(string fullPath)
-    {
-        if (File.Exists(fullPath))
-        {
-            var fileTarget = File.ResolveLinkTarget(fullPath, returnFinalTarget: true)?.FullName ?? fullPath;
-            var parent = Path.GetDirectoryName(fileTarget);
-            var leaf = Path.GetFileName(fileTarget);
-            return !string.IsNullOrEmpty(parent) ? Path.Combine(ResolveDirectoryChain(parent), leaf) : fileTarget;
-        }
-
-        return ResolveDirectoryChain(fullPath);
-    }
-
-    private static string ResolveDirectoryChain(string dirPath)
-    {
-        var current = Path.GetFullPath(dirPath);
-        var segments = new Stack<string>();
-        while (!string.IsNullOrEmpty(current))
-        {
-            if (Directory.Exists(current))
-            {
-                var resolved = Directory.ResolveLinkTarget(current, returnFinalTarget: true)?.FullName ?? current;
-                var parent = Path.GetDirectoryName(resolved);
-                if (string.IsNullOrEmpty(parent) || string.Equals(parent, resolved, StringComparison.Ordinal))
-                {
-                    return CombineStack(resolved, segments);
-                }
-
-                return CombineStack(Path.Combine(ResolveDirectoryChain(parent), Path.GetFileName(resolved)), segments);
-            }
-
-            var nextParent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(nextParent) || string.Equals(nextParent, current, StringComparison.Ordinal))
-            {
-                return CombineStack(current, segments);
-            }
-
-            segments.Push(Path.GetFileName(current));
-            current = nextParent;
-        }
-
-        return dirPath;
-    }
-
-    private static string CombineStack(string root, Stack<string> segments)
-    {
-        var acc = root;
-        while (segments.Count > 0)
-        {
-            acc = Path.Combine(acc, segments.Pop());
-        }
-
-        return acc;
-    }
-
-    private static bool IsInsideDirectory(string candidate, string root)
-    {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        if (string.Equals(candidate, root, comparison))
-        {
-            return false;
-        }
-
-        return candidate.StartsWith(root + Path.DirectorySeparatorChar, comparison);
     }
 }

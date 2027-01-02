@@ -28,7 +28,7 @@ This file is a map, kept under 10 KB so every host loads all of it. Put detail i
 | Packages | Central versions (`Directory.Packages.props`), locked restore, nuget.org only |
 | Node, Bash | Node only for `npx` tools and the schema checkers; scripts and hooks run on Bash 3.2 |
 
-The **hook contract** is frozen: the commands, JSON fields, exit codes, stderr prefixes and files that the bash hooks and the statusline read. Details: `docs/reference/repo-map.md`.
+The **hook contract** is frozen: the commands, JSON fields, exit codes, stderr prefixes and files that the hooks (`aw-hook`) and the statusline read. Details: `docs/reference/repo-map.md`.
 
 Folders: `src/` and `tests/` (C#), `skills/`, `evals/`, `bootstrap/`, `config/` (settings, hooks, voice), `providers/` (installers), `scripts/`, `schemas/`, `rules/` (rule records), `deps.yaml` (package graph), `docs/`, `planning/`.
 
@@ -53,7 +53,7 @@ bash scripts/ci/bash-tests.sh                                 # every bash suite
 ./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # print every change, write nothing
 ```
 
-CI runs `dotnet build -warnaserror`, `dotnet test --solution AgenticWorkflow.slnx` and the format check for each pull request with a .NET change. Don't run them locally. Only a held change (`docs/teams/protocol.md` section 5) or a repair of main needs that.
+CI builds (`dotnet build -warnaserror`), tests and formats what a pull request can reach. Every 6 hours it runs `dotnet test --solution AgenticWorkflow.slnx` on main. Don't run that locally. Only a held change (`docs/teams/protocol.md` section 5) or a repair of main needs that.
 
 Test exit 8 means no test matched the filter; ignore it only in filtered runs. Pull requests and issues go through the `gh` CLI. Scaffolds: `/new-package`, `/new-slice`, `/new-toolkit`. After installing for Codex, run `/hooks` in `codex` to trust the `aw:*` hooks.
 
@@ -70,7 +70,7 @@ Many agents share one computer. Nine builds at once outside the lock used up its
 
 For the three teams, `docs/teams/protocol.md` section 5 decides which of these run before a merge and which run on main afterwards.
 
-1. `scripts/verify-changed.sh` passes locally. CI owns the rest: the whole-solution build and tests, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. CI checks the lane budgets on the reports of its one test run (`node scripts/ci/lane-budgets.mjs --from-results`). The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
+1. `scripts/verify-changed.sh` passes locally. CI owns the rest: build, tests, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. CI checks the lane budgets on the reports of its one test run (`node scripts/ci/lane-budgets.mjs --from-results`). The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
 2. `bash scripts/ci/bash-tests.sh` passes.
 3. `scripts/sync-rules.sh --check` passes.
 4. `node scripts/check-deps.mjs` passes (a new edge in `deps.yaml` is a reviewed change). `scripts/check-env-example.sh` passes.
@@ -110,8 +110,8 @@ Domain rules live in `.agents/rules/`. Before editing a file, read every rule be
 | `csharp-testing` | C# tests — TDD order, lanes and budgets, fakes, golden files, architecture tests | `tests/**` | `.agents/rules/csharp-testing.md` |
 | `csharp-types-errors` | C# code — request flow, SQL, typed ids, errors, public API, JSON, async, Temporal | `**/*.cs`, `**/PublicAPI.*.txt` | `.agents/rules/csharp-types-errors.md` |
 | `design` | Design pipeline files — tokens, DESIGN_SYSTEM.md, design-* skills | `design-tokens.json`, `.impeccable.md`, `planning/DESIGN_SYSTEM.md`, `skills/design-*/**` | `.agents/rules/design.md` |
-| `hooks-adapters` | Hook installation — per-provider adapters, the hook inventory, cost records | `config/hooks/**`, `config/settings.json`, `providers/**/install-hooks.sh`, `scripts/install-*.sh` | `.agents/rules/hooks-adapters.md` |
-| `hooks-protocol` | Hook scripts — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**/*.sh`, `config/lib/**`, `config/settings.json` | `.agents/rules/hooks-protocol.md` |
+| `hooks-adapters` | Hook installation — aw-hook install, its packs, Codex trust, cost records | `config/hooks/**`, `config/settings.json`, `src/Hooks/**`, `providers/lib.sh` | `.agents/rules/hooks-adapters.md` |
+| `hooks-protocol` | Hook handlers — protocol, fail-open logging, the send queue, adding a hook | `config/hooks/**`, `config/lib/**`, `config/settings.json`, `src/Hooks/**` | `.agents/rules/hooks-protocol.md` |
 | `iphone-duo` | The phone app (iPhone Duo only) — its two screens, sizes to test, proof | `src/Sindri/Aw.Sindri.Ui.Phone/**`, `src/Sindri/Aw.Sindri.Ui.iOS.Host/**`, `tests/Aw.Sindri.Ui.Phone.Tests/**`, `scripts/ios-sim.sh`, `scripts/mac/**`, `docs/ios/**` | `.agents/rules/iphone-duo.md` |
 | `mcp-servers` | MCP servers, where each one comes from, when to use Serena | always | `.agents/rules/mcp-servers.md` |
 | `skills` | Skill structure, preamble, output folders, packs | `skills/**`, `bootstrap/**` | `.agents/rules/skills.md` |

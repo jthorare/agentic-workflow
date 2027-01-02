@@ -37,13 +37,6 @@ public sealed class WorkshopProxyHandle(
     /// <summary>Loopback port of the local PostHog stand-in.</summary>
     public int PostHogPort => _endpoints.PostHogPort;
 
-    /// <summary>Environment variables ('POSTHOG_HOST' and 'VITE_PUBLIC_POSTHOG_HOST') pointing at the stand-in.</summary>
-    public IReadOnlyDictionary<string, string> PostHogEnvironment { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["POSTHOG_HOST"] = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{endpoints.PostHogPort}"),
-        ["VITE_PUBLIC_POSTHOG_HOST"] = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{endpoints.PostHogPort}"),
-    }.AsReadOnly();
-
     /// <summary>Returns the current bounded ring-buffer snapshot of scrubbed traffic entries, oldest first.</summary>
     /// <returns>The recorded traffic entries.</returns>
     public IReadOnlyList<WorkshopTrafficEntry> TrafficSnapshot() => _trafficSnapshot();

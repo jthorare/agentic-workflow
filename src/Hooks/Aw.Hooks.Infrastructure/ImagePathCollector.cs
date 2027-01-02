@@ -5,14 +5,14 @@ namespace Aw.Hooks.Infrastructure;
 
 internal static class ImagePathCollector
 {
-    internal static IReadOnlyList<string> Collect(HookState state, HooksSettings settings, string cwd, string text)
+    internal static IReadOnlyList<string> Collect(HookState state, HooksSettings settings, string hook, string cwd, string text)
     {
         var candidates = Regex.Matches(text, @"/[^\s""`<>()|,;]+\.(png|jpe?g)",
             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(200));
-        return Collect(state, settings, cwd, candidates.Select(m => m.Value));
+        return Collect(state, settings, hook, cwd, candidates.Select(m => m.Value));
     }
 
-    internal static IReadOnlyList<string> Collect(HookState state, HooksSettings settings, string cwd, IEnumerable<string> paths)
+    internal static IReadOnlyList<string> Collect(HookState state, HooksSettings settings, string hook, string cwd, IEnumerable<string> paths)
     {
         if (Root(state, cwd) is not { } root)
         {
@@ -32,19 +32,19 @@ internal static class ImagePathCollector
             var path = state.Physical(value);
             if (!path.StartsWith(root, StringComparison.Ordinal) || !SafeRegularFile.TryGetRegularFileSize(path, out var length)
                 || images.Count >= 4 || size + length > 4194304) { dropped++; continue; }
-            images.Add(path);
+            images.Add(value);   // as the text named it
             size += length;
         }
-        LogDrops(state, settings, images.Count, dropped);
+        LogDrops(state, settings, hook, images.Count, dropped);
         return images;
     }
 
-    private static void LogDrops(HookState state, HooksSettings settings, int sent, int dropped)
+    private static void LogDrops(HookState state, HooksSettings settings, string hook, int sent, int dropped)
     {
         var probe = settings.ResolveEnvOrStateSubdir("AW_PROBE_DIR", "probe");
         if (dropped > 0 && Directory.Exists(probe))
         {
-            _ = state.Append(probe + "/image-paths.jsonl", string.Create(CultureInfo.InvariantCulture, $$$"""{"event":"image-paths","input":{"sent":{{{sent}}},"dropped":{{{dropped}}}}}"""));
+            _ = state.Append(probe + "/image-paths.jsonl", string.Create(CultureInfo.InvariantCulture, $$$"""{"event":"image-paths","input":{"hook":"{{{hook}}}","sent":{{{sent}}},"dropped":{{{dropped}}}}}"""));
         }
 
     }

@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using Aw.Hooks.Core.Model;
 
 namespace Aw.Hooks.Features.Protocol.Pipeline;
@@ -71,172 +70,48 @@ internal sealed partial class HookCall
 
     private async Task<string> ExceptionReason()
     {
-        if (Env("GH_HOST", "github.com") != "github.com" || Command.Contains("GH_HOST", StringComparison.Ordinal))
+        var calls = GhCalls.Read(Command);
+        var targets = calls.Found.Select(static c => c.Repo).Distinct(StringComparer.Ordinal).ToList();
+        var cause = calls.Refusal.Length > 0 ? calls.Refusal : targets.Count switch { 0 => "wrapped", 1 => "", _ => "repo" };
+        if (cause.Length > 0)
+        {
+            return Why(cause);
+        }
+
+        // gh reads -R owner/name on the host GH_HOST names. Set in the command, the hook can't follow it.
+        if (Command.Contains("GH_HOST", StringComparison.Ordinal))
+        {
+            return "it sets GH_HOST";
+        }
+
+        if (Env("GH_HOST", "github.com") != "github.com")
         {
             return "GH_HOST names another host";
         }
 
-        if (!Cwd.StartsWith('/'))
-        {
-            return "the tool didn't say which folder the session is in";
-        }
-
-        if (Matches(Command, @"--(admin|auto|disable-auto)\b"))
-        {
-            return "--admin, --auto and --disable-auto are never open";
-        }
-
-        if (Matches(Command, @"[`$*?{}\[()]"))
-        {
-            return "the call holds a variable, substitution or a glob";
-        }
-
-        if (Matches(Command, @"<<"))
-        {
-            return "the call holds a heredoc";
-        }
-
-        if (Matches(Command, @"\s#"))
-        {
-            return "the call holds a # after a command";
-        }
-
-        if (Matches(Command, @"[<>]\s*['""\\]"))
-        {
-            return "a redirect to something other than a plain file name";
-        }
-
-        return await CheckCommands().ConfigureAwait(false);
+        return Cwd.StartsWith('/')   // never the hook's own folder: it may be another checkout
+            ? await RemoteReason(targets[0], calls.Found.Select(static c => "gh pr " + c.Verb).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(false)
+            : "the tool didn't say which folder the session is in";
     }
 
-    private async Task<string> CheckCommands()
+    private static string Why(string cause) => cause switch
     {
-        var verbs = new HashSet<string>(StringComparer.Ordinal);
-        var target = "";
-        foreach (var (words, _) in ShellWords.Commands(Command))
-        {
-            if (!IsPrCommand(words))
-            {
-                if (Matches(string.Join(' ', words), @"\bgh\b|^(if|for|while|until|do|then|else|case)\b"))
-                {
-                    return "gh is not the first word of its command";
-                }
-
-                continue;
-            }
-            var repo = Target(words);
-            if (repo.Length == 0)
-            {
-                return "it names no repo or has a flag the hook doesn't know";
-            }
-
-            if (target.Length > 0 && target != repo)
-            {
-                return "a call may name one repo only";
-            }
-
-            target = repo;
-            _ = verbs.Add("gh pr " + words[2]);
-        }
-        return verbs.Count == 0 ? "it names no repo" : await RemoteReason(target, verbs).ConfigureAwait(false);
-    }
-
-    private static bool IsPrCommand(string[] words) =>
-        words.Length >= 3 && Tokens.Starts(words, "gh", "pr") && Tokens.OneOf(words[2], "merge", "comment", "review");
-
-    private static string Target(string[] words)
-    {
-        var repo = "";
-        var position = 0;
-        for (var i = 3; i < words.Length; i++)
-        {
-            var w = words[i];
-            string value;
-            var slug = w.StartsWith('-') ? ReadOption(words, ref i) : PositionalTarget(w, ++position);
-            if (slug == null)
-            {
-                return "";
-            }
-            if (slug.Length == 0)
-            {
-                continue;
-            }
-            value = slug;
-            var name = Regex.Replace(value, @"^(?:https?://)?github\.com/", "",
-                RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).ToLowerInvariant();
-            if (!Matches(name, @"^[a-z0-9_.-]+/[a-z0-9_.-]+$") || (repo.Length > 0 && name != repo))
-            {
-                return "";
-            }
-
-            repo = name;
-        }
-        return repo;
-    }
-
-    private static string? PositionalTarget(string w, int position)
-    {
-        if (position > 1)
-        {
-            return null;
-        }
-
-        if (!w.Contains("://", StringComparison.Ordinal))
-        {
-            return "";
-        }
-
-        var match = Regex.Match(w, @"^https?://github\.com/(?<slug>[\w.-]+/[\w.-]+)/pull/\d+",
-            RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(100));
-        return match.Success ? match.Groups["slug"].Value : null;
-    }
-
-    private static bool TakesValue(string verb, string flag) =>
-        Matches(flag, @"^(-[bFR]|--(body|body-file|repo))$")
-        || (verb == "merge" && Matches(flag, @"^(-[At]|--(author-email|match-head-commit|subject))$"))
-        || (verb == "comment" && flag == "--attach");
-
-    // null rejects a malformed command. An empty value skips an unrelated option.
-    private static string? ReadOption(string[] words, ref int i)
-    {
-        var w = words[i];
-        var flag = w.Split('=')[0];
-        if (BooleanFlag(words[2], flag))
-        {
-            return "";
-        }
-
-        if (!w.StartsWith("--", StringComparison.Ordinal) && w.Length > 2)
-        {
-            flag = w[..2];
-        }
-
-        if (!TakesValue(words[2], flag))
-        {
-            return null;
-        }
-
-        var value = w.Length > flag.Length ? w[flag.Length..].TrimStart('=') : ++i < words.Length ? words[i] : "";
-        if (value.Length == 0)
-        {
-            return null;
-        }
-
-        return Tokens.OneOf(flag, "-R", "--repo") ? value : "";
-    }
-
-    private static bool BooleanFlag(string verb, string flag) => verb switch
-    {
-        "merge" => Matches(flag, "^(-[dmrs]+|--(delete-branch|merge|rebase|squash))$"),
-        "review" => Matches(flag, "^(-[acr]+|--(approve|comment|request-changes))$"),
-        "comment" => Matches(flag, "^(-[ew]+|--(create-if-none|delete-last|edit-last|editor|web|yes))$"),
-        _ => false,
+        "norepo" => "it names no repo",
+        "never" => "--admin, --auto and --disable-auto are never open",
+        "dynamic" => "the call holds a variable, $(...), a backtick, a glob or arithmetic; write the values out, and put long text in a file for --body-file",
+        "redirect" => "the call holds a redirect to something other than a plain file name",
+        "comment" => "the call holds a # after a command; leave the comment out",
+        "heredoc" => "the call holds a heredoc; write the file in an earlier call, then pass --body-file",
+        "repo" => "a call may name one repo only, as owner/name or a github.com link",
+        "flag" => "it has a flag the hook doesn't know, a flag without its value, or a second pull request",
+        "quote" => "a quote is not closed",
+        _ => "gh is not the first word of its command: it is in a loop, an if, timeout, bash -c or quoted text",
     };
 
     private async Task<string> RemoteReason(string target, HashSet<string> verbs)
     {
         var found = false;
-        var reason = $"no remote of this checkout points at {target}";
+        var fetch = "";
         var remotes = await Git("remote").ConfigureAwait(false);
         foreach (var remote in remotes.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -246,17 +121,26 @@ internal sealed partial class HookCall
             }
 
             var reference = await RemoteBase(remote).ConfigureAwait(false);
-            if (reference.Length == 0) { reason = $"the remote {remote} was never fetched. Run git fetch {remote}"; continue; }
+            if (reference.Length == 0) { fetch = remote; continue; }
             var json = await Git("show", reference + ":.agentic-workflow/hooks.json").ConfigureAwait(false);
             var config = Parse(json);
             if (!Permitted(config, target, verbs))
             {
-                return $"hooks.json on {reference[13..]}, as last fetched, doesn't allow it for {target}. Run git fetch {remote}";
+                return $"hooks.json on {reference[13..]}, as last fetched, doesn't allow it for {target}; if it was added since, run: git fetch {remote}";
             }
 
             found = true;
         }
-        return found ? "" : reason;
+
+        if (found)
+        {
+            return "";
+        }
+
+        var owner = target.Split('/')[0];
+        return fetch.Length > 0 ? $"the remote {fetch} was never fetched; run: git fetch {fetch}"
+            : $"no remote of this checkout points at {target}; if that is the new address of this repo, run: "
+                + $"git remote add {owner} https://github.com/{target}.git, then git fetch {owner}";
     }
 
     private static bool Permitted(JsonObject? config, string target, HashSet<string> verbs) =>

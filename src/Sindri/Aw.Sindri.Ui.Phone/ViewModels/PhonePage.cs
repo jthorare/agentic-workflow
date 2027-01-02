@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -9,6 +10,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view) : ObservableObject
 {
     internal PhoneTabId Id { get; init; }
+
+    /// <summary>Gets or sets what takes a notification to its thing on this page, or null.</summary>
+    internal Action<PhoneNote>? Arrive { get; set; }
 
     internal bool IsSecondary => Id is PhoneTabId.Wall or PhoneTabId.Usage;
 

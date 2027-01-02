@@ -5,7 +5,7 @@ using Aw.Hooks.Core.Ports;
 namespace Aw.Hooks.Features.Protocol.Codecs;
 
 /// <summary>
-/// Cursor Agent protocol codec matching 'config/hooks/adapters/cursor.sh':
+/// Cursor Agent protocol codec:
 /// normalizes Cursor's camelCase events, reads last assistant text from transcripts on 'stop',
 /// never reads transcripts on 'afterAgentResponse', and always exits 0 with valid JSON.
 /// </summary>

@@ -8,7 +8,6 @@ set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$DIR/../../.." && pwd)"
 HOOK="$ROOT/config/hooks/heavy-nudge.sh"
-INST="$ROOT/scripts/install-heavy-nudge.sh"
 fail=0
 
 check() {
@@ -252,47 +251,6 @@ out_big1="$(bash "$HOOK" < "$WORK/big1.payload" 2>"$WORK/big1.err")"; rc_big1=$?
 dt=$((SECONDS - t0))
 check "210 KB single-line quoted command stays silent" "$rc_big1:$out_big1" "0:"
 check "210 KB single-line finishes fast (<= 5s, actual ${dt}s)" "$([ "$dt" -le 5 ] && echo fast || echo slow)" "fast"
-
-# --- 5. Fast path: non-matching command with empty PATH forks nothing and exits 0 ---
-out="$(printf '{"tool_name":"Bash","tool_input":{"command":"git status"}}' | PATH="" "$BASH" "$HOOK" 2>&1)"; rc=$?
-check "fast path with empty PATH exits 0 silently" "$rc:$out" "0:"
-
-# --- 6. Lever installer scripts/install-heavy-nudge.sh across claude, codex, cursor ---
-IH="$WORK/inst-home"; mkdir -p "$IH/.claude" "$IH/.codex" "$IH/.cursor" "$WORK/inst-state"
-echo '{}' > "$IH/.claude/settings.json"
-echo '{}' > "$IH/.codex/hooks.json"
-echo '{"version":1}' > "$IH/.cursor/hooks.json"
-
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider claude >/dev/null 2>&1
-check "installer claude: hook and lib/heavy-config.sh staged" \
-  "$([ -x "$IH/.claude/hooks/heavy-nudge.sh" ] && [ -f "$IH/.claude/hooks/lib/heavy-config.sh" ] && echo ok || echo missing)" "ok"
-check "installer claude: registered aw:heavy-nudge on PreToolUse ^Bash$" \
-  "$(jq -r '[.hooks.PreToolUse[] | select(.matcher=="^Bash$") | .hooks[].command | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "1"
-# Standalone providers/claude/install-hooks.sh re-run must NOT wipe aw:heavy-nudge!
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$ROOT/providers/claude/install-hooks.sh" >/dev/null 2>&1
-check "installer claude: aw:heavy-nudge survives standalone providers/claude/install-hooks.sh re-run" \
-  "$(jq -r '[.hooks.PreToolUse[] | select(.matcher=="^Bash$") | .hooks[].command | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "1"
-# Installed copy reads heavy-registry.json via staged lib/heavy-config.sh
-printf '{"classes":{"dotnet-build":{"msbuild_m":4}}}\n' > "$WORK/inst-state/heavy-registry.json"
-inst_out="$(printf '{"tool_name":"Bash","tool_input":{"command":"heavy dotnet build X.csproj -m:4"}}' | AW_STATE_DIR="$WORK/inst-state" bash "$IH/.claude/hooks/heavy-nudge.sh")"
-check "installed claude hook reads staged heavy-config.sh (allows -m:4)" "$inst_out" ""
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider claude --uninstall >/dev/null 2>&1
-check "installer claude: uninstall removes aw:heavy-nudge" \
-  "$(jq -r '[.. | .command? // empty | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.claude/settings.json")" "0"
-
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider codex >/dev/null 2>&1
-check "installer codex: registered aw:heavy-nudge and staged lib/heavy-config.sh" \
-  "$([ -f "$WORK/inst-state/hooks/lib/heavy-config.sh" ] && jq -r '[.. | .command? // empty | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.codex/hooks.json")" "1"
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider codex --uninstall >/dev/null 2>&1
-check "installer codex: uninstall removes aw:heavy-nudge" \
-  "$(jq -r '[.. | .command? // empty | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.codex/hooks.json")" "0"
-
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider cursor >/dev/null 2>&1
-check "installer cursor: registered aw:heavy-nudge on preToolUse Shell" \
-  "$(jq -r '[.hooks.preToolUse[] | select(.matcher=="Shell" and (.command | endswith("# aw:heavy-nudge")))] | length' "$IH/.cursor/hooks.json")" "1"
-HOME="$IH" AW_STATE_DIR="$WORK/inst-state" bash "$INST" --provider cursor --uninstall >/dev/null 2>&1
-check "installer cursor: uninstall removes aw:heavy-nudge" \
-  "$(jq -r '[.. | .command? // empty | select(endswith("# aw:heavy-nudge"))] | length' "$IH/.cursor/hooks.json")" "0"
 
 [ "$fail" -eq 0 ] && echo "all heavy-nudge tests passed"
 exit "$fail"

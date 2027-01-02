@@ -24,15 +24,6 @@ public static class FailOpenCauses
     /// <summary>Provider result could not be serialized.</summary>
     public const string ResultUnparsable = "result-unparsable";
 
-    /// <summary>Missing or invalid CLI arguments.</summary>
-    public const string ArgsInvalid = "args-invalid";
-
-    /// <summary>Target hook script does not exist.</summary>
-    public const string HookScriptMissing = "hook-script-missing";
-
-    /// <summary>Target hook script resolves outside the installed hooks directory.</summary>
-    public const string ScriptOutsideHooksDir = "script-outside-hooks-dir";
-
     /// <summary>An internal handler threw an unhandled exception.</summary>
     public const string HandlerFault = "handler-fault";
 
@@ -57,7 +48,7 @@ public static class FailOpenCauses
     private static readonly HashSet<string> _allowed = new(StringComparer.Ordinal)
     {
         EmptyInput, InputUnparsable, PayloadUnparsable, PayloadTooDeep, ResultUnparsable,
-        ArgsInvalid, HookScriptMissing, ScriptOutsideHooksDir, HandlerFault, Timeout, HostTerm,
+        HandlerFault, Timeout, HostTerm,
         BudgetSkip, StdinUnreadable, FieldMissing, Unknown,
         "id-invalid", "launch-id-invalid", "lane-name-invalid", "write-failed", "state-write",
         "state-unreadable", "no-catalog", "session-id-missing", "session-state-unreadable",

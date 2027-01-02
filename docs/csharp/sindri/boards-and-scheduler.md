@@ -193,7 +193,7 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 - **A person's move wins.** A card that a person moved or reopened during the run stays where it is, also when they put it back in the same column.
 - **Other reasons to stay.** The card was hands-off during the run, something else moved it (when it was another workflow, the card says so), or the binding changed after it started the run.
 - **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
-- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`.
+- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`. An agent whose turn ended or failed without that word gets one reminder after 2 minutes. If it stays idle for 10 more minutes, the card waits for you on Needs you (`IdleCardAgents`). Sindri types no reminder into a terminal that you have open or an agent at its usage limit.
   - `done` sends the column's next skill. After the last skill it moves the card to the rule's `outcomeRoutes["done"]` or `outcomeDestination`.
   - `outcomeRoutes` of the rule names a column for each moving word (`done`, `findings`, `clean`, `ready`, `merged`), for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A non-`done` routed word moves the card right away even when more skills remain. A save that leaves it out keeps the routes, and `{}` takes them away.
   - The move happens also with Auto-move off, and its actor is `service:columns`. It sends the next column's skill and starts no workflow there.
@@ -238,7 +238,8 @@ replays these from the ledger. Session responses fence the comparison text.
 Older `proofs.jsonl` rows default to `fixCheck` with no outcomes. The frozen `check.json`
 and the runs still determine the verdict. A `verificationPack` instead names a Sindri run
 as `sindri:<run>`. Sindri checks the SHA-256 digest, card, head, verdict and outcomes
-against `proofs/staging/<run>/pack.json`. Only the owner can set `autoMergeProven`,
+against `proofs/staging/<run>/pack.json`. A signature lies beside it in `pack.sig`. It is an HMAC of the card, head, digest
+and run with a key that only the running Sindri process holds. So a pack that another program wrote there is refused. Only the owner can set `autoMergeProven`,
 `closePolicy` or `proofRunner` on the board settings endpoint. The runner command is an
 argument array and the timeout defaults to 300 seconds (range 10 to 900).
 
@@ -252,6 +253,24 @@ checks the marker against the ledger before publishing or discarding the staged 
 |---|---|
 | `SND-PROOF-007` | The head, provenance or digest does not match. Rerun the proof on the live PR head. |
 | `SND-PROOF-008` | Supply a valid objective before and after comparison or invariant with a local evidence reference. |
+
+### Who can prove and merge a card
+
+| Command | Route | Who | Exit codes |
+|---|---|---|---|
+| `sindri board card proof-run <card> --head <sha>` | `POST /sindri/board-cards/proof-run` (a job) | you, or a `proof_evaluate` step | 0 proven, 1 refused or failed, 2 error |
+| `sindri board card proof-ingest <card> --pack <path> --owner-attest` | `POST /sindri/board-cards/proof-ingest` | you | 0 proven, 1 refused, 2 error |
+| `sindri board card merge <card> --head <sha>` | `POST /sindri/board-cards/merge` | you, or a `board_card_merge` step | 0 merged, 1 held, 2 error |
+| `sindri board outcomes <board>` | `GET /sindri/boards/{board}/outcomes`, MCP `board_outcomes` | anyone (fenced for sessions) | 0 all proven, 1 not all, 2 error |
+
+An agent session and the home Mate get `SND-AUTH-002` for the first two and `SND-MERGE-001` for the merge.
+
+`DeterministicProofRunner` runs the board's command. What it does, step by step, is on the [`proof_evaluate`](../../workflows/blocks/proof_evaluate.md) page.
+It never runs the check that an agent froze on the card. `proof-ingest` sends the pack's text and no path, so the service opens no file that a caller names.
+What a merge by a workflow needs is on the [`board_card_merge`](../../workflows/blocks/board_card_merge.md) page. `OwnerWorkflowAuthority` is the check that you turned the workflow on.
+
+The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
+`sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.
 
 ## Many agents asked for at once
 

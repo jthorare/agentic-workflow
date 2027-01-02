@@ -138,6 +138,16 @@
         </WrapPanel>
       </Border>
 
+      <!-- The Centralized Mate's drawer (Boards PR 8): docked under the top bar, so the page, the sheet and every other right-hand panel get the room left of it
+           and none is ever under it. ShellView.Fit sets its width. -->
+      <Panel x:Name="MateLayer" DockPanel.Dock="Right" IsVisible="{Binding Mate.IsOpen}">
+        <controls:Deferred DataContext="{Binding Mate}">
+          <controls:Deferred.Template>
+            <DataTemplate><mate:MateDrawer x:Name="MateDrawer" /></DataTemplate>
+          </controls:Deferred.Template>
+        </controls:Deferred>
+      </Panel>
+
       <Panel>
         <Border x:Name="Page" Classes="focus-region" Focusable="True" AutomationProperties.Name="{Binding PageName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
           <Panel>
@@ -604,14 +614,6 @@
       <controls:Deferred DataContext="{Binding NewIssue}">
         <controls:Deferred.Template>
           <DataTemplate><lnv:NewLinearIssueDialog x:Name="NewLinearIssueDialog" /></DataTemplate>
-        </controls:Deferred.Template>
-      </controls:Deferred>
-    </Panel>
-    <!-- The Centralized Mate's drawer (Boards PR 8): a right-hand card over the page, no scrim; Cmd+Shift+M opens and closes it. -->
-    <Panel x:Name="MateLayer" IsVisible="{Binding Mate.IsOpen}" HorizontalAlignment="Right">
-      <controls:Deferred DataContext="{Binding Mate}">
-        <controls:Deferred.Template>
-          <DataTemplate><mate:MateDrawer x:Name="MateDrawer" /></DataTemplate>
         </controls:Deferred.Template>
       </controls:Deferred>
     </Panel>

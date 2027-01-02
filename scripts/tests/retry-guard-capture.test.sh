@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/retry-guard-capture.sh (issue 4382): the adapters' capture tap (AW_HOOK_CAPTURE_DIR) and the PASS/FAIL check of
+# scripts/retry-guard-capture.sh (issue 4382): aw-hook's capture tap (AW_HOOK_CAPTURE_DIR) and the PASS/FAIL check of
 # a real pre + failure pair per provider. Fake codex and cursor-agent on PATH stand in for the hosts: each pipes the
 # guard's own fixtures through the real adapter the way the host runs its hooks, so the live path is tested without a model.
 set -uo pipefail
@@ -61,7 +61,7 @@ D="$(from codex "$FIX/codex/pretooluse-bash-nosuch.json" codex "$WORK/codex-othe
 OUT="$(bash "$SCRIPT" --from "$D" --providers codex 2>&1)"; RC=$?
 check "mismatch: exit 1" "$RC" "1"
 has "mismatch: codex FAIL" "$OUT" "codex: FAIL"
-has "mismatch: says the hashes differ" "$OUT" "call hashes differ"
+has "mismatch: says the calls differ" "$OUT" "doesn't match the recorded failure"
 
 # --- Codex's argv form (exec_command, cmd an array) in both events: the adapter names it Bash and the pair matches.
 # The canonical input keeps the raw cmd beside the derived command, so an argv pre and a string failure would differ;
@@ -71,7 +71,7 @@ jq -c '.tool_input.cmd = ["aw-nosuch-tool", "--version"]' "$FIX/codex/posttoolus
 D="$(from codex "$WORK/codex-argv.json" codex "$WORK/codex-argv-fail.json")"
 OUT="$(bash "$SCRIPT" --from "$D" --providers codex 2>&1)"; RC=$?
 check "argv pair: exit 0" "$RC" "0"
-has "argv pair: PASS with the host tool" "$OUT" "codex: PASS (call hash"
+has "argv pair: PASS with the host tool" "$OUT" "codex: PASS (the guard knows the call again"
 has "argv pair: ...names exec_command" "$OUT" "host tool exec_command"
 
 # --- a Codex PostToolUse that did not fail is no failure event
@@ -107,11 +107,9 @@ for f in "$FAKE_FIX"/cursor/pretooluse-shell-nosuch.json "$FAKE_FIX"/cursor/post
 done
 FAKE
 chmod +x "$BIN/codex" "$BIN/cursor-agent"
-# The hosts' hooks files, as the installers write them: Codex nested and quoted, Cursor flat.
+# The hosts' hooks files, as the installer writes them: Codex nested, Cursor flat.
 HK="$(mk)"
-jq -n --arg c "'$ADAPTERS/codex.sh' '$ROOT/config/hooks/retry-gate.sh' # aw:retry-gate" \
-  '{hooks: {PreToolUse: [{matcher: ".*", hooks: [{type: "command", command: $c}]}], PostToolUse: [{matcher: ".*", hooks: [{type: "command", command: $c}]}]}}' > "$HK/codex.json"
-jq -n --arg c "$ADAPTERS/cursor.sh retry-gate.sh # aw:retry-gate" '{version: 1, hooks: {preToolUse: [{command: $c}], postToolUseFailure: [{command: $c}]}}' > "$HK/cursor.json"
+CODEX_HOOKS_FILE="$HK/codex.json" CURSOR_HOOKS_FILE="$HK/cursor.json" "$AW_HOOK_BIN" install --provider codex,cursor --packs retry > /dev/null
 live() { PATH="$BIN:$PATH" FAKE_FIX="$FIX" FAKE_ADAPTERS="$ADAPTERS" FAKE_NOOP="$NOOP" CODEX_HOOKS_FILE="$HK/codex.json" CURSOR_HOOKS_FILE="$HK/cursor.json" bash "$SCRIPT" "$@" 2>&1; }
 SAVE="$(mk)"
 OUT="$(live --out "$SAVE")"; RC=$?
@@ -125,18 +123,13 @@ jq 'del(.hooks.postToolUseFailure)' "$HK/cursor.json" > "$HK/cursor-nofail.json"
 OUT="$(PATH="$BIN:$PATH" FAKE_FIX="$FIX" FAKE_ADAPTERS="$ADAPTERS" FAKE_NOOP="$NOOP" CURSOR_HOOKS_FILE="$HK/cursor-nofail.json" bash "$SCRIPT" --providers cursor 2>&1)"; RC=$?
 check "preflight, no failure hook: exit 2" "$RC" "2"
 has "preflight, no failure hook: names the event and the fix" "$OUT" "cursor: NO CAPTURE (no aw hook on postToolUseFailure"
-has "preflight, no failure hook: ...the install command" "$OUT" "scripts/install-retry-guard.sh --provider cursor"
+has "preflight, no failure hook: ...the install command" "$OUT" "aw-hook install --provider cursor --packs retry"
 
-# --- preflight: an installed adapter without the tap -> NO CAPTURE naming it
-OLD="$(mk)"
-mkdir -p "$OLD/adapters"
-cp "$ADAPTERS/codex.sh" "$OLD/adapters/codex.sh"
-grep -v aw_adapter_capture "$ADAPTERS/common.sh" > "$OLD/adapters/common.sh"
-jq -n --arg c "'$OLD/adapters/codex.sh' '$ROOT/config/hooks/retry-gate.sh' # aw:retry-gate" \
-  '{hooks: {PreToolUse: [{hooks: [{command: $c}]}], PostToolUse: [{hooks: [{command: $c}]}]}}' > "$HK/codex-old.json"
+# --- preflight: the old bash entries have no tap
+jq -n '{hooks: {PreToolUse: [{hooks: [{command: "/h/adapters/codex.sh /h/retry-gate.sh # aw:retry-gate"}]}]}}' > "$HK/codex-old.json"
 OUT="$(PATH="$BIN:$PATH" CODEX_HOOKS_FILE="$HK/codex-old.json" bash "$SCRIPT" --providers codex 2>&1)"; RC=$?
-check "preflight, old adapter: exit 2" "$RC" "2"
-has "preflight, old adapter: says it has no tap" "$OUT" "has no capture tap"
+check "preflight, old entries: exit 2" "$RC" "2"
+has "preflight, old entries: names the event" "$OUT" "no aw hook on PreToolUse"
 
 # --- usage
 bash "$SCRIPT" --providers claude > /dev/null 2>&1; check "usage: an unknown provider exits 2" "$?" "2"

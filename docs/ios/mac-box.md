@@ -172,7 +172,7 @@ The test suites use stand-ins for Xcode, the simulator, launchd and GitHub. Only
 
 The iOS host needs Xcode's `swiftc` and `appintentsmetadataprocessor`. Select the same Xcode for both tools and the .NET iOS workload.
 The Mac box and the release job compile a small AppIntents import inside Seatbelt. The full build keeps module caches
-under the runtime-specific intermediate directory. No new signing rights are required.
+under the runtime-specific intermediate directory.
 
 From the repository root, check the callbacks and the bundled metadata on a Mac.
 
@@ -192,3 +192,20 @@ Open Computers → Lock → Siri Shortcuts. Tap a phrase to copy it. With a test
 Check Needs You from Shortcuts. Repeat with an active link. Try Tell Mate with the app lock on and cancel the foreground prompt.
 No message should arrive. Start Agent should open the form after the owner check and leave submission to the user.
 Check the app's `.intents` subsystem and `siri` category in Console for durations. Messages and work titles stay out of the log.
+
+## Widgets
+
+The widget is Swift only, in `src/Sindri/Aw.Sindri.Ui.iOS.Widget`. The app's project compiles it with `build.sh` and puts it in `PlugIns`. `Shared/` is compiled into the app too: iOS
+opens the app for a button only when the app has the button's action.
+
+This check runs inside an open simulator. It reads a file, follows every button and measures each size at normal and at 1.5x text. With a folder it leaves a picture of each one.
+
+```bash
+widget=src/Sindri/Aw.Sindri.Ui.iOS.Widget
+mkdir -p artifacts/widget
+heavy --light xcrun --sdk iphonesimulator swiftc -D WIDGET_CHECK -parse-as-library -target arm64-apple-ios17.0-simulator \
+  "$widget"/*.swift "$widget"/Views/*.swift "$widget"/Shared/*.swift scripts/tests/ios/WidgetTests.swift -o artifacts/widget/tests
+xcrun simctl spawn booted "$PWD/artifacts/widget/tests" "$PWD/artifacts/widget"
+```
+
+On the Home Screen hold an empty place, tap **Edit**, then **Add Widget** and search for Sindri. On the Lock Screen hold the clock and tap **Customize**.

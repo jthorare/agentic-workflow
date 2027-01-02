@@ -119,7 +119,8 @@ internal sealed partial class BoardsViewModel
 
     private async Task ReadRules()
     {
-        if (_boardId is not { } board)
+        // why: a kept board shows before there is a link; the fresh one asks again
+        if (!CanChange || _boardId is not { } board)
         {
             return;
         }

@@ -15,9 +15,7 @@ internal static partial class PhoneFixtures
     private static readonly Computer _studio = new(ComputerId.Create("studio").Value, "studio-mac", "studio-mac.local", "dev");
     private static readonly HostKeySeen _first = new("ssh-ed25519", "nThbg6kXUpJWGl7E1IGOCspRomTxdCARLviKw6E5SY8", 256, IsChanged: false);
 
-    private static readonly Dictionary<string, Func<object>> _all = new(
-        StartFixtures.Screens(Over, PhoneCardFixtures.Screens(Opened, Mates())).Concat(SessionFixtures.Screens(Over)).Concat(States()).Concat(AllBoards()).Concat(Glances()),
-        StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<object>> _all = new(Others(), StringComparer.Ordinal)
     {
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
@@ -162,27 +160,24 @@ internal static partial class PhoneFixtures
 #pragma warning disable CA2000 // why: a fixture lives as long as the screen that shows it
         var api = new SindriApiClient(new HttpClient(new Canned(sample)), new NoToken(), TimeProvider.System);
 #pragma warning restore CA2000
-        var context = new PhoneTabContext(_studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { });   // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        // why: a fixture answers nothing, so no secret is read; its owner check says yes to every question
+        var context = new PhoneTabContext(
+            _studio, api, static () => new Uri("http://127.0.0.1:7415"), new YesOwner(), null!, TimeProvider.System, static _ => { })
+        {
+            Snapshots = sample.Kept,
+        };
         var home = new HomeViewModel(_studio, Wait, Skip, show =>
         {
             shows?.Invoke(show);
             return [.. PhoneTabs.All.Select(k => k.Page(context, SampleTab(k.Label, context, sample)))];
         }, banner: new AwayBanner(hasNetwork: () => hasNetwork));
-        foreach (var page in home.Pages)
+        foreach (var page in sample.Kept is null ? home.Pages : [])
         {
             page.Model.Reload.Execute(parameter: null);
         }
 
         home.Tab = tab;
         home.Follow(state);
-        return home;
-    }
-
-    private static HomeViewModel StillAway(LinkFailure why)
-    {
-        var home = Home(LinkState.Failed(why));
-        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
-        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
         return home;
     }
 

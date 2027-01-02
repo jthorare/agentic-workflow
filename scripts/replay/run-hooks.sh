@@ -4,9 +4,8 @@
 #   scripts/replay/run-hooks.sh <fixtures-dir|fixture.json>... [--out results.jsonl] [--strict] [--hooks-dir DIR] [--keep DIR]
 #
 # Per case it makes a fresh temp HOME, AW_STATE_DIR and root, builds the case's world, then pipes each hook event's
-# payload on stdin to config/hooks/<script> (Claude) or config/hooks/adapters/<provider>.sh config/hooks/<script>
-# (Codex, Cursor). The payload is data: nothing evals it. Its cwd and workspace_roots are set to the case's root (the
-# adapters cd there), unless they already point under it. The hook runs under `env -i` with only the case's own paths,
+# payload on stdin to `aw-hook dispatch --provider <provider> --only <script without .sh>`. The payload is data: nothing evals it. Its cwd and workspace_roots are set to the case's root (the
+# dispatcher works there), unless they already point under it. The hook runs under `env -i` with only the case's own paths,
 # AW_REPLAY=1, the fake judge, and the Jev URL and proxies on a dead loopback port. PATH is the case's shims (canaries for
 # gh curl claude codex cursor-agent ssh, git for push fetch pull clone ls-remote, the fake judge, a clock-aware date),
 # then the world's stubs, then /usr/bin:/bin (and jq's own dir). A call to a canary fails its case.
@@ -15,16 +14,15 @@
 #   {fixture, provider, scenario, verified, event, hook, decision, reasonCode, exit, hookMs, judgeCalls, judgeSource,
 #    failopen, expected, status, reason}
 # status is pass, fail, notCovered (the case has pendingHook) or unsupported (expect.unsupported). A summary line goes
-# to stderr. --strict fails an event whose judge call had no recorded verdict. --hooks-dir replaces config/hooks for the
-# canonical scripts (tests); the adapters are always the repo's. --keep DIR keeps each case's dir under DIR.
+# to stderr. --strict fails an event whose judge call had no recorded verdict. --hooks-dir runs <dir>/<script> in place of the
+# built-in handler (tests, Claude's protocol only). AW_HOOK_BIN names the dispatcher (default: the installed one). --keep DIR keeps each case's dir under DIR.
 # Exit: 0 every line passed (notCovered and unsupported count as passed), 1 a line failed, 2 usage or a bad fixture
 # (checked for every fixture before any case runs; a fixture under $AW_STATE_DIR/replay/raw/ is refused).
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="$(cd "$HERE/../.." && pwd)"
-ADAPTERS="$REPO/config/hooks/adapters"
-HOOKS="$REPO/config/hooks"
+AW_HOOK="${AW_HOOK_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/cs/current/aw-hook}"
+HOOKS=""
 OUT=""
 STRICT=0
 KEEP=""
@@ -49,8 +47,12 @@ while [ $# -gt 0 ]; do
 done
 [ "${#INPUTS[@]}" -gt 0 ] || usage
 command -v jq > /dev/null 2>&1 || die "jq is not on PATH"
-[ -d "$HOOKS" ] || die "no hooks dir $HOOKS"
-HOOKS="$(cd "$HOOKS" && pwd)"
+if [ -n "$HOOKS" ]; then
+  [ -d "$HOOKS" ] || die "no hooks dir $HOOKS"
+  HOOKS="$(cd "$HOOKS" && pwd)"
+else
+  [ -x "$AW_HOOK" ] || die "no dispatcher $AW_HOOK (set AW_HOOK_BIN, or run scripts/install-cs.sh)"
+fi
 
 REAL_GIT="$(command -v git 2>/dev/null || true)"
 REAL_DATE="$(command -v date)"
@@ -97,7 +99,7 @@ for f in "${FIXTURES[@]}"; do
   while IFS= read -r s; do
     case "$s" in [a-z0-9]*.sh) ;; *) die "$f: bad script name '$s'" ;; esac
     case "$s" in */*) die "$f: bad script name '$s'" ;; esac
-    [ -f "$HOOKS/$s" ] || die "$f: no hook script $HOOKS/$s"
+    [ -z "$HOOKS" ] || [ -f "$HOOKS/$s" ] || die "$f: no hook script $HOOKS/$s"
   done < <(jq -r '.events[] | select(has("hook")) | .script // ""' "$f")
   v="$(verdicts_path "$f")"
   [ -z "$v" ] || [ -f "$v" ] || die "$f: no verdicts file $v"
@@ -264,7 +266,7 @@ for f in "${FIXTURES[@]}"; do
     [ "$adv" = 0 ] || echo $(( $(cat "$CASE/clock") + adv )) > "$CASE/clock"
     in="$CASE/io/in.$n" o="$CASE/io/out.$n" e="$CASE/io/err.$n"
     write_stdin "$ev" "$in"
-    if [ "$provider" = claude ]; then cmd=("$BASH" "$HOOKS/$script"); else cmd=("$BASH" "$ADAPTERS/$provider.sh" "$HOOKS/$script"); fi
+    if [ -n "$HOOKS" ]; then cmd=("$BASH" "$HOOKS/$script"); else cmd=("$AW_HOOK" dispatch --provider "$provider" --only "${script%.sh}"); fi
     [ -z "$TIMEOUT" ] || cmd=("$TIMEOUT" 30 "${cmd[@]}")
     fo0="$(lines "$FAILOPEN")" jc0="$(lines "$CALLS")" cn0="$(lines "$ROOT/CANARY")"
     t0="$(now_ms)"
