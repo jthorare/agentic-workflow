@@ -166,9 +166,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IRunDiff, GitRunDiff>()
             .AddSingleton<IRunBranches, GitRunBranches>()
             .AddSingleton<IWorkspaceRebase, GitWorkspaceRebase>()
-            .AddSingleton<IDiffContent, GitDiffContent>()
-            .AddSingleton<IOutgoingCommits, GitOutgoingCommits>()
-            .AddSingleton<IBranchChanges, GitBranchChanges>()
             .AddSingleton<IAgentSessions, LedgerAgentSessions>()
             .AddSingleton<IRunSuspensions, LedgerRunSuspensions>()
             .AddSingleton<IPrepareSource, GitPrepareSource>()
@@ -305,8 +302,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IBoxLimitsSource>(sp => new HeavyCapSource(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton(static sp => new ProverLabel(sp.GetRequiredService<SindriSettings>().ProverLabelAllowed))
             .AddDoctorChecks(environment)
-            .AddSingleton<IPreCommitGit, GitPreCommit>()   // cutover §6.2: the scrub verb, the onboarding hook slot and the doctor read the hook through it
-                                                           // #1032: status and doctor compare the running build with bin/cs/current
+            // #1032: status and doctor compare the running build with bin/cs/current
             .AddSingleton<IBuildStamps>(static _ => new InstalledBuildStamps(AppContext.BaseDirectory))
             .AddSingleton<IProcessAncestry, PosixProcessAncestry>()
             // first-run §3.3: the repo scan's file system
@@ -349,7 +345,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
-            .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default))
             // Boards PR 9: Tier-2 self-heal drafts
             .AddSingleton<Core.Health.ISelfHealDrafts>(static sp =>
                 new Health.FileSelfHealDrafts(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "self-heal", "drafts")));

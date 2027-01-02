@@ -1,6 +1,5 @@
-using Aw.Sindri.Core.Setup;
 
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>The pre-commit hook Sindri installs (cutover spec §6.2 item 3): its body, and whether a file already there is ours.</summary>
 internal static class PreCommitHook

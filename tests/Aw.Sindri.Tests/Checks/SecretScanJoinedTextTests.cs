@@ -1,7 +1,5 @@
 using Aw.Redaction;
-using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Core.Text;
-using Aw.Sindri.Infrastructure.Text;
+using Aw.Scrub;
 
 namespace Aw.Sindri.Tests.Checks;
 
@@ -9,14 +7,13 @@ namespace Aw.Sindri.Tests.Checks;
 [Trait("Lane", "unit")]
 public sealed class SecretScanJoinedTextTests
 {
-    private const string Rule = "X-1";
 
     [Fact]
     public void Lines_with_no_BEGIN_line_are_never_joined()
     {
         var finder = new RecordingFinder();
 
-        _ = SecretScan.Findings(Rule, MadeUpKey.Added("a.txt", 1, Enumerable.Range(0, 50).Select(MadeUpKey.BodyLine)), finder);
+        _ = SecretScan.Findings(MadeUpKey.Added("a.txt", 1, Enumerable.Range(0, 50).Select(MadeUpKey.BodyLine)), finder);
 
         Assert.Empty(finder.Joined);
     }
@@ -28,7 +25,7 @@ public sealed class SecretScanJoinedTextTests
         var block = MadeUpKey.FileLines("RSA");
         IReadOnlyList<string> texts = ["before", .. block, .. block, .. block];
 
-        _ = SecretScan.Findings(Rule, MadeUpKey.Added("a.txt", 1, texts), finder);
+        _ = SecretScan.Findings(MadeUpKey.Added("a.txt", 1, texts), finder);
 
         var joined = string.Join('\n', block);
         Assert.Equal([joined, joined, joined], finder.Joined, StringComparer.Ordinal);
@@ -39,7 +36,7 @@ public sealed class SecretScanJoinedTextTests
     {
         var finder = new RecordingFinder { CompletesJoined = false };
 
-        var found = SecretScan.Findings(Rule, MadeUpKey.Added("a.txt", 4, ["before", MadeUpKey.Begin("RSA"), "after"]), finder);
+        var found = SecretScan.Findings(MadeUpKey.Added("a.txt", 4, ["before", MadeUpKey.Begin("RSA"), "after"]), finder);
 
         var finding = Assert.Single(found);
         Assert.Equal(5, finding.Line);
@@ -50,7 +47,7 @@ public sealed class SecretScanJoinedTextTests
     {
         var finder = new RecordingFinder { JoinedHits = [new SecretHit("github-token", string.Empty, "made-up")] };
 
-        var found = SecretScan.Findings(Rule, MadeUpKey.Added("a.txt", 1, [MadeUpKey.Begin("RSA"), "after"]), finder);
+        var found = SecretScan.Findings(MadeUpKey.Added("a.txt", 1, [MadeUpKey.Begin("RSA"), "after"]), finder);
 
         Assert.Empty(found);
     }
@@ -60,7 +57,7 @@ public sealed class SecretScanJoinedTextTests
     {
         IReadOnlyList<string> texts = ["\0\u0001", .. MadeUpKey.FileLines("RSA"), "\0"];
 
-        var found = SecretScan.Findings(Rule, [.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
+        var found = SecretScan.Findings([.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
 
         var finding = Assert.Single(found);
         Assert.Equal(2, finding.Line);
@@ -71,7 +68,7 @@ public sealed class SecretScanJoinedTextTests
     {
         IReadOnlyList<string> texts = ["\0\u0001", string.Join(' ', MadeUpKey.FileLines("RSA")), MadeUpKey.BodyLine(4), "\0"];
 
-        var found = SecretScan.Findings(Rule, [.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
+        var found = SecretScan.Findings([.. MadeUpKey.Added("blob.bin", 1, texts).Select(static l => l with { InBinaryFile = true })], new RedactingSecretFinder(Redactor.Default));
 
         var finding = Assert.Single(found);
         Assert.Equal(2, finding.Line);

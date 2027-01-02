@@ -1,3 +1,6 @@
+using Aw.Scrub;
+using Aw.Sindri.Host.Scrub;
+using Aw.Sindri.Tests.Scrub;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Workflow;
@@ -35,7 +38,7 @@ public sealed class DiffBlindSpotTests
         await WriteBinaryFiles(repo);
         await CommitStaged(repo);
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
+        var added = await new GitDiffContent(ScrubRig.Git).AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_binaryLines, added.Value);
@@ -51,7 +54,7 @@ public sealed class DiffBlindSpotTests
         await CommitStaged(repo);
         var head = await repo.Git("rev-parse", "HEAD");
 
-        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(repo.Path, baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal(_binaryLines, changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
@@ -64,7 +67,7 @@ public sealed class DiffBlindSpotTests
         await Commit(repo, ".gitattributes", Attributes);
         await WriteBinaryFiles(repo);
 
-        var staged = await new GitPreCommit().StagedAddedLines(repo.Path, Token);
+        var staged = await new GitPreCommit(ScrubRig.Git).StagedAddedLines(repo.Path, Token);
 
         Assert.False(staged.IsError);
         Assert.Equal(_binaryLines, staged.Value.Select(static l => (l.Path, l.Line, l.Text)));
@@ -77,7 +80,7 @@ public sealed class DiffBlindSpotTests
         var baseSha = await repo.Git("rev-parse", "HEAD");
         await Commit(repo, "q\"x.txt", "secret\n");
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
+        var added = await new GitDiffContent(ScrubRig.Git).AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal([("q\"x.txt", 1, "secret")], added.Value);
@@ -91,7 +94,7 @@ public sealed class DiffBlindSpotTests
         await Commit(repo, "q\"x.txt", "secret\n");
         var head = await repo.Git("rev-parse", "HEAD");
 
-        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(repo.Path, baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal([("q\"x.txt", 1, "secret")], changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
@@ -110,7 +113,7 @@ public sealed class DiffBlindSpotTests
         await Commit(repo, "q\"x.txt", "quote\n");
         var head = await repo.Git("rev-parse", "HEAD");
 
-        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(repo.Path, baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal(
@@ -125,7 +128,7 @@ public sealed class DiffBlindSpotTests
         await File.WriteAllTextAsync(Path.Combine(repo.Path, "q\"x.txt"), "secret\n", Token);
         _ = await repo.Git("add", "q\"x.txt");
 
-        var staged = await new GitPreCommit().StagedAddedLines(repo.Path, Token);
+        var staged = await new GitPreCommit(ScrubRig.Git).StagedAddedLines(repo.Path, Token);
 
         Assert.False(staged.IsError);
         Assert.Equal([("q\"x.txt", 1, "secret")], staged.Value.Select(static l => (l.Path, l.Line, l.Text)));
@@ -141,7 +144,7 @@ public sealed class DiffBlindSpotTests
         await CommitStaged(repo);
         _ = await repo.Git("config", "diff.relative", "true");
 
-        var added = await new GitDiffContent().AddedLines(Path.Combine(repo.Path, "sub"), baseSha, "HEAD", Token);
+        var added = await new GitDiffContent(ScrubRig.Git).AddedLines(Path.Combine(repo.Path, "sub"), baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_relativeLines, added.Value);
@@ -158,7 +161,7 @@ public sealed class DiffBlindSpotTests
         var head = await repo.Git("rev-parse", "HEAD");
         _ = await repo.Git("config", "diff.relative", "true");
 
-        var changes = await new GitBranchChanges().Between(Path.Combine(repo.Path, "sub"), baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(Path.Combine(repo.Path, "sub"), baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal(_relativeLines, changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
@@ -172,7 +175,7 @@ public sealed class DiffBlindSpotTests
         await WriteRelativeFiles(repo);
         _ = await repo.Git("config", "diff.relative", "true");
 
-        var staged = await new GitPreCommit().StagedAddedLines(Path.Combine(repo.Path, "sub"), Token);
+        var staged = await new GitPreCommit(ScrubRig.Git).StagedAddedLines(Path.Combine(repo.Path, "sub"), Token);
 
         Assert.False(staged.IsError);
         Assert.Equal(_relativeLines, staged.Value.Select(static l => (l.Path, l.Line, l.Text)));
@@ -187,7 +190,7 @@ public sealed class DiffBlindSpotTests
         await StageFusedChange(repo);
         await CommitStaged(repo);
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
+        var added = await new GitDiffContent(ScrubRig.Git).AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal(_fusedLines, added.Value);
@@ -203,7 +206,7 @@ public sealed class DiffBlindSpotTests
         await CommitStaged(repo);
         var head = await repo.Git("rev-parse", "HEAD");
 
-        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(repo.Path, baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal(_fusedLines, changes.Value.AddedLines.Select(static l => (l.Path, l.Line, l.Text)));
@@ -216,7 +219,7 @@ public sealed class DiffBlindSpotTests
         await Commit(repo, "f.txt", FusedBase);
         await StageFusedChange(repo);
 
-        var staged = await new GitPreCommit().StagedAddedLines(repo.Path, Token);
+        var staged = await new GitPreCommit(ScrubRig.Git).StagedAddedLines(repo.Path, Token);
 
         Assert.False(staged.IsError);
         Assert.Equal(_fusedLines, staged.Value.Select(static l => (l.Path, l.Line, l.Text)));

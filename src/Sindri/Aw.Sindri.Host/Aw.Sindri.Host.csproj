@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
+    <ProjectReference Include="../../Scrub/Aw.Scrub/Aw.Scrub.csproj" />
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />

@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>One 'sindri scrub' run (cutover spec §6.2): redact a text, scan the staged diff or the commits of a push, or install the pre-commit hook.</summary>
 /// <param name="Mode">The form.</param>

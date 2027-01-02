@@ -1,4 +1,4 @@
-using Aw.Sindri.Features.Scrub;
+using Aw.Scrub;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Scrub;

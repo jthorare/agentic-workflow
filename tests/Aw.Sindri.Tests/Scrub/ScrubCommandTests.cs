@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Scrub;
+using Aw.Scrub;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,7 +53,7 @@ public sealed class ScrubCommandTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Staged_exits_1_with_the_SND_SCRUB_002_line_on_a_finding()
     {
-        var service = new Recorder(SindriErrors.ScrubStagedSecrets.With("refused: 1 likely secret(s) in staged changes:\nf.txt:1 aws-access-key"));
+        var service = new Recorder(ScrubErrors.StagedSecrets.With("refused: 1 likely secret(s) in staged changes:\nf.txt:1 aws-access-key"));
 
         var code = await Run(service, "scrub", "--staged");
 
@@ -126,7 +126,7 @@ public sealed class ScrubCommandTests : IDisposable
         var codes = SindriErrors.All.Select(static e => e.Code).ToList();
 
         Assert.Subset(codes.ToHashSet(StringComparer.Ordinal), new HashSet<string>(["SND-SCRUB-002", "SND-SCRUB-003", "SND-SCRUB-004", "SND-SCRUB-005"], StringComparer.Ordinal));
-        Assert.Equal("SND-SCRUB-002", SindriErrors.ScrubStagedSecrets.Code);
+        Assert.Equal("SND-SCRUB-002", ScrubErrors.StagedSecrets.Code);
     }
 
     [Fact, Trait("Lane", "unit")]

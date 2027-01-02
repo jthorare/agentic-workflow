@@ -4,7 +4,7 @@ namespace Aw.Sindri.Core.Checks;
 
 /// <summary>
 /// Reads what a branch changed, measured from the repository and never reported by the builder: the changed files, the added lines and the commits. Nothing in Sindri calls it today; the build and ship gates
-/// that read it are gone. A push is scanned through <see cref="IOutgoingCommits"/> instead.
+/// that read it are gone. A push is scanned through <see cref="IPushScan"/> instead.
 /// </summary>
 public interface IBranchChanges
 {

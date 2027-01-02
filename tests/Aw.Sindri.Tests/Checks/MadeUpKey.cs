@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Checks;
+using Aw.Scrub;
 
 namespace Aw.Sindri.Tests.Checks;
 

@@ -3,7 +3,6 @@ using Aw.Context.Core.Map;
 using Aw.Context.Core.Results;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.CardTies;
-using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
@@ -88,7 +87,6 @@ using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Features.SampleSessionUsage;
-using Aw.Sindri.Features.Scrub;
 using Aw.Sindri.Features.SearchWorkflowDocs;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Features.SessionHeartbeat;
@@ -148,9 +146,6 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IService<InitProfileRequest, InitProfileResponse>, InitProfileService>()
             .AddScoped<IService<SetProfileKeyRequest, SetProfileKeyResponse>, SetProfileKeyService>()
             // Boards PR 9: 'sindri self-heal draft'
-            .AddScoped<PushedScan>()
-            .AddScoped<IPushScan>(static sp => sp.GetRequiredService<PushedScan>())
-            .AddScoped<IService<ScrubRequest, ScrubResponse>, ScrubService>()
             .AddScoped<
                 IService<WriteSelfHealDraft.WriteSelfHealDraftRequest, WriteSelfHealDraft.WriteSelfHealDraftResponse>,
                 WriteSelfHealDraft.WriteSelfHealDraftService>()

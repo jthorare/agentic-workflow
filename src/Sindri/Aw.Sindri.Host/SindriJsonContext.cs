@@ -115,7 +115,6 @@ using Aw.Sindri.Features.ResumeService;
 using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunService;
-using Aw.Sindri.Features.Scrub;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Features.SessionHeartbeat;
@@ -345,7 +344,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(ValidateProfileResponse))]
 [JsonSerializable(typeof(InitProfileResponse))]
 [JsonSerializable(typeof(SetProfileKeyResponse))]
-[JsonSerializable(typeof(ScrubResponse))]
 [JsonSerializable(typeof(Features.WriteSelfHealDraft.WriteSelfHealDraftResponse))]
 [JsonSerializable(typeof(RunDoctorResponse))]
 [JsonSerializable(typeof(PublicEvent))]

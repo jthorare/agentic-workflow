@@ -9,6 +9,7 @@ using Aw.Context.Infrastructure;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
+using Aw.Scrub;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
@@ -27,10 +28,12 @@ using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Host.Scrub;
 using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Registration;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 using Aw.Workshop.Core;
@@ -114,6 +117,11 @@ internal static partial class Composition
             .AddChoicePort(environment)   // the Jev label pick: IChoicePort over the judge's batch classifier, and the route's prompt budget (model routing spec §6.7)
             .AddScoped<IDoctorChecks>(sp => new ModelPickDoctorChecks(sp.GetRequiredService<IModelPickSettings>(), environment))   // the 'model:pick' row (model-pick spec 8)
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
+            .AddScrub(static async (repository, arguments, cancellationToken) =>
+            {
+                var run = await GitProcess.Run(repository, arguments, cancellationToken).ConfigureAwait(false);
+                return new ScrubGitRun(run.Exit, run.Output, run.Error);
+            })   // the secret scan and the pre-commit hook (Aw.Scrub) over Infrastructure's git runner
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()

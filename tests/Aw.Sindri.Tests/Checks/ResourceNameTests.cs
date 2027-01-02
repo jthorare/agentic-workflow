@@ -1,6 +1,5 @@
 using Aw.Redaction;
-using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Infrastructure.Text;
+using Aw.Scrub;
 
 namespace Aw.Sindri.Tests.Checks;
 
@@ -82,7 +81,7 @@ public sealed class ResourceNameTests
         var line = string.Concat("ESO_", "SECRET=", "demo-background-effect-cluster-v2-env ", token);
         var finder = new RedactingSecretFinder(Redactor.Default);
 
-        var found = SecretScan.Findings("X-1", [new AddedLine("a.yaml", 3, line)], finder);
+        var found = SecretScan.Findings([new AddedLine("a.yaml", 3, line)], finder);
 
         _ = Assert.Single(found);
     }
@@ -93,7 +92,7 @@ public sealed class ResourceNameTests
         var finder = new RedactingSecretFinder(Redactor.Default);
         var line = string.Concat("ESO_", "SECRET=", "demo-background-effect-cluster-v2-env");
 
-        var found = SecretScan.Findings("X-1", [new AddedLine("a.yaml", 3, line)], finder);
+        var found = SecretScan.Findings([new AddedLine("a.yaml", 3, line)], finder);
 
         Assert.Empty(found);
     }

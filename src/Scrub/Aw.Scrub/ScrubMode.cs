@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>Which 'sindri scrub' form ran.</summary>
 public enum ScrubMode

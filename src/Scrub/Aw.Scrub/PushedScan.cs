@@ -1,11 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Core;
-using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Core.Text;
-using Aw.Sindri.Core.Workflow.Engine.Runtime;
+using Aw.Redaction;
 
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>
 /// The scan of 'scrub --pushed' (issue 5377): each commit the remote does not have, its added lines and its message (issue 6266), on its own, because a secret added in one commit and removed in the next still reaches the remote. It fails closed: a commit
@@ -15,7 +12,7 @@ namespace Aw.Sindri.Features.Scrub;
 /// <param name="diff">The lines a commit added.</param>
 /// <param name="finder">Names the rule and value of each secret on a line.</param>
 /// <param name="scrubber">Takes a secret out of a file name.</param>
-internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, ISecretFinder finder, ITextScrubber scrubber) : IPushScan
+internal sealed class PushedScan(GitOutgoingCommits commits, GitDiffContent diff, ISecretFinder finder, Redactor scrubber)
 {
     // Git knows the empty tree in every repository, so a root commit's whole content counts as added.
     private const string EmptyTreeSha1 = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -48,16 +45,16 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
             var added = await Published(folder, commit, cancellationToken).ConfigureAwait(false);
             if (added.IsError)
             {
-                return SindriErrors.ScrubPushUnreadable.With($"commit {Short(commit)} can't be scanned: {scrubber.Scrub(added.Error.Message)}");
+                return ScrubErrors.PushUnreadable.With($"commit {Short(commit)} can't be scanned: {scrubber.Scrub(added.Error.Message).Text}");
             }
 
-            found.AddRange(SecretScan.Findings(SindriErrors.ScrubPushedSecrets.Code, added.Value, finder)
-                .Select(f => string.Create(CultureInfo.InvariantCulture, $"{Short(commit)} {scrubber.Scrub(f.Path ?? string.Empty)}:{f.Line}")));
+            found.AddRange(SecretScan.Findings(added.Value, finder)
+                .Select(f => string.Create(CultureInfo.InvariantCulture, $"{Short(commit)} {scrubber.Scrub(f.Path).Text}:{f.Line}")));
         }
 
         return found.Count == 0
             ? new ScrubResponse("No secrets in the pushed commits.\n")
-            : SindriErrors.ScrubPushedSecrets.With($"refused: {found.Count} likely secret(s) in the commits this push would send. Take each one out of the commit's history (rewrite the commit that added it: a later commit that deletes it still sends it) and rotate it:\n{string.Join('\n', found)}");
+            : ScrubErrors.PushedSecrets.With($"refused: {found.Count} likely secret(s) in the commits this push would send. Take each one out of the commit's history (rewrite the commit that added it: a later commit that deletes it still sends it) and rotate it:\n{string.Join('\n', found)}");
     }
 
     // The commits of every pushed ref, each once.
@@ -68,7 +65,7 @@ internal sealed class PushedScan(IOutgoingCommits commits, IDiffContent diff, IS
         {
             if (PushedRef.Parse(text) is not { } reference)
             {
-                return SindriErrors.ScrubPushUnreadable.With("a pushed ref is not <sha> or <sha>:<remote sha> with full commit ids");
+                return ScrubErrors.PushUnreadable.With("a pushed ref is not <sha> or <sha>:<remote sha> with full commit ids");
             }
 
             var missing = await commits.NotOnRemote(folder, reference.Sha, reference.RemoteSha, remote, cancellationToken).ConfigureAwait(false);

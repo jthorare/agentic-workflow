@@ -1,3 +1,5 @@
+using Aw.Sindri.Host.Scrub;
+using Aw.Sindri.Tests.Scrub;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Workflow;
@@ -29,7 +31,7 @@ public sealed class GitBranchChangesContractTests : BranchChangesContract, IDisp
         await File.AppendAllTextAsync(Path.Combine(repo.Path, "src/a.cs"), "two\n", TestContext.Current.CancellationToken);
         File.Delete(Path.Combine(repo.Path, "tests/t.test.ts"));
         await Commit(repo, "fix: tweak a");
-        return (new GitBranchChanges(), repo.Path, baseSha, await repo.Git("rev-parse", "HEAD"));
+        return (new GitBranchChangesAdapter(ScrubRig.Git), repo.Path, baseSha, await repo.Git("rev-parse", "HEAD"));
     }
 
     protected override async ValueTask<(IBranchChanges Port, string Worktree, string Base, string Head)> WithMerge()
@@ -43,13 +45,13 @@ public sealed class GitBranchChangesContractTests : BranchChangesContract, IDisp
         await Write(repo, "src/m.cs", "m\n");
         await Commit(repo, "feat: main");
         _ = await repo.Git("-c", "user.email=test@example.invalid", "-c", "user.name=test", "merge", "-q", "--no-ff", "-m", "Merge side", "side");
-        return (new GitBranchChanges(), repo.Path, baseSha, await repo.Git("rev-parse", "HEAD"));
+        return (new GitBranchChangesAdapter(ScrubRig.Git), repo.Path, baseSha, await repo.Git("rev-parse", "HEAD"));
     }
 
     protected override async ValueTask<(IBranchChanges Port, string Worktree, string Base, string Head)> Unknown()
     {
         var repo = await Base();
-        return (new GitBranchChanges(), repo.Path, "0123456789012345678901234567890123456789", await repo.Git("rev-parse", "HEAD"));
+        return (new GitBranchChangesAdapter(ScrubRig.Git), repo.Path, "0123456789012345678901234567890123456789", await repo.Git("rev-parse", "HEAD"));
     }
 
     private async Task<TempGitRepo> Base()

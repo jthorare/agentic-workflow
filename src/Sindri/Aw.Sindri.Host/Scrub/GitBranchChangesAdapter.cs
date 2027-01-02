@@ -1,11 +1,12 @@
 using Aw.Kernel;
+using Aw.Scrub;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Workflow;
 
-namespace Aw.Sindri.Infrastructure.Workflow;
+namespace Aw.Sindri.Host.Scrub;
 
 /// <summary><see cref="IBranchChanges"/> through git: the name-status of the diff, its zero-context patch for the added lines, and the log for the commits.</summary>
-internal sealed class GitBranchChanges : IBranchChanges
+internal sealed class GitBranchChangesAdapter(ScrubGitRunner git) : IBranchChanges
 {
     private const char FieldSeparator = '\u001f';
 
@@ -28,9 +29,9 @@ internal sealed class GitBranchChanges : IBranchChanges
             : new BranchChanges(Files(names.Value), [.. added.Value.Select(static l => new AddedLine(l.Path, l.Line, l.Text))], Commits(log.Value));
     }
 
-    private static async ValueTask<Result<string>> Git(string worktree, string[] args, CancellationToken cancellationToken)
+    private async ValueTask<Result<string>> Git(string worktree, string[] args, CancellationToken cancellationToken)
     {
-        var run = await GitProcess.Run(worktree, args, cancellationToken).ConfigureAwait(false);
+        var run = await git(worktree, args, cancellationToken).ConfigureAwait(false);
         return run.Exit == 0 ? run.Output : WorkflowErrors.EffectFailed.With($"git {args[2]} failed in {worktree}: {run.Error.Trim()}");
     }
 

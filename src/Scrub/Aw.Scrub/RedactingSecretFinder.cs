@@ -1,7 +1,6 @@
 using Aw.Redaction;
-using Aw.Sindri.Core.Text;
 
-namespace Aw.Sindri.Infrastructure.Text;
+namespace Aw.Scrub;
 
 /// <summary>The secret finder over Aw.Redaction. A hit's span is the value group when the rule has one (every secret-assignment rule does), so the span text is the value and the name before it is the key.</summary>
 /// <param name="redactor">The redactor; its <see cref="Redactor.FixedPrefixRules"/> scan a binary file's lines.</param>

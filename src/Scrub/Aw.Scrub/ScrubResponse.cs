@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>What 'sindri scrub' prints on success.</summary>
 /// <param name="Output">Standard input redacted (stdin), the sentence saying nothing was found (staged, pushed), or the sentence saying where the hook went (install).</param>

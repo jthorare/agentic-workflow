@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Aw.Kernel;
 
-namespace Aw.Sindri.Infrastructure.Workflow;
+namespace Aw.Scrub;
 
 /// <summary>
 /// Reads the added lines out of a zero-context unified diff made with <see cref="GitArgs"/>. A '--- ' or '+++ ' line is a file header only between a 'diff --git' line and that file's first '@@'; inside a hunk the
@@ -10,7 +10,7 @@ namespace Aw.Sindri.Infrastructure.Workflow;
 /// parse, so a header shape it doesn't know never becomes a scan that passes (issue 5190). So does a hunk that ends before every added line its header counts has come, and an added line outside every hunk: no
 /// added line is dropped while the parse succeeds.
 /// </summary>
-internal static class DiffAddedLines
+public static class DiffAddedLines
 {
     // What an error names in place of a file header when the diff gave none.
     private const string NoHeader = "no '+++' line";
@@ -21,7 +21,7 @@ internal static class DiffAddedLines
     /// 'diff.relative' from cutting the diff to the caller's subfolder and its paths to that folder (issue 5190). '--inter-hunk-context=0' keeps 'diff.interHunkContext' from fusing two hunks around the lines
     /// between them, and 'diff.suppressBlankEmpty=false' keeps a blank context line one space long: with both keys set a hunk held an empty line the parser read as the hunk's end.
     /// </summary>
-    internal static string[] GitArgs(params ReadOnlySpan<string> tail) =>
+    public static string[] GitArgs(params ReadOnlySpan<string> tail) =>
         [
             "-c", "core.quotepath=false", "-c", "diff.suppressBlankEmpty=false", "diff", "--no-color", "--unified=0", "--inter-hunk-context=0", "--no-renames", "--no-ext-diff", "--no-textconv", "--text",
             "--no-relative", "--src-prefix=a/", "--dst-prefix=b/", .. tail,
@@ -47,7 +47,7 @@ internal static class DiffAddedLines
     /// The added lines of <paramref name="diff"/>, or <paramref name="unplaced"/> when the parser can't account for one: an added line with no file header it can read, a hunk that ends with added lines still
     /// to come, or an added line outside every hunk. The error names the diff line and the file header, never content.
     /// </summary>
-    internal static Result<IReadOnlyList<(string Path, int Line, string Text)>> Parse(string diff, ErrorDefinition unplaced)
+    public static Result<IReadOnlyList<(string Path, int Line, string Text)>> Parse(string diff, ErrorDefinition unplaced)
     {
         ArgumentNullException.ThrowIfNull(diff);
         ArgumentNullException.ThrowIfNull(unplaced);

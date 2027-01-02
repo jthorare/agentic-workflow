@@ -303,7 +303,7 @@ public static partial class SindriErrors
         GatewayBadFrame, GatewayBadReply, QuotaCapReached, QuotaUnknown, QuotaReservationInvalid, ExtraUsageUnknown,
         InvalidQuery, RouteRemoved, HandoffTooLarge,
         HandoffRateLimited,
-        ScrubStagedSecrets, ScrubForeignHook, ScrubNotARepo, ScrubGitFailed, ScrubPushedSecrets, ScrubPushUnreadable, SelfHealDraftUnwritable,
+        SelfHealDraftUnwritable,
         ProjectAlreadyOnPage, ProjectFactsUnavailable, ProjectNotSynced, ProjectInvalid, ProjectNotFound, ProjectConflict,
     ];
 

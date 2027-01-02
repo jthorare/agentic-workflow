@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Features.Scrub;
+namespace Aw.Scrub;
 
 /// <summary>One ref of a push, as a pre-push hook learns it: the commit being pushed and what the remote branch points at now.</summary>
 /// <param name="Sha">The pushed commit, a full hex id.</param>

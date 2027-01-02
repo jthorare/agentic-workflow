@@ -1,6 +1,6 @@
 using Aw.Kernel.Services;
+using Aw.Scrub;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Scrub;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -25,11 +25,11 @@ internal sealed class ScrubCommand(IServiceProvider services, Output output, Tex
         }
 
         var request = mode.Mode == ScrubMode.Stdin ? mode with { Text = await stdin.ReadToEndAsync(ct).ConfigureAwait(false) } : mode;
-        var done = await services.GetRequiredService<IService<ScrubRequest, ScrubResponse>>().Handle(request, ct).ConfigureAwait(false);
+        var done = await services.GetRequiredService<ScrubEngine>().Service.Handle(request, ct).ConfigureAwait(false);
         if (done.IsError)
         {
             var code = await output.Error(done.Error).ConfigureAwait(false);
-            return done.Error.Code == SindriErrors.ScrubStagedSecrets.Code || done.Error.Code == SindriErrors.ScrubPushedSecrets.Code ? 1 : code;
+            return done.Error.Code == ScrubErrors.StagedSecrets.Code || done.Error.Code == ScrubErrors.PushedSecrets.Code ? 1 : code;
         }
 
         return await output.Text(done.Value.Output, 0).ConfigureAwait(false);

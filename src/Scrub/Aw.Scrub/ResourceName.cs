@@ -1,7 +1,7 @@
-namespace Aw.Sindri.Core.Checks;
+namespace Aw.Scrub;
 
 /// <summary>Tells a lowercase, dash-separated resource name (a k8s Secret name, an ESO reference) from a random credential (#2644).</summary>
-public static class ResourceName
+internal static class ResourceName
 {
     private const int MaxTrailingDigits = 3;
 

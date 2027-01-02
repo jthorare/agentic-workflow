@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Features.Scrub;
+
+using Aw.Scrub;
 
 namespace Aw.Sindri.Tests.Scrub;
 

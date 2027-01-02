@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Text;
-using Aw.Sindri.Core.Text;
 
-namespace Aw.Sindri.Core.Checks;
+namespace Aw.Scrub;
 
 /// <summary>
 /// The secret scan of staged lines (SND-SCRUB-002) and of pushed commits (SND-SCRUB-007): a line the scrubber would change holds a secret. A hit names the file and line, never the match. A file counts as binary when git
@@ -11,7 +9,7 @@ namespace Aw.Sindri.Core.Checks;
 /// A private key in its file shape (a BEGIN line, base64 lines, an END line) matches no rule line by line, so the added lines from a BEGIN line on are also
 /// read as one text, for the private-key rule only; the hit is at the BEGIN line (issue 5283).
 /// </summary>
-public static class SecretScan
+internal static class SecretScan
 {
     private const string PrivateKeyRule = "private-key";
 
@@ -19,18 +17,17 @@ public static class SecretScan
     private const string KeyBegin = "-----BEGIN ";
 
     /// <summary>The findings for the lines that hold a secret.</summary>
-    /// <param name="rule">The rule id to report (SND-SCRUB-002 or SND-SCRUB-007).</param>
     /// <param name="lines">The lines the branch added.</param>
     /// <param name="finder">Recognises secrets (Aw.Redaction's patterns) and names the rule and value of each hit.</param>
     /// <returns>One finding per line with a secret; a key over several lines is one finding, at its BEGIN line.</returns>
-    public static IReadOnlyList<RuleFinding> Findings(string rule, IReadOnlyList<AddedLine> lines, ISecretFinder finder)
+    public static IReadOnlyList<SecretFinding> Findings(IReadOnlyList<AddedLine> lines, ISecretFinder finder)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(finder);
         var binary = lines.Where(static l => l.InBinaryFile && l.Text.Contains('\0', StringComparison.Ordinal)).Select(static l => l.Path).ToHashSet(StringComparer.Ordinal);
         return [.. lines
             .Where((l, at) => HoldsSecret(finder, l.Text, binary.Contains(l.Path)) || StartsPrivateKey(finder, lines, at))
-            .Select(l => new RuleFinding(rule, string.Create(CultureInfo.InvariantCulture, $"a secret on an added line of {l.Path}:{l.Line} (remove it and rotate it; nothing is pushed)"), l.Path, l.Line))];
+            .Select(l => new SecretFinding(l.Path, l.Line))];
     }
 
     // A line is clean unless some hit could be a credential: only a secret-assignment to a *SECRET key whose value is shaped like a resource name is a pointer (#2644). A blocked scan fails closed.

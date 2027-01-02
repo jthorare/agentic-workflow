@@ -1,0 +1,97 @@
+#nullable enable
+Aw.Scrub.HookKind
+Aw.Scrub.HookKind.Foreign = 4 -> Aw.Scrub.HookKind
+Aw.Scrub.HookKind.None = 0 -> Aw.Scrub.HookKind
+Aw.Scrub.HookKind.V1 = 3 -> Aw.Scrub.HookKind
+Aw.Scrub.HookKind.V2 = 2 -> Aw.Scrub.HookKind
+Aw.Scrub.HookKind.V3 = 1 -> Aw.Scrub.HookKind
+Aw.Scrub.HookLocation
+Aw.Scrub.HookLocation.<Clone>$() -> Aw.Scrub.HookLocation!
+Aw.Scrub.HookLocation.Deconstruct(out string! Path, out bool InGitDir) -> void
+Aw.Scrub.HookLocation.Equals(Aw.Scrub.HookLocation? other) -> bool
+Aw.Scrub.HookLocation.HookLocation(string! Path, bool InGitDir) -> void
+Aw.Scrub.HookLocation.InGitDir.get -> bool
+Aw.Scrub.HookLocation.InGitDir.init -> void
+Aw.Scrub.HookLocation.Path.get -> string!
+Aw.Scrub.HookLocation.Path.init -> void
+Aw.Scrub.ScrubEngine
+Aw.Scrub.ScrubEngine.HookPath(string? repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Scrub.HookLocation!>!>
+Aw.Scrub.ScrubEngine.InstallHook(string? repo, string! bin, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<string!>!>
+Aw.Scrub.ScrubEngine.ReadHookKind(string! repo, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Scrub.HookKind>
+Aw.Scrub.ScrubEngine.ScanPush(string! checkout, string! sha, string? remoteSha, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Aw.Kernel.Result<Aw.Kernel.Unit>!>
+Aw.Scrub.ScrubEngine.ScrubEngine(Aw.Scrub.ScrubGitRunner! git) -> void
+Aw.Scrub.ScrubEngine.Service.get -> Aw.Kernel.Services.IService<Aw.Scrub.ScrubRequest!, Aw.Scrub.ScrubResponse!>!
+Aw.Scrub.ScrubEngine.StableBin.get -> string!
+Aw.Scrub.ScrubErrors
+Aw.Scrub.ScrubGitRun
+Aw.Scrub.ScrubGitRun.<Clone>$() -> Aw.Scrub.ScrubGitRun!
+Aw.Scrub.ScrubGitRun.Deconstruct(out int Exit, out string! Output, out string! Error) -> void
+Aw.Scrub.ScrubGitRun.Equals(Aw.Scrub.ScrubGitRun? other) -> bool
+Aw.Scrub.ScrubGitRun.Error.get -> string!
+Aw.Scrub.ScrubGitRun.Error.init -> void
+Aw.Scrub.ScrubGitRun.Exit.get -> int
+Aw.Scrub.ScrubGitRun.Exit.init -> void
+Aw.Scrub.ScrubGitRun.Output.get -> string!
+Aw.Scrub.ScrubGitRun.Output.init -> void
+Aw.Scrub.ScrubGitRun.ScrubGitRun(int Exit, string! Output, string! Error) -> void
+Aw.Scrub.ScrubGitRunner
+Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubMode.InstallPreCommit = 2 -> Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubMode.Pushed = 3 -> Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubMode.Staged = 1 -> Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubMode.Stdin = 0 -> Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubRequest
+Aw.Scrub.ScrubRequest.<Clone>$() -> Aw.Scrub.ScrubRequest!
+Aw.Scrub.ScrubRequest.Bin.get -> string?
+Aw.Scrub.ScrubRequest.Bin.init -> void
+Aw.Scrub.ScrubRequest.Deconstruct(out Aw.Scrub.ScrubMode Mode, out string! Text, out string? Repo, out string? Bin, out System.Collections.Generic.IReadOnlyList<string!>? Pushed) -> void
+Aw.Scrub.ScrubRequest.Equals(Aw.Scrub.ScrubRequest? other) -> bool
+Aw.Scrub.ScrubRequest.Mode.get -> Aw.Scrub.ScrubMode
+Aw.Scrub.ScrubRequest.Mode.init -> void
+Aw.Scrub.ScrubRequest.Pushed.get -> System.Collections.Generic.IReadOnlyList<string!>?
+Aw.Scrub.ScrubRequest.Pushed.init -> void
+Aw.Scrub.ScrubRequest.Repo.get -> string?
+Aw.Scrub.ScrubRequest.Repo.init -> void
+Aw.Scrub.ScrubRequest.ScrubRequest(Aw.Scrub.ScrubMode Mode, string! Text = "", string? Repo = null, string? Bin = null, System.Collections.Generic.IReadOnlyList<string!>? Pushed = null) -> void
+Aw.Scrub.ScrubRequest.Text.get -> string!
+Aw.Scrub.ScrubRequest.Text.init -> void
+Aw.Scrub.ScrubResponse
+Aw.Scrub.ScrubResponse.<Clone>$() -> Aw.Scrub.ScrubResponse!
+Aw.Scrub.ScrubResponse.Deconstruct(out string! Output, out string? HookPath) -> void
+Aw.Scrub.ScrubResponse.Equals(Aw.Scrub.ScrubResponse? other) -> bool
+Aw.Scrub.ScrubResponse.HookPath.get -> string?
+Aw.Scrub.ScrubResponse.HookPath.init -> void
+Aw.Scrub.ScrubResponse.Output.get -> string!
+Aw.Scrub.ScrubResponse.Output.init -> void
+Aw.Scrub.ScrubResponse.ScrubResponse(string! Output, string? HookPath = null) -> void
+override Aw.Scrub.HookLocation.Equals(object? obj) -> bool
+override Aw.Scrub.HookLocation.GetHashCode() -> int
+override Aw.Scrub.HookLocation.ToString() -> string!
+override Aw.Scrub.ScrubGitRun.Equals(object? obj) -> bool
+override Aw.Scrub.ScrubGitRun.GetHashCode() -> int
+override Aw.Scrub.ScrubGitRun.ToString() -> string!
+override Aw.Scrub.ScrubRequest.Equals(object? obj) -> bool
+override Aw.Scrub.ScrubRequest.GetHashCode() -> int
+override Aw.Scrub.ScrubRequest.ToString() -> string!
+override Aw.Scrub.ScrubResponse.Equals(object? obj) -> bool
+override Aw.Scrub.ScrubResponse.GetHashCode() -> int
+override Aw.Scrub.ScrubResponse.ToString() -> string!
+static Aw.Scrub.HookLocation.operator !=(Aw.Scrub.HookLocation? left, Aw.Scrub.HookLocation? right) -> bool
+static Aw.Scrub.HookLocation.operator ==(Aw.Scrub.HookLocation? left, Aw.Scrub.HookLocation? right) -> bool
+static Aw.Scrub.ScrubEngine.ReadHook(string! path, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
+static Aw.Scrub.ScrubGitRun.operator !=(Aw.Scrub.ScrubGitRun? left, Aw.Scrub.ScrubGitRun? right) -> bool
+static Aw.Scrub.ScrubGitRun.operator ==(Aw.Scrub.ScrubGitRun? left, Aw.Scrub.ScrubGitRun? right) -> bool
+static Aw.Scrub.ScrubRequest.operator !=(Aw.Scrub.ScrubRequest? left, Aw.Scrub.ScrubRequest? right) -> bool
+static Aw.Scrub.ScrubRequest.operator ==(Aw.Scrub.ScrubRequest? left, Aw.Scrub.ScrubRequest? right) -> bool
+static Aw.Scrub.ScrubResponse.operator !=(Aw.Scrub.ScrubResponse? left, Aw.Scrub.ScrubResponse? right) -> bool
+static Aw.Scrub.ScrubResponse.operator ==(Aw.Scrub.ScrubResponse? left, Aw.Scrub.ScrubResponse? right) -> bool
+static readonly Aw.Scrub.ScrubErrors.ForeignHook -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Scrub.ScrubErrors.GitFailed -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Scrub.ScrubErrors.NotARepo -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Scrub.ScrubErrors.PushUnreadable -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Scrub.ScrubErrors.PushedSecrets -> Aw.Kernel.ErrorDefinition!
+static readonly Aw.Scrub.ScrubErrors.StagedSecrets -> Aw.Kernel.ErrorDefinition!
+virtual Aw.Scrub.ScrubGitRunner.Invoke(string! repository, string![]! arguments, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<Aw.Scrub.ScrubGitRun!>!
+Aw.Scrub.DiffAddedLines
+static Aw.Scrub.DiffAddedLines.GitArgs(params System.ReadOnlySpan<string!> tail) -> string![]!
+static Aw.Scrub.DiffAddedLines.Parse(string! diff, Aw.Kernel.ErrorDefinition! unplaced) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<(string! Path, int Line, string! Text)>!>!
