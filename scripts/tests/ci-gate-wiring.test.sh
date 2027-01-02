@@ -68,25 +68,35 @@ for bad in '{"checks": []}' 'not json' '{"checks": [{"name": "x"}]}' '{"checks":
   manifest "$bad"; run; [ "$RC" = 2 ] && ok "refused: $bad" || fail "rc=$RC for $bad: $OUT"
 done
 
-# --- the dotnet job's order, and the main reports ---
-dotnet="$(job "$CI" dotnet)"
-line() { grep -nF -- "$1" <<<"$dotnet" | head -1 | cut -d: -f1; }
-judge="$(line judge-cs-hook-surface.test.sh)" bwrap="$(line 'apt-get install -y -qq bubblewrap socat')" smoke="$(line 'run: bash src/Sindri/aot-smoke/run.sh')" sandbox="$(line 'scripts/ci/sandbox-tests.sh')"
-[ -n "$judge" ] && [ -n "$bwrap" ] && [ -n "$smoke" ] && [ -n "$sandbox" ] && [ "$judge" -lt "$bwrap" ] && [ "$bwrap" -lt "$smoke" ] && [ "$smoke" -lt "$sandbox" ] \
-  && ok "the judge hook contract runs before bubblewrap is there, the Sindri smoke and the sandbox tests after" || fail "order: judge=$judge bwrap=$bwrap smoke=$smoke sandbox=$sandbox"
-[ "$(grep -c 'apt-get install .*bubblewrap' <<<"$dotnet")" = 1 ] && ok "bubblewrap is installed once" || fail "bubblewrap is installed more than once"
+# --- the .NET jobs ---
+build="$(job "$CI" dotnet)" tests="$(job "$CI" dotnet-tests)" hooks="$(job "$CI" dotnet-hooks)" sandbox="$(job "$CI" dotnet-sandbox)"
+line() { grep -nF -- "$1" <<<"$sandbox" | head -1 | cut -d: -f1; }
+bwrap="$(line 'apt-get install -y -qq bubblewrap socat')" smoke="$(line 'run: bash src/Sindri/aot-smoke/run.sh')" last="$(line 'bash scripts/ci/sandbox-tests.sh - ')"
+[ -n "$bwrap" ] && [ -n "$smoke" ] && [ -n "$last" ] && [ "$bwrap" -lt "$smoke" ] && [ "$smoke" -lt "$last" ] \
+  && ok "the Sindri smoke and the sandbox tests run after bubblewrap is there" || fail "order: bwrap=$bwrap smoke=$smoke sandbox=$last"
+has -F 'judge-cs-hook-surface.test.sh' <<<"$hooks" && [ "$(grep -c 'apt-get install .*bubblewrap' "$CI")" = 1 ] \
+  && ok "the judge hook contract runs where no bubblewrap is" || fail "the judge hook contract left dotnet-hooks, or another job installs bubblewrap"
+has -F 'run: bash scripts/ci/sandbox-tests.sh --skips-only TestResults' <<<"$tests" && ok "each shard names a test it skips for want of a sandbox" || fail "no shard checks its skips"
+[ "$(grep -cF -- '-warnaserror' <<<"$build")" = 2 ] && ! has -F 'RunAnalyzers=false' <<<"$build" && ok "the build job runs the analyzers" || fail "the build job leaves the analyzers out"
+for id in dotnet-tests dotnet-hooks dotnet-sandbox dotnet-aot; do
+  [ "$(awk '/^    needs: / {print $2}' <<<"$(job "$CI" "$id")")" = changes ] && ok "$id waits for no build" || fail "$id waits for another job"
+done
 
-# --- what a narrowed pull request still runs ---
-# if_of <step name>: the step's condition
-if_of() { awk -v n="      - name: $1" '$0 == n {on=1; next} on && /^      - / {exit} on && /^        if: / {print; exit}' <<<"$dotnet"; }
-for name in "Hook contract" "Hook contract, judge" "Hook contract, sindri" "Install bubblewrap and socat" "Sindri host smoke" "Tests that need a real sandbox" "NativeAOT smoke tests"; do
-  cond="$(if_of "$name")"
+# --- what a narrowed pull request still runs (which job: ci-plan-jobs.test.sh) ---
+# if_of <job's text> <step name>: the step's condition
+if_of() { awk -v n="      - name: $2" '$0 == n {on=1; next} on && /^      - / {exit} on && /^        if: / {print; exit}' <<<"$1"; }
+for name in "Publish the judge and aw-hook (their NativeAOT smokes)" "Hook contract" "Hook contract, judge"; do
+  cond="$(if_of "$hooks" "$name")"
   has -F "env.JUDGE_HOOKS == 'true'" <<<"$cond" && has -F "env.SANDBOX == 'true'" <<<"$cond" && ok "$name runs for a hook or sandbox change" || fail "$name: $cond"
 done
-for name in "dotnet test" "Per-test lane cap (LANE-TEST-001/002)" "Test reports lost to a name clash" "Every test has a lane (LANE-TEST-002)"; do
-  has -F "(env.FULL == 'true' || env.PROJECTS != '')" <<<"$(if_of "$name")" && ok "$name needs a test project" || fail "$name runs without a test project: $(if_of "$name")"
+for name in "Publish the judge and aw-hook (their NativeAOT smokes)" "Hook contract, sindri" "Install bubblewrap and socat" "Sindri host smoke" "Tests that need a real sandbox"; do
+  has -F "      - name: $name" <<<"$sandbox" && [ -z "$(if_of "$sandbox" "$name")" ] && ok "$name runs whenever dotnet-sandbox does" || fail "$name in dotnet-sandbox: $(if_of "$sandbox" "$name")"
 done
-[ "$(if_of "dotnet restore (locked, signature-verified) and the NuGet supply-chain check")" = "        if: steps.sln.outputs.run == 'true'" ] \
+for name in "dotnet test" "Per-test lane cap (LANE-TEST-001/002)" "Test reports lost to a name clash"; do
+  has -F "      - name: $name" <<<"$tests" && [ -z "$(if_of "$tests" "$name")" ] && ok "$name runs in every shard" || fail "$name in dotnet-tests: $(if_of "$tests" "$name")"
+done
+has -F "(env.FULL == 'true' || env.PROJECTS != '')" <<<"$(if_of "$build" "Every test has a lane (LANE-TEST-002)")" && ok "the lane check needs a test project" || fail "the lane check runs without a test project"
+[ "$(if_of "$build" "dotnet restore (locked, signature-verified) and the NuGet supply-chain check")" = "        if: steps.sln.outputs.run == 'true'" ] \
   && ok "every .NET change checks the packages" || fail "the package check is narrowed"
 for out in $(job "$CI" changes | sed -n 's/^      \([a-z_]*\): \${{ steps.detect.outputs.*/\1/p'); do
   (cd "$ROOT" && bash scripts/ci/changed-areas.sh push) | has "^$out=" && ok "changed-areas.sh prints $out" || fail "the changes job hands on '$out', which changed-areas.sh never prints"

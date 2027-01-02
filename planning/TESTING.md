@@ -24,7 +24,20 @@ The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
 
 ## CI on main
 
-`.github/workflows/ci.yml` runs on pull requests and merge groups, not on a push to main. It builds, tests and formats what the change can reach. `scripts/ci/affected-projects.mjs` decides that from the project files. A change that can reach everything, such as `Directory.Packages.props`, a lock file, `deps.yaml` or a workflow, runs the whole solution. To run the whole solution on every pull request again, set the repository variable `AW_CI_FULL_SOLUTION` to `1`.
+`.github/workflows/ci.yml` runs on pull requests and merge groups, not on a push to main. It builds, tests and formats what the change can reach. `scripts/ci/affected-projects.mjs` decides that from the project files. A change that can reach everything, such as `Directory.Packages.props`, a lock file, `deps.yaml` or `ci.yml`, runs the whole solution. To run the whole solution on every pull request again, set the repository variable `AW_CI_FULL_SOLUTION` to `1`.
+
+The aim is a result in under 12 minutes, so the .NET work is split over runners that don't wait for each other:
+
+| Job | What |
+|---|---|
+| `dotnet` | the one build with every analyzer, where warnings are errors |
+| `dotnet-tests` | the C# tests, one runner per shard. Each builds its own projects without the analyzers |
+| `dotnet-hooks` | the judge and `aw-hook` published, the hook contracts, the bash suites that build a .NET tool |
+| `dotnet-sandbox` | the tests that need bubblewrap, and the Sindri host smoke |
+| `dotnet-aot` | the NativeAOT smokes of the other packages |
+| `dotnet-format` | the format check of the changed files, or of the whole solution when a format rule changed |
+
+`scripts/ci/plan-jobs.mjs` chooses the jobs and puts each test project into one shard. A new test project goes to the shard `others`. `Aw.Sindri.Tests` runs on two runners: one takes the namespaces in `SPLIT`, the other everything else. When a shard takes over 9 minutes, give its slowest project a shard of its own in `SHARDS`.
 
 Main has three workflows of its own:
 

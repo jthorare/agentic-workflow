@@ -153,6 +153,10 @@ expect "a workflow change runs everything" \
   "$(printf '.github/workflows/ci.yml\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=true')"
 
+expect "another workflow or a template runs the bash tests: no pull request's run starts it" \
+  "$(printf '.github/workflows/nightly-heavy.yml\n.github/CODEOWNERS\n.github/pull_request_template.md\n')" \
+  "$(printf 'bash=true\ndotnet=false\ntla=false')"
+
 expect "a Node version change runs everything" \
   "$(printf '.nvmrc\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=true')"
@@ -264,8 +268,8 @@ test_pr_without_base_fails_closed() {
 test_a_large_diff_that_runs_everything_exits_zero() {
   local repo base got code=0
   repo="$(scratch_repo)"; base="$(git -C "$repo" rev-parse HEAD)"
-  mkdir -p "$repo/.github" "$repo/docs/many"
-  printf 'on: push\n' > "$repo/.github/ci.yml"
+  mkdir -p "$repo/.github/workflows" "$repo/docs/many"
+  printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
   for i in $(seq 1 4000); do : > "$repo/docs/many/page-with-a-long-name-$i.md"; done
   git -C "$repo" add -A && git -C "$repo" commit -qm many
   got="$(cd "$repo" && bash "$DIR/../ci/changed-areas.sh" pull_request "$base" trunk trunk)" || code=$?

@@ -221,6 +221,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             // issue 5042: folder sizes measured in the background, in memory
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<IWorktreeStates, WorktreeStateCache>()   // issue 6005: tree states in memory, git behind the list
+            .AddSingleton<IBuildOutput, SdkBuildOutput>()   // issue 7651: the build output of finished worktrees
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
                                                                         // #5252: resume switch + live git HEAD reader
             .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment))

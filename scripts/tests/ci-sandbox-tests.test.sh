@@ -61,6 +61,17 @@ check "some projects still need the reports of their own run" 1 "no CTRF report"
 report "Aw.Context.Tests.Other.A_test" "the macOS sources run on macOS"
 check "some projects run only their classes" 0 "none skipped"
 is "and no other project" "$(ran)" "Aw.CodeIndex.Tests Aw.Context.Tests "
+rm "$T/main/main.ctrf"
+dash() { rm -rf "$T/out"; PATH="$T/bin:$PATH" bash "$S" --projects Aw.Context.Tests - "$T/out" 2>&1; }
+got="$(dash)"; is "with - the reports of the main run are checked elsewhere" "$?" 0
+skips() { bash "$S" --skips-only "$T/main" 2>&1; }
+got="$(skips)"; is "--skips-only without a report fails" "$?" 1
+report "Aw.Sindri.Tests.Sandbox.NewSandboxTests.A_test" "no root-owned bwrap at /usr/bin/bwrap"
+got="$(skips)"; is "--skips-only fails on an unlisted class" "$?" 1
+grep -qF 'NewSandboxTests is not listed' <<<"$got" && echo "ok - and names it" || { echo "not ok - $got"; fail=1; }
+report "Aw.Context.Tests.Other.A_test" "the macOS sources run on macOS"
+got="$(skips)"; is "--skips-only passes the other skips and runs nothing" "$?" 0
+is "--list-projects names the projects with a listed class" "$(bash "$S" --list-projects | tr '\n' ' ')" "tests/Aw.CodeIndex.Tests tests/Aw.Context.Tests tests/Aw.Sindri.Tests "
 OPTS="--projects Aw.Nothing.Tests"
 check "a project without a listed class is refused" 2 "Aw.Nothing.Tests has no listed class"
 OPTS=""

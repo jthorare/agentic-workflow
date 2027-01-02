@@ -114,10 +114,16 @@ internal sealed class WorktreeVerbs(ControlPlaneClient client, Output output, Fu
     private static string Sweep(SweepWorktreesResponse sweep)
     {
         var text = new StringBuilder();
-        _ = text.Append(sweep.Applied ? "removed " : "would remove ").Append(sweep.Reclaimed.Count.ToString(CultureInfo.InvariantCulture)).Append(" clean, merged worktrees\n");
+        _ = text.Append(sweep.Applied ? "removed " : "would remove ")
+            .Append(sweep.Reclaimed.Count.ToString(CultureInfo.InvariantCulture)).Append(" finished worktrees\n");
         foreach (var w in sweep.Reclaimed)
         {
             _ = text.Append("  ").Append(One(w)).Append('\n');
+        }
+
+        foreach (var path in sweep.Cleared ?? [])
+        {
+            _ = text.Append(sweep.Applied ? "  deleted the build output in " : "  would delete the build output in ").Append(path).Append('\n');
         }
 
         foreach (var s in sweep.Skipped)
