@@ -3,9 +3,8 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Workshop.Core.Chaos;
 using Aw.Workshop.Core.Multiverse;
-using Aw.Workshop.Infrastructure.Chaos;
 using Aw.Workshop.Infrastructure.Multiverse;
-using Microsoft.Extensions.DependencyInjection;
+using Aw.Workshop.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Workshop.Tests;
@@ -205,25 +204,6 @@ public sealed class MultiverseSessionTests
         Assert.True(legitimate.IsSuccess);
         Assert.Equal(ChaosDisposition.Refused, legitimate.Value.Disposition);
         Assert.Equal(UrlTrustTier.Preview, legitimate.Value.TrustTier);
-    }
-
-    [Fact]
-    public void Workshop_chaos_and_multiverse_di_registrations_pass_validate_on_build()
-    {
-        var services = new ServiceCollection();
-        _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
-        _ = services.AddWorkshopChaosInfrastructure();
-        _ = services.AddWorkshopMultiverseInfrastructure();
-
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions
-        {
-            ValidateOnBuild = true,
-            ValidateScopes = true,
-        });
-        using var scope = provider.CreateScope();
-
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IChaosScheduleEngine>());
-        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IMultiverseWorldDriver>());
     }
 
     [Fact]

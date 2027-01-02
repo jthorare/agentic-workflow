@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
@@ -9,6 +10,7 @@ internal static class HttpChunkedWire
     private const int MaxChunkLineBytes = 1024;
     private const int MaxTrailerLines = 256;
     private const int CopyBufferSize = 16_384;
+    private static readonly byte[] _lineEnd = "\r\n"u8.ToArray();
 
     internal static async ValueTask<byte[]> ReadBodyAsync(BufferedSocketStream stream, int maxBytes, CancellationToken cancellationToken)
     {
@@ -37,7 +39,6 @@ internal static class HttpChunkedWire
 
     internal static async ValueTask StreamAsync(BufferedSocketStream upstream, NetworkStream client, CancellationToken cancellationToken)
     {
-        var crlf = "\r\n"u8.ToArray();
         while (true)
         {
             var sizeLine = await upstream.ReadLineAsync(MaxChunkLineBytes, cancellationToken).ConfigureAwait(false)
@@ -53,7 +54,7 @@ internal static class HttpChunkedWire
 
             await StreamFixedLengthAsync(upstream, client, size, cancellationToken).ConfigureAwait(false);
             await RequireChunkTerminatorAsync(upstream, cancellationToken).ConfigureAwait(false);
-            await client.WriteAsync(crlf, cancellationToken).ConfigureAwait(false);
+            await client.WriteAsync(_lineEnd, cancellationToken).ConfigureAwait(false);
             await client.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
     }
@@ -78,20 +79,27 @@ internal static class HttpChunkedWire
 
     internal static async ValueTask StreamFixedLengthAsync(BufferedSocketStream upstream, NetworkStream client, long length, CancellationToken cancellationToken)
     {
-        var buffer = new byte[CopyBufferSize];
-        var remaining = length;
-        while (remaining > 0)
+        var buffer = ArrayPool<byte>.Shared.Rent(CopyBufferSize);
+        try
         {
-            var want = (int)Math.Min(buffer.Length, remaining);
-            var read = await upstream.ReadAsync(buffer.AsMemory(0, want), cancellationToken).ConfigureAwait(false);
-            if (read == 0)
+            var remaining = length;
+            while (remaining > 0)
             {
-                throw new InvalidDataException("Unexpected EOF streaming upstream body");
-            }
+                var want = (int)Math.Min(buffer.Length, remaining);
+                var read = await upstream.ReadAsync(buffer.AsMemory(0, want), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    throw new InvalidDataException("Unexpected EOF streaming upstream body");
+                }
 
-            await client.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            await client.FlushAsync(cancellationToken).ConfigureAwait(false);
-            remaining -= read;
+                await client.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                await client.FlushAsync(cancellationToken).ConfigureAwait(false);
+                remaining -= read;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
@@ -150,7 +158,7 @@ internal static class HttpChunkedWire
                 ?? throw new InvalidDataException("Unexpected EOF in upstream chunked trailers");
             if (trailer.Length == 0)
             {
-                await client.WriteAsync("\r\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
+                await client.WriteAsync(_lineEnd, cancellationToken).ConfigureAwait(false);
                 return;
             }
 

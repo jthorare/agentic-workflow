@@ -95,12 +95,6 @@ internal sealed class FileWorkshopToolStore : IWorkshopToolStore, IDisposable
     internal ValueTask<Result<Unit>> AddEvidence(WorkshopEvidenceItem item, CancellationToken cancellationToken) =>
         MutateAsync(doc => doc.Evidence.Add(item), cancellationToken);
 
-    internal ValueTask<Result<Unit>> AddCapsule(WorkshopCapsuleItem item, CancellationToken cancellationToken) =>
-        MutateAsync(doc => doc.Capsules.Add(item), cancellationToken);
-
-    internal ValueTask<Result<Unit>> SetComparison(WorkshopCompareSnapshot snapshot, CancellationToken cancellationToken) =>
-        MutateAsync(doc => doc.Comparisons[snapshot.BoardKey] = snapshot, cancellationToken);
-
     public void Dispose() => _gate.Dispose();
 
     private async ValueTask<Result<T>> ReadAsync<T>(Func<WorkshopToolsStateDocument, T> selector, CancellationToken cancellationToken)
