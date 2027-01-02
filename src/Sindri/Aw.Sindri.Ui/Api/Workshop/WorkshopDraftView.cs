@@ -8,4 +8,11 @@ namespace Aw.Sindri.Ui.Api.Workshop;
 /// <param name="From">The files the steps come from.</param>
 /// <param name="Notes">What a person checks before the write.</param>
 /// <param name="Steps">The drafted steps.</param>
-internal sealed record WorkshopDraftView(string Repo, string Worktree, string Hash, bool Exists, IReadOnlyList<string> From, IReadOnlyList<string> Notes, IReadOnlyList<WorkshopStepView> Steps);
+internal sealed record WorkshopDraftView(
+    string Repo,
+    string Worktree,
+    string Hash,
+    bool Exists,
+    IReadOnlyList<string> From,
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<WorkshopStepView> Steps);

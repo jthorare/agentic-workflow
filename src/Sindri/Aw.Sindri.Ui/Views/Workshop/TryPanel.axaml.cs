@@ -40,7 +40,11 @@ internal sealed partial class TryPanel : UserControl
 
     private void FocusNext()
     {
-        Button[] order = [TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TrySaveDraftButton, TryApproveButton, TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton];
+        Button[] order =
+        [
+            TryAskAgentButton, TryOpenWorkButton, TryOpenCardButton, TrySaveDraftButton, TryApproveButton,
+            TryStopAgainButton, TryStartAgainButton, TryLookAgainButton, TryRetryButton, TryCancelButton,
+        ];
         _ = order.FirstOrDefault(static b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })?.Focus(NavigationMethod.Tab);
     }
 

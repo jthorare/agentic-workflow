@@ -13,5 +13,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<WrittenWorkshopDraftView>> WriteWorkshopDraft(Uri api, WriteWorkshopDraftBody body, CancellationToken cancellationToken) =>
-        Call<WrittenWorkshopDraftView>(api, HttpMethod.Post, WorkshopRoutes.DraftWrite, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<WrittenWorkshopDraftView>(api, HttpMethod.Post, WorkshopRoutes.DraftWrite, cancellationToken,
+            new CallOptions(Content: AwJson.Serialize(body, Json)));
 }
