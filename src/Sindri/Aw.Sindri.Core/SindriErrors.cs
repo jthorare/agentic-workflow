@@ -340,6 +340,6 @@ public static partial class SindriErrors
         .. EveryHome(),
         .. EveryMessages(),
         .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(),
-        .. EveryLease(), .. EveryWorkshop(), .. EveryChat(), .. EveryInstructions(),
+        .. EveryLease(), .. EveryChat(), .. EveryInstructions(),
     ];
 }

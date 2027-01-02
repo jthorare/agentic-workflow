@@ -176,6 +176,24 @@ public sealed class MateStarterTests : IDisposable
         Assert.Null(_launch.Current);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("cursor")]
+    [InlineData("agent-of-the-owner")]
+    public async Task An_agent_without_a_mate_command_line_is_refused_before_anything_is_made(string name)
+    {
+        var agent = new AgentEntry(AgentId.From(name), Label: name, Bin: name, ProcessName: name, Transcripts: null, Resume: null);
+        var starter = Starter(profiles: null, rex: null, _claude, agent);
+
+        var started = await starter.Start(4321, resume: null, new MateChoice(agent.Id, Model: null), TestContext.Current.CancellationToken);
+
+        Assert.True(started.IsError);
+        Assert.Equal("SND-MATE-002", started.Error.Code);
+        Assert.Contains(name, started.Error.Message, StringComparison.Ordinal);
+        Assert.Empty(_host.Started);
+        Assert.Null(_launch.Current);
+        Assert.False(Directory.Exists(Path.Combine(_home, "mate")));
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_profile_that_observes_pull_requests_starts_the_mate_watching()
     {

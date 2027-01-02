@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Aw.Sindri.Infrastructure.Locks;
 
 namespace Aw.Sindri.Tests.Server;
 

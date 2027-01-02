@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 
 namespace Aw.Sindri.Features.Boards;
@@ -6,6 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The collision radar's memory (#5511 PR 4): one <see cref="WorktreeScan"/> per active worktree and the Terraform roots of each repo. One per process, because the radar's service is scoped.
 /// The launch check reads it too, so a launch starts no git call.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class WorktreeChangeCache
 {
     private readonly Lock _gate = new();

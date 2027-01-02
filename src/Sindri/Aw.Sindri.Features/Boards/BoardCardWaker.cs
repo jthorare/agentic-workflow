@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="runs">What the run rows say.</param>
 /// <param name="messenger">Tells the card's agent.</param>
 /// <param name="mainRed">Says whether the base branch fails the same checks.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardCardWaker(ICardAutomationGate gate, IPullRequests pulls, BoardSettleLookup lookup, BoardWakeRuns runs, BoardWakeMessenger messenger, BoardMainRed mainRed) : IBoardWakePort
 {
     public async ValueTask<Result<BoardWoken>> Wake(BoardWakeAsk ask, CancellationToken cancellationToken)

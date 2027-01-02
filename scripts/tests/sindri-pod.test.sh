@@ -188,7 +188,11 @@ finish c >/dev/null
 conn() { PATH="$WORK/bin:$PATH" bash "$DIR/sindri-pod.sh" connect "$@" 2>&1; }
 lines() { printf '%s\n' "$1" | grep -c .; }
 reset
-OUT="$(PATH="/usr/bin:/bin" bash "$DIR/sindri-pod.sh" connect 2>&1)"; RC=$?
+# Every system tool but kubectl: GitHub's Linux runner has a real one in /usr/bin.
+mkdir "$WORK/no-kubectl"
+ln -sf /usr/bin/* /bin/* "$WORK/no-kubectl/"
+rm -f "$WORK/no-kubectl/kubectl"
+OUT="$(PATH="$WORK/no-kubectl" bash "$DIR/sindri-pod.sh" connect 2>&1)"; RC=$?
 check "no kubectl: exit 2 with one line" "$RC:$(lines "$OUT"):$(printf '%s' "$OUT" | grep -c 'kubectl is not on the PATH')" "2:1:1"
 OUT="$(AW_SINDRI_UI="$WORK/nope" conn)"; RC=$?
 check "no sindri-ui: exit 2, one line naming install-cs.sh, nothing forwarded" \

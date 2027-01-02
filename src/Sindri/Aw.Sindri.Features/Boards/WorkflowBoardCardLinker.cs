@@ -1,20 +1,36 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 
 namespace Aw.Sindri.Features.Boards;
 
-/// <summary>Links a PR, evidence path, run, session, or branch onto a board card for a workflow under <see cref="ICardAutomationGate"/> so hands-off cards refuse automated links with SND-BOARD-003.</summary>
-/// <param name="cards">The card writer.</param>
-/// <param name="callers">Enters 'service:workflow'.</param>
-/// <param name="cardGate">Per-card automation lock guarding hands-off cards.</param>
-internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate)
+/// <summary>Links PRs, evidence, runs, sessions, or branches onto Sindri board cards for workflow nodes under <see cref="ICardAutomationGate"/> (issue #5527). A link that vouches for a commit needs a workflow the owner turned on.</summary>
+/// <param name="cards">Board cards port.</param>
+/// <param name="callers">Caller context accessor.</param>
+/// <param name="cardGate">Per-card automation gate.</param>
+/// <param name="authority">Whether the owner turned the workflow on.</param>
+[AwService(AwServiceLifetime.Scoped)]
+internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextAccessor callers, ICardAutomationGate cardGate, OwnerWorkflowAuthority authority)
 {
-    public ValueTask<Result<BoardCardLinkedResult>> Link(BoardCardToLink link, CancellationToken cancellationToken)
+    /// <summary>Links onto a card when its automation gate permits.</summary>
+    public async ValueTask<Result<BoardCardLinkedResult>> Link(BoardCardToLink link, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(link);
-        return cardGate.Automated(
+
+        // why here and not on the spec: a '{{...}}' has its value only now
+        if (link.Kind == BoardCardLinkKind.Evidence && OwnerOnlySteps.IsReserved(link.Reference))
+        {
+            var allowed = await authority.Allowed(link.Run, "a link that vouches for a commit", cancellationToken).ConfigureAwait(false);
+            if (allowed.IsError)
+            {
+                return allowed.Error;
+            }
+        }
+
+        return await cardGate.Automated(
             link.Card,
             async (card, ct) =>
             {
@@ -24,6 +40,6 @@ internal sealed class WorkflowBoardCardLinker(IBoardCards cards, ICallerContextA
                     ? Results.Failure<BoardCardLinkedResult>(linked.Error)
                     : Results.Success(new BoardCardLinkedResult(linked.Value.Card.Id, linked.Value.Card.Version, linked.Value.Card.PrimaryPr, linked.Value.Changed));
             },
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
     }
 }

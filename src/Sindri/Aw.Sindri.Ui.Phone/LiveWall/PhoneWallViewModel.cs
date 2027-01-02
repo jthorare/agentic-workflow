@@ -9,8 +9,8 @@ namespace Aw.Sindri.Ui.Phone.LiveWall;
 
 /// <summary>
 /// The phone's Live Wall tab: one pane closed, two side by side from <see cref="TwoPaneWidth"/> points on, a pill per live session, and a swipe to the
-/// next. Only a shown pane has a terminal; leaving a pane or the tab closes it, so nothing streams that nobody sees. While the link is being made
-/// again the panes keep their last picture over closed terminals.
+/// next. A pane that leaves the screen stays connected for <see cref="WarmFor"/>, so that coming back shows it at once; the app or the link going away
+/// closes them all. While the link is being made again the panes keep their last picture over closed terminals.
 /// </summary>
 internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, IDisposable
 {
@@ -133,7 +133,7 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
         Sync();
     }
 
-    /// <summary>The tab left the screen or lost its link: the terminals close. The panes go too, unless they are to be kept as pictures.</summary>
+    /// <summary>The tab left the screen or lost its link. The panes go, unless they are to be kept as pictures; the terminals close, unless the person may soon be back.</summary>
     internal void Hide()
     {
         _shown = false;
@@ -257,12 +257,6 @@ internal sealed partial class PhoneWallViewModel : ObservableObject, IPhoneTab, 
     {
         var first = IndexOf(_first);
         return first >= 0 && at >= first && at < first + _columns && first + _columns <= _sessions.Count ? first : at - (at % _columns);
-    }
-
-    public void Dispose()
-    {
-        Keep(picture: false);
-        Hide();
     }
 
     // why: a session starting or asking writes no ledger event, so the list is read on a clock while somebody looks

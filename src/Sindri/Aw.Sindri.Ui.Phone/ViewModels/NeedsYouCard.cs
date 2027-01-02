@@ -18,7 +18,10 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     internal required string Key { get; init; }
 
     /// <summary>Gets a value indicating whether it can't be answered here.</summary>
-    public bool OnComputerOnly => Choices.Count == 0 && SendReply is null;
+    public bool OnComputerOnly => !IsKept && Choices.Count == 0 && SendReply is null;
+
+    /// <summary>Gets a value indicating whether these are only the words that this phone kept: it can't be answered before Sindri is read again.</summary>
+    public bool IsKept { get; init; }
 
     /// <summary>Gets what sends the typed answer to a workflow's question, or null when this isn't one.</summary>
     public PhoneCommand? SendReply { get; init; }

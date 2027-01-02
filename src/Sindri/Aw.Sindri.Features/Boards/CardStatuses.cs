@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sessions;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="collector">The session collector's latest pass: which agents ask.</param>
 /// <param name="clock">How old that pass is.</param>
 /// <param name="queue">The cards that wait for a free agent slot, when wired.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider clock, AgentWipQueue? queue = null)
 {
     private const string ShippedColumn = "Shipped";
@@ -25,7 +27,10 @@ internal sealed class CardStatuses(ISessionSnapshot collector, TimeProvider cloc
         var asking = BoardWorkingSessions.Asking(collector.Current, now);
         DateTimeOffset? Left(IReadOnlyList<string> sessions) => BoardOwnWork.Since(sessions, collector.Current, files, now);
 
-        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Queued(c.Card, Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions) })) }).ToList();
+        CardFacts Joined(BoardCardView c) =>
+            Facts(c, asking, now, Finished(c.Card.Column)) with { BackgroundSince = Left(c.Sessions), StartFailedAt = c.StartFailedAt };
+
+        var cards = board.Cards.Select(c => c with { Status = CardStatusRules.Of(Queued(c.Card, Joined(c))) }).ToList();
         var prOnly = board.PrOnly.Select(p => p with { Status = CardStatusRules.Of(Facts(p, asking, now) with { BackgroundSince = Left(p.Sessions) }) }).ToList();
         return board with { Cards = cards, PrOnly = prOnly };
     }

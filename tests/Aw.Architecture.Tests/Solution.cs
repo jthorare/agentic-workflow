@@ -23,7 +23,7 @@ internal static class Solution
             .Select(p => (string?)p.Attribute("Path") ?? string.Empty)];
 
     /// <summary>
-    /// Production projects: under src/, named Aw.*, except analyzers (*.Analyzers runs in the compiler, not at run
+    /// Production projects: under src/, named Aw.*, except analyzers (*.Analyzers and *.Generators run in the compiler, not at run
     /// time; deps.yaml marks it analyzer: true).
     /// </summary>
     public static IReadOnlyList<string> ProductionProjects { get; } = ProductionOf(ProjectPaths);
@@ -33,7 +33,9 @@ internal static class Solution
     /// <returns>Project names under src/, named Aw.*, that aren't analyzers.</returns>
     public static IReadOnlyList<string> ProductionOf(IEnumerable<string> paths) =>
         [.. paths.Where(p => p.StartsWith("src/", StringComparison.Ordinal)).Select(NameOf)
-            .Where(n => n.StartsWith("Aw.", StringComparison.Ordinal) && !n.EndsWith(".Analyzers", StringComparison.Ordinal))];
+            .Where(n => n.StartsWith("Aw.", StringComparison.Ordinal)
+                && !n.EndsWith(".Analyzers", StringComparison.Ordinal)
+                && !n.EndsWith(".Generators", StringComparison.Ordinal))];
 
     /// <summary>The project name of a path (the .csproj file name).</summary>
     /// <param name="path">A repo-relative project path.</param>

@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Workflow, context and review pages. -->
+  <!-- Workflow, context and review pages, connections, row controls, maps, and other frame checks. -->
   <Import Project="../Aw.Sindri.Ui.Frames.props" />
   <ItemGroup>
+    <Compile Include="../Aw.Sindri.Ui.Tests/OffThreadTimers.cs" Link="Shared/OffThreadTimers.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Views/Heard.cs" Link="Shared/Heard.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/Workflows/WorkflowsFixture.cs" Link="Shared/WorkflowsFixture.cs" />
     <Compile Include="../Aw.Sindri.Ui.Tests/ReviewPage/ReviewPageFixture.cs" Link="Shared/ReviewPageFixture.cs" />

@@ -3,6 +3,7 @@ using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Context.Core.Sources;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -20,6 +21,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Preserves immutable Linear UUID card identity, maps Linear state types to columns, never touches hands-off cards, never drops existing PR links or history, and attributes
 /// every write to the active <see cref="CallerContext"/>.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class BoardLinearProjectSync(
     IViewReader views,
     IApprovedProfile approvals,

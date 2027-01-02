@@ -81,6 +81,20 @@ public sealed partial class MateTerminalRexTests : IDisposable
         Assert.Equal(["capture"], Verbs, StringComparer.Ordinal);
     }
 
+    [Theory]
+    [InlineData(" ")]
+    [InlineData("\u001b[1C")]   // Rex can write the blank behind the mark as a cursor move
+    public async Task Antigravitys_grey_hint_is_no_draft(string blank)
+    {
+        var hint = AntigravityBox(blank + "\u001b[0m\u001b[38;5;8mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)");
+        var holding = AntigravityBox(blank + "\u001b[0mhello Mate");
+
+        Assert.Equal(MateSend.Delivered, await Send(hint, holding, hint));
+    }
+
+    private static string AntigravityBox(string content) =>
+        "done\r\n" + Rule + "\r\n\u001b[38;5;12m>" + content + "\u001b[0m\r\n" + Rule + "\r\n\u001b[1m-- INSERT --\u001b[0m\r\n";
+
     [Fact]
     public async Task A_text_that_never_shows_in_the_box_gets_no_enter()
     {

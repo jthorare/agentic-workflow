@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ namespace Aw.Sindri.Features.Mate;
 /// A resume whose agent exits at once is followed by one start on a new conversation, never by a second resume. The record of what now runs is saved.
 /// The caller holds <see cref="MateStartGate"/>.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder, IMateStarter starter, IMateRecordStore records, MateStarts starts, MateAgents agents, ILogger<MateRunner>? log = null)
 {
     private const string ResumeEnded = "This is a new conversation: the last one could not be resumed, its agent ended at once.";
@@ -22,12 +24,30 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
     /// <returns>The record.</returns>
     internal MateRecord? Last() => records.Load() is { IsSuccess: true, Value: { } record } ? record : null;
 
+    /// <summary>Retry a failed save before the keeper decides whether the live Mate needs replacing.</summary>
+    internal Result<MateRecord?> LoadForKeeper()
+    {
+        if (starts.Unsaved is not { } pending || !Current(pending, rex: null))
+        {
+            return records.Load();
+        }
+
+        var saved = records.Save(pending);
+        if (saved.IsError)
+        {
+            return saved.Error;
+        }
+
+        starts.Unsaved = null;
+        return Results.Success<MateRecord?>(pending);
+    }
+
     /// <summary>Confirms whether the Mate's seat currently holds a live process.</summary>
     internal ValueTask<MateSeatState?> Confirm(CancellationToken cancellationToken) => seat.Confirm(cancellationToken);
 
     /// <summary>Returns the current status when the Mate's seat holds a live process; null otherwise.</summary>
     internal async ValueTask<MateStatus?> LiveStatus(CancellationToken cancellationToken) =>
-        await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: true } at ? seat.Status(at, forwarder.Port) : null;
+        await seat.Confirm(cancellationToken).ConfigureAwait(false) is { Alive: true } at ? seat.Status(at, forwarder, Last()) : null;
 
     /// <summary>Stops the session that exists and starts the Mate.</summary>
     /// <param name="resume">The record whose conversation is resumed, or null for a new conversation on purpose.</param>
@@ -71,10 +91,8 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
         return started with { Note = said };
     }
 
-    /// <summary>The status of the Mate as it stands.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The status.</returns>
-    internal async ValueTask<MateStatus> Status(CancellationToken cancellationToken) => seat.Status(await seat.Find(cancellationToken).ConfigureAwait(false), forwarder.Port);
+    /// <summary>Whether the saved Mate belongs to the listener in this process.</summary>
+    internal bool Current(MateRecord record, MateRexBlock? rex) => record.Matches(forwarder, rex);
 
     private async ValueTask<Result<(MateRecord Record, MateSeatState Seat)>> LaunchAndSettle(int port, MateRecord? resume, MateChoice? on, bool watchStart, CancellationToken cancellationToken)
     {
@@ -138,7 +156,9 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
 
     private Result<MateStatus> SaveAndReport(MateRecord record, MateSeatState at, int port)
     {
+        record = record with { ForwarderPort = port, Launch = forwarder.Launch };
         var saved = records.Save(record);   // wanted: only the keeper's look records an ended Mate, so one early read can't lose it for good
+        starts.Unsaved = saved.IsError ? record : null;
         if (saved.IsError)
         {
             if (log is not null)
@@ -149,8 +169,7 @@ internal sealed partial class MateRunner(MateSeat seat, IMateForwarder forwarder
             return saved.Error;
         }
 
-        var status = seat.Status(at, port);
-        return at.Alive ? status.With(record) : status;
+        return seat.Status(at, forwarder, record);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The Mate started but its record could not be saved: {Code} {Detail}")]

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -8,6 +9,7 @@ using Aw.Sindri.Core.Profile;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Reads what a press on Merge would merge, for the question the app asks first. It changes nothing.</summary>
+[AwQuery]
 internal sealed class GetCardMergeService(IBoardCards cards, CardMergeLook look, IApprovedProfile profile) : IService<GetCardMergeRequest, GetCardMergeResponse>
 {
     public async ValueTask<Result<GetCardMergeResponse>> Handle(GetCardMergeRequest request, CancellationToken cancellationToken)

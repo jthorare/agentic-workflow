@@ -184,7 +184,7 @@ for v in $(env | sed -n 's/^\(AW_META[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; d
 export AW_SINDRI_HOME=$W/sindri-home
 [ "$MODE" != full ] || AW_SINDRI_HOME=$W/sindri-home-full
 # nothing of the caller narrows the bash suites
-unset BASH_TESTS_ROOT BASH_TESTS_EXCLUDED BASH_TESTS_SERIAL
+unset BASH_TESTS_ROOT BASH_TESTS_EXCLUDED BASH_TESTS_SERIAL BASH_TESTS_MACOS
 port=7499
 while (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; do port=$((port - 1)); done
 export AW_SINDRI_PORT=$port

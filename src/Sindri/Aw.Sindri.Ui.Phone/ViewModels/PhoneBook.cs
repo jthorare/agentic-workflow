@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Snapshots;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -11,6 +12,15 @@ internal sealed class PhoneBook(IPhoneStore store)
 {
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
+
+    /// <summary>Gets what the tabs of the saved computers showed last. It goes with the computer.</summary>
+    internal SnapshotCache Snapshots { get; } = new(store.Snapshots);
+
+    /// <summary>Gets or sets who is told that a computer was connected. Called outside the lock, on any thread.</summary>
+    internal Action<ComputerId>? Connected { get; set; }
+
+    /// <summary>Gets or sets who drops what this phone kept of a computer's work: it was removed, or it no longer knows this phone or its key. Any thread.</summary>
+    internal Action<ComputerId>? AccessGone { get; set; }
 
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
@@ -38,12 +48,17 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
-            if (Find(computer.Id) is null)
+            if (Find(computer.Id) is not { } known)
             {
                 Save(_data with { Computers = [.. _data.Computers, new SavedComputer(computer)] });
             }
             else
             {
+                if (!SamePlace(known.Computer, computer))
+                {
+                    Snapshots.Wipe(computer.Id.Value);   // why: another address may be another computer
+                }
+
                 Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved)))) with
                 {
                     Computer = computer,
@@ -64,13 +79,30 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves whether the computer takes this phone's key. One that refuses it may still hold the line.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="hasKey">Whether it does.</param>
-    internal void NoteKey(ComputerId id, bool hasKey) => Change(id, saved => saved with { HasKey = hasKey, KeyMayBeThere = saved.KeyMayBeThere || hasKey });
+    internal void NoteKey(ComputerId id, bool hasKey)
+    {
+        Change(id, saved => saved with { HasKey = hasKey, KeyMayBeThere = saved.KeyMayBeThere || hasKey });
+        if (!hasKey)
+        {
+            NoteAccessEnded(id);
+        }
+    }
+
+    /// <summary>The computer no longer knows this phone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAccessEnded(ComputerId id) => AccessGone?.Invoke(id);
 
     /// <summary>The person trusts another fingerprint: the saved computer stands for another machine from now on, and the key may stay on the old one.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="fingerprint">The old fingerprint.</param>
     internal void NoteNewMachine(ComputerId id, string? fingerprint) =>
-        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with { PinnedHost = null });
+        Change(id, saved => Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved), Fingerprint: fingerprint)) with
+        {
+            PinnedHost = null,
+            MayHoldAddress = false,
+            AddressConfirmed = false,
+            LacksAppleKey = false,
+        });
 
     /// <summary>Another install answered and took this phone's key.</summary>
     /// <param name="id">Which computer it answered for.</param>
@@ -88,12 +120,17 @@ internal sealed class PhoneBook(IPhoneStore store)
     internal void NoteNewInstall(ComputerId id, InstallChange change) => Change(id, saved =>
     {
         var next = change.Was is { } was ? With(saved, OnInstall(saved, was)) : saved;
-        return change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        next = change.Now is { } now ? Without(next, OnInstall(saved, now)) : next;
+        return next with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false };
     });
 
     /// <summary>The computer itself said that this phone's key is gone.</summary>
     /// <param name="id">Which computer.</param>
-    internal void NoteKeyOff(ComputerId id) => Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
+    internal void NoteKeyOff(ComputerId id)
+    {
+        Change(id, static saved => saved with { HasKey = false, KeyMayBeThere = false });
+        NoteAccessEnded(id);
+    }
 
     /// <summary>Saves what is typed in the form that starts an agent on a computer.</summary>
     /// <param name="id">Which computer.</param>
@@ -108,8 +145,11 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>
-    internal void NoteConnected(ComputerId id, DateTimeOffset now) =>
+    internal void NoteConnected(ComputerId id, DateTimeOffset now)
+    {
         Change(id, saved => saved with { HasKey = true, KeyMayBeThere = true, PasswordWentOut = false, PinnedHost = null, LastConnected = now });
+        Connected?.Invoke(id);
+    }
 
     /// <summary>Takes a computer off the list.</summary>
     /// <param name="id">Which computer.</param>
@@ -117,8 +157,52 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
+            Snapshots.Wipe(id.Value);   // first: an app that is killed in between leaves no snapshot without its computer
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
             store.ForgetChats(id.Value);
+        }
+
+        NoteAccessEnded(id);
+    }
+
+    /// <summary>Saves a computer's notifications switch.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="wanted">Whether it is on.</param>
+    internal void NoteWanted(ComputerId id, bool wanted) => Change(id, saved => saved with { WantsNotices = wanted });
+
+    /// <summary>This phone's address is about to go to a computer: saved before that happens.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGoes(ComputerId id) => Change(id, static saved => saved with { MayHoldAddress = true });
+
+    /// <summary>Saves whether the computer said, at this call, that it has the address.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="confirmed">Whether it did.</param>
+    /// <param name="lacksKey">Whether it said that it has no Apple key.</param>
+    internal void NoteAddressConfirmed(ComputerId id, bool confirmed, bool lacksKey) =>
+        Change(id, saved => saved with { AddressConfirmed = confirmed, LacksAppleKey = lacksKey });
+
+    /// <summary>The computer holds no address of this phone.</summary>
+    /// <param name="id">Which computer.</param>
+    internal void NoteAddressGone(ComputerId id) =>
+        Change(id, static saved => saved with { MayHoldAddress = false, AddressConfirmed = false, LacksAppleKey = false });
+
+    /// <summary>Saves which alerts the person wants.</summary>
+    /// <param name="kinds">The alerts.</param>
+    internal void NoteKinds(NoticeKinds kinds)
+    {
+        lock (_lock)
+        {
+            Save(_data with { Notices = kinds });
+        }
+    }
+
+    /// <summary>Saves whether a notification may reply to the Mate while the lock is on.</summary>
+    /// <param name="on">Whether it may.</param>
+    internal void NoteMateReplies(bool on)
+    {
+        lock (_lock)
+        {
+            Save(_data with { MateReplies = on });
         }
     }
 
@@ -141,6 +225,8 @@ internal sealed class PhoneBook(IPhoneStore store)
             Save(_data with { LockOn = on, LockAfter = after });
         }
     }
+
+    private static bool SamePlace(Computer one, Computer other) => one.Host == other.Host && one.User == other.User && one.Port == other.Port;
 
     private static string KeyHost(SavedComputer saved) => saved.PinnedHost ?? saved.Computer.Host;
 

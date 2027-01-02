@@ -1,3 +1,4 @@
+using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -9,6 +10,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view) : ObservableObject
 {
     internal PhoneTabId Id { get; init; }
+
+    /// <summary>Gets or sets what takes a notification to its thing on this page, or null.</summary>
+    internal Action<PhoneNote>? Arrive { get; set; }
 
     internal bool IsSecondary => Id is PhoneTabId.Wall or PhoneTabId.Usage;
 
@@ -33,6 +37,15 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     /// <summary>Gets what makes the view.</summary>
     public Func<object> View { get; } = view;
 
+    /// <summary>Gets or sets a value indicating whether something may have changed since the last read, or nothing was read whole yet.</summary>
+    internal bool IsStale { get; set; } = true;
+
+    /// <summary>Gets or sets when the last read that worked began, by the clock's timestamp.</summary>
+    internal long ReadAt { get; set; }
+
+    /// <summary>Gets or sets the last event that what was read holds for sure.</summary>
+    internal long HoldsTo { get; set; }
+
     private bool _on;
 
     /// <summary>Tells the view model when it starts or stops being seen and live.</summary>
@@ -50,6 +63,17 @@ internal sealed class PhonePage(string label, IPhoneTab model, Func<object> view
     public bool IsShown
     {
         get;
-        set => Set(ref field, value);
+        set
+        {
+            if (value)
+            {
+                Opened = this;
+            }
+
+            Set(ref field, value);
+        }
     }
+
+    /// <summary>Gets this page once it was on the screen, else null: its view is made when it first shows, and stays.</summary>
+    public PhonePage? Opened { get; private set => Set(ref field, value); }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cache">What the last passes read.</param>
 /// <param name="events">Writes the events.</param>
 /// <param name="log">Where a repo that can't be listed is named.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class WorktreeCollisionRadar(WorktreeScanner scanner, ITrackedFiles tracked, BoardRepos repos, WorktreeChangeCache cache, WorktreeEvents events, ILogger<WorktreeCollisionRadar> log)
 {
     /// <summary>Runs one pass.</summary>

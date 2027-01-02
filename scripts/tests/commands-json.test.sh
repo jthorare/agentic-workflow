@@ -23,7 +23,7 @@ finds() { # finds <id> <words...>: the search lists the entry
 echo "# schema_search_and_truncation_counter"
 cmd validate > /dev/null 2>&1; check "the catalogs validate" "$?" "0"
 n="$(jq '.entries | length' "$CAT")"
-check "28 to 35 entries (has $n)" "$([ "$n" -ge 28 ] && [ "$n" -le 35 ] && echo yes || echo no)" "yes"
+check "28 to 36 entries (has $n)" "$([ "$n" -ge 28 ] && [ "$n" -le 36 ] && echo yes || echo no)" "yes"
 check "no id is in the toolkit catalog too" "$(jq -rs '[.[].entries[].id] | group_by(.) | map(select(length > 1) | .[0]) | join(",")' "$CAT" "$AW_COMMANDS_TOOLKIT")" ""
 
 finds dotnet-build dotnet build

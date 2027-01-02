@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.PrCheckout;
 /// <summary>Reads a card's pull requests: the one it shows and every one that was linked to it.</summary>
 /// <param name="runs">Finds the run's card.</param>
 /// <param name="views">The card and its history.</param>
+[AwService(AwServiceLifetime.Scoped, typeof(ICardPullNames))]
 internal sealed class CardPullNames(IWorkflowRunStore runs, IViewReader views) : ICardPullNames
 {
     public async ValueTask<Result<IReadOnlyList<string>>> Of(WorkflowRunId run, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// the workflow-runs view, and unchanged reads reuse the combined <see cref="CardRunLookup"/>.
 /// Which runs started an agent is kept the same way, from the launches. Nothing here is older than the views.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class CardRunIndex
 {
     private readonly KeptViewRead<IReadOnlyList<WorkflowRunRow>> _runs = new(ViewNames.WorkflowRuns, FreshRuns);

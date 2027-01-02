@@ -6,4 +6,5 @@ namespace Aw.Sindri.Ui.Phone.Widgets;
 [JsonSerializable(typeof(WidgetSnapshot))]
 [JsonSerializable(typeof(WidgetComputerSummary))]
 [JsonSerializable(typeof(WidgetItemSummary))]
+[JsonSerializable(typeof(WidgetDoor))]
 internal sealed partial class WidgetSnapshotJsonContext : JsonSerializerContext;
