@@ -48,4 +48,8 @@ public sealed record SessionRow(
     /// <summary>Since when an idle session's own background work runs: it goes on by itself. Null, and left out, when none runs or no hook of a Sindri launch says so.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DateTimeOffset? BackgroundSince { get; init; }
+
+    /// <summary>What the daily cap says about the session's launch; null, and left out, while its requests fit.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SessionQuota? Quota { get; init; }
 }

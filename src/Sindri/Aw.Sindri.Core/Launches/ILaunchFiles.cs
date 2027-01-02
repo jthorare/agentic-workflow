@@ -52,6 +52,18 @@ public interface ILaunchFiles
     /// <summary>Whether the proxy stopped this launch because quota could not be read.</summary>
     public bool QuotaRefused(LaunchId launch) => false;
 
+    /// <summary>Records that the owner paused this launch at the daily cap, so no other agent takes it over by itself; or takes that back.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="paused">True to pause.</param>
+    public void MarkQuotaPaused(LaunchId launch, bool paused)
+    {
+    }
+
+    /// <summary>Whether the owner paused this launch at the daily cap.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True while the pause stands.</returns>
+    public bool QuotaPaused(LaunchId launch) => false;
+
     /// <summary>Asks for the launch's work to continue on another agent.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="pick">The agent and model a person picked, or null to let Sindri take the other agent. A later request replaces an earlier one.</param>
