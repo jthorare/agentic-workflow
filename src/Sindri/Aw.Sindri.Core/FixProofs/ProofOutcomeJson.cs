@@ -62,7 +62,7 @@ internal static class ProofOutcomeJson
 
     /// <summary>Checks the comparisons together: at most eight, at least one objective, and no objective one that got worse.</summary>
     /// <param name="outcomes">The comparisons.</param>
-    /// <returns>The same comparisons, or SND-PROOF-008.</returns>
+    /// <returns>The same comparisons, SND-PROOF-009 when one got worse, or SND-PROOF-008.</returns>
     internal static Result<IReadOnlyList<ProofOutcome>> Checked(IReadOnlyList<ProofOutcome> outcomes)
     {
         if (!outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective))
@@ -76,7 +76,7 @@ internal static class ProofOutcomeJson
         }
 
         return outcomes.FirstOrDefault(static o => o is { Kind: ProofOutcomeKind.Objective, Improved: false }) is { } worse
-            ? SindriErrors.ProofOutcomeMissing.With($"'{worse.Metric}' got worse: {worse.Before} -> {worse.After}")
+            ? SindriErrors.ProofCommandFailed.With($"'{worse.Metric}' got worse: {worse.Before} -> {worse.After}")
             : Results.Success(outcomes);
     }
 

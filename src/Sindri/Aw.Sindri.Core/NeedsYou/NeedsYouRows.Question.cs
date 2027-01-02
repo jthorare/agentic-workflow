@@ -49,9 +49,12 @@ public static partial class NeedsYouRows
             new NeedsYouOpen(NeedsYouRoutes.WorkflowRun(question.Run), "Answer the question"))
         {
             Choices = choices,
+            Observed = string.IsNullOrWhiteSpace(question.Observed) ? null : SafeText.CleanBlock(scrubber, question.Observed, ObservedMax),
             TakesText = choices is null || question.FreeText,
         };
     }
+
+    private const int ObservedMax = 1024;
 
     private static string QuestionReason(WorkflowQuestionPayload question)
     {

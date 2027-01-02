@@ -39,6 +39,12 @@ public static partial class EventTypes
     /// <summary>Sindri recorded the outcome of a card's check or pack.</summary>
     public const string BoardCardProofRecorded = "board.card.proof.recorded";
 
+    /// <summary>The owner said what a card's proof has to show.</summary>
+    public const string BoardCardProofPolicySet = "board.card.proof-policy.set";
+
+    /// <summary>A person made a screen's new picture the one to compare with.</summary>
+    public const string BoardCardProofBaselineAccepted = "board.card.proof.baseline.accepted";
+
     /// <summary>A merge was asked for and the forge gave no answer (issue 6029).</summary>
     public const string BoardCardMergeUnanswered = "board.card.merge.unanswered";
 

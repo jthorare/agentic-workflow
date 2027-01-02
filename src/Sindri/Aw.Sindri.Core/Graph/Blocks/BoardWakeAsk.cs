@@ -21,6 +21,12 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     /// <summary>True when a new comment on the pull request is what asks.</summary>
     public bool Comment { get; init; }
 
+    /// <summary>True when the board's proof command says that the change at <see cref="HeadSha"/> failed its proof.</summary>
+    public bool ProofFailed { get; init; }
+
+    /// <summary>True when red checks are what asks.</summary>
+    public bool RedChecks => !Conflict && !Comment && !ProofFailed;
+
     /// <summary>The key of a comment's message, so two comments are two messages and one comment is one.</summary>
     public string CommentKey { get; init; } = string.Empty;
 
@@ -28,5 +34,5 @@ public sealed record BoardWakeAsk(WorkflowRunId Run, NodeId Node, string Pr, str
     public string Commenter { get; init; } = string.Empty;
 
     /// <summary>One message per card and key.</summary>
-    public string EventKey => Comment ? CommentKey : Conflict ? $"conflict:{HeadSha}:{BaseSha}" : "checks:" + HeadSha;
+    public string EventKey => Comment ? CommentKey : Conflict ? $"conflict:{HeadSha}:{BaseSha}" : ProofFailed ? "proof-failed:" + HeadSha : "checks:" + HeadSha;
 }

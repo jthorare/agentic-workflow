@@ -3,6 +3,7 @@ using Aw.Evidence.Core.Data;
 using Aw.Evidence.Core.Ids;
 using Aw.Evidence.Core.Scripts;
 using Aw.Evidence.Core.Usage;
+using Aw.Evidence.Core.Visual;
 using StepStatus = Aw.Evidence.Core.Steps.StepStatus;
 
 namespace Aw.Evidence.Core.Runs;
@@ -59,4 +60,12 @@ public sealed record RunSummary(
     /// <summary>True when every step passed.</summary>
     /// <returns>Whether the run's checks passed.</returns>
     public bool AllStepsPassed() => Steps.All(static s => s.Status == StepStatus.Passed);
+
+    /// <summary>Whether the screen works and may look as it does: every step passed, the page has no layout fault, and it is unchanged or the judge says it looks right, however much of it changed.</summary>
+    /// <returns>True when it passes.</returns>
+    public bool VisualRedesignPassed() => AllStepsPassed() && LintFindings.Count == 0 && (Visual.Verdict is Verdict.Unchanged or Verdict.LooksRight);
+
+    /// <summary>Whether only the judge is missing: nothing is wrong with the screen, and nobody said that it looks right.</summary>
+    /// <returns>True when the run can't say either.</returns>
+    public bool VisualNotJudged() => AllStepsPassed() && LintFindings.Count == 0 && Visual.Verdict == Verdict.Unchecked;
 }

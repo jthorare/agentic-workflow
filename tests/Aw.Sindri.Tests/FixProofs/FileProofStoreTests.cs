@@ -109,19 +109,21 @@ public sealed class FileProofStoreTests : IDisposable
         var cards = Path.Combine(_home.Path, "proofs", "cards", _card.Value);
         _ = Directory.CreateDirectory(cards);
         await File.WriteAllBytesAsync(Path.Combine(cards, "new.png"), [1], Token);
+        await File.WriteAllBytesAsync(Path.Combine(cards, "visual-home-after.png"), [1], Token);
         static ProofOutcome Of(string reference) => new("Size", "KB", "65.8", "9.4", "-86%", reference, ProofOutcomeKind.Objective);
         var proof = Proof("verified", [ProofSide.New]) with
         {
             Kind = ProofKind.VerificationPack,
             Provenance = "sindri:run",
             PackDigest = "sha256:" + new string('a', 64),
-            Outcomes = [Of("pack.json"), Of("pack.json"), Of("after.png"), Of("before.png"), Of("link.json"), Of("shots/gone.png")],
+            Outcomes = [Of("pack.json"), Of("pack.json"), Of("after.png"), Of("before.png"), Of("link.json"), Of("shots/gone.png"), Of("visual-home-after.png")],
+            VisualBaselines = [new ProofVisualBaselineSummary("home", DiffScore: null, 0, "looks-right")],
         };
 
         var found = store.Evidence(proof);
 
-        Assert.Equal(["pack.json", "after.png", "before.png", "link.json", "shots/gone.png"], found.Select(static e => e.Ref), StringComparer.Ordinal);
-        Assert.Equal([Path.Combine(folder, "pack.json"), Path.Combine(cards, "new.png"), null, null, null], found.Select(static e => e.Path), StringComparer.Ordinal);
+        Assert.Equal(["pack.json", "after.png", "before.png", "link.json", "shots/gone.png", "visual-home-after.png"], found.Select(static e => e.Ref), StringComparer.Ordinal);
+        Assert.Equal([Path.Combine(folder, "pack.json"), Path.Combine(cards, "new.png"), null, null, null, Path.Combine(cards, "visual-home-after.png")], found.Select(static e => e.Path), StringComparer.Ordinal);
         Assert.All(found, e => Assert.True(e.Path?.StartsWith(e.Root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ?? true));
     }
 

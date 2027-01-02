@@ -18,7 +18,7 @@ public static class PackOutcomeExtractor
     /// <param name="pack">The file's bytes.</param>
     /// <param name="card">The card.</param>
     /// <param name="head">The commit, as 40 hex characters.</param>
-    /// <returns>The outcomes, SND-PROOF-007 when the pack is about something else, or SND-PROOF-008 when it proves nothing.</returns>
+    /// <returns>The outcomes, SND-PROOF-007 when the pack is about something else, SND-PROOF-009 when it says that the change failed, or SND-PROOF-008 when it proves nothing.</returns>
     public static Result<ProofPackContent> Extract(ReadOnlyMemory<byte> pack, BoardCardId card, string head)
     {
         if (pack.Length is 0 or > MaxBytes)
@@ -64,6 +64,11 @@ public static class PackOutcomeExtractor
             return Mismatch(why);
         }
 
+        if (Is(root, "verdict", "FAIL"))
+        {
+            return SindriErrors.ProofCommandFailed.With("The pack's verdict is FAIL");
+        }
+
         if (!Is(root, "verdict", "PASS"))
         {
             return SindriErrors.ProofOutcomeMissing.With("The pack's verdict is not PASS");
@@ -75,9 +80,24 @@ public static class PackOutcomeExtractor
             return SindriErrors.ProofOutcomeMissing.With("'needs_subjective' is true or false");
         }
 
+        return Content(root, needs == JsonValueKind.True);
+    }
+
+    private static Result<ProofPackContent> Content(JsonElement root, bool needsSubjective)
+    {
         var outcomes = Outcomes(root);
+        var visuals = ProofVisualRules.Read(root);
         return outcomes.IsError ? outcomes.Error
-            : new ProofPackContent(outcomes.Value, needs == JsonValueKind.True || outcomes.Value.Any(static o => o.Kind == ProofOutcomeKind.Subjective));
+            : visuals.IsError ? visuals.Error
+            : ProofVisualRules.Problem(visuals.Value) is { } problem ? problem
+            : new ProofPackContent(
+                outcomes.Value,
+                // why the screens: the pull request's own code may have written the pack, so a program's 'looks right' is not enough
+                needsSubjective || outcomes.Value.Any(static o => o.Kind == ProofOutcomeKind.Subjective)
+                    || visuals.Value.Any(ProofVisualRules.NeedsEyes))
+            {
+                Visuals = visuals.Value,
+            };
     }
 
     // Why the pack is about something else, or null.

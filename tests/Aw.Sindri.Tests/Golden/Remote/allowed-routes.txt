@@ -57,6 +57,7 @@ POST /sindri/board-cards/link
 POST /sindri/board-cards/merge
 POST /sindri/board-cards/move
 POST /sindri/board-cards/reopen
+POST /sindri/board-cards/{}/proof/accept-baseline
 POST /sindri/boards
 POST /sindri/boards/cards/{}/reply
 POST /sindri/boards/cards/{}/reply/release

@@ -14,7 +14,7 @@ namespace Aw.Sindri.Infrastructure.Locks;
 /// </summary>
 /// <param name="settings">Where the lock is and how many slots it has.</param>
 /// <param name="clock">The clock the wait runs on.</param>
-internal sealed class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvider clock) : IHeavySlots
+internal sealed partial class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvider clock) : IHeavySlots
 {
     /// <summary>The file a holder writes inside the lock directory.</summary>
     internal const string OwnerFile = "owner";
@@ -90,7 +90,7 @@ internal sealed class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvid
     // means the cap or reserve just changed, so the slots are read again and tried once more right away.
     private Result<HeavySlotLease?> TryTakeAny(string[] slots, int reserve, string holder, bool lookAgain)
     {
-        for (var k = Math.Max(reserve, 0) + 1; k <= slots.Length; k++)
+        for (var k = Barred() ? slots.Length + 1 : Math.Max(reserve, 0) + 1; k <= slots.Length; k++)
         {
             var slot = slots[k - 1];
             var taken = TryTake(slot);
@@ -122,11 +122,12 @@ internal sealed class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvid
     }
 
     // Take, then check (#2726, as scripts/heavy.sh and config/lib/locks.sh do since #2718): the cap and the reserve are read again after the mkdir,
+    // and so is the barrier of a benchmark,
     // so a cap lowered or a reserve raised between the pass's read and the take sends the job back to waiting before its owner write.
     private bool StillAllowed(int k)
     {
         var cap = settings.CurrentSlots();
-        return k <= cap && k > settings.CurrentReserve(cap);
+        return k <= cap && k > settings.CurrentReserve(cap) && !Barred();
     }
 
     private Result<bool> TryTake(string directory)
@@ -176,6 +177,11 @@ internal sealed class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvid
     {
         try
         {
+            if (HolderRecords.JobAlive(directory))
+            {
+                return false;   // the wrapper was killed and its job goes on (#6285)
+            }
+
             var record = HolderRecords.RecordOf(directory);
             var aged = Aged(directory);
             if (record is null && IsEmpty(directory))
@@ -183,18 +189,13 @@ internal sealed class DirectoryHeavySlots(HeavyLockSettings settings, TimeProvid
                 return Age(directory) > EmptyGrace && EmptyStill(directory);
             }
 
-            if (record is null ? !(aged || ReclaimLeftovers.AllDead(directory)) : !(aged || HolderRecords.Dead(record)))
+            if (!aged && !(record is null ? ReclaimLeftovers.AllDead(directory) : HolderRecords.Dead(record)))
             {
                 return false;
             }
 
             BeforeTakeover(directory);
-            if (record is null)
-            {
-                return RemoveRecordless(directory);
-            }
-
-            return Claim(record) && TryRemove(directory);
+            return record is null ? RemoveRecordless(directory) : Claim(record) && TryRemove(directory);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

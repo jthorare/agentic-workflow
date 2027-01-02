@@ -20,16 +20,42 @@ public sealed class ProofOutputTests
         var passed = StdoutOutcomeParser.Parse(0, "building...\n  " + Line + "\ndone\n");
 
         Assert.Equal(("65.8", "9.4", ProofOutcomeKind.Objective), (passed.Value.Outcomes[0].Before, passed.Value.Outcomes[0].After, passed.Value.Outcomes[0].Kind));
-        Assert.Equal("SND-PROOF-009", StdoutOutcomeParser.Parse(1, Line).Error.Code);
+    }
+
+    [Theory]
+    [InlineData(2, "SND-PROOF-009")]
+    [InlineData(1, "SND-PROOF-011")]
+    [InlineData(4, "SND-PROOF-011")]
+    [InlineData(75, "SND-PROOF-011")]
+    [InlineData(127, "SND-PROOF-011")]
+    public void Only_exit_2_says_that_the_change_failed_its_proof(int exit, string code) => Assert.Equal(code, StdoutOutcomeParser.Parse(exit, Line).Error.Code);
+
+    [Fact]
+    public void A_failed_proof_says_what_it_printed_about_the_failure()
+    {
+        const string Failure = """SINDRI_PROOF_FAILURE_JSON:{"metric":"p95","expected":"< 200 ms","actual":"340 ms","summary":"Checkout got slower"}""";
+
+        var message = StdoutOutcomeParser.Parse(2, "building\n" + Failure + "\nSINDRI_PROOF_FAILURE_JSON:{\nSINDRI_PROOF_FAILURE_JSON:{\"summary\":7}\n").Error.Message;
+
+        Assert.EndsWith("p95: Checkout got slower (expected < 200 ms, got 340 ms)", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_value_that_got_worse_and_a_pack_that_says_fail_are_failed_proofs_and_not_broken_ones()
+    {
+        var worse = StdoutOutcomeParser.Parse(0, """SINDRI_PROOF_OUTCOME_JSON:{"headline":"Slower","metric":"ms","before":"10","after":"90","delta":"+80","improved":false}""");
+        var pack = PackOutcomeExtractor.Write(_card, _head, StdoutOutcomeParser.Parse(0, Line).Value);
+
+        Assert.Equal("SND-PROOF-009", worse.Error.Code);
+        Assert.Equal("SND-PROOF-009", PackOutcomeExtractor.Extract(Changed(pack, "PASS", "FAIL"), _card, _head).Error.Code);
     }
 
     [Theory]
     [InlineData("all good")]
     [InlineData("SINDRI_PROOF_OUTCOME_JSON:{")]
     [InlineData("""SINDRI_PROOF_OUTCOME_JSON:{"headline":"Looks nicer","metric":"Look","before":"a","after":"b","delta":"c","kind":"subjective"}""")]
-    [InlineData("""SINDRI_PROOF_OUTCOME_JSON:{"headline":"Slower","metric":"ms","before":"10","after":"90","delta":"+80","improved":false}""")]
     [InlineData("""SINDRI_PROOF_OUTCOME_JSON:{"headline":"Size","metric":"KB","before":65.8,"after":"9.4","delta":"-86%"}""")]
-    public void A_command_that_proves_nothing_better_is_refused(string stdout) => Assert.Equal("SND-PROOF-008", StdoutOutcomeParser.Parse(0, stdout).Error.Code);
+    public void A_command_whose_outcomes_cannot_be_used_is_refused(string stdout) => Assert.Equal("SND-PROOF-008", StdoutOutcomeParser.Parse(0, stdout).Error.Code);
 
     [Fact]
     public void Too_many_outcome_lines_are_refused_and_only_the_end_of_a_long_output_is_read()

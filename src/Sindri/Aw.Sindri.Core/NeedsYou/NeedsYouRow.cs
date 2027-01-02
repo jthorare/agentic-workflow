@@ -73,6 +73,10 @@ public sealed record NeedsYouRow(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Choices { get; init; }
 
+    /// <summary>On a workflow's question row, what the step saw before it asked, such as the end of a command's errors: scrubbed, with its line breaks. Untrusted text. Null (omitted) when it saw nothing, and on every other row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Observed { get; init; }
+
     /// <summary>On a workflow's question row, true when the person may answer with a text of their own; false (omitted) when only a choice answers, and on every other row.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TakesText { get; init; }

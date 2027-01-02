@@ -245,6 +245,9 @@ internal sealed class RealJobRuntime : IJobRuntimeSubject
 
     private sealed class HeavyTakes : IHeavySlots
     {
+        public ValueTask<Result<HeavySlotTaken>> TakeExclusive(string holder, TimeSpan timeout, IProgress<string>? waiting, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         private int _takes;
 
         public int Takes => Volatile.Read(ref _takes);

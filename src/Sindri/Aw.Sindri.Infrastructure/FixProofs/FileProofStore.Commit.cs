@@ -37,6 +37,11 @@ internal sealed partial class FileProofStore
             OwnerOnly.WriteAtomically(PictureOf(folder, side) + ".next", pictures[side].Span);
         }
 
+        foreach (var ((side, key), png) in commit.Visuals ?? new Dictionary<(ProofSide, string), ReadOnlyMemory<byte>>())
+        {
+            OwnerOnly.WriteAtomically(Path.Combine(folder, ProofPng.NameOf(side, key)) + ".next", png.Span);
+        }
+
         OwnerOnly.WriteAtomically(history + ".next", [.. before ?? [], .. AwJson.Serialize(proof, _json), (byte)'\n']);
         OwnerOnly.WriteAtomically(marker, Encoding.UTF8.GetBytes(commit.Key));
         var result = await commit.Append(proof, cancellationToken).ConfigureAwait(false);
@@ -70,7 +75,10 @@ internal sealed partial class FileProofStore
     // Renames are repeatable after a crash between pictures and history. Leave the marker until all files agree.
     private static void Finish(string folder, bool committed)
     {
-        foreach (var name in _files)
+        // why both before the history: a proof that can be read has its pictures
+        string[] visuals = Directory.Exists(folder)
+            ? [.. Directory.EnumerateFiles(folder, "visual-*.png.next").Select(static f => Path.GetFileName(f)[..^".next".Length])] : [];
+        foreach (var name in (string[])[.. visuals, .. _files])
         {
             var path = Path.Combine(folder, name);
             if (committed && File.Exists(path + ".next"))

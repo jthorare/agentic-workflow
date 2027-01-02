@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 namespace Aw.Sindri.Contracts.Json;
 
 /// <summary>HTTP request and response bodies for Boards.</summary>
+[JsonSerializable(typeof(Boards.Http.AcceptProofBaselineBody))]
+[JsonSerializable(typeof(Boards.Http.AcceptProofBaselineResponse))]
 [JsonSerializable(typeof(Boards.AnswerMateAskBody))]
 [JsonSerializable(typeof(Boards.ArchiveBoardBody))]
 [JsonSerializable(typeof(Boards.Http.ArchiveBoardCardRequest))]
@@ -44,6 +46,8 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Boards.Http.SetBoardCardDetailsRequest))]
 [JsonSerializable(typeof(Boards.Http.SetBoardCardHandsOffRequest))]
 [JsonSerializable(typeof(Boards.Http.SetBoardSettingsBody))]
+[JsonSerializable(typeof(Boards.Http.SetCardProofPolicyRequest))]
+[JsonSerializable(typeof(Boards.Http.SetCardProofPolicyResponse))]
 [JsonSerializable(typeof(Boards.Http.SwitchMateRequest))]
 [JsonSerializable(typeof(Boards.Http.SyncBoardLinearRequest))]
 [JsonSerializable(typeof(Boards.Http.SyncBoardLinearResponse))]

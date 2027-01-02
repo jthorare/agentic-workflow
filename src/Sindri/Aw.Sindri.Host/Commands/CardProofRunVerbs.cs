@@ -8,7 +8,7 @@ using FixProof = Aw.Sindri.Core.FixProofs.FixProof;
 
 namespace Aw.Sindri.Host.Commands;
 
-/// <summary>'sindri board card proof-run', 'proof-ingest' and 'merge': the owner's own way to prove a card with the board's command, to hand in a pack, and to merge the head that was proven. Exit 0 done, 1 refused, 2 an error.</summary>
+/// <summary>'sindri board card proof-run', 'proof-ingest' and 'merge': the owner's own way to prove a card with the board's command, to hand in a pack, and to merge the head that was proven. Exit 0 done, 1 refused or not proven, 2 an error, which a broken proof command is too.</summary>
 /// <param name="client">The control plane.</param>
 /// <param name="output">Where the answer goes.</param>
 /// <param name="ensureRunning">Starts the control plane unless '--no-start' is set.</param>
@@ -86,7 +86,8 @@ internal sealed class CardProofRunVerbs(
     {
         var code = job.State == JobState.Succeeded ? 0 : IsRefusal(job.Code) ? Refused : Failed;
         return body is { } json ? await output.Raw(json, code).ConfigureAwait(false)
-            : await output.Text($"{(code == 0 ? "proven" : "not proven")}: {job.Summary ?? job.Code}\n", code).ConfigureAwait(false);
+            : await output.Text($"{(code == 0 ? "proven" : IsBroken(job.Code) ? "tool error" : "not proven")}: {job.Summary ?? job.Code}\n",
+                code).ConfigureAwait(false);
     }
 
     private async Task<int> Ingest(BoardCardArgs parsed, CancellationToken ct)
@@ -143,9 +144,12 @@ internal sealed class CardProofRunVerbs(
 
     private static string Head(BoardCardArgs parsed) => (parsed.Value("--head") ?? string.Empty).ToLowerInvariant();
 
+    // why: the change was not judged, so a script must not read it as a failed proof
+    private static bool IsBroken(string? code) => code is not null && ProofFailures.Of(code) == ProofFailureKind.ToolError;
+
     // why: 'nobody knows whether it merged' is no refusal
     private static bool IsRefusal(string? code) =>
-        code is not null && !string.Equals(code, SindriErrors.MergeUnknown.Code, StringComparison.Ordinal)
+        code is not null && !IsBroken(code) && !string.Equals(code, SindriErrors.MergeUnknown.Code, StringComparison.Ordinal)
             && !string.Equals(code, SindriErrors.ProofStoreUnusable.Code, StringComparison.Ordinal)
         && _refusals.Any(p => code.StartsWith(p, StringComparison.Ordinal));
 

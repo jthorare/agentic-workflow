@@ -127,7 +127,7 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 12);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 14);
 
     // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
@@ -221,6 +221,8 @@ public sealed class ChainRegistrationTests : IDisposable
         typeof(Features.Boards.SyncBoardLinearRequest),
         typeof(Features.Boards.UpsertBoardCardRequest),
         typeof(Features.Boards.FixProofs.IngestProofPackRequest),
+        typeof(Features.Boards.FixProofs.SetCardProofPolicyRequest),
+        typeof(Features.Boards.FixProofs.AcceptProofBaselineRequest),
     ];
 
     private static bool IsProofGateSetup(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.EnableBoardProofGateRequest);

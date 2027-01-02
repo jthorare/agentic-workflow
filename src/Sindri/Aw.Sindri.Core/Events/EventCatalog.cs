@@ -246,6 +246,11 @@ public static class EventCatalog
             { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardProofRecorded, Public: true, typeof(BoardEventPublic), "board.card.proof.recorded:<card>:<headCommit>:<checkOrPackHash>")
             { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardProofPolicySet, Public: true, typeof(BoardEventPublic), "board.card.proof-policy.set:<card>:<afterSeq>")
+            { Invalidates = [ApiViews.Boards] },
+        new(EventTypes.BoardCardProofBaselineAccepted, Public: true, typeof(BoardEventPublic),
+            "board.card.proof.baseline.accepted:<card>:<headCommit>:<key>:<sha256>:<afterSeq>")
+            { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardMerged, Public: true, typeof(BoardEventPublic), "board.card.merged:<card>:<prHash>:<head>") { Invalidates = [ApiViews.Boards] },
         new(EventTypes.BoardCardReopened, Public: true, typeof(BoardEventPublic), "board.card.reopened:<card>:<revertHash> | board.card:<card>:v<version>")
             { Invalidates = [ApiViews.Boards] },

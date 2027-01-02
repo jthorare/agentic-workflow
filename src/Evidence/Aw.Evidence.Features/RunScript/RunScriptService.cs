@@ -16,7 +16,8 @@ namespace Aw.Evidence.Features.RunScript;
 /// lock), then holds the QA-stack and heavy-job locks for the whole browser run, deletes an earlier summary.json, writes
 /// the new one and releases the locks on every path.
 /// </summary>
-internal sealed class RunScriptService(ScriptFiles files, IMachineLocks locks, ScriptRun run, RunVerdict verdict, TimeProvider clock, IIdGenerator ids, IEvidenceSettings settings)
+internal sealed class RunScriptService(ScriptFiles files, IMachineLocks locks, ScriptRun run, RunVerdict verdict, TimeProvider clock, IIdGenerator ids,
+    IEvidenceSettings settings)
     : IService<RunScriptRequest, RunScriptResponse>
 {
     public async ValueTask<Result<RunScriptResponse>> Handle(RunScriptRequest request, CancellationToken cancellationToken)
@@ -29,7 +30,7 @@ internal sealed class RunScriptService(ScriptFiles files, IMachineLocks locks, S
             return vetted.Error;
         }
 
-        var baseline = await files.CheckBaselineAsync(request.Baseline, cancellationToken).ConfigureAwait(false);
+        var baseline = await files.BaselineAsync(request, cancellationToken).ConfigureAwait(false);
         if (baseline.IsError)
         {
             return baseline.Error;
@@ -43,7 +44,7 @@ internal sealed class RunScriptService(ScriptFiles files, IMachineLocks locks, S
 
         await using (lease.Value.ConfigureAwait(false))
         {
-            return await RunAsync(request, loaded.Value, host.Value, cancellationToken).ConfigureAwait(false);
+            return await RunAsync(request with { Baseline = baseline.Value }, loaded.Value, host.Value, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -75,7 +76,7 @@ internal sealed class RunScriptService(ScriptFiles files, IMachineLocks locks, S
             RunSummary.SchemaName, RunId.From(RunPath.NameOf(request.RunDirectory)), instance, started, clock.GetUtcNow(), script.Route, script.Role, host.Origin,
             request.AppBuild, request.Fixtures, loaded.Sha256, script.Planning?.Pr, script.Viewports, driven.Value.Steps, visual,
             driven.Value.LintFindings, log.All, script.Planning, driven.Value.Evidence, request.At);
-        var written = await files.WriteSummaryAsync(request.RunDirectory, summary, cancellationToken).ConfigureAwait(false);
+        var written = await files.WriteSummaryAsync(request, summary, cancellationToken).ConfigureAwait(false);
         return written.Map(_ => new RunScriptResponse(summary, summary.AllStepsPassed()));
     }
 }

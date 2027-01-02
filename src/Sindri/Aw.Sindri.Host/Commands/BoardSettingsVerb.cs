@@ -13,7 +13,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 {
     internal const string Usage = "board settings <board> [--auto-move <enabled>] [--max-agents <n>]"
         + " [--auto-merge-proven <enabled>] [--require-sweeps <enabled> --require-live-app-pack <enabled>]"
-        + " [--proof-runner-mode cli|ui-evidence|ui-driver] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>]"
+        + ProofRunnerFlags.Usage
         + " [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
@@ -33,8 +33,24 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
             return await output.Error(down).ConfigureAwait(false);
         }
 
+        var kept = command.Proof.ChangesOnly ? await Kept(board, ct).ConfigureAwait(false) : (ProofRunnerConfig?)null;
+        return kept.IsError ? await output.Error(kept.Error).ConfigureAwait(false) : await Save(board, command, kept.Value, ct).ConfigureAwait(false);
+    }
+
+    // why read first: the board keeps the command as one value, so a change of one flag sends the others back as they are
+    private async Task<Result<ProofRunnerConfig?>> Kept(string board, CancellationToken ct)
+    {
+        var now = await client.GetView<GetBoardsResponse>("/sindri/boards/" + Uri.EscapeDataString(board), ct).ConfigureAwait(false);
+        return now.IsError ? now.Error
+            : now.Value.Value.Board?.Board.ProofRunner is { } kept ? kept
+            : SindriErrors.InvalidInput.With("the board has no proof command yet (fix: add --proof-runner-cmd <program> <arguments> at the end)");
+    }
+
+    private async Task<int> Save(string board, Parsed command, ProofRunnerConfig? kept, CancellationToken ct)
+    {
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/settings";
-        var body = new SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(), command.Runner());
+        var body = new SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(),
+            command.Proof.Apply(kept));
         var answer = await client.Post<SetBoardSettingsBody, BoardSettingsResponse>(route, body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
@@ -55,9 +71,6 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
             parsed.AutoMergeProven is null && OnOff(word) is { } on ? parsed with { AutoMergeProven = on } : null,
         ["--require-sweeps"] = static (parsed, word) => parsed.Sweeps is null && OnOff(word) is { } on ? parsed with { Sweeps = on } : null,
         ["--require-live-app-pack"] = static (parsed, word) => parsed.LivePack is null && OnOff(word) is { } on ? parsed with { LivePack = on } : null,
-        ["--proof-runner-mode"] = static (parsed, word) => parsed.Mode is null && ModeOf(word) is { } mode ? parsed with { Mode = mode } : null,
-        ["--proof-runner-timeout"] = static (parsed, word) => parsed.Timeout is null && Number(word) is { } seconds ? parsed with { Timeout = seconds } : null,
-        ["--proof-runner-subjective"] = static (parsed, word) => parsed.Subjective is null && OnOff(word) is { } on ? parsed with { Subjective = on } : null,
     };
 
     private static Parsed? Parse(string[] args)
@@ -66,7 +79,9 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         var words = new Queue<string>(args);
         while (words.TryDequeue(out var word))
         {
-            var next = _valued.TryGetValue(word, out var set) ? words.TryDequeue(out var value) ? set(parsed, value) : null : Bare(parsed, word, words);
+            var next = ProofRunnerFlags.Takes(word)
+                ? words.TryDequeue(out var given) && parsed.Proof.With(word, given) is { } proof ? parsed with { Proof = proof } : null
+                : _valued.TryGetValue(word, out var set) ? words.TryDequeue(out var value) ? set(parsed, value) : null : Bare(parsed, word, words);
             if (next is null)
             {
                 return null;
@@ -87,25 +102,17 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         _ => null,
     };
 
-    private static int? Number(string word) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
+    internal static int? Number(string word) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     // why every word that is left: the command's own flags are its own, so '--json' after it goes to the command
     private static Parsed Rest(Parsed parsed, Queue<string> words)
     {
         string[] command = [.. words];
         words.Clear();
-        return parsed with { Command = command };
+        return parsed with { Proof = parsed.Proof with { Command = command } };
     }
 
-    internal static ProofRunnerMode? ModeOf(string word) => word switch
-    {
-        "cli" => ProofRunnerMode.CliStdout,
-        "ui-evidence" => ProofRunnerMode.UiEvidencePack,
-        "ui-driver" => ProofRunnerMode.UiDriverPack,
-        _ => null,
-    };
-
-    private static bool? OnOff(string word) => word switch
+    internal static bool? OnOff(string word) => word switch
     {
         "on" or "true" => true,
         "off" or "false" => false,
@@ -121,30 +128,18 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 
     private sealed record Parsed(string? Board, bool? AutoMove, int? MaxAgents, bool Json, bool NoStart)
     {
-        private const int DefaultTimeout = 300;
-
         internal bool? AutoMergeProven { get; init; }
 
         internal bool? Sweeps { get; init; }
 
         internal bool? LivePack { get; init; }
 
-        internal ProofRunnerMode? Mode { get; init; }
-
-        internal int? Timeout { get; init; }
-
-        internal bool? Subjective { get; init; }
-
-        internal IReadOnlyList<string>? Command { get; init; }
+        internal ProofRunnerFlags Proof { get; init; } = new();
 
         // why both or neither: the board keeps the two rules as one value, so half of it would switch the other rule off without a word
         internal bool Says => Sweeps.HasValue == LivePack.HasValue
-            && (Command is not null || (Mode is null && Timeout is null && Subjective is null))
-            && (Command is not null || AutoMove is not null || MaxAgents is not null || AutoMergeProven is not null || Sweeps is not null);
+            && (Proof.Says || AutoMove is not null || MaxAgents is not null || AutoMergeProven is not null || Sweeps is not null);
 
         internal BoardClosePolicy? Policy() => Sweeps is { } sweeps && LivePack is { } pack ? new BoardClosePolicy(sweeps, pack) : null;
-
-        internal ProofRunnerConfig? Runner() =>
-            Command is { } command ? new ProofRunnerConfig(command, Mode ?? ProofRunnerMode.CliStdout, Timeout ?? DefaultTimeout, Subjective ?? false) : null;
     }
 }

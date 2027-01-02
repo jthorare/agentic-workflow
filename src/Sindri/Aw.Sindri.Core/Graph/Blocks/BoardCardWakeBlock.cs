@@ -8,6 +8,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// The 'board_card_wake' block (issue 5979): a red pull request, or with 'event' set to 'conflict' one that conflicts with its base, wakes the agent of its card. It leaves by 'told' when the card's own agent gets the message, by 'start' when the card has no agent to go on
 /// and the workflow has to start one, and by 'skip' when nobody has to be woken. A branch with no edge ends the run as succeeded.
 /// With 'event' set to 'comment' a new comment wakes it, under the key in 'eventKey'; with 'agentReply' set to "true" the comment is an agent's own and wakes nobody.
+/// With 'event' set to 'proof_failed' the failed proof of a commit wakes it. There is no event for a broken proof command: no agent can fix that in its pull request.
 /// While its answer says <see cref="AskAgainField"/>, the workflow parks on a Temporal timer and runs the block again, as it does for 'pr_wait'.
 /// </summary>
 /// <param name="boards">Finds the card and tells its agent.</param>
@@ -30,8 +31,9 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
 
     private const string ConflictEvent = "conflict";
     private const string CommentEvent = "comment";
+    private const string ProofEvent = "proof_failed";
     private const string CommentPrefix = "comment:";
-    private const string EventProblem = "Use 'checks', 'conflict' or 'comment'";
+    private const string EventProblem = "Use 'checks', 'conflict', 'comment' or 'proof_failed'";
     private const string KeyProblem = "Use 'comment:' followed by the comment's delivery id";
     private const string LoginProblem = "Use the login of the comment's writer or a reference to it";
     private const string AgentProblem = "Use 'true', 'false' or a reference to whether an agent wrote the comment";
@@ -116,7 +118,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
             problems.AddRange(CheckWriter(config));
         }
 
-        if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent or CommentEvent))
+        if (config["event"] is { } set && ConfigValues.Text(set) is not ("checks" or ConflictEvent or CommentEvent or ProofEvent))
         {
             problems.Add(("event", EventProblem));
         }
@@ -172,6 +174,7 @@ public sealed class BoardCardWakeBlock(IBoardWakePort boards) : IGraphBlock
         return new BoardWakeAsk(context.RunId, context.Node, pr, sha)
         {
             Conflict = string.Equals(ConfigValues.Text(context.Config["event"]), ConflictEvent, StringComparison.Ordinal),
+            ProofFailed = string.Equals(ConfigValues.Text(context.Config["event"]), ProofEvent, StringComparison.Ordinal),
         };
     }
 

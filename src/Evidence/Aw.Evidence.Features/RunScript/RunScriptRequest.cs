@@ -25,4 +25,11 @@ public sealed record RunScriptRequest(
     string? Host = null,
     bool AllowPreviewHost = false,
     bool AllowWrites = false,
-    DataRunAt? At = null);
+    DataRunAt? At = null)
+{
+    /// <summary>Whether a <see cref="Baseline"/> that is not there means a new screen and not a typing error.</summary>
+    public bool BaselineMayBeMissing { get; init; }
+
+    /// <summary>The pack for Sindri that the run is added to, or null.</summary>
+    public SindriPackTarget? SindriPack { get; init; }
+}

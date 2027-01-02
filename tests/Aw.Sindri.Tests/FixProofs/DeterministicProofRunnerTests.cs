@@ -22,7 +22,7 @@ namespace Aw.Sindri.Tests.FixProofs;
 
 /// <summary>The board's own command proves a card on the live head, for the owner and for a workflow; a pack from elsewhere counts on the owner's word only. The store and its signatures are real.</summary>
 [Lane(TestLane.Integration)]
-public sealed class DeterministicProofRunnerTests : IDisposable
+public sealed partial class DeterministicProofRunnerTests : IDisposable
 {
     private const string Checkout = "/repos/api";
     private const string Printed = """SINDRI_PROOF_OUTCOME_JSON:{"headline":"Size","metric":"KB","before":"65.8","after":"9.4","delta":"-86%","evidenceRef":"stdout","kind":"objective","shape":"metricDelta","improved":true}""";
@@ -66,7 +66,7 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         await _rig.H.Boards.CatchUp();
         var summary = (await _rig.Row(card)).ProofSummary!;
         Assert.Equal(("65.8", "9.4"), (summary.PrimaryOutcome!.Before, summary.PrimaryOutcome.After));
-        Assert.Null(summary.MergeProblem(_head, automatic: true));
+        Assert.Null(BoardCardProofSummary.MergeProblem(summary, _head, automatic: true));
     }
 
     [Theory]
@@ -123,12 +123,13 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         _ = (await Prove(card)).Value;
 
         await _rig.H.Boards.CatchUp();
-        Assert.NotNull((await _rig.Row(card)).ProofSummary!.MergeProblem(_head, automatic: true));
+        Assert.NotNull(BoardCardProofSummary.MergeProblem((await _rig.Row(card)).ProofSummary, _head, automatic: true));
     }
 
     [Theory]
-    [InlineData(1, Printed, "SND-PROOF-009")]
-    [InlineData(0, "all good", "SND-PROOF-008")]
+    [InlineData(2, Printed, "SND-PROOF-009")]
+    [InlineData(1, Printed, "SND-PROOF-011")]
+    [InlineData(0, "all good", "SND-PROOF-011")]
     public async Task A_command_that_fails_or_shows_no_outcome_proves_nothing(int exit, string printed, string code)
     {
         var card = await Card();
@@ -139,6 +140,31 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         Assert.Equal(code, refused.Code);
         Assert.DoesNotContain('\n', refused.Message);
         await Unproven(card);
+    }
+
+    [Theory]
+    [InlineData(2, ProofFailureKind.AssertionFailed)]
+    [InlineData(1, ProofFailureKind.ToolError)]
+    [InlineData(0, ProofFailureKind.None)]
+    public async Task The_gate_says_whether_the_change_or_the_command_failed(int exit, ProofFailureKind kind)
+    {
+        var card = await Card();
+        var complaint = exit == 0 ? string.Empty : "no database";
+        _commands.Answer = _commands.Answer with { ExitCode = exit, Stderr = complaint };
+
+        var read = (await Gate().Evaluate(card, _head, run: true, Token)).Value;
+
+        Assert.Equal((kind, exit, exit == 0, complaint), (read.FailureKind, read.ExitCode, read.Proven, read.StderrTail));
+    }
+
+    [Fact]
+    public async Task The_gate_blames_nobody_for_a_commit_that_was_replaced()
+    {
+        var card = await Card();
+
+        var read = (await Gate().Evaluate(card, _pushed, run: true, Token)).Value;
+
+        Assert.Equal((ProofFailureKind.MissingProof, -1), (read.FailureKind, read.ExitCode));
     }
 
     [Fact]
@@ -166,9 +192,9 @@ public sealed class DeterministicProofRunnerTests : IDisposable
 
         Assert.False(ProofSources.IsBoardRun(proof.Provenance), proof.Provenance);
         await _rig.H.Boards.CatchUp();
-        var summary = (await _rig.Row(card)).ProofSummary!;
-        Assert.NotNull(summary.MergeProblem(_head, automatic: true));
-        Assert.Null(summary.MergeProblem(_head, automatic: false));
+        var summary = (await _rig.Row(card)).ProofSummary;
+        Assert.NotNull(BoardCardProofSummary.MergeProblem(summary, _head, automatic: true));
+        Assert.Null(BoardCardProofSummary.MergeProblem(summary, _head, automatic: false));
     }
 
     private static string Pack(BoardCardId card) =>
@@ -209,8 +235,7 @@ public sealed class DeterministicProofRunnerTests : IDisposable
     {
         var slice = _rig.H.Boards.Slice;
         using var entered = slice.Callers.Enter(by == "service:workflow" ? CallerContext.Service("workflow", slice.Ids) : (caller ?? A.Caller().Human()).Build());
-        var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
-        return await new DeterministicProofRunner(slice.Callers, Targets(), repos, _commands, Recorder(), slice.Ids).Handle(new RunBoardProofRequest(card.Value, head ?? _head), Token);
+        return await ProofRunner().Handle(new RunBoardProofRequest(card.Value, head ?? _head), Token);
     }
 
     private async Task<Result<ProveFixResult>> Ingest(BoardCardId card, string pack, bool attest, CallerContextBuilder? caller = null)
@@ -219,6 +244,16 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         using var entered = slice.Callers.Enter((caller ?? A.Caller().Human()).Build());
         return await new IngestProofPackService(slice.Callers, Targets(), Recorder(), slice.Ids).Handle(new IngestProofPackRequest(card.Value, pack, attest), Token);
     }
+
+    private DeterministicProofRunner ProofRunner()
+    {
+        var slice = _rig.H.Boards.Slice;
+        var repos = new BoardRepos(slice.Profiles, _rig.H.Boards.Tree, slice.Clock, _rig.H.Boards.Seen);
+        return new(slice.Callers, Targets(), repos, _commands, Recorder(), slice.Ids);
+    }
+
+    private CardProofGate Gate() =>
+        new(ProofRunner(), Targets(), _rig.H.Boards.Slice.Callers, _rig.H.Boards.Views.Views, _rig.H.Boards.Slice.Store, _rig.H.Progress());
 
     private ProofTargets Targets() => new(_rig.H.Cards(), _rig.H.Boards.Views.Views, _pulls);
 

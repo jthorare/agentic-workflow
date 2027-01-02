@@ -5,6 +5,7 @@ using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Commands;
@@ -55,10 +56,14 @@ public sealed class CliCardProofRunVerbsTests : IDisposable
     [Theory]
     [InlineData(BoardProofStatus.Proven, 0)]
     [InlineData(BoardProofStatus.Stale, 1)]
+    [InlineData(BoardProofStatus.Exempt, 0)]
     public async Task Outcomes_end_with_0_only_when_every_card_is_proven(BoardProofStatus status, int exit)
     {
         var read = new GetBoardOutcomesResponse(new AsOf(1, 1, ProjectedAt: null, Rebuilding: false, Stalled: false), BoardId.From("brd-a"), ClosePolicy: null, AutoMergeProven: false,
-            status == BoardProofStatus.Proven ? 1 : 0, 0, status == BoardProofStatus.Stale ? 1 : 0, 0, [new BoardCardOutcome(BoardCardId.From(Card), "Checkout", "Done", Finished: true, status)]);
+            status == BoardProofStatus.Proven ? 1 : 0, 0, status == BoardProofStatus.Stale ? 1 : 0, 0, [new BoardCardOutcome(BoardCardId.From(Card), "Checkout", "Done", Finished: true, status)])
+        {
+            ExemptCount = status == BoardProofStatus.Exempt ? 1 : 0,
+        };
         var api = new RoutedApi().OnRaw("/sindri/boards/brd-a/outcomes", HttpStatusCode.OK, Json(read));
 
         Assert.Equal(exit, await Run(api, "outcomes", "brd-a", "--no-fence"));
@@ -78,6 +83,20 @@ public sealed class CliCardProofRunVerbsTests : IDisposable
         Assert.Equal(["bash", "prove.sh", "--json"], runner.GetProperty("command").EnumerateArray().Select(static a => a.GetString()!), StringComparer.Ordinal);
         Assert.Equal(("uiEvidencePack", 300, true), (runner.GetProperty("mode").GetString(), runner.GetProperty("timeoutSeconds").GetInt32(), sent.RootElement.GetProperty("autoMergeProven").GetBoolean()));
         Assert.Equal(2, half);
+    }
+
+    [Theory]
+    [InlineData(JobState.Succeeded, null, 0, "proven: why")]
+    [InlineData(JobState.Failed, "SND-PROOF-009", 1, "not proven: why")]
+    [InlineData(JobState.Failed, "SND-PROOF-010", 2, "tool error: why")]
+    [InlineData(JobState.Failed, "SND-PROOF-011", 2, "tool error: why")]
+    public async Task A_script_can_tell_a_failed_proof_from_a_broken_command(JobState state, string? code, int exit, string says)
+    {
+        var api = new RoutedApi().OnPostRaw("/sindri/board-cards/proof-run", HttpStatusCode.Accepted, JobRig.Body(JobRig.Started))
+            .OnRaw("/sindri/jobs/" + JobRig.Id, HttpStatusCode.OK, JobRig.View(state, 0, "why", code));
+
+        Assert.Equal(exit, await Run(api, "card", "proof-run", Card, "--head", _head));
+        Assert.StartsWith(says, _out.ToString(), StringComparison.Ordinal);
     }
 
     private async Task<int> Run(RoutedApi api, params string[] args)

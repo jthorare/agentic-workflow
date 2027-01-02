@@ -51,4 +51,7 @@ public sealed record FixProof(
 
     /// <summary>Whether a picture of this proof is gone from disk: old screenshots are deleted, the comparisons stay.</summary>
     public bool ArtifactPruned { get; init; }
+
+    /// <summary>The proof's screens, or null when it has none.</summary>
+    public IReadOnlyList<ProofVisualBaselineSummary>? VisualBaselines { get; init; }
 }
