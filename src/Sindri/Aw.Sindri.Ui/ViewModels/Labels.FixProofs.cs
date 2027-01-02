@@ -71,7 +71,13 @@ internal static partial class Labels
     /// <param name="next">With the repair.</param>
     /// <param name="at">When the last run ended.</param>
     /// <returns>One line.</returns>
-    internal static string ProofCommits(string old, string next, DateTimeOffset at) => string.Create(CultureInfo.InvariantCulture, $"{ProofCommit(old)} → {ProofCommit(next)} · {at.ToLocalTime():yyyy-MM-dd HH:mm}");
+    internal static string ProofCommits(string old, string next, DateTimeOffset at) => string.Create(CultureInfo.InvariantCulture, $"{(string.Equals(old, next, StringComparison.Ordinal) ? string.Empty : ProofCommit(old) + " → ")}{ProofCommit(next)} · {at.ToLocalTime():yyyy-MM-dd HH:mm}");
+
+    /// <summary>A proof picture's name, with the commit it is of.</summary>
+    /// <param name="side">Which of the two.</param>
+    /// <param name="commit">The commit.</param>
+    /// <returns>"With the repair, commit 1a2b3c4d".</returns>
+    internal static string ProofPictureName(string side, string commit) => $"{side}, commit {ProofCommit(commit)}";
 
     private static string ProofCommit(string commit) => commit.Length > 8 ? commit[..8] : commit;
 }

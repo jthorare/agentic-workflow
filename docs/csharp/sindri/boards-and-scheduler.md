@@ -235,6 +235,8 @@ and three passes after it. A proof holds up to eight comparisons. The card's opt
 `proofSummary` holds one comparison and counts. The [board report](../sindri-board-numbers.md)
 replays these from the ledger. Session responses fence the comparison text.
 
+`GET /sindri/board-cards/{card}/proof` also answers `evidence`: one entry for each file the outcomes name, with the folder (`root`) and the full `path`. `path` is `null` when Sindri doesn't keep the file. It keeps `pack.json` and the two pictures.
+
 Older `proofs.jsonl` rows default to `fixCheck` with no outcomes. The frozen `check.json`
 and the runs still determine the verdict. A `verificationPack` instead names a Sindri run
 as `sindri:<run>`. Sindri checks the SHA-256 digest, card, head, verdict and outcomes
@@ -269,7 +271,7 @@ An agent session and the home Mate get `SND-AUTH-002` for the first two and `SND
 It never runs the check that an agent froze on the card. `proof-ingest` sends the pack's text and no path, so the service opens no file that a caller names.
 What a merge by a workflow needs is on the [`board_card_merge`](../../workflows/blocks/board_card_merge.md) page. `OwnerWorkflowAuthority` is the check that you turned the workflow on.
 
-The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
+Each card with a proof also has its `verdict`. The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
 `sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.
 
 ## Many agents asked for at once

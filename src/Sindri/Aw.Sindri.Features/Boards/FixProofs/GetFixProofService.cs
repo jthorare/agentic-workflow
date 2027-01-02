@@ -50,11 +50,12 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
         var summary = card.ProofSummary;
         if (summary is { TerminalProven: true } && proof.Verdict == ProofVerdict.Fixed && summary.Matches(proof))
         {
-            return new GetFixProofResponse(hash, words, proof, ProofAge.Current, tally);
+            return new GetFixProofResponse(hash, words, proof, ProofAge.Current, tally) { Evidence = store.Evidence(proof) };
         }
 
         var head = await Head(card, cancellationToken).ConfigureAwait(false);
-        return head.IsError ? head.Error : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally);
+        return head.IsError ? head.Error
+            : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally) { Evidence = store.Evidence(proof) };
     }
 
     private static string? CurrentDigest(FixProof proof, BoardCardProofSummary? summary, string? hash) =>

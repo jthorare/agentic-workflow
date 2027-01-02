@@ -99,6 +99,7 @@ internal sealed partial class BoardHubViewModel
         LoadQuestions(url);
         LoadLastMessage();
         LoadReviews(url);
+        _ = LoadOutcomes(CancellationToken.None);
     }
 
     // The last good board stays under the failed text; with none drawn, or another board's cards drawn, the failure is the page.
@@ -131,6 +132,7 @@ internal sealed partial class BoardHubViewModel
         ClearSettings();
         _cards.Clear();
         ClearRemoved();
+        ClearOutcomes();
         Columns.Clear();
         AvailableColumns.Clear();
         Buckets.Clear();

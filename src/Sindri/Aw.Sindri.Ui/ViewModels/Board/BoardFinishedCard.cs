@@ -7,7 +7,8 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="title">Its title, cleaned for drawing.</param>
 /// <param name="line">Its issue key and how long ago it left the board.</param>
 /// <param name="version">Its version, sent with the reopen.</param>
-internal sealed class BoardFinishedCard(string id, string title, string line, long version) : ObservableObject
+/// <param name="badge">What it says about its proof, or null until the board's outcomes are read.</param>
+internal sealed class BoardFinishedCard(string id, string title, string line, long version, BoardProofBadge? badge = null) : ObservableObject
 {
     /// <summary>The card's id.</summary>
     public string Id { get; } = id;
@@ -20,6 +21,15 @@ internal sealed class BoardFinishedCard(string id, string title, string line, lo
 
     /// <summary>Its version, sent with the reopen.</summary>
     public long Version { get; } = version;
+
+    /// <summary>What the card says about its proof, or null until the board's outcomes are read.</summary>
+    public BoardProofBadge? Badge { get; } = badge;
+
+    /// <summary>True when the row shows a badge.</summary>
+    public bool HasBadge => Badge is not null;
+
+    /// <summary>The badge for a screen reader.</summary>
+    public string BadgeName => Badge?.NameFor(Title) ?? string.Empty;
 
     /// <summary>Why the last reopen of this card was refused; empty when it wasn't.</summary>
     public string FailedText
@@ -42,18 +52,19 @@ internal sealed class BoardFinishedCard(string id, string title, string line, lo
     public string ReopenName => Labels.BoardReopenName(Title);
 
     /// <summary>The row of a card, its age measured against <paramref name="now"/>.</summary>
-    internal static BoardFinishedCard Of(BoardCardRowView card, DateTimeOffset now)
+    internal static BoardFinishedCard Of(BoardCardRowView card, DateTimeOffset now, BoardProofBadge? badge = null)
     {
         var key = BoardText.Clean(card.IssueKey);
         var tag = key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) ? "#" + key[3..] : key;
         var age = card.UpdatedAt is { } at ? Labels.AgoWords(now - at) : string.Empty;
-        return new BoardFinishedCard(card.Id, BoardText.Clean(card.Title), string.Join(" · ", new[] { tag, age }.Where(static part => part.Length > 0)), card.Version);
+        return new BoardFinishedCard(card.Id, BoardText.Clean(card.Title), string.Join(" · ", new[] { tag, age }.Where(static part => part.Length > 0)), card.Version, badge);
     }
 
     /// <summary>True when <paramref name="other"/> is the same card and reads the same.</summary>
     internal bool ReadsAs(BoardFinishedCard other) =>
         Version == other.Version && string.Equals(Id, other.Id, StringComparison.Ordinal)
-        && string.Equals(Title, other.Title, StringComparison.Ordinal) && string.Equals(Line, other.Line, StringComparison.Ordinal);
+        && string.Equals(Title, other.Title, StringComparison.Ordinal) && string.Equals(Line, other.Line, StringComparison.Ordinal)
+        && Badge == other.Badge;
 
     /// <summary>True when the card's title or issue key holds the filter's words; an empty filter matches every card.</summary>
     internal bool Matches(string query) =>

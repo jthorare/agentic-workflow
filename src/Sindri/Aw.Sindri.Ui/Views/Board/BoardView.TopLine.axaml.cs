@@ -13,12 +13,14 @@ namespace Aw.Sindri.Ui.Views.Board;
 internal sealed partial class BoardView
 {
     private const double TightStrip = 500;
-    private const int Everything = 3;
+    private const int Everything = 4;
 
     private static readonly string?[] _lineWords =
     [
         nameof(BoardHubViewModel.UrgentName), nameof(BoardHubViewModel.MoreText), nameof(BoardHubViewModel.FactsText), nameof(BoardHubViewModel.BoardName),
         nameof(BoardHubViewModel.ShowsCompactPicker), nameof(BoardHubViewModel.HasFilterQuery),
+        nameof(BoardHubViewModel.ShowsOutcomes), nameof(BoardHubViewModel.OutcomesRatioText), nameof(BoardHubViewModel.IsReadingOutcomes), nameof(BoardHubViewModel.HasOutcomesError),
+        nameof(BoardHubViewModel.MoreOutcomesText),
     ];
 
     private BoardCardViewModel? _pressed;
@@ -54,7 +56,7 @@ internal sealed partial class BoardView
         AddHandler(KeyUpEvent, (_, e) => _enterHeld &= e.Key != Key.Enter, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
-    // why: what is said elsewhere gives way before the line cuts why a card waits: the counts and the name the picker shows, then the filter
+    // why: what is said elsewhere gives way before the line cuts why a card waits: the outcome chips, the counts and the name the picker shows, then the filter
     private void FitTopLine()
     {
         var room = BoardStrip.Bounds.Width - BoardStrip.Padding.Left - BoardStrip.Padding.Right - BoardStrip.BorderThickness.Left - BoardStrip.BorderThickness.Right;
@@ -73,23 +75,32 @@ internal sealed partial class BoardView
         BoardLine.InvalidateMeasure();
     }
 
-    // 1: the counts and the name the picker says; 2: the filter; 3: Settings (the menu has Workflows), "n more" as "+n" and the wide gaps
+    // 1: the outcome chips (the ratio lists them); 2: the counts and the name the picker says; 3: the filter; 4: the ratio's word, Settings (the menu has Workflows), "n more" as "+n" and the wide gaps
     private void Drop(int given)
     {
         var tight = BoardStrip.Bounds.Width < TightStrip;
-        var facts = given >= 1;
+        var facts = given >= 2;
         var bare = given >= Everything;
+        DropOutcomes(chips: given >= 1, words: bare || tight);
         BoardFacts.IsVisible = !facts;
         BoardName.IsVisible = !tight && !(facts && Hub?.ShowsCompactPicker == true);
         BoardName.MaxWidth = facts ? 120 : 200;
         BoardFilterBox.Classes.Set("compact", facts);
 
         // why: a typed filter, and one being typed in, stays in sight
-        BoardFilterBox.IsVisible = !(given >= 2 || tight) || !string.IsNullOrEmpty(BoardFilterBox.Text) || BoardFilterBox.IsKeyboardFocusWithin;
+        BoardFilterBox.IsVisible = !(given >= 3 || tight) || !string.IsNullOrEmpty(BoardFilterBox.Text) || BoardFilterBox.IsKeyboardFocusWithin;
         BoardSettingsButton.IsVisible = !bare;
         BoardMoreLong.IsVisible = !bare;
         BoardMoreShort.IsVisible = bare;
         BoardLine.ColumnSpacing = bare ? 4 : 12;
+    }
+
+    private void DropOutcomes(bool chips, bool words)
+    {
+        BoardOutcomeChips.IsVisible = !chips && Hub?.ShowsOutcomes == true;
+        BoardOutcomesReading.IsVisible = !chips && Hub?.IsReadingOutcomes == true;
+        (BoardOutcomesRatioLong.IsVisible, BoardOutcomesRatioShort.IsVisible) = (!words, words);
+        (BoardOutcomesRetryLong.IsVisible, BoardOutcomesRetryShort.IsVisible) = (!words, words);
     }
 
     private bool Fits(double room)

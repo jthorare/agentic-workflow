@@ -14,12 +14,13 @@ internal sealed partial class BoardHubViewModel
     /// <returns>A task that ends when the card shows them.</returns>
     internal async Task LoadProof(CancellationToken cancellationToken)
     {
-        if (!IsStoredCard || SelectedCard is not { } card || _url is not { } api)
+        if (ProvenCard is not { } card || _url is not { } api)
         {
             return;
         }
 
         var asked = ++_proofReads;
+        SayReading(card);
         var read = await _api.GetCardProof(api, card.Id, cancellationToken).ConfigureAwait(true);
         if (asked != _proofReads)
         {
@@ -28,30 +29,44 @@ internal sealed partial class BoardHubViewModel
 
         if (read.IsError)
         {
-            card.Proof = BoardCardProof.None;
+            card.Proof = BoardCardProof.Unread(Labels.ProofUnread(read.Error));
             return;
         }
 
         var shown = BoardCardProof.Of(read.Value);
-        if (read.Value.Proof is { } proof)
+        if (read.Value.Proof is not { } proof)
         {
-            if (!string.Equals(_proofPictures.Card, card.Id, StringComparison.Ordinal) || _proofPictures.At != proof.At)
-            {
-                card.Proof = shown;
-                var (before, after) = (await Picture(api, card.Id, proof, "old", cancellationToken).ConfigureAwait(true), await Picture(api, card.Id, proof, "new", cancellationToken).ConfigureAwait(true));
-                if (asked != _proofReads)
-                {
-                    return;
-                }
-
-                _proofPictures = (card.Id, proof.At, before, after);
-            }
-
-            shown = shown with { Before = _proofPictures.Before, After = _proofPictures.After };
+            card.Proof = shown;
+            return;
         }
 
-        card.Proof = shown;
+        if (!HasPicturesOf(card.Id, proof))
+        {
+            card.Proof = shown;
+            var (before, after) = (await Picture(api, card.Id, proof, "old", cancellationToken).ConfigureAwait(true), await Picture(api, card.Id, proof, "new", cancellationToken).ConfigureAwait(true));
+            if (asked != _proofReads)
+            {
+                return;
+            }
+
+            _proofPictures = (card.Id, proof.At, before, after);
+        }
+
+        card.Proof = shown with { Before = _proofPictures.Before, After = _proofPictures.After };
     }
+
+    private BoardCardViewModel? ProvenCard => IsStoredCard || SelectedCard is { IsReadOnly: true } ? SelectedCard : null;
+
+    // only a card that is known to have a proof says so, or every card would flash the line
+    private void SayReading(BoardCardViewModel card)
+    {
+        if (_outcomes?.GetValueOrDefault(card.Id) is { Verdict: not null } && !card.Proof.HasVerdict)
+        {
+            card.Proof = BoardCardProof.Reading;
+        }
+    }
+
+    private bool HasPicturesOf(string card, FixProofView proof) => string.Equals(_proofPictures.Card, card, StringComparison.Ordinal) && _proofPictures.At == proof.At;
 
     private async Task<ReadOnlyMemory<byte>?> Picture(Uri api, string card, FixProofView proof, string side, CancellationToken cancellationToken)
     {

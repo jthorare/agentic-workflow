@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="inner">The OS default launcher.</param>
 /// <param name="environment">Reads the editor settings at each request.</param>
 /// <param name="start">Starts an argv list with no shell; true when the process started.</param>
-internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start) : ILauncher, IFolderLauncher
+internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start) : ILauncher, IFolderLauncher, IFileRevealer
 {
     /// <summary>The launcher of the running app: the editor from this process's environment, started directly.</summary>
     /// <param name="inner">The OS default launcher.</param>
@@ -19,6 +19,11 @@ internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> en
 
     public Task<bool> OpenFolder(string path) =>
         inner is IFolderLauncher folders ? folders.OpenFolder(path) : Task.FromResult(false);
+
+    public Task<bool> Reveal(string path) =>
+        !Path.IsPathRooted(path) || !File.Exists(path) ? Task.FromResult(false)
+        : OperatingSystem.IsMacOS() ? Task.FromResult(start(["/usr/bin/open", "-R", path]))
+        : OpenFolder(Path.GetDirectoryName(path) ?? path);
 
     public bool FileExists(string path) => inner.FileExists(path);
 

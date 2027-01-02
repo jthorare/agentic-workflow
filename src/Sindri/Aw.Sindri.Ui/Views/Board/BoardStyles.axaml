@@ -108,6 +108,75 @@
     <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
   </Style>
 
+  <!-- What the cards proved: chips on the top line, rows on a finished board, badges on done cards, and the comparisons in the card's details -->
+  <Style Selector="Button.board-outcome-chip">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.HairlineStrong}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.board-outcome-chip.ok">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Ok.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Ok.Border}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Ok.Fg}" />
+  </Style>
+  <Style Selector="Button.board-outcome-chip.attention">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Attention.Bg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Attention.Border}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Attention.Fg}" />
+  </Style>
+  <Style Selector="Border.board-outcomes-banner">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Ok.Border}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+  <Style Selector="Button.board-outcome-row">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="28" />
+  </Style>
+  <Style Selector="Button.board-outcome-row:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Hover}" />
+  </Style>
+  <Style Selector="Button.board-proof-badge">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Clickable.Rest}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="MinHeight" Value="24" />
+  </Style>
+  <Style Selector="Border.board-outcome-card">
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Hairline}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+  <Style Selector="Button.board-outcome-open">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0" />
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- 5-Color Columns -->
   <Style Selector="Border.board-column">
     <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
@@ -237,6 +306,11 @@
     <Setter Property="Margin" Value="0,0,6,4" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
     <Setter Property="FontSize" Value="{DynamicResource Type.Caption.Size}" />
+  </Style>
+  <!-- The badge stands in line with the card's text, not as a button of the action row -->
+  <Style Selector="Border.board-card Button.board-proof-badge">
+    <Setter Property="Padding" Value="0,2" />
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="Button.board-btn-primary">
     <Setter Property="Background" Value="{DynamicResource Brush.Primary}" />

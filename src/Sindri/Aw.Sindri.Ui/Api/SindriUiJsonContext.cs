@@ -92,6 +92,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Boards.FocusRexResult))]
 [JsonSerializable(typeof(Boards.CardProofView))]   // the proof of a repair (issue 7049)
 [JsonSerializable(typeof(Boards.ProofPictureView))]
+[JsonSerializable(typeof(Boards.BoardOutcomesView))]
+[JsonSerializable(typeof(Boards.StoredCardView))]
 [JsonSerializable(typeof(Boards.MateStatusView))]
 [JsonSerializable(typeof(Boards.SwitchMateBody))]
 [JsonSerializable(typeof(Boards.MateMessagesView))]   // the chat with the Mate (issue 5668)
