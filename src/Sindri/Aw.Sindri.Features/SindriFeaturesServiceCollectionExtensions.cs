@@ -273,7 +273,7 @@ public static class SindriFeaturesServiceCollectionExtensions
         _ = services
             .AddScoped<IValidator<ResumeJobRequest>, AcceptAllValidator<ResumeJobRequest>>()
             .AddCommand<ResumeJobRequest, JobStartedResponse, ResumeJobService>();
-        _ = services.AddStartSession();
+        _ = services.AddStartSession().AddExtraUsage();
         _ = services.AddRunService();
         _ = services.AddScoped<IValidator<CloseItemRequest>, CloseItemValidator>().AddCommand<CloseItemRequest, CommandAccepted, CloseItemService>();
         services.TryAddSingleton<IFixTaskFiles, NoFixTaskFiles>();   // the fix branch's file-backed adapter replaces it

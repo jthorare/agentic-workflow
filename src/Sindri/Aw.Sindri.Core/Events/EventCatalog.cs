@@ -79,6 +79,8 @@ public static class EventCatalog
         // issue 5255: private until the app has a digest page to refresh; one key for both, so a due time ends once
         new(EventTypes.DigestDelivered, Public: false, PublicPayload: null, "digest:<due time, UTC>"),
         new(EventTypes.DigestMarked, Public: false, PublicPayload: null, "digest:<due time, UTC>"),
+        new(EventTypes.QuotaAlert, Public: false, PublicPayload: null, "quota.alert:<launchId>:<asked at, unix ms>"),
+        new(EventTypes.QuotaDecision, Public: false, PublicPayload: null, "quota.decision:<launchId>:<commandId>"),
         // messages spec §5.3 (M1e writes it): counts only; private until a page reads it
         new(EventTypes.MessagesSynced, Public: false, PublicPayload: null, "messages.synced:<epoch>:<slot>"),
         new(EventTypes.LinearIssueCreated, Public: false, PublicPayload: null, "linear.issue.created:<clientId>"),
