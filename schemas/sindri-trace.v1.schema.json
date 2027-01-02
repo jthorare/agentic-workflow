@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-workflow.local/schemas/sindri-trace.v1.schema.json",
+  "title": "sindri trace record",
+  "description": "One line of a trace: what a test saw the real code do, for TLC to compare with a TLA+ spec (specs/tla/<spec>/Trace<spec>.tla). Path: $SINDRI_PROOF_TRACE_DIR/<spec>/<scenario>.trace.jsonl, one JSON object per line. Names and values become TLA+ text, so only what this schema allows may be written. The rules one line can't carry are the reader's and the writer's (tests/Aw.Sindri.Testing/FixProofs/TlaTraceWriter.cs): 2 to 500 lines and at most 256 KiB per file, 'step' counts from 1, 'spec' and 'scenario' equal the path, and the first action is Init.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "spec", "scenario", "step", "action", "state"],
+  "properties": {
+    "schema": { "const": "sindri-trace/v1" },
+    "spec": { "$ref": "#/$defs/name", "description": "The folder and the module under specs/tla/." },
+    "scenario": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", "description": "What the test does; the file's name." },
+    "step": { "type": "integer", "minimum": 1, "maximum": 500 },
+    "action": { "$ref": "#/$defs/name", "description": "The step the code took, by the name Trace<spec>.tla gives it. 'Init' on line 1." },
+    "state": {
+      "type": "object",
+      "description": "The state after the action, by the spec's variable names. It may leave out what the test can't see.",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/depth3" }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^(?!WF_|SF_)[A-Za-z][A-Za-z0-9_]{0,63}$",
+      "not": { "$ref": "#/$defs/reserved" }
+    },
+    "reserved": {
+      "description": "The words TLA+ keeps for itself.",
+      "enum": ["ACTION", "ASSUME", "ASSUMPTION", "AXIOM", "BY", "CASE", "CHOOSE", "CONSTANT", "CONSTANTS", "COROLLARY", "DEF", "DEFINE", "DEFS", "DOMAIN", "ELSE", "ENABLED", "EXCEPT", "EXTENDS", "FALSE", "HAVE", "HIDE", "IF", "IN", "INSTANCE", "LAMBDA", "LEMMA", "LET", "LOCAL", "MODULE", "NEW", "OBVIOUS", "OMITTED", "ONLY", "OTHER", "PICK", "PROOF", "PROPOSITION", "PROVE", "QED", "RECURSIVE", "STATE", "SUBSET", "SUFFICES", "TAKE", "TEMPORAL", "THEN", "THEOREM", "TRUE", "UNCHANGED", "UNION", "USE", "VARIABLE", "VARIABLES", "WITH", "WITNESS"]
+    },
+    "scalar": {
+      "oneOf": [
+        { "type": "string", "maxLength": 256, "pattern": "^[ -~]*$" },
+        { "type": "integer", "minimum": -2147483647, "maximum": 2147483647 },
+        { "type": "boolean" }
+      ]
+    },
+    "depth3": {
+      "description": "A value of the state: a scalar, or an object or array at JSON depth 3.",
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "type": "object", "minProperties": 1, "maxProperties": 32, "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "$ref": "#/$defs/depth4" } },
+        { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/depth4" } }
+      ]
+    },
+    "depth4": {
+      "description": "The deepest level: an object or array here holds only scalars.",
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "type": "object", "minProperties": 1, "maxProperties": 32, "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "$ref": "#/$defs/scalar" } },
+        { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/scalar" } }
+      ]
+    }
+  }
+}
