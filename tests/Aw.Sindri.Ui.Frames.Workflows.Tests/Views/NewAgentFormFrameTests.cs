@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Agents;
 using Aw.Sindri.Ui.Views.Agents;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Frames.Workflows.Tests.Views;
 
@@ -25,7 +27,8 @@ public sealed class NewAgentFormFrameTests
                 new FakeClipboard(),
                 [new RepoChoice("sindri", Onboarded: true)],
                 new NewAgentDefaults(Repo: null, Agent: null),
-                () => "act000001");
+                () => "act000001",
+                new FakeSindriApi());
             form.Open();
             var view = new NewAgentFormView { DataContext = form };
             var window = new Window { Width = 1000, Height = 900, Content = view };
@@ -34,8 +37,8 @@ public sealed class NewAgentFormFrameTests
             window.UpdateLayout();
             try
             {
-                var agents = view.FindControl<ComboBox>("NewAgentAgent")!;
-                return (view.IsEffectivelyVisible, form.PromptCount, agents.ItemCount, view.FindControl<Button>("NewAgentStart")!.IsEnabled);
+                form.Picker.Load(CancellationToken.None).GetAwaiter().GetResult();   // the fake answers at once
+                return (view.IsEffectivelyVisible, form.PromptCount, form.Picker.Groups.Count, view.FindControl<Button>("NewAgentStart")!.IsEnabled);
             }
             finally
             {
@@ -57,7 +60,8 @@ public sealed class NewAgentFormFrameTests
                 new FakeClipboard(),
                 [new RepoChoice("sindri", Onboarded: true), new RepoChoice("ledgerly", Onboarded: true)],
                 new NewAgentDefaults(Repo: null, Agent: null),
-                () => "act000001");
+                () => "act000001",
+                new FakeSindriApi());
             form.Open();
             var view = new NewAgentFormView { DataContext = form };
             var window = new Window { Width = 1000, Height = 900, Content = view };
@@ -82,4 +86,52 @@ public sealed class NewAgentFormFrameTests
 
         Assert.Equal("ledgerly", result);
     }
+
+    [Fact]
+    public async Task Esc_in_the_open_list_closes_the_list_and_keeps_the_form_5696()
+    {
+        var result = await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NewAgentFormFrameTests).Assembly).Dispatch(() =>
+        {
+            var form = OneRepoForm();
+            form.Open();
+            var view = new NewAgentFormView { DataContext = form };
+            var window = new Window { Width = 1000, Height = 900, Content = view };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                form.MoveFocus(back: false);
+                form.MoveFocus(back: false);
+                var picker = view.FindControl<ModelPickerButton>("NewAgentAgent")!;
+                var focused = picker.Face.IsFocused;
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                var opened = picker.IsOpen;
+                var row = TopLevel.GetTopLevel(picker)!.FocusManager!.GetFocusedElement() as Control;
+                row?.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape, Source = row });
+                Dispatcher.UIThread.RunJobs();
+                var afterFirst = (picker.IsOpen, form.IsOpen);
+                window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                Dispatcher.UIThread.RunJobs();
+                return (focused, opened, afterFirst, form.IsOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, Token);
+
+        Assert.Equal((true, true, (false, true), false), result);
+    }
+
+    private static NewAgentFormViewModel OneRepoForm() =>
+        new(
+            () => new Uri("http://127.0.0.1:7480"),
+            new FakeNewAgentRoute(),
+            new FakeClipboard(),
+            [new RepoChoice("sindri", Onboarded: true)],
+            new NewAgentDefaults(Repo: null, Agent: null),
+            () => "act000001",
+            new FakeSindriApi());
 }

@@ -21,7 +21,7 @@ internal sealed partial class NewAgentFormViewModel
         _lastBackground = background;
         (RepoError, AgentError, SignInCommand, FootError, FootLine) = (string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
         _serverPromptRefusal = false;
-        var request = new StartAgentRequest(repo.Name, Agent.Id, string.IsNullOrWhiteSpace(Prompt) ? null : Prompt, NewWorktree, ActId);
+        var request = new StartAgentRequest(repo.Name, Agent.Id, string.IsNullOrWhiteSpace(Prompt) ? null : Prompt, NewWorktree, ActId, Model);
         IsStarting = true;
         Changed();
         Result<AgentStartedView> answer;
