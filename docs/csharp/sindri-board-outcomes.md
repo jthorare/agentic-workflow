@@ -1,8 +1,10 @@
-# Verified outcomes on a board
+# Done cards and verified outcomes on a board
 
-What the desktop app's [boards](sindri-ui.md) show as proven.
+How the desktop app's [boards](sindri-ui.md) draw a finished card, and what they show as proven.
 
-The app reads `GET /sindri/boards/{board}/outcomes` after each board read. An answer for another board, or an older one, is dropped.
+**Done cards.** A card in Done draws nothing in red. A failed run that started before the card entered Done reads `○ Stopped <step>`. A failed run that Done itself started, such as a merge gate, reads `✕ Failed <step>`. The CI word stays, without the red. An open pull request still counts in **PRs left behind**. The [cleanup](sindri.md#cleanup-of-finished-cards) archives the card after a day without activity.
+
+**Verified outcomes.** The app reads `GET /sindri/boards/{board}/outcomes` after each board read. An answer for another board, or an older one, is dropped.
 
 - The top line shows `5/7 proven`, up to three chips such as `Page weight 65.8 KB → 9.4 KB`, and `+2 more`. The ratio lists every verified outcome. On a narrow line the chips go first, before the counts, and at the end the ratio reads `5/7`. A board that asks for no proof and has none shows nothing.
 - A failed read shows `Outcomes unavailable — Retry`. The board stays as it is.
