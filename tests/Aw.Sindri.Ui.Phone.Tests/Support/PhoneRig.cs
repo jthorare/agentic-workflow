@@ -54,7 +54,9 @@ internal sealed class PhoneRig
     // why: the forward's port is made up, so no call of a test may go to whatever listens there on this box
     internal CannedSindri Sindri { get; } = new();
 
-    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), Tabs);
+    internal PhoneBook Book => field ??= new PhoneBook(Store);
+
+    internal PhoneViewModel App => field ??= new PhoneViewModel(Ports(), Tabs, Book);
 
     /// <summary>Gets or sets the tabs of a connected computer; set it before the app is first asked for.</summary>
     internal IReadOnlyList<PhoneTabKind> Tabs { get; set; } = PhoneTabs.All;
