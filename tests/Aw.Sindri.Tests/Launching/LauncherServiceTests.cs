@@ -14,7 +14,7 @@ namespace Aw.Sindri.Tests.Launching;
 
 /// <summary>The launcher service (UI spec E-1, E-6; API P10a U9): which requests it acts on, when it claims, the takeover wait, and the one outcome.</summary>
 [Lane(TestLane.Unit)]
-public sealed class LauncherServiceTests
+public sealed partial class LauncherServiceTests
 {
     private static readonly LaunchId _a = LaunchId.From("LCH-" + new string('0', 31) + "1");
     private static readonly LaunchId _b = LaunchId.From("LCH-" + new string('0', 31) + "2");
@@ -39,12 +39,12 @@ public sealed class LauncherServiceTests
     }
 
     [Fact]
-    public async Task Acts_only_on_requests_under_30s_with_no_outcome()
+    public async Task Acts_only_on_fresh_requests_with_no_outcome()
     {
         await Boot();
         using var caller = _rig.Caller();
-        await _rig.Request(_a);   // never ticked, so it is 31 s old when the service first sees it
-        _rig.Slice.Clock.Advance(_beyondDeadline);
+        await _rig.Request(_a);   // never ticked, so it is older than the queue's limit when the service first sees it
+        _rig.Slice.Clock.Advance(LaunchRules.QueueLimit + TimeSpan.FromSeconds(1));
         await _rig.Request(_b);
         await _rig.Request(_c);
         await _rig.Append(EventTypes.LaunchFailed, new LaunchFailed(_c, A.FirstItemId, "SND-LAUNCH-003", "gone"), "launch.outcome:" + _c.Value, A.FirstItemId);
@@ -76,12 +76,12 @@ public sealed class LauncherServiceTests
     }
 
     [Fact]
-    public async Task Claims_only_with_30s_left()
+    public async Task Claims_only_with_the_reserve_left()
     {
         await Boot();
         using var caller = _rig.Caller();
         var pending = await Filed(_a);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain, and one launch may take 30 s
 
         var launched = await _rig.Launch(pending);
 
@@ -181,7 +181,11 @@ public sealed class LauncherServiceTests
         var timings = LaunchTimings.For(TimeProvider.System);
 
         Assert.Equal((TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30)), (timings.Deadline, timings.LaunchLimit, timings.ClaimReserve));
-        Assert.True(timings.Deadline >= timings.ClaimReserve + timings.LaunchLimit);
+        Assert.True(timings.ClaimReserve >= timings.LaunchLimit);
+        Assert.Equal(TimeSpan.FromSeconds(120), timings.CheckoutLimit);
+        var longest = timings.QueueLimit + (timings.Deadline - timings.ClaimReserve) + timings.LaunchLimit + timings.CheckoutLimit + timings.LaunchLimit;
+        Assert.True(LaunchRules.SettledWithin >= longest + LaunchRules.StopGrace);
+        Assert.True(LaunchRules.SettledWithin < LaunchRules.StalledAfter);   // why: a stalled request is asked for again, so one that only waits must not count as stalled
         var host = new LauncherOptions("/home/demo").HostDeadline;
         Assert.Equal(TimeSpan.FromSeconds(15), host);
         Assert.True(host < timings.LaunchLimit);
@@ -277,7 +281,7 @@ public sealed class LauncherServiceTests
         using var caller = _rig.Caller();
         Assert.True(await _rig.Launch(await Filed(_a)));
         var attach = await Filed(_b, LaunchMode.Attach);
-        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain
+        _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(31));   // 29 s of the deadline remain, and one launch may take 30 s
 
         Assert.False(await _rig.Launch(attach));
 

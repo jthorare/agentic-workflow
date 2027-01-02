@@ -14,9 +14,13 @@ public sealed class FakeTemporalServer : ITemporalServer
     public const string Pin = "1.9.1";
 
     private int _nextPid = 7000;
+    private volatile TemporalEndpoint? _running;
+    private volatile int _refused;
+    private volatile int _ensures;
+    private Exception? _listenFailure;
 
     /// <summary>The running server, or null.</summary>
-    public TemporalEndpoint? Running { get; private set; }
+    public TemporalEndpoint? Running => _running;
 
     /// <summary>How many servers <see cref="Ensure"/> started (an adopted one isn't counted).</summary>
     public int Starts { get; private set; }
@@ -27,23 +31,50 @@ public sealed class FakeTemporalServer : ITemporalServer
     /// <summary>When set, <see cref="Ensure"/> fails with it (and starts nothing).</summary>
     public Error? StartFailure { get; set; }
 
+    /// <summary>How many times <see cref="Ensure"/> was called.</summary>
+    public int Ensures => _ensures;
+
+    /// <summary>When set, the next <see cref="Listens"/> throws it, once.</summary>
+    public Exception? ListenFailure
+    {
+        get => _listenFailure;
+        set => _ = Interlocked.Exchange(ref _listenFailure, value);
+    }
+
+    /// <summary>How many calls of <see cref="Ensure"/> failed with <see cref="StartFailure"/>.</summary>
+    public int Refused => _refused;
+
+    /// <summary>When set, a server <see cref="Ensure"/> starts is gone at once: the call succeeds, <see cref="Running"/> stays null.</summary>
+    public bool DiesAtOnce { get; set; }
+
+    /// <summary>Takes the server down as a crash does: <see cref="Stops"/> doesn't change.</summary>
+    public void Die() => _running = null;
+
     /// <inheritdoc/>
     public ValueTask<Result<TemporalEndpoint>> Ensure(CancellationToken cancellationToken)
     {
+        _ = Interlocked.Increment(ref _ensures);
         if (StartFailure is { } failure)
         {
+            _ = Interlocked.Increment(ref _refused);
             return ValueTask.FromResult<Result<TemporalEndpoint>>(failure);
         }
 
-        if (Running is null)
+        var server = _running;
+        if (server is null)
         {
             Starts++;
             _nextPid++;
-            Running = new TemporalEndpoint(_nextPid, 17233, 18233);
+            server = new TemporalEndpoint(_nextPid, 17233, 18233);
+            _running = DiesAtOnce ? null : server;
         }
 
-        return ValueTask.FromResult<Result<TemporalEndpoint>>(Running);
+        return ValueTask.FromResult<Result<TemporalEndpoint>>(server);
     }
+
+    /// <inheritdoc/>
+    public ValueTask<bool> Listens(TemporalEndpoint endpoint, CancellationToken cancellationToken) =>
+        Interlocked.Exchange(ref _listenFailure, value: null) is { } failure ? throw failure : ValueTask.FromResult(_running == endpoint);
 
     /// <summary>Runs as <see cref="Stop"/> begins, before the server goes.</summary>
     public Action? BeforeStop { get; set; }
@@ -57,7 +88,7 @@ public sealed class FakeTemporalServer : ITemporalServer
         StoppedWith = cancellationToken;
         BeforeStop?.Invoke();
         Stops++;
-        Running = null;
+        _running = null;
         return ValueTask.FromResult<Result<Unit>>(Unit.Value);
     }
 

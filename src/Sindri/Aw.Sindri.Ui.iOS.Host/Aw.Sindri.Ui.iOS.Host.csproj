@@ -26,8 +26,10 @@
     <!-- Two codes the iOS linker reports about packages today. They stay in the log as warnings, so a new one can be seen: IL2037 (Avalonia.iOS names interface members the linker can't
          find) and IL2104 (Avalonia.DesignerSupport and BouncyCastle have trim warnings of their own). Every other trim warning stays an error. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2037;IL2104</WarningsNotAsErrors>
-    <!-- Keep the default app keychain group. A file named Entitlements.plist would go into every build. -->
-    <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements</CodesignEntitlements>
+    <!-- Templates: FillEntitlements writes the bundle id into a copy under obj. Keep the default app keychain group. A file named Entitlements.plist would go into every build. -->
+    <CodesignEntitlements Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">Simulator.entitlements.template</CodesignEntitlements>
+    <!-- Push notifications need this right in the signed app. The release reads the file and signs with its own list (docs/ios/testflight.md, "The app's rights"). -->
+    <CodesignEntitlements Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' == 'ios-arm64'">Release.entitlements.template</CodesignEntitlements>
     <!-- Entitlements make the build ask for a provisioning profile. The simulator needs none, and a Mac without an Apple account has none. -->
     <CodesignRequireProvisioningProfile Condition="$(RuntimeIdentifier.StartsWith('iossimulator'))">false</CodesignRequireProvisioningProfile>
     <!-- Only a Mac can restore this project, so it has no lock file yet. On the Mac, in this order: delete this line, build, commit the lock file
@@ -49,6 +51,9 @@
   <ItemGroup>
     <!-- NativeLibrary.GetExport resolves this after the iOS SDK strips the Release executable. -->
     <ReferenceNativeSymbol Include="sindri_intents_register" SymbolType="Function" />
+    <ReferenceNativeSymbol Include="sindri_widgets_reload" SymbolType="Function" />
+    <!-- No project refers to the widget, so scripts/ios-ship-paths.mjs reads its folder from here. -->
+    <AwShipPath Include="../Aw.Sindri.Ui.iOS.Widget" />
     <ImageAsset Include="Assets.xcassets/**/*.*" />
     <BundleResource Include="PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
   </ItemGroup>
@@ -70,9 +75,37 @@
     <Exec Command="bash Intents/Swift/build.sh &quot;$(RuntimeIdentifier)&quot; &quot;$(_IntentDir)&quot;" />
     <ItemGroup>
       <NativeReference Include="$(_IntentDir)/libSindriIntents.a" Kind="Static" ForceLoad="true"
-                       LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents" />
+                       LinkWithSwiftSystemLibraries="true" LinkerFlags="-framework AppIntents -framework WidgetKit" />
       <BundleResource Include="$(_IntentDir)/Metadata.appintents/extract.actionsdata" LogicalName="Metadata.appintents/extract.actionsdata" />
       <BundleResource Include="$(_IntentDir)/Metadata.appintents/version.json" LogicalName="Metadata.appintents/version.json" />
     </ItemGroup>
+  </Target>
+
+  <!-- The bundle id is only known here, and the repo names none. A release build passes an empty CodesignEntitlements and signs later. -->
+  <Target Name="FillEntitlements" BeforeTargets="PrepareForBuild;_DetectSigningIdentity;_CompileEntitlements"
+          Condition="'$(DesignTimeBuild)' != 'true' And $(CodesignEntitlements.EndsWith('.template'))">
+    <PropertyGroup>
+      <_EntitlementsTemplate>$(MSBuildProjectDirectory)/$(CodesignEntitlements)</_EntitlementsTemplate>
+      <CodesignEntitlements>$(IntermediateOutputPath)App.entitlements</CodesignEntitlements>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(CodesignEntitlements)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="$([System.IO.File]::ReadAllText('$(_EntitlementsTemplate)').Replace('@BUNDLE_ID@', '$(ApplicationId)'))" />
+  </Target>
+
+  <!-- The widget is Swift only. Everything it is made from is an input, so an unchanged one isn't built again. -->
+  <Target Name="PrepareWidget" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' And '$(RuntimeIdentifier)' != ''">
+    <PropertyGroup>
+      <_WidgetSource>$(MSBuildProjectDirectory)/../Aw.Sindri.Ui.iOS.Widget</_WidgetSource>
+      <_WidgetDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)widget'))</_WidgetDir>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_WidgetDir)/made-for.txt" Lines="$(ApplicationId);$(ApplicationDisplayVersion);$(ApplicationVersion)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <_WidgetInput Include="$(_WidgetSource)/**/*;Intents/Swift/toolchain.sh;$(_WidgetDir)/made-for.txt" />
+      <AdditionalAppExtensions Include="$(_WidgetDir)" Name="SindriWidget" BuildOutput="." CodesignWarnIfNoEntitlements="false" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BuildWidget" AfterTargets="PrepareWidget" Inputs="@(_WidgetInput)" Outputs="$(_WidgetDir)/bundler.stamp"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(RuntimeIdentifier)' != ''">
+    <Exec Command="bash &quot;$(_WidgetSource)/build.sh&quot; &quot;$(RuntimeIdentifier)&quot; &quot;$(_WidgetDir)&quot; &quot;$(ApplicationId)&quot; &quot;$(ApplicationDisplayVersion)&quot; &quot;$(ApplicationVersion)&quot;" />
   </Target>
 </Project>

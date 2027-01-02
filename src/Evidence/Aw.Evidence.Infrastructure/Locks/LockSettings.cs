@@ -10,4 +10,7 @@ internal sealed record LockSettings(string QaStack, string HeavyJob, bool HeavyJ
 {
     /// <summary>True when the caller already holds the QA-stack lock for this run (AW_QA_STACK_LOCK_HELD=1), so it is not taken again.</summary>
     public bool QaStackHeld { get; init; }
+
+    /// <summary>The simulator lock directory: &lt;state root&gt;/locks/ios-sim, the one aw_sim_lock in scripts/mac/common.sh names. One slot.</summary>
+    public required string IosSimulator { get; init; }
 }

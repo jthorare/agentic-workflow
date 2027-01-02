@@ -24,13 +24,30 @@
     <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="vm:ListRow">
+        <!-- The button beside the row is its own, so that neither lies on the other. -->
+        <Grid ColumnDefinitions="*,Auto">
         <Button Classes="phone row" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
           <StackPanel Spacing="2">
-            <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
-            <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" />
+            <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="phone-caption" Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding !Chips.Count}" />
+            <ItemsControl ItemsSource="{Binding Chips}" IsVisible="{Binding !!Chips.Count}" AutomationProperties.AccessibilityView="Raw">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PhoneChip">
+                  <Border Classes="chip" Margin="0,0,4,2" Padding="5,1" Classes.ok="{Binding IsOk}" Classes.primary="{Binding IsPrimary}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="phone-caption" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
         </Button>
+        <Button Grid.Column="1" Classes="phone tool agent" Margin="6,0,0,8" VerticalAlignment="Stretch" Command="{Binding Act}" IsVisible="{Binding Act, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding ActName}">
+          <Path Width="18" Height="18" Stretch="Uniform" Data="{StaticResource Icon.Kind.Dialog}" Stroke="{DynamicResource Brush.Link}" StrokeThickness="1.6" />
+        </Button>
+        </Grid>
       </DataTemplate>
     </ItemsControl.ItemTemplate>
   </ItemsControl>

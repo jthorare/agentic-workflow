@@ -176,6 +176,9 @@ public static partial class SindriErrors
     /// <summary>SND-MODEL-004: the launch probe couldn't read an agent's model list (the command failed, took over 5 s, or isn't there). Informational: shown as 'no-model-list' in the target's limits, never fails a launch (model-pick spec §3).</summary>
     public static readonly ErrorDefinition ModelListUnavailable = new("SND-MODEL-004", ErrorKind.Unavailable, "The agent's model list couldn't be read");
 
+    /// <summary>SND-MODEL-005: a person picked another agent or model for a session whose agent can't be replaced now (issue 5696).</summary>
+    public static readonly ErrorDefinition ModelPickLocked = new("SND-MODEL-005", ErrorKind.Conflict, "This session's agent can't be switched");
+
     /// <summary>SND-LAUNCH-030: the agent entry's session id pattern timed out on an id, so the id was refused unjudged (not as a mismatch). -014 to -021 are the sandbox spec's.</summary>
     public static readonly ErrorDefinition LaunchSessionIdTimedOut = new("SND-LAUNCH-030", ErrorKind.Unavailable, "The session id pattern timed out");
 
@@ -289,6 +292,7 @@ public static partial class SindriErrors
         LauncherInvalid, LaunchNotApproved, LaunchFormUnsupported, LaunchPrePushForeign, LaunchTrustUnavailable, LaunchFactFileTracked, LaunchT3Unavailable,
         LaunchT3NoProject, LaunchT3NoProvider,
         LaunchSandboxUnavailable, LaunchUnconfinable, LaunchSelfCheckFailed, LaunchLoginUnavailable, LaunchGitHubTokenFailed, LaunchLimitHit, LaunchSessionWait,
+        ModelPickLocked,
         LaunchPrepareFailed, SandboxAllowRefused, LaunchSessionIdTimedOut, LaunchNoUsableAgent, ModelNoneAllowed, ModelListUnavailable, AuthLaunchSecret,
         SessionSourceFailed, SessionsUnavailable, SessionsTestOverride, SessionNotFound, SessionConflict,
         WorktreeInvalid, WorktreeConflict, WorktreeGitFailed, WorktreeDirty, WorktreeQuota, WorktreeUnknown, WorktreeInUse, WorktreeBaseUnknown,
@@ -339,7 +343,8 @@ public static partial class SindriErrors
         .. EveryTodo(),
         .. EveryHome(),
         .. EveryMessages(),
-        .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(), .. EveryMate(), .. EveryWake(),
+        .. EveryAgentStart(), .. EveryBoards(), .. EveryCanvases(), .. EveryOutcomes(), .. EveryRemote(), .. EveryTunnel(),
+        .. EveryMate(), .. EveryMissions(), .. EveryWake(),
         .. EveryLease(), .. EveryChat(), .. EveryInstructions(),
     ];
 }

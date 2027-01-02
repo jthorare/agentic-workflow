@@ -8,6 +8,8 @@ The C# tests (xUnit v3 on Microsoft.Testing.Platform) follow `.agents/rules/csha
 
 ## Running Tests
 
+Run `bash scripts/verify-changed.sh` before each push. It builds and tests only what your diff affects. CI does the same for the pull request, and runs the whole solution on main every 6 hours. A local `--solution` run is only for a held change or a repair of main.
+
 ```bash
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8          # unit lane
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --ignore-exit-code 8   # integration lane
@@ -22,9 +24,34 @@ The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
 
 ## CI on main
 
-`.github/workflows/ci.yml` runs the whole gate on every pull request and every push to main. On main one run works at a time and only the newest one waits, so a replaced commit shows `cancelled` and gets no verdict. Don't read "green" from one fixed commit: take the newest commit whose `CI result` passed. `.github/workflows/main-build.yml` runs only the restore and the `-warnaserror` build on each push to main, so a main that doesn't compile turns red soon.
+`.github/workflows/ci.yml` runs on pull requests and merge groups, not on a push to main. It builds, tests and formats what the change can reach. `scripts/ci/affected-projects.mjs` decides that from the project files. A change that can reach everything, such as `Directory.Packages.props`, a lock file, `deps.yaml` or `ci.yml`, runs the whole solution. To run the whole solution on every pull request again, set the repository variable `AW_CI_FULL_SOLUTION` to `1`.
 
-When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group. It never cancels a run on main.
+The aim is a result in under 12 minutes, so the .NET work is split over runners that don't wait for each other:
+
+| Job | What |
+|---|---|
+| `dotnet` | the one build with every analyzer, where warnings are errors |
+| `dotnet-tests` | the C# tests, one runner per shard. Each builds its own projects without the analyzers |
+| `dotnet-hooks` | the judge and `aw-hook` published, the hook contracts, the bash suites that build a .NET tool |
+| `dotnet-sandbox` | the tests that need bubblewrap, and the Sindri host smoke |
+| `dotnet-aot` | the NativeAOT smokes of the other packages |
+| `dotnet-format` | the format check of the changed files, or of the whole solution when a format rule changed |
+
+`scripts/ci/plan-jobs.mjs` chooses the jobs and puts each test project into one shard. A new test project goes to the shard `others`. `Aw.Sindri.Tests` runs on two runners: one takes the namespaces in `SPLIT`, the other everything else. When a shard takes over 9 minutes, give its slowest project a shard of its own in `SHARDS`.
+
+Main has three workflows of its own:
+
+| Workflow | When | What |
+|---|---|---|
+| `main-build.yml` | each push | the restore and the `-warnaserror` build, so a main that doesn't compile turns red soon |
+| `main-watch.yml` | every 6 hours | every C# test, the sandbox tests and the whole format check; keeps the test reports for 14 days |
+| `nightly-heavy.yml` | 03:00 UTC | the NativeAOT smokes, the hook contracts (the one with sindri is in `main-watch.yml`), the scaffold generators and each package's lane times |
+
+The last two open an issue when they fail. They run no bash suite, TLA+ spec or gate check on main: `scripts/main-watch.sh --full` on the linux computer does (`docs/teams/protocol.md` section 6).
+
+A test that reads a file at run time isn't in the build graph. If the file is outside `src/` and `tests/`, add it to `READ_AT_RUN_TIME` in `scripts/ci/affected-projects.mjs`. Otherwise only `main-watch.yml` finds the break.
+
+When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group.
 
 ## Skill evals
 

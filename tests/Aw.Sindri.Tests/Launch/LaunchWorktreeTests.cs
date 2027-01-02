@@ -36,6 +36,20 @@ public sealed class LaunchWorktreeTests : IDisposable
     }
 
     [Fact]
+    public async Task The_launch_hears_when_its_worktree_is_being_made_and_nothing_when_it_is_there()
+    {
+        var repo = await Repo();
+        var worktree = Path.Combine(repo.Path, ".claude", "worktrees", "step-1");
+        var heard = new List<(bool Making, bool There)>();
+        var request = A.LaunchRequest().Build() with { RepoPath = repo.Path, Worktree = worktree, MakingWorktree = making => heard.Add((making, Directory.Exists(worktree))) };
+
+        Assert.Null(await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, TestContext.Current.CancellationToken));
+        Assert.Null(await LaunchWorktree.Ensure(LaunchWorktrees.Git(), request, TestContext.Current.CancellationToken));
+
+        Assert.Equal([(true, false), (false, true)], heard);
+    }
+
+    [Fact]
     public async Task A_failed_add_is_SND_LAUNCH_004_and_leaves_no_worktree_registered()
     {
         var repo = await Repo();

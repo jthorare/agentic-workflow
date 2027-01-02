@@ -87,6 +87,8 @@ internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAcc
 
     private static bool Same(FixProof last, FixProof proof) =>
         last.Kind == proof.Kind && last.Verdict == proof.Verdict
+        // why: the same output may now need a person's look, or come from the board's command and not from the owner's own pack
+        && last.PendingSubjectiveKind == proof.PendingSubjectiveKind && ProofSources.IsBoardRun(last.Provenance) == ProofSources.IsBoardRun(proof.Provenance)
         && string.Equals(last.NewCommit, proof.NewCommit, StringComparison.Ordinal)
         && string.Equals(last.OldCommit, proof.OldCommit, StringComparison.Ordinal)
         && string.Equals(last.OldNamedBy, proof.OldNamedBy, StringComparison.Ordinal)

@@ -54,6 +54,38 @@ public static class MissionRules
         return Stages(packet, planFiles);
     }
 
+    private static Error? Unproven(IReadOnlyList<MissionProofCriterion> criteria)
+    {
+        for (var index = 0; index < criteria.Count; index++)
+        {
+            if (criteria[index] is not { } said || string.IsNullOrWhiteSpace(said.Metric)
+                || string.IsNullOrWhiteSpace(said.Baseline) || string.IsNullOrWhiteSpace(said.Target))
+            {
+                return Refused(string.Create(CultureInfo.InvariantCulture,
+                    $"{MissionPath} is wrong at proofCriteria[{index}]: metric, baseline and target must be nonblank."));
+            }
+        }
+
+        if (criteria.Any(static c => c is { Kind: MissionProofKind.Objective, Audit: null }))
+        {
+            return Unaudited(criteria);
+        }
+
+        return SindriErrors.MissionProofCriteriaMissing.With("No objective proof criterion "
+            + $"(fix: add at least one objective before->after or invariant proof criterion to {MissionPath})");
+    }
+
+    private static Error? Unaudited(IReadOnlyList<MissionProofCriterion> criteria)
+    {
+        (MissionAuditPart Part, string Name)[] parts =
+            [(MissionAuditPart.LiveDelivery, "liveDelivery"), (MissionAuditPart.Sprawl, "sprawl"), (MissionAuditPart.Performance, "performance")];
+        var missing = parts.Where(p => !criteria.Any(c => c.Kind == MissionProofKind.Objective && c.Audit == p.Part)).Select(static p => p.Name).ToList();
+        return missing.Count == 0
+            ? null
+            : SindriErrors.MissionAuditMissing.With($"{MissionPath} has no objective proofCriteria entry with audit {string.Join(", ", missing)} "
+                + "(fix: run write_packet.py again, it adds all three)");
+    }
+
     private static Result<MissionPlan> Stages(ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)
     {
         var stages = new List<PlanStage>();
@@ -73,7 +105,15 @@ public static class MissionRules
             stages.Add(stage.Value);
         }
 
-        return new MissionPlan(packet.Goal, [.. stages.OrderBy(static s => Number(s.Id))], packet.TasksJson, packet.TasksHash, packet.DecisionsJson);
+        if (Unproven(packet.ProofCriteria) is { } unproven)
+        {
+            return unproven;
+        }
+
+        return new MissionPlan(packet.Goal, [.. stages.OrderBy(static s => Number(s.Id))], packet.TasksJson, packet.TasksHash, packet.DecisionsJson)
+        {
+            ProofCriteria = packet.ProofCriteria,
+        };
     }
 
     private static Result<PlanStage> Stage(ReadStage read, ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)

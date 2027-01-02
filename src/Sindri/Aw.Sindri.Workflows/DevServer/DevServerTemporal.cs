@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
@@ -8,6 +10,7 @@ namespace Aw.Sindri.Infrastructure.Workflows.DevServer;
 internal sealed class DevServerTemporal(TemporalSettings settings, TemporalDevServer server) : ITemporalServer
 {
     private static readonly TimeSpan _inspectWait = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan _listenWait = TimeSpan.FromSeconds(2);
 
     public async ValueTask<Result<TemporalEndpoint>> Ensure(CancellationToken cancellationToken)
     {
@@ -51,6 +54,32 @@ internal sealed class DevServerTemporal(TemporalSettings settings, TemporalDevSe
         catch (Exception e) when (!cancellationToken.IsCancellationRequested)
         {
             return SindriErrors.StartFailed.With($"the Temporal dev server couldn't be stopped: {e.Message} (fix: run sindri doctor)");
+        }
+    }
+
+    public async ValueTask<bool> Listens(TemporalEndpoint endpoint, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        if (DevServerProcesses.Gone(endpoint.Pid))
+        {
+            return false;
+        }
+
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        bounded.CancelAfter(_listenWait);
+        try
+        {
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(new IPEndPoint(IPAddress.Loopback, endpoint.Port), bounded.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (SocketException e)
+        {
+            return e.SocketErrorCode != SocketError.ConnectionRefused;   // why: any other error doesn't show that nothing listens
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return true;   // slow, on a loaded computer: not a reason to replace it
         }
     }
 

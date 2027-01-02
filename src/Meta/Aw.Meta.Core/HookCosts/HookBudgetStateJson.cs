@@ -109,7 +109,7 @@ internal static class HookBudgetStateJson
         writer.WriteEndArray();
     }
 
-    /// <summary>The first line of a flag whose hook the wrapper skips while the flag exists (config/lib/hook-cost.sh reads it).</summary>
+    /// <summary>The first line of a flag whose hook aw-hook skips while the flag exists.</summary>
     internal const string SkipLine = "enforce skip\n";
 
     /// <summary>

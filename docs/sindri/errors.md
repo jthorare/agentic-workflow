@@ -213,6 +213,10 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROOF-006` | The card has no check, or no picture of that commit. | Run `sindri board card proof-check <card> --file <path>`. |
 | `SND-PROOF-007` | The proof head, digest or runner does not match. | Rerun the proof on the current PR head. |
 | `SND-PROOF-008` | The outcome is invalid or the pack has no objective comparison. | Include a valid before and after comparison or invariant. |
+| `SND-PROOF-009` | The board's proof command ended with another code than 0, ran too long or could not start. | Read the message, correct the code or the command, and run the proof again. |
+| `SND-PROOF-010` | The board has no proof command, or its repository is not one of the profile's. | Run `sindri board settings <board> --proof-runner-cmd <program> <arguments>`, or add the repository to the profile. |
+| `SND-MISSION-016` | The mission packet has no objective proof criterion, so nothing says what it must change. | Add at least one objective before and after value, or an invariant, to `proofCriteria` in `plan/mission.json`. |
+| `SND-MISSION-017` | The mission does not close with a whole post-ship audit: live delivery, sprawl or performance has no objective criterion. | Run `write_packet.py` again. It adds all three to `proofCriteria` in `plan/mission.json`. |
 | `SND-CARD-404` | No card has that id. | Run `sindri board show <board> --json` to list a board's cards. |
 | `SND-CARD-409` | The card changed since you read it (the `--version` you sent is old, or other writes kept winning). | Run `sindri board card show <card>`, then retry with its version. |
 | `SND-GATEWAY-001` | The gateway endpoint is off: `harness.gateway.enabled` isn't `true` in the profile. | Set `harness.gateway.enabled: true` in the profile (edits apply on save), then ask again. |
@@ -233,7 +237,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-LAUNCH-003` | The agent's program is not installed, did not start, or no agent of that name is in the catalog. | Run `sindri launch show`, then install the agent or name one from the list. If no agent is set, run `sindri profile set workflow.agent.target <id>`. |
 | `SND-LAUNCH-004` | The repo of this work is not in the profile or not on disk, or its worktree or branch can't be used. | Do what the message names. To add a repo, run `sindri repo add <path>`. |
 | `SND-LAUNCH-006` | No session can be resumed or attached to, or its conversation can't go on. | Attach if the session still runs. Otherwise open the item again for a new session. |
-| `SND-LAUNCH-007` | Sindri restarted during the start, or the start took too long. Sindri does not try it again by itself. | Run `sindri agents` to see if a session started. If none did, start it again. |
+| `SND-LAUNCH-007` | Sindri restarted during the start, the start took too long, or it waited 5 minutes for other starts. A message on a board card starts its agent again by itself, 3 starts at most. Nothing else is tried again. | Run `sindri agents` to see if a session started. If none did, start it again. |
 | `SND-LAUNCH-008` | A start is already under way for this item. | Wait until it starts or fails, then look again. If a session already works on it, write in that session. |
 | `SND-LAUNCH-009` | The start took too long, or tmux did not start the session. A session or a window may have opened. | Run `sindri agents` first. If the message names tmux, do what it says. |
 | `SND-LAUNCH-010` | The agent has used its budget for today, or it has a budget and Sindri can't read its spend. | Budget used: wait for tomorrow, raise `agents.<id>.dailyBudget` or pick another agent. Spend can't be read: remove that key or pick another agent. |
@@ -450,6 +454,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-MEM-005` | The match level is not loose, balanced or strict. | use one of the three |
 | `SND-MEM-006` | The memory name is not lowercase letters, digits and `-`. | use 1 to 48 of them, starting with a letter or digit |
 | `SND-MEM-007` | A fact's expiry is not in the future. | give a later `--expires-at`, or none |
+| `SND-MODEL-005` | This session's agent can't be switched: it runs no `run_agent` step, a person holds it, it ended, or its run has switched four times. | follow the sentence in the message |
 | `SND-RES-001` | A disk holds more than its size limit (the message names the bytes used and the limit). | delete files from the disk, or raise its `size` |
 | `SND-RES-002` | Two databases, disks or connections of one owner share a name. | rename one |
 | `SND-RES-003` | A purge was refused: the owner is still active or has a run going. | archive the owner, or wait for the run to end |

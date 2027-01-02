@@ -9,6 +9,11 @@
       <Button Classes="phone nav" Content="Cancel" Command="{Binding Cancel}" />
       <TextBlock Classes="phone-title" Text="{Binding Title}" />
     </v:NavPanel>
+    <!-- Under the fields and not among them, so that the keyboard never covers it. -->
+    <StackPanel DockPanel.Dock="Bottom" Margin="16,8" Spacing="8">
+      <TextBlock Classes="phone-problem" Margin="0" Text="{Binding Problem}" TextWrapping="Wrap" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+      <Button Classes="phone primary" Content="{Binding SubmitLabel}" Command="{Binding Submit}" />
+    </StackPanel>
     <ScrollViewer>
       <StackPanel Margin="16,0,16,16" Spacing="4">
         <TextBlock Classes="phone-label" Text="Name" />
@@ -27,24 +32,24 @@
             <TextBox Classes="phone" Text="{Binding Port}" AutomationProperties.Name="Port" TextInputOptions.ContentType="Digits" />
           </StackPanel>
         </Grid>
-        <StackPanel IsVisible="{Binding AsksPassword}" Spacing="4">
-          <TextBlock Classes="phone-label" Text="The computer's password" />
-          <!-- No undo: the box would keep what was typed after the field is emptied. No reveal button, no suggestions, and no password content type: the phone must not offer to save it. -->
-          <TextBox x:Name="PasswordBox" Classes="phone" Text="{Binding Password}" PasswordChar="•" IsUndoEnabled="False" AutomationProperties.Name="The computer's password"
-                   PlaceholderText="Password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
-          <Border Classes="phone-note">
-            <TextBlock Classes="phone-caption">
-              <Run FontWeight="SemiBold" Text="Used once, never saved." />
-              <Run Text="The password signs in one time to add this phone's own key to the computer. It leaves the phone only after you accept the computer's fingerprint." />
-            </TextBlock>
+        <StackPanel IsVisible="{Binding SignsIn}" Spacing="8">
+          <TextBlock Classes="phone-label" Text="Sign in with" />
+          <Border Classes="segments">
+            <UniformGrid Rows="1">
+              <Button Classes="phone segment" Classes.on="{Binding !UsesKey}" Content="Password" Command="{Binding PickPassword}" AutomationProperties.Name="{Binding PasswordSpoken}" />
+              <Button Classes="phone segment" Classes.on="{Binding UsesKey}" Content="SSH key" Command="{Binding PickKey}" AutomationProperties.Name="{Binding KeySpoken}" />
+            </UniformGrid>
           </Border>
+          <!-- No undo: the box would keep what was typed after the field is emptied. No reveal button, no suggestions, and no password content type: the phone must not offer to save it. -->
+          <TextBox x:Name="PasswordBox" Classes="phone" Text="{Binding Password}" PasswordChar="•" IsUndoEnabled="False" AutomationProperties.Name="The computer's password" IsVisible="{Binding AsksPassword}"
+                   PlaceholderText="The computer's password" TextInputOptions.IsSensitive="True" TextInputOptions.ShowSuggestions="False" TextInputOptions.AutoCapitalization="False" />
+          <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding AsksPassword}">
+            <Run FontWeight="SemiBold" Text="Used once, never saved." />
+            <Run Text="It is sent only after you accept the computer's fingerprint." />
+          </TextBlock>
+          <TextBlock Classes="phone-caption" TextWrapping="Wrap" IsVisible="{Binding UsesKey}" Text="For a computer that refuses passwords. You add this phone's key to it yourself." />
         </StackPanel>
-        <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
-        <StackPanel Margin="0,8,0,0" Spacing="12">
-          <Button Classes="phone primary" Content="{Binding SubmitLabel}" Command="{Binding Submit}" />
-          <Button Classes="phone quiet" Content="This computer refuses passwords: use a key" Command="{Binding UseKey}" IsVisible="{Binding AsksPassword}" />
-          <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" IsVisible="{Binding CanRemove}" />
-        </StackPanel>
+        <Button Classes="phone danger" Margin="0,16,0,0" Content="Remove computer" Command="{Binding Remove}" IsVisible="{Binding CanRemove}" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

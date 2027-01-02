@@ -83,6 +83,7 @@ internal sealed class BoardsProjection(EventFactory events) : IProjection
             Workflows = p.Workflows,
             MemoryNames = p.MemoryNames,
             MemoryLimit = p.MemoryLimit,
+            WorkflowOrder = p.WorkflowOrder,
         };
         return await rows.Put(ViewNames.BoardBindings, p.Id.Value, row, cancellationToken).ConfigureAwait(false);
     }

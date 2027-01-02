@@ -27,6 +27,9 @@ public sealed record QuestionAsk(WorkflowRunId Run, NodeId Node, string Question
     /// <summary>True when a question with choices also takes a typed answer.</summary>
     public bool FreeText { get; init; }
 
+    /// <summary>True when only the owner at this computer may answer: no agent session, service or Mate.</summary>
+    public bool HumanOnly { get; init; }
+
     /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
     public string? Observed { get; init; }
 

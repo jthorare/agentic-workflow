@@ -1,5 +1,6 @@
 using Aw.Hooks.Core.Model;
 using Aw.Hooks.Core.Ports;
+using Aw.Hooks.Features.Install;
 using Aw.Hooks.Features.Protocol;
 using Aw.Hooks.Features.Protocol.Codecs;
 using Aw.Hooks.Features.Protocol.Pipeline;
@@ -35,13 +36,7 @@ public static class HooksFeaturesServiceCollectionExtensions
                 sp.GetServices<IHookHandler>(),
                 sp.GetRequiredService<IHookFilesystem>(),
                 sp.GetRequiredService<HookObservability>()));
-        _ = services.AddScoped<IService<ExecHookRequest, EncodedHookOutput>>(static sp =>
-            new ExecHookService(
-                sp.GetRequiredService<ProtocolCodecRegistry>(),
-                sp.GetRequiredService<IHookJsonEngine>(),
-                sp.GetRequiredService<IHookFilesystem>(),
-                sp.GetRequiredService<IProcessRunner>(),
-                sp.GetRequiredService<HookObservability>()));
+        _ = services.AddScoped<IService<InstallHooksRequest, InstallHooksResult>, InstallHooksService>();
         return services;
     }
 }

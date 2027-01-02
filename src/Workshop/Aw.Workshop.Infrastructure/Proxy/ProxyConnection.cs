@@ -11,7 +11,7 @@ internal sealed class ProxyConnection(IPEndPoint listener, string expectedToken,
 
     internal async Task ServeAsync(TcpClient client, CancellationToken cancellationToken)
     {
-        var stream = new BufferedSocketStream(client.GetStream());
+        using var stream = new BufferedSocketStream(client.GetStream());
         try
         {
             await ProcessRequestsAsync(stream, cancellationToken).ConfigureAwait(false);
@@ -69,6 +69,7 @@ internal sealed class ProxyConnection(IPEndPoint listener, string expectedToken,
             return false;
         }
 
+        await HttpWire.AllowExpectedBodyAsync(stream.Inner, head, cancellationToken).ConfigureAwait(false);
         var body = await HttpWire.ReadRequestBodyAsync(stream, head, HttpWire.MaxRequestBodyBytes, cancellationToken).ConfigureAwait(false);
         return await forwarder.ForwardHttpAsync(stream, head, body, cancellationToken).ConfigureAwait(false);
     }

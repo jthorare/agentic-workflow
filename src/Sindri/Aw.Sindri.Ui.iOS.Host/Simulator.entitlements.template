@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The build fills in the app's bundle id. Without the app's own id the simulator keeps the app's keys in the App Group, where the widget could read them. A phone
+     gets that id from its profile. -->
+<dict>
+  <key>application-identifier</key>
+  <string>@BUNDLE_ID@</string>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>group.@BUNDLE_ID@</string>
+  </array>
+</dict>
+</plist>

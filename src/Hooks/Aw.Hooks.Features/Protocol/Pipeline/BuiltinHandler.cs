@@ -82,8 +82,7 @@ internal sealed class BuiltinHandler(HookRuntime runtime, HookObservability cost
     {
         try
         {
-            var legacy = runtime.Environment.GetVariable("AW_HOOK_LEGACY") == "1" && !Tokens.OneOf(name, "winch", "retention");
-            return await (legacy ? call.Legacy() : execute(call)).ConfigureAwait(false);
+            return await execute(call).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (call.HostTerminated)
         {

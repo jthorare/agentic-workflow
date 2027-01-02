@@ -224,6 +224,46 @@ import json, sys
 print("\n".join(sorted({d["name"] for rt, v in json.load(sys.stdin).get("devices", {}).items() if "iOS-" in rt for d in v if d.get("isAvailable", True)})))' 2>/dev/null
 }
 
+# One simulator at a time on a Mac (#7650): five open ones took 1,095 processes and 15 GB. ios-sim.sh and `ui-evidence ios-run` hold the
+# lock folder aw_sim_lock names (config/lib/locks.sh) for as long as their simulator is open. Call aw_sim_boot and aw_sim_close only with it
+# held. <lock>.booted has the udid of the simulator that the holder opened, so a run that was killed leaves word of what to close.
+aw_sim_lock() { echo "${AW_STATE_DIR:-$HOME/.agentic-workflow}/locks/ios-sim"; }
+
+# aw_sims_open: "<udid>\t<name>" of each open simulator
+aw_sims_open() {
+  xcrun simctl list devices -j 2>/dev/null | python3 -I -c '
+import json, sys
+for v in json.load(sys.stdin).get("devices", {}).values():
+    for d in v:
+        if d.get("state") in ("Booted", "Booting"): print(d["udid"] + "\t" + d["name"])' 2>/dev/null
+}
+
+# aw_sim_boot UDID NAME: open it and wait until it is ready. 75 when another one is open, 1 when it does not start; the reason is the last line.
+aw_sim_boot() {
+  local open
+  mkdir -p "$(dirname "$(aw_sim_lock)")"
+  aw_sim_close   # what a killed run left open
+  open=$(aw_sims_open)
+  if ! printf '%s\n' "$open" | cut -f1 | grep -qxF -- "$1"; then
+    if [ -n "$open" ]; then
+      echo "Another simulator is open, and a Mac runs one at a time: $(printf '%s\n' "$open" | head -n 1 | cut -f2). When nobody needs it: xcrun simctl shutdown $(printf '%s\n' "$open" | head -n 1 | cut -f1)"
+      return 75
+    fi
+    echo "$1" >"$(aw_sim_lock).booted" || return 1
+  fi
+  # in the background: bash runs a trap during wait, but not during a command
+  xcrun simctl bootstatus "$1" -b >/dev/null 2>&1 &
+  wait $! || { echo "The simulator $2 did not start."; return 1; }
+}
+
+# aw_sim_close: close the simulator that aw_sim_boot opened. One that was open before stays open.
+aw_sim_close() {
+  local booted; booted=$(aw_sim_lock).booted
+  [ -s "$booted" ] || return 0
+  xcrun simctl shutdown "$(cat "$booted")" >/dev/null 2>&1
+  rm -f "$booted"
+}
+
 # aw_built_app ROOT PROJECT CONFIG RID: the newest .app of that build. This repo builds into artifacts/bin/<project>/debug_<rid>/
 # (Directory.Build.props); a project without that, into its own bin/Debug/<framework>/<rid>/.
 aw_built_app() {

@@ -37,6 +37,38 @@ public sealed class StartSessionAntigravityTests : IDisposable
         Assert.Equal(["agy", "--dangerously-skip-permissions", "--settings", Trusting(session.WorkDir)], session.Argv);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("antigravity", "neon-low", new[] { "--model", "neon-low", "--prompt-interactive", "say hello" })]
+    [InlineData("claude-code", "haiku", new[] { "--model", "haiku", "--", "say hello" })]
+    [InlineData("codex", "gpt-5", new[] { "-m", "gpt-5", "--", "say hello" })]
+    public async Task A_picked_model_comes_before_the_prompt(string agent, string model, string[] tail)
+    {
+        _r.Catalog = new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex, AgentEntries.Antigravity]);
+        _ = _r.Models.With(AgentId.From(agent), new ModelFacts(model, model, ModelSource.Discovered));
+
+        var started = await _r.Service().Handle(Picked(agent, model), TestContext.Current.CancellationToken);
+
+        Assert.True(started.IsSuccess, started.IsError ? started.Error.ToString() : null);
+        Assert.Equal(tail, Assert.Single(_r.Host.Started).Argv.TakeLast(4), StringComparer.Ordinal);
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData("gone")]
+    [InlineData("--yolo")]
+    public async Task A_model_the_agent_does_not_list_starts_nothing(string model)
+    {
+        _r.Catalog = new AgentCatalog([AgentEntries.ClaudeCode]);
+        _ = _r.Models.With(AgentId.From("claude-code"), new ModelFacts("haiku", "Haiku", ModelSource.Discovered));
+
+        var refused = await _r.Service().Handle(Picked("claude-code", model), TestContext.Current.CancellationToken);
+
+        Assert.True(refused.IsError);
+        Assert.Empty(_r.Host.Started);
+    }
+
+    private static StartSessionRequest Picked(string agent, string model) =>
+        new(RepoName.From("demo"), AgentId.From(agent), "say hello", Worktree: false, ActId.From("k3j9x0a1"), model);
+
     private static string Trusting(string folder) => $$"""{"trustedWorkspaces":["{{folder}}"]}""";
 
     private async Task<HostSession> Start(string? prompt, bool worktree)

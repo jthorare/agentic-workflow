@@ -7,6 +7,7 @@ using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Jobs;
@@ -227,6 +228,8 @@ public static class SindriFeaturesServiceCollectionExtensions
             .AddScoped<IValidator<CreateWorkflowRequest>, AcceptAllValidator<CreateWorkflowRequest>>()
             .AddUngatedCommand<CreateWorkflowRequest, CreateWorkflowResponse, CreateWorkflowService>()
             .AddScoped<ISetupWorkflowCreator, SetupWorkflowCreator>()
+            .AddScoped<IWorkflowMaker, WorkflowMaker>()
+            .AddScoped<IWorkflowSwitch, WorkflowSwitch>()
             .AddScoped<IValidator<ApplyWorkflowOpsRequest>, AcceptAllValidator<ApplyWorkflowOpsRequest>>()
             .AddUngatedCommand<ApplyWorkflowOpsRequest, ApplyWorkflowOpsResponse, ApplyWorkflowOpsService>()
             .AddScoped<IValidator<ReplaceWorkflowRequest>, AcceptAllValidator<ReplaceWorkflowRequest>>()
@@ -286,6 +289,7 @@ public static class SindriFeaturesServiceCollectionExtensions
         // a Step session whose agent ended its turn with no report
         _ = services
             .AddScoped<IIdleSessions, IdleSessions>()
+            .AddScoped<IIdleCardAgents, IdleCardAgents>()
             .AddScoped<IWaitingSteps, WaitingSteps>()
             .AddScoped<WaitingLines>()
             .AddScoped<IdleReads>()

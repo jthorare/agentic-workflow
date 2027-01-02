@@ -45,6 +45,13 @@ public sealed record LaunchRequest(
     /// <summary>The original task's floor when a timer replaces the brief with its reminder.</summary>
     public ModelTier OriginalFloor { get; init; }
 
+    /// <summary>
+    /// True when a person picked the step's model for a running step: a risk floor, a cap or a pin then replaces it, where a model the
+    /// workflow names is refused.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ModelPreferred { get; init; }
+
     /// <summary>The earlier node run whose branch and worktree this launch continues, or null for a launch on its own node's branch.</summary>
     public NodeRunAddress? Continues { get; init; }
 
@@ -107,4 +114,8 @@ public sealed record LaunchRequest(
     /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PrHeadBranch { get; init; }
+
+    /// <summary>Called with true just before the launcher makes the launch's worktree and with false once that is over, also when it failed; null when nobody times it. Not called for a folder that is there already. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Action<bool>? MakingWorktree { get; init; }
 }

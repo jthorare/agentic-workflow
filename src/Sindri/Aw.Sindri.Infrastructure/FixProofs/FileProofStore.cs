@@ -19,7 +19,8 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 /// </summary>
 /// <param name="home">Sindri's home.</param>
 /// <param name="ledger">Resolves an interrupted write after restart.</param>
-internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? ledger = null) : IProofStore, IDisposable
+/// <param name="key">Signed the packs of this process; null takes a key that signed none, so no pack is accepted.</param>
+internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? ledger = null, ProofAttestationKey? key = null) : IProofStore, IDisposable
 {
     private static readonly RedactingScrubber _scrubber = new(Redactor.Default);
     private static readonly JsonSerializerOptions _json = AwJson.CreateOptions(ProofJsonContext.Default);
@@ -181,6 +182,12 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
             }
 
             proofs.Add(entry);
+        }
+
+        // why only the newest: a newer proof's pictures replace the older ones
+        if (proofs is [.., { Pictures.Count: > 0 } newest])
+        {
+            proofs[^1] = newest with { ArtifactPruned = newest.Pictures.Any(side => !File.Exists(PictureOf(FolderOf(card), side))) };
         }
 
         var starts = await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false);

@@ -475,6 +475,23 @@
       "confirm": null
     },
     {
+      "action": "CancelModelPick",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/sindri/sessions/{provider}/{id}/model-pick",
+      "cli": "sindri agents show <provider>/<id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CancelWorkflowRun",
       "class": "desk",
       "allowedCallers": [
@@ -1031,6 +1048,23 @@
       "confirm": null
     },
     {
+      "action": "EnableBoardProofGate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/proof-gate",
+      "cli": "sindri board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] [--proof-runner-mode <mode>] [--json] [--no-start] [--proof-runner-cmd <program>]",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "EndLearnMode",
       "class": "desk",
       "allowedCallers": [
@@ -1244,6 +1278,23 @@
       "route": "/sindri/todos/note/import",
       "cli": "sindri todo note import [--expect <n>] [--dry-run] [--json]",
       "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "IngestProofPack",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-ingest",
+      "cli": "sindri board card proof-ingest <card> --pack <path> [--owner-attest]",
+      "ui": "cli-only:owner",
       "destructive": false,
       "readsViews": false,
       "shortcut": null,
@@ -1558,7 +1609,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/merge",
-      "cli": "sindri board card merge",
+      "cli": "sindri board card merge <card> --head <sha> [--json] [--no-start]",
       "ui": "ready",
       "destructive": true,
       "readsViews": false,
@@ -1832,6 +1883,23 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "PickSessionModel",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sessions/{provider}/{id}/model-pick",
+      "cli": "sindri wf switch <run> <node> [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -2835,6 +2903,23 @@
       "confirm": null
     },
     {
+      "action": "RunBoardProof",
+      "class": "job",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-run",
+      "cli": "sindri board card proof-run <card> --head <sha>",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RunContextBacktest",
       "class": "job",
       "allowedCallers": [
@@ -3150,7 +3235,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/settings",
-      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]",
+      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>] [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3342,7 +3427,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/sessions",
-      "cli": "sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]",
+      "cli": "sindri agents start --repo <r> --agent <a> [--model <id>] [--prompt <text>] [--worktree] [--act-id <id>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

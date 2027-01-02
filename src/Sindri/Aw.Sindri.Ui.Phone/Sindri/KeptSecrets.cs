@@ -14,6 +14,12 @@ internal sealed class KeptSecrets(ILinkSecrets store) : ILinkSecrets
     private readonly Dictionary<ComputerId, Task<DeviceCredential?>> _kept = [];
     private bool _keeps = true;
 
+    /// <summary>
+    /// Gets or sets who is told that this phone's identity on a computer is written anew or removed: a pairing, another fingerprint, another install. What was read
+    /// with the old one is void. Told before the store changes and again after it, on the caller's thread.
+    /// </summary>
+    internal Action<ComputerId>? Renewed { get; set; }
+
     /// <summary>Keeps what a store says; one that does already stays as it is, so that all its users share what is kept.</summary>
     /// <param name="store">The store.</param>
     /// <returns>The store that keeps.</returns>
@@ -49,12 +55,14 @@ internal sealed class KeptSecrets(ILinkSecrets store) : ILinkSecrets
     /// <inheritdoc />
     public async ValueTask Save(ComputerId computer, StoredLink stored, CancellationToken cancellationToken)
     {
+        Renewed?.Invoke(computer);
         try
         {
             await store.Save(computer, stored, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
+            Renewed?.Invoke(computer);
             Forget(computer);   // after the write: a read that began before it may hold the old entry
         }
     }
@@ -62,6 +70,7 @@ internal sealed class KeptSecrets(ILinkSecrets store) : ILinkSecrets
     /// <inheritdoc />
     public async ValueTask Remove(ComputerId computer, CancellationToken cancellationToken)
     {
+        Renewed?.Invoke(computer);
         Forget(computer);
         try
         {

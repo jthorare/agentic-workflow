@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
@@ -13,10 +14,11 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="forges">The forge repository of a checkout.</param>
 /// <param name="pulls">The forge.</param>
 /// <param name="time">Says how old a pull request is.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullRequests pulls, TimeProvider time)
 {
     // why beside the forge's default branch: the port does not say which branches are protected
-    private static readonly string[] _shared = ["main", "master", "develop"];
+    internal static IReadOnlyList<string> Shared { get; } = ["main", "master", "develop"];
 
     // why: an update of Sindri finds the pull requests of old cards too, and must not move them or start a column's workflow
     private static readonly TimeSpan _moves = TimeSpan.FromHours(24);
@@ -73,7 +75,7 @@ internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullReq
 
     private CardPull? Among(RepoHeads repo, CardBranch branch)
     {
-        if (_shared.Contains(branch.Branch, StringComparer.Ordinal) || string.Equals(branch.Branch, repo.Usual, StringComparison.Ordinal))
+        if (Shared.Contains(branch.Branch, StringComparer.Ordinal) || string.Equals(branch.Branch, repo.Usual, StringComparison.Ordinal))
         {
             return null;
         }

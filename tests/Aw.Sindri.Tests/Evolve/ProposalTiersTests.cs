@@ -53,7 +53,7 @@ public sealed class ProposalTiersTests
     [InlineData("scripts/skill-evals.sh")]
     [InlineData("src/Sindri/Aw.Sindri.Core/Evolve/LeakGate.cs")]
     [InlineData(".agents/rules/skills.md")]
-    [InlineData("config/hooks/safety.sh")]
+    [InlineData("config/hooks/tests/block-destructive.test.sh")]
     [InlineData("src/Hooks/Aw.Hooks.Core/Ids/SafeId.cs")]
     [InlineData("AGENTS.md")]
     public void Eval_and_gate_machinery_is_approval_even_for_a_code_kind(string file)

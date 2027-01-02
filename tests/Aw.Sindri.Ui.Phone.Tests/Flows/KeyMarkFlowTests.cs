@@ -109,7 +109,8 @@ public sealed class KeyMarkFlowTests
     private async Task ShowKeyLine()
     {
         var form = await _rig.Form();
-        await form.UseKey.Run();
+        await form.PickKey.Run();
+        await form.Submit.Run();
         _ = await _rig.Until<KeyLineViewModel>();
     }
 

@@ -74,10 +74,11 @@ internal sealed class ProcessLaunch(LaunchOutcomes outcomes, TakeoverWait takeov
     {
         using var bound = new CancellationTokenSource(timings.LaunchLimit, timings.Clock);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, bound.Token);
+        var timed = plan with { MakingWorktree = Retime };
         LaunchResult result;
         try
         {
-            result = await launcher.Launch(plan, linked.Token).AsTask().WaitAsync(linked.Token).ConfigureAwait(false);
+            result = await launcher.Launch(timed, linked.Token).AsTask().WaitAsync(linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -93,6 +94,15 @@ internal sealed class ProcessLaunch(LaunchOutcomes outcomes, TakeoverWait takeov
         return result is StartedLaunch started
             ? await Record(grant, plan, started, cancellationToken).ConfigureAwait(false)
             : await Fail(grant, plan, (FailedLaunch)result, cancellationToken).ConfigureAwait(false);
+
+        // why: how long a checkout takes says nothing about whether the agent starts, so it has a limit of its own
+        void Retime(bool making)
+        {
+            if (!linked.IsCancellationRequested)   // a launch that was cut ends its checkout later, when the limit is gone
+            {
+                bound.CancelAfter(making ? timings.CheckoutLimit : timings.LaunchLimit);
+            }
+        }
     }
 
     /// <summary>The launcher refused or lost the start: the failure says which instance, Step and attempt the plan was for.</summary>

@@ -64,6 +64,18 @@ public abstract class TemporalServerContract : IAsyncLifetime
         Expect.Equal(first.Pid, second.Pid);
     }
 
+    /// <summary>The server Ensure answered listens until it is stopped.</summary>
+    /// <returns>The test.</returns>
+    [Fact(Timeout = 60_000)]
+    public async Task It_listens_after_ensure_and_not_after_stop()
+    {
+        var started = (await Server.Ensure(Token)).Value;
+
+        Expect.True(await Server.Listens(started, Token));
+        Expect.True((await Server.Stop(Token)).IsSuccess);
+        Expect.True(!await Server.Listens(started, Token));
+    }
+
     /// <summary>Stop takes the server down; with none running it is a no-op.</summary>
     /// <returns>The test.</returns>
     [Fact(Timeout = 60_000)]

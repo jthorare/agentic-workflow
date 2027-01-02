@@ -1,6 +1,7 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Snapshots;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -30,6 +31,27 @@ internal sealed record PhoneTabContext(
 
     internal Action<string?, string?>? StartRequested { get; set; }
 
+    /// <summary>Takes a notification to its thing in the tab that is about to show.</summary>
+    /// <param name="note">The checked notification.</param>
+    internal void Arrive(PhoneNote note)
+    {
+        if (note is { Repo: { } repo, Pull: { } pull })
+        {
+            ReviewRequested?.Invoke(repo, pull);
+        }
+        else if (string.Equals(note.Category, NoticeCategories.MateUpdate, StringComparison.Ordinal))
+        {
+            if (note.Reply is { } reply)
+            {
+                MateRequested?.Invoke(new MatePromptContext(reply));
+            }
+        }
+        else
+        {
+            NeedsYou.Tab?.Arrive(note);
+        }
+    }
+
     internal void OpenBoard(string boardId, string? cardId = null)
     {
         BoardRequested?.Invoke(boardId, cardId);
@@ -55,6 +77,9 @@ internal sealed record PhoneTabContext(
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder { get; init; }
 
+    /// <summary>Gets what the tabs of this computer showed last, or null where none of it is kept.</summary>
+    public ComputerSnapshots? Snapshots { get; init; }
+
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();
 
@@ -63,4 +88,7 @@ internal sealed record PhoneTabContext(
 
     /// <summary>Gets where the start form's prompt is kept.</summary>
     public KeptPrompt Prompt { get; init; } = KeptPrompt.InMemory();
+
+    /// <summary>Gets the boards that the person opens and stars on this computer.</summary>
+    public KeptPicks Boards { get; init; } = KeptPicks.InMemory();
 }

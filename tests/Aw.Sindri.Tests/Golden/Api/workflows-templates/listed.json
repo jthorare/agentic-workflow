@@ -29,6 +29,14 @@
         "connection:github"
       ],
       "lastRunAt": null
+    },
+    {
+      "id": "D",
+      "title": "Deterministic proof gate",
+      "trigger": "manual",
+      "steps": 10,
+      "needs": [],
+      "lastRunAt": null
     }
   ],
   "starters": [
@@ -76,6 +84,16 @@
       "name": "board-pr-follow-up",
       "title": "Follow up on a card's pull request",
       "description": "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'."
+    },
+    {
+      "name": "deterministic-proof-gate",
+      "title": "Deterministic proof gate",
+      "description": "Proves a board card without a model: runs the proof command you set on the board (sindri board settings <board> --proof-runner-cmd ...) on a clean checkout of the pull request's head, and asks you only when the result needs a look. Bind it to a column."
+    },
+    {
+      "name": "stage-board-close-proof",
+      "title": "Check a board before it closes",
+      "description": "Checks a board before you close it, without a model: every card is proven, every pull request is merged, the post-ship audit shows live delivery, no sprawl and the speed before and after, and the sweeps and pictures your close policy asks for are there. Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@."
     },
     {
       "name": "board-auto-fill",

@@ -5,7 +5,7 @@ using Aw.Hooks.Core.Ports;
 namespace Aw.Hooks.Features.Protocol.Codecs;
 
 /// <summary>
-/// OpenAI Codex CLI protocol codec matching 'config/hooks/adapters/codex.sh':
+/// OpenAI Codex CLI protocol codec:
 /// normalizes shell/agent tool aliases, extracts 'aw_tool_failed' from nonzero shell exit codes,
 /// strips bare 'permissionDecision: "allow"' without 'updatedInput', and writes exit-2 reasons to stderr.
 /// </summary>

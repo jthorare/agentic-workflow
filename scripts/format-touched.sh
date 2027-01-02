@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/format-touched.sh [--fix] <file.cs>...
+# scripts/format-touched.sh [--fix] [--together] <file.cs>...
 #
 # A real `dotnet format` check (or fix) of the named C# files, in any argument form: absolute, relative to the cwd, or
 # relative to the repo root.
@@ -16,6 +16,8 @@
 #   3. Runs ONE `dotnet format <csproj> --verify-no-changes --include <files...>` per csproj, cwd = the repo root, through
 #      `${AW_HEAVY:-$HOME/.agentic-workflow/bin-r1b/heavy} --light` when that file exists, plain `dotnet` otherwise.
 #      `--fix` runs the same without --verify-no-changes.
+#      `--together` makes that ONE run over a solution filter of those csprojs (scripts/ci/solution-filter.sh), without a restore.
+#      CI uses it: each run loads and analyzes the projects below its own again, and seven projects took 13 min one by one.
 #   4. Prints `format <csproj>: <n> files checked, <k> errors` per csproj. Any " error " line counts as a finding even
 #      when dotnet exits 0 (#2298).
 #
@@ -30,7 +32,9 @@
 #   - `$(MSBuildProjectDirectory)` and `$(MSBuildThisFileDirectory)` at the start of a pattern are resolved. Any other `$(Var)`
 #     can't be read: the file is reported "not checked" rather than guessed.
 #   - A Compile item written over several lines is read. Single or double quotes both work.
-#   - Not read: `Exclude=` on a Compile Include, `Update=`, items from imports other than the Directory.Build.* files above,
+#   - A file that its own project removes is checked in the first other project that links it with a literal
+#     <Compile Include="..."> and doesn't name it in an `Exclude=` (the phone's sample screens, which only the tests compile).
+#   - Not read: `Update=`, items from imports other than the Directory.Build.* files above,
 #     conditions on items, and lists built from properties. Not read from MSBuild itself: `dotnet msbuild -getItem:Compile`
 #     needs a restore.
 #
@@ -39,14 +43,17 @@
 # every project, a dir with two csproj, files from two repos).
 set -uo pipefail
 
-usage() { echo "usage: format-touched.sh [--fix] [--preserve-tool-errors] <file.cs>..." >&2; exit 2; }
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+usage() { echo "usage: format-touched.sh [--fix] [--together] [--preserve-tool-errors] <file.cs>..." >&2; exit 2; }
 
 fix=0
 preserve_tool_errors=0
+together=0
 files=()
 for a in "$@"; do
   case "$a" in
     --fix) fix=1 ;;
+    --together) together=1 ;;
     --preserve-tool-errors) preserve_tool_errors=1 ;;
     -h|--help) usage ;;
     *) files+=("$a") ;;
@@ -107,6 +114,41 @@ item_patterns() {
     | grep -oE "Compile[[:space:]]+$2[[:space:]]*=[[:space:]]*(\"[^\"]*\"|'[^']*')" \
     | sed -E -e "s/^Compile[[:space:]]+$2[[:space:]]*=[[:space:]]*//" -e "s/^[\"']//" -e "s/[\"']\$//" \
     | tr ';' '\n' | tr '\\' '/'
+}
+
+# excludes <file>: every value of an Exclude="..." in the file, one per line, as item_patterns gives them.
+excludes() {
+  tr '\n\r\t' '   ' < "$1" 2>/dev/null \
+    | grep -oE "[[:space:]]Exclude[[:space:]]*=[[:space:]]*(\"[^\"]*\"|'[^']*')" \
+    | sed -E -e "s/^[[:space:]]Exclude[[:space:]]*=[[:space:]]*//" -e "s/^[\"']//" -e "s/[\"']\$//" \
+    | tr ';' '\n' | tr '\\' '/'
+}
+
+# any_matches <patterns> <project dir> <file>: one of the patterns, relative to the project, names the file.
+any_matches() {
+  local pat
+  while IFS= read -r pat; do
+    [ -n "$pat" ] && pattern_matches "$pat" "$2" "$2" "$3" && return 0
+  done <<EOF
+$1
+EOF
+  return 1
+}
+
+# linked_in <file> <its own csproj>: prints the first other csproj that compiles the file through a link; 1 when none does.
+linked_in() {
+  local other dir
+  while IFS= read -r other; do
+    [ -n "$other" ] && [ "$other" != "$2" ] && [ -f "$repo_root/$other" ] || continue
+    dir="$(dirname "$other")"
+    any_matches "$(item_patterns "$repo_root/$other" Include)" "$dir" "$1" || continue
+    any_matches "$(excludes "$repo_root/$other")" "$dir" "$1" && continue
+    printf '%s' "$other"
+    return 0
+  done <<EOF
+$(git -C "$repo_root" -c core.quotePath=false ls-files -co --exclude-standard -- '*.csproj' | sort -u)
+EOF
+  return 1
 }
 
 # pattern_matches <pattern> <defining dir> <project dir> <file>: all repo-root-relative ("." is the root).
@@ -218,6 +260,9 @@ EOF
 $incs
 EOF
   fi
+  case "$reason" in
+    "matches <Compile Remove="*) if link="$(linked_in "$rel" "$csproj")"; then csproj="$link"; reason=""; fi ;;
+  esac
   if [ -n "$reason" ]; then
     echo "not checked: $rel ($reason)"
     not_checked=$((not_checked + 1))
@@ -243,10 +288,38 @@ on_interrupt() {
   echo "format-touched: interrupted" >&2
   exit "$1"
 }
-trap 'trap "" INT TERM; rm -f "$out_file"' EXIT
+filter_dir=""
+trap 'trap "" INT TERM; rm -f "$out_file"; [ -z "$filter_dir" ] || rm -rf "$filter_dir"' EXIT
 trap 'on_interrupt 130' INT
 trap 'on_interrupt 143' TERM
 csprojs="$(printf '%s' "$pairs" | cut -f1 | sort -u)"
+if [ "$together" = 1 ]; then
+  filter_dir="$(mktemp -d)" || exit 1
+  filter="$filter_dir/touched.slnf"
+  # A csproj outside the solution (an AOT smoke, the iOS host) can't be in the filter and keeps a run of its own.
+  dirs=() alone=""
+  while IFS= read -r csproj; do
+    [ -n "$csproj" ] || continue
+    if grep -qF "Path=\"$csproj\"" AgenticWorkflow.slnx; then dirs+=("$(dirname "$csproj")"); else alone="$alone$csproj
+"; fi
+  done <<EOF
+$csprojs
+EOF
+  if [ "${#dirs[@]}" -gt 0 ]; then
+    bash "$here/ci/solution-filter.sh" "$filter" "${dirs[@]}" || exit 1
+    # One target for every file of the solution, in place of one per csproj.
+    pairs="$(while IFS="$tab" read -r c r; do
+      [ -n "$c" ] || continue
+      grep -qF "Path=\"$c\"" AgenticWorkflow.slnx && c="$filter"
+      printf '%s\t%s\n' "$c" "$r"
+    done <<EOF
+$pairs
+EOF
+)"
+    csprojs="$filter
+$alone"
+  fi
+fi
 while IFS= read -r csproj; do
   [ -n "$csproj" ] || continue
   inc=()
@@ -255,6 +328,8 @@ while IFS= read -r csproj; do
   done <<EOF
 $pairs
 EOF
+  options=()
+  [ "$csproj" != "${filter:-}" ] || options=(--no-restore)
   mode=(--verify-no-changes)
   [ "$fix" = 1 ] && mode=()
   # Preserve caller AW_HEAVY_STATUS_FD only when it is an integer > 2 and open for writing (matching heavy.sh).
@@ -270,9 +345,9 @@ EOF
       ;;
   esac
   if [ "$keep_status_fd" = 1 ]; then
-    AW_HEAVY_STATUS_FD="$AW_HEAVY_STATUS_FD" "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" > "$out_file" 2>&1 < /dev/null
+    AW_HEAVY_STATUS_FD="$AW_HEAVY_STATUS_FD" "${runner[@]}" format "$csproj" ${options[@]+"${options[@]}"} ${mode[@]+"${mode[@]}"} --include "${inc[@]}" > "$out_file" 2>&1 < /dev/null
   else
-    AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
+    AW_HEAVY_STATUS_FD=3 "${runner[@]}" format "$csproj" ${options[@]+"${options[@]}"} ${mode[@]+"${mode[@]}"} --include "${inc[@]}" 3>&2 > "$out_file" 2>&1 < /dev/null
   fi
   rc=$?
   if [ "$rc" = 130 ] || [ "$rc" = 143 ]; then on_interrupt "$rc"; fi

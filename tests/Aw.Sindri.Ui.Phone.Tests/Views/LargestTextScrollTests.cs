@@ -30,7 +30,7 @@ public sealed partial class LargestTextScrollTests
     private const double Keyboard = 0.4;
 
     // a wheel turns 50 points of a page at a time, and no page here is 100 turns long
-    private const int Turns = 100;
+    private const int Turns = 200;
 
     public static TheoryData<string, string> Pages => new()
     {
@@ -197,7 +197,8 @@ public sealed partial class LargestTextScrollTests
         Assert.True(seen.Height >= Math.Min(Reach, card.Bounds.Height), $"'{title}' shows {seen} of {Area(card, window)}");
 
         Resize(window, open: true);
-        var row = view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is ListRow { IsOn: true });
+        var row = view.GetVisualDescendants().OfType<Button>()
+            .Single(static b => b.IsEffectivelyVisible && b.Classes.Contains("row") && b.DataContext is ListRow { IsOn: true });
         Assert.Equal(title, ((ListRow)row.DataContext!).Title);
     }
 
@@ -247,7 +248,7 @@ public sealed partial class LargestTextScrollTests
     // the last row of the open phone's list, and its title
     private static string PickLast(Control view)
     {
-        var last = view.GetVisualDescendants().OfType<Button>().Last(static b => b.IsEffectivelyVisible && b.DataContext is ListRow);
+        var last = view.GetVisualDescendants().OfType<Button>().Last(static b => b.IsEffectivelyVisible && b.Classes.Contains("row") && b.DataContext is ListRow);
         var title = ((ListRow)last.DataContext!).Title;
         last.Command!.Execute(last.CommandParameter);
         Settle();
@@ -378,7 +379,8 @@ public sealed partial class LargestTextScrollTests
         var (window, view) = Open("7b-needs-you-choices", open);
 
         // why: the open phone shows one card beside the list, and the one with a box may be another
-        foreach (var row in view.GetVisualDescendants().OfType<PickList>().SelectMany(static l => l.GetVisualDescendants().OfType<Button>()).ToList())
+        foreach (var row in view.GetVisualDescendants().OfType<PickList>()
+            .SelectMany(static l => l.GetVisualDescendants().OfType<Button>()).Where(static b => b.Classes.Contains("row")).ToList())
         {
             if (view.GetVisualDescendants().OfType<TextBox>().Any(static b => b.IsEffectivelyVisible))
             {

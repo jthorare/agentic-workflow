@@ -23,6 +23,7 @@ Host and Origin must match localhost or the bound loopback address on the listen
 Only an explicit IPv6 loopback bind permits the bracketed IPv6 authority.
 An IPv6 upstream alone never changes the listener.
 The proxy removes the Workshop cookie before forwarding a request.
+The proxy answers `Expect: 100-continue` itself, because it reads the whole body before it contacts the app.
 Traffic samples and PostHog event names pass through `IRedactor` before storage.
 The port guard checks a reported problem again after 250 ms before failing a running step.
 
@@ -31,3 +32,12 @@ The port guard checks a reported problem again after 250 ms before failing a run
 Run `heavy --light dotnet test --project tests/Aw.Workshop.Tests` for the standalone package.
 The Sindri tests cover authorization, worktree lookup, Git, proof apps and Host composition.
 Run `node scripts/check-deps.mjs` and the architecture tests when a project reference changes.
+
+## Chaos and Multiverse
+
+`ChaosRequestGate` applies the rules of a `ChaosScheduleEngine` to the requests of one proxy. Give it to the proxy in `WorkshopProxyOptions.RequestGate`.
+Proxies that share one engine also share its barriers, so one release lets the held requests of every branch through.
+A refused request or a full queue gets the same 503 answer as a dropped one.
+
+No run sets a gate yet. The desktop app shows neither the Time Strip nor the Multiverse panes.
+`MultiverseSession` needs an `IMultiverseWorldDriver` that clicks in a real page. Only the scripted one in `Aw.Workshop.Testing` exists.

@@ -20,6 +20,11 @@
   <array>
     <string>arm64</string>
   </array>
+  <!-- A silent notification lets the app read a computer again for its widgets. -->
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>remote-notification</string>
+  </array>
   <key>UILaunchScreen</key>
   <dict/>
   <key>INAlternativeAppNames</key>

@@ -32,8 +32,12 @@ internal sealed class TitleRow : Panel
     /// <summary>Whether the tab that shows has buttons for the name's row, shown at the moment or not.</summary>
     public static readonly StyledProperty<bool> HasToolsProperty = AvaloniaProperty.Register<TitleRow, bool>(nameof(HasTools));
 
+    /// <summary>The name that shows. Another name can leave its holder as wide as before, so this is what places it anew.</summary>
+    public static readonly StyledProperty<string?> TitleProperty = AvaloniaProperty.Register<TitleRow, string?>(nameof(Title));
+
     static TitleRow()
     {
+        AffectsArrange<TitleRow>(TitleProperty);
         AffectsMeasure<TitleRow>(HasToolsProperty);
     }
 
@@ -42,6 +46,13 @@ internal sealed class TitleRow : Panel
     {
         get => GetValue(HasToolsProperty);
         set => SetValue(HasToolsProperty, value);
+    }
+
+    /// <summary>Gets or sets the name that shows.</summary>
+    public string? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
     }
 
     /// <inheritdoc />
@@ -120,16 +131,25 @@ internal sealed class TitleRow : Panel
 
         buttons.Arrange(new Rect(Math.Max(Side, width - Side - set.Width), _row, set.Width, set.Height));
 
-        // The name keeps the middle of the row, and makes way for what would lie on it.
-        var left = chip.Width > 0 ? Side + chip.Width + Gap : 0;
-        title.Arrange(new Rect(Math.Clamp((width - name.Width) / 2, left, Math.Max(left, width - Math.Max(End, MoreWidth) - name.Width)), 0, name.Width, _row));
+        title.Arrange(Centred(name.Width, chip.Width > 0 ? Side + chip.Width + Gap : 0, width - Math.Max(End, MoreWidth), width));
     }
+
+    // The name keeps the middle of the row, and makes way for what would lie on it. Its holder is as wide as the widest tab's name, and that empty room
+    // may lie over the computer: it draws nothing and takes no tap. Counted as the name, it would push a short name off the middle.
+    private Rect Centred(double holder, double left, double right, double width)
+    {
+        var word = Math.Min(holder, Word());
+        var start = Math.Clamp((width - word) / 2, left, Math.Max(left, right - word));
+        return new Rect(start - ((holder - word) / 2), 0, holder, _row);
+    }
+
+    private double Word() => Children[0] is Panel { Children: [.., var name] } ? name.DesiredSize.Width : Children[0].DesiredSize.Width;
 
     private void ArrangeUnder(double width)
     {
         var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
         var side = MoreWidth + (Taken(tools) > 0 ? Taken(tools) + Gap : 0);
-        title.Arrange(new Rect(0, 0, Math.Max(0, width - side), _row));
+        title.Arrange(Centred(Math.Min(title.DesiredSize.Width, Math.Max(0, width - side)), 0, Math.Max(0, width - side), width));
         tools.Arrange(new Rect(Math.Max(0, width - MoreWidth - tools.DesiredSize.Width), 0, tools.DesiredSize.Width, _row));
 
         var (chip, set) = (computer.DesiredSize, buttons.DesiredSize);

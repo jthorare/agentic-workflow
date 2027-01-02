@@ -35,12 +35,130 @@
           "auto"
         ]
       }
+    },
+    "proofCriteria": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "baseline": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "kind": {
+            "enum": [
+              "objective",
+              "subjective"
+            ]
+          },
+          "displayCheckHint": {
+            "type": "string",
+            "description": "Display text that says how the criterion is checked. It is never executed."
+          },
+          "audit": {
+            "enum": [
+              "liveDelivery",
+              "sprawl",
+              "performance"
+            ],
+            "description": "The part of the post-ship audit that this criterion is. All three must be there, each objective."
+          }
+        },
+        "required": [
+          "metric",
+          "baseline",
+          "target",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "liveDelivery"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "sprawl"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              },
+              "audit": {
+                "const": "performance"
+              }
+            },
+            "required": [
+              "kind",
+              "audit"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "objective"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "not": {
+              "required": [
+                "audit"
+              ]
+            }
+          }
+        }
+      ]
     }
   },
   "required": [
     "schemaVersion",
     "goal",
-    "cards"
+    "cards",
+    "proofCriteria"
   ],
   "additionalProperties": false
 }

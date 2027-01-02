@@ -31,17 +31,19 @@ internal static class BoardsServiceCollectionExtensions
         services.TryAddSingleton<ICommandGate, CommandGateAccess>();
         return services
             .AddSindriFeaturesGenerated()
-            .AddScoped<BoardReplyHistory>()
             .AddSingleton<TerminalInputTimes>()
-            .AddScoped<IBoardBindingSync>(static sp => sp.GetRequiredService<BoardBindings>())
+            // by hand: these files are at the 300-line limit (AW1005), so the attribute doesn't fit
             .AddScoped<IBoardBindingDispatcher>(static sp => sp.GetRequiredService<BoardBindingDispatcher>())
+            .AddScoped<CardSeats>()
+            .AddScoped<BoardWakeRuns>()
             .AddSingleton<IBoardRunOutcomes>(static sp =>
                 new ScopedBoardRunOutcomes((run, ct) => SettleRunScoped(sp, run, ct), ct => SettleEndedScoped(sp, ct)))
-            .AddScoped<ICardWakeDelivery>(sp => sp.GetRequiredService<CardWakeDelivery>())
-            .AddScoped<CardSeats>()
             .AddScoped<ICardSeats>(static sp =>
                 new CardSeatChoices(sp.GetRequiredService<CardSeats>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<IStartChecks>(),
                     sp.GetRequiredService<IApprovedProfile>()))
+            // 'board_card_merge'
+            .AddSingleton<IBoardMergePort>(static sp =>
+                new ScopedBoardMergePort((merge, ct) => InBoardScope(sp, (WorkflowBoardCardMerger merger) => merger.Merge(merge, ct))))
             .AddSingleton<IBoardWritePort>(static sp =>
                 new ScopedBoardWritePort((b, ct) =>
                     InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) =>
@@ -59,59 +61,24 @@ internal static class BoardsServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     private static IServiceCollection AddTrackerPorts(this IServiceCollection services) =>
         services
-            .AddScoped<BoardSettleAuthority>()
-            .AddScoped<BoardSettleLookup>()
-            .AddScoped<WorktreeAgents>()
-            .AddScoped<CardRunWorktrees>()
-            .AddScoped<BoardSettleWorktrees>()
-            .AddScoped<EndedRunList>()
-            .AddScoped<EndedRunChecks>()
-            .AddScoped<EndedRunTrees>()
             .AddSingleton<EndedRunKept>()
-            .AddScoped<BoardSettler>()
             // 'board_settle' (REQ-10)
             .AddSingleton<IBoardSettlePort>(static sp =>
                 new ScopedBoardSettlePort((run, card, ct) => SettleScoped(sp, run, card, ct), (run, pr, ct) => SettleByPrScoped(sp, run, pr, ct)))
             // a card never has two agents (issue 6086)
-            .AddScoped<CardOwnAgents>()
-            .AddSingleton<CardSwitchWarnings>()
-            .AddScoped<CardSwitchSeat>()
-            .AddScoped<CardSwitchStop>()
-            .AddScoped<CardHandoff>()
-            .AddScoped<CardSwitchAuto>()
-            .AddScoped<CardAgentSwitch>()
-            .AddSingleton<CardStepSeats>()
-            .AddScoped<CardSeatHolder>()
-            .AddScoped<CardAgentRest>()
-            .AddScoped<CardOwnAgentStop>()
-            .AddScoped<CardStepSeat>()
             .AddSingleton<ICardStepSeat>(static sp =>
                 new ScopedCardStepSeat((run, step, held, ct) =>
                     InBoardScope(sp, (CardStepSeat seat) =>
                         held ? seat.ClaimHeld(run, step, ct) : seat.Claim(run, step, ct)), sp.GetRequiredService<CardStepSeats>()))
             // 'board_card_wake' (issue 5979)
-            .AddSingleton<BoardBaseChecks>()
-            .AddScoped<BoardMainRed>()
-            .AddScoped<BoardWakeRuns>()
-            .AddScoped<BoardWakeMessenger>()
-            .AddScoped<BoardCardWaker>()
             .AddSingleton<IBoardWakePort>(static sp => new ScopedBoardWakePort((ask, ct) => InBoardScope(sp, (BoardCardWaker waker) => waker.Wake(ask, ct))))
             // 'open_draft_pr' (issue 6266)
-            .AddScoped<ICardPullNames, CardPullNames>()
-            .AddScoped<PullCheckoutPort>()
             .AddSingleton<IPullCheckoutPort>(static sp => new ScopedPullCheckoutPort(call => InBoardScope(sp, (PullCheckoutPort port) => call(port))))
-            .AddScoped<DraftPullPublisher>()
-            .AddScoped<CardPullShown>()
-            .AddScoped<CardBranches>()
-            .AddScoped<BranchPulls>()
-            .AddScoped<CardBranchPulls>()
             .AddScoped(static sp => ActivatorUtilities.CreateInstance<CardDraftPull>(sp, sp.GetRequiredService<DraftPullPublisher>()))
             .AddSingleton<IDraftPullPort>(static sp =>
                 new ScopedDraftPullPort((ask, ct) => InBoardScope(sp, (CardDraftPull publisher) => publisher.Publish(ask, ct))))
             // 'linear_move_state' (REQ-9, REQ-10)
-            .AddScoped<LinearStateMover>().AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))
-            .AddScoped<AssignedSources>().AddScoped<BoardLinearProjectSync>()
-            .AddScoped<ITriageBoardIntake, TriageBoardIntake>()
+            .AddSingleton<ILinearStatePort>(static sp => new ScopedLinearStatePort((move, ct) => MoveScoped(sp, move, ct)))
             // 'board-linear-sync' (issue 5524): pulls Linear issues onto project-backed boards every 2m
             .AddScoped<IScheduledService, BoardLinearSyncService>().AddSingleton(BoardLinearSyncService.BuiltIn);
 
@@ -120,17 +87,16 @@ internal static class BoardsServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     private static IServiceCollection AddCollisionRadarAndSweep(this IServiceCollection services) =>
         services
-            // #5511 PR 4: the radar's memory is one per process; a launch reads it through the port
-            .AddSingleton<WorktreeChangeCache>()
-            .AddScoped<WorktreeScanner>()
-            .AddScoped<WorktreeCollisionRadar>()
-            .AddSingleton<ITerraformClaims, TerraformClaims>()
             // 'worktree-collision-radar': collision.detected every 30s
             .AddScoped<IScheduledService, WorktreeCollisionRadarService>().AddSingleton(WorktreeCollisionRadarService.BuiltIn)
             // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);
 
-    private static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
+    /// <summary>Runs one call of a scoped board service for an engine block, which is a singleton.</summary>
+    /// <param name="provider">The root provider.</param>
+    /// <param name="action">The call.</param>
+    /// <returns>The call's answer.</returns>
+    internal static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
         where TService : notnull
     {
         var scope = provider.CreateAsyncScope();

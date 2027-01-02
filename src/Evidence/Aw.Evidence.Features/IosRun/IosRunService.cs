@@ -15,7 +15,7 @@ using Aw.Kernel.Services;
 namespace Aw.Evidence.Features.IosRun;
 
 /// <summary>
-/// Runs the phone evidence: clears the run directory's summary, reads the manifest (a problem is a refusal, exit 1), then under the QA-stack and heavy-job locks
+/// Runs the phone evidence: clears the run directory's summary, reads the manifest (a problem is a refusal, exit 1), then under the simulator, QA-stack and heavy-job locks
 /// captures every screen in every pose and judges each frame. A summary is written on every path once the manifest's file has been read, except a lock that
 /// stayed busy (exit 75). A failure of the environment (the build, the simulator, the fold) is an errored run (exit 4), never a pass.
 /// </summary>
@@ -50,17 +50,36 @@ internal sealed class IosRunService(
             return await StopAsync(run, plan.Error, cancellationToken).ConfigureAwait(false);
         }
 
-        var lease = await StackLocks.AcquireAsync(locks, request.LockTimeout, cancellationToken).ConfigureAwait(false);
+        // why: first, because another run can keep the simulator for long, and this one must not hold the box's build slot while it waits.
+        var simulator = await locks.AcquireAsync(LockKind.IosSimulator, request.LockTimeout, cancellationToken).ConfigureAwait(false);
+        if (simulator.IsError)
+        {
+            return await RefusedLockAsync(run, simulator.Error, cancellationToken).ConfigureAwait(false);
+        }
+
+        await using (simulator.Value.ConfigureAwait(false))
+        {
+            return await RunWithSimulatorAsync(run, plan.Value, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async ValueTask<Result<IosRunResponse>> RunWithSimulatorAsync(RunFacts run, IosPlan plan, CancellationToken cancellationToken)
+    {
+        var lease = await StackLocks.AcquireAsync(locks, run.Request.LockTimeout, cancellationToken).ConfigureAwait(false);
         if (lease.IsError)
         {
-            return lease.Error.Kind == ErrorKind.Timeout ? lease.Error : await StopAsync(run, lease.Error, cancellationToken).ConfigureAwait(false);
+            return await RefusedLockAsync(run, lease.Error, cancellationToken).ConfigureAwait(false);
         }
 
         await using (lease.Value.ConfigureAwait(false))
         {
-            return await RunLockedAsync(run, plan.Value, cancellationToken).ConfigureAwait(false);
+            return await RunLockedAsync(run, plan, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    // A busy lock is exit 75 without a summary.
+    private async ValueTask<Result<IosRunResponse>> RefusedLockAsync(RunFacts run, Error error, CancellationToken cancellationToken) =>
+        error.Kind == ErrorKind.Timeout ? error : await StopAsync(run, error, cancellationToken).ConfigureAwait(false);
 
     private async ValueTask<Result<IosRunResponse>> RunLockedAsync(RunFacts run, IosPlan plan, CancellationToken cancellationToken)
     {

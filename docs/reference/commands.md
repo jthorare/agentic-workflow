@@ -7,8 +7,11 @@ there when agents run it often.
 
 ```bash
 
+scripts/verify-changed.sh [--base REF] [--dry-run] [--json]   # Before each push: format, prose, dependency and tool-example checks, and the bash suites and test projects your diff affects, with zero warnings. Takes light heavy slots itself. Exit 0 pass, 1 a check failed, 2 usage or setup
+
 # C# build
-dotnet build -warnaserror               # Whole solution (AgenticWorkflow.slnx); zero warnings
+heavy --light dotnet build <project.csproj> -warnaserror   # One project; zero warnings. The daily build
+heavy dotnet build -warnaserror         # Whole solution (AgenticWorkflow.slnx). CI runs it for each pull request with a .NET change; locally only for a held change or a repair of main
 # Lane runs (xUnit v3 on Microsoft.Testing.Platform, MTP options only). Exit 8 = no test matched the filter in some
 # project (e.g. an integration-only project in the unit lane): ignored for filtered runs only. The unfiltered
 # `dotnet test --solution AgenticWorkflow.slnx` keeps exit 8 as a failure.
@@ -18,6 +21,8 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8     # Everything except containers, browsers and index builds
 node scripts/ci/lane-budgets.mjs        # After a Release build: each package's unit/integration lane wall clock vs its budget (LANE-PKG-001)
 node scripts/ci/lane-budgets.mjs --from-results TestResults   # The same from the CTRF reports of a finished test run, as CI does; runs no test
+node scripts/ci/quarantine.mjs evaluate --repo jthorare/agentic-workflow   # Which flaky tests enter or leave the quarantine now, from main's reports; writes nothing (docs/testing/quarantine.md)
+scripts/check-docs-assets.sh --base origin/main   # Pictures, pages and PDFs this branch adds or changes: 256 KB a file, 1000 KB together
 bash scripts/ci/run-gate-checks.sh      # Every check in scripts/ci/gate-checks.json side by side, as CI's gate job does (npm ci --prefix scripts first)
 dotnet format --verify-no-changes       # Style and analyzer fixes are applied (CI and the meta gate; no pre-commit hook runs it)
 scripts/dotnet-verify-packages.sh       # Lock files present and unchanged, signature-verified locked restore, dotnet nuget verify --all
@@ -64,6 +69,10 @@ dotnet run --project src/Sindri/Aw.Sindri.Host -- wf list [--json] | wf show <sl
 dotnet run --project src/Sindri/Aw.Sindri.Host -- wf create <slug> (--template <name> | --file <spec.json>) | wf edit <slug> --base <n> (--ops <json> | --ops-file <f> | --file <spec.json>) | wf validate --slug <slug> [--revision <n>] | wf activate <slug> [--revision <n>] | wf pause <slug> | wf delete <slug> | wf rerun <run> --from <node> [--continue] | wf blocks | wf docs [<words>] [--page <slug>]   # the workflow writes (issue 2258, PR 8b, docs/csharp/sindri-graph.md "Writing workflows"): POST /sindri/workflows, PUT|DELETE /sindri/workflows/{slug}, POST .../ops|activate|pause|validate, MCP workflow_create|apply_ops|replace|validate|activate|pause|delete|run|cancel; a stale --base is refused with the current revision; they start serve like `wf run`; add `--json` to any; exit 0 ok, 1 not running, 2 refused
 dotnet run --project src/Sindri/Aw.Sindri.Host -- workshop show [--repo R] [--worktree PATH] [--json] | workshop approve <hash> [--repo R] [--worktree PATH] [--json] | workshop draft [<hash>] [--repo R] [--worktree PATH] [--json] | workshop start [--repo R] [--worktree PATH] [--no-wait] [--json] | workshop status [<run>] [--json] | workshop stop <run> [--json]   # how a checkout's app starts (issue 7047, docs/sindri/workshop.md): GET /sindri/workshop reads .agentic-workflow/workshop.json and whether a person approved exactly those steps; approve (POST /sindri/workshop/approve) takes the hash that show printed, shows the steps again and asks; a person approves at the keyboard; `draft` reads package.json scripts, launchSettings.json and compose files, runs nothing and copies no setting's value (GET /sindri/workshop/draft), and with the draft's hash a person writes it as a new workshop.json, never over one (POST /sindri/workshop/draft/write; docs/sindri/learn-a-repo.md), which still needs `approve`; start (POST /sindri/workshop/start) runs the approved steps and waits for the page, status (GET /sindri/workshop/runs) shows each step with its port, stop ends all it started; an agent session only reads; exit 0 ok, 1 not running or the run crashed or failed, 2 refused or invalid
 dotnet run --project src/Sindri/Aw.Sindri.Host -- board numbers <board> [--since 7d|<date>|<time>] [--public] [--json]   # the week's numbers of a board (docs/csharp/sindri-board-numbers.md): finished cards, rescues by hand, waits, steps run again; --public prints no name or title; exit 0 ok, 1 not running, 2 refused or unknown board
+dotnet run --project src/Sindri/Aw.Sindri.Host -- board outcomes <board> [--json]   # what every card proved; exit 0 when all are proven (docs/csharp/sindri/boards-and-scheduler.md)
+dotnet run --project src/Sindri/Aw.Sindri.Host -- board card proof-run <card> --head <sha> [--json]   # run the board's proof command on the pull request's head
+dotnet run --project src/Sindri/Aw.Sindri.Host -- board card merge <card> --head <sha> [--json]   # merge the head that was proven
+dotnet run --project src/Sindri/Aw.Sindri.Host -- board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] [--proof-runner-cmd <program> <arguments>...]   # put the proof workflows, column and rules on a board; only you can run it
 dotnet run --project src/Sindri/Aw.Sindri.Host -- board settings <board> [--auto-move on|off] [--max-agents <n>] [--json] [--no-start]   # a board's auto-move, and how many agents of its cards may run at a time (0 = no limit; the profile's `boards.maxConcurrentAgents` limits the whole computer): a card over the limit says `Queued (slot X of Y)` and starts when a slot is free (docs/csharp/sindri/boards-and-scheduler.md "Limiting agents at a time"); exit 0 ok, 1 not running, 2 refused
 dotnet run --project src/Sindri/Aw.Sindri.Host -- board card remove|restore <card> [--version <n>] | board card reply <card> [--text <text>|--stdin] [--reply-id <uuid>] [--json] | board card reply <card> --release <uuid> [--json]   # take a card off its board and put it back (nothing is deleted), or answer the agent on a card; `--release` frees a reply destination after you checked the conversation (docs/csharp/sindri.md "Replying from a board card")
 dotnet run --project src/Sindri/Aw.Sindri.Host -- board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity> [--seat <n>]] [--request-id <uuid>] [--json] | board card wake --cancel <uuid> | board card agent <card> [--json]   # send text to the agent that runs for a card, now or when its turn ends (a repeated `--request-id` never sends twice), take a waiting message back, or read who sits there; a card where no agent runs gets one, or its ended agent is resumed; exit 0 delivered or waiting, 1 not running, 2 refused and nothing sent, 3 delivery unknown (docs/csharp/sindri.md "Waking a card's agent")
@@ -76,7 +85,7 @@ bash src/Sindri/Aw.Sindri.Ui.AotSmoke/run.sh [<dir>]   # sindri-ui under NativeA
 
 dotnet run --project src/Meta/Aw.Meta.Host -- <command> [--json]   # aw-meta, the /meta harness CLI (docs/csharp/meta.md): obligations (inbox-sync, stop-check, outbox-record, inbox-*), lanes-*, gate-run, gate-rerun, merge-check, merge-run, owner-*, health, hook-costs, watch, log-append, status, version, team-*, role-*; exit 0 ok, 1 attention, 2 usage or tool error
 bash src/Meta/aot-smoke/run.sh           # aw-meta under NativeAOT: publish (on a copy), drive the obligation flow in a temp state dir, compare with expected.txt
-scripts/install-fleet.sh [--provider claude|codex|cursor|antigravity] [--uninstall]   # The aw:fleet hook (Sindri session collector, CO-1; REX_BLOCK and AW_META_* ride in env, boards spec D6): one state file per session under $AW_FLEET_DIR, default-on in ./setup.sh (--no-fleet skips); off: AW_FLEET_DISABLE=1 per session or --uninstall
+aw-hook install --provider claude|codex|cursor|antigravity [--packs safety,worktree,secrets,retry,fleet,judge,sindri,scope-gate,trait-check,meta,probe] [--target-dir DIR] [--dry-run] [--uninstall]   # Write one agent's hook entries (docs/csharp/hooks.md); setup.sh runs it. Session off switch for fleet: AW_FLEET_DISABLE=1
 scripts/install-meta.sh                  # Publish aw-meta (NativeAOT, stamped with the commit and build time) to $AW_STATE_DIR/bin, install its hooks, link aw-meta and aw-meta-launch, print the installed version (or ./setup.sh --with-meta; Linux and macOS, other OSes fail loudly; aw-meta-launch warns when the binary is older than the Meta sources)
 scripts/worktree-kept.sh [--tree <path>] --reason <text> -- <command...>   # Run one queued job (a detached gate script, a screenshots run) with its worktree kept from every aw-meta sweep (#4604): `aw-meta worktree-keep` before, `--release` after, also on TERM and INT; several jobs in one tree share the keep and the last one to end releases it; a lock set by hand is never released; exit: the command's own, 2 usage, 3 the keep failed and the command did not run (AW_WORKTREE_KEPT_SOFT=1 runs it anyway)
 scripts/workspace-clean.sh [--dry-run | --apply] [--safe-only] [--json] [--root DIR]   # Clean the main checkout: the old judge/ scorer/ sindri/ folders, .playwright-mcp/, skills/*/{node_modules,dist,coverage}, tests/*/TestResults/*.diag older than an hour, and linked worktrees whose pull request merged at exactly their HEAD; --dry-run is the default, --safe-only leaves the folders alone; a symlink, a tracked or unsaved file, an ignored .env or a stash blocks a target, and a locked, busy or unmerged worktree is skipped; exit 0 done, 1 a target was blocked, 2 usage or a failed tool (nothing removed)
@@ -88,6 +97,7 @@ scripts/sync-rules.sh --check           # Exit 1 if links or the Rules Index are
 # Dependency graph (deps.yaml + schemas/deps.schema.json)
 node scripts/check-deps.mjs             # Schema, tiers, cycles, fan-out, compose (DEPS-COMPOSE-001), undeclared cli/db/file edges; exit 1 on drift
 node scripts/check-deps.mjs --mermaid [--base-file F]   # Also print the Mermaid graph and the edge list (added/removed vs F)
+bash scripts/check-review-deps.sh        # /review can run check-deps on a pull request: fails when deps-check.sh refuses it (a tracked link out of the tree, no {head}); exit 1 with the reason
 
 # Pinned external binaries (binaries.lock: the temporal CLI and the time-skipping test server; engine spec rev 8 §0)
 scripts/binaries-lock.sh check          # Shape of binaries.lock: six fields, one version per name, all four platforms
@@ -140,12 +150,12 @@ scripts/skills-toolkit-rewrite.sh [--dry-run]   # The scripted fix for that drif
 # Label scheme: .github/labels.yml (type:, area:, size:, ring:). Applying it to the repo is an owner settings change; until then
 # the issue forms' labels don't exist and GitHub drops them silently
 
-# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI's "Bash tests" job). The list, with what each suite covers, is
+# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI splits them over a Linux and a macOS job with `--platform`). The list, with what each suite covers, is
 # docs/testing/bash-suites.md: read it when you gate a change to a script or hook, or add a suite.
 bash scripts/ci/bash-tests.sh
 
-# Levers and probe (default provider: claude)
-scripts/install-<lever>.sh --provider claude|codex|cursor
+# Hook contract suites and probe (default provider: claude)
+AW_HOOK_BIN=artifacts/aot-hooks-smoke/bin/aw-hook bash config/hooks/tests/run-native.sh [--list | suite...]   # needs bash src/Hooks/aot-smoke/run.sh first
 scripts/probe.sh [--provider claude|codex|cursor] on|off|status
 scripts/install-headroom.sh --provider claude|codex   # headroom as a proxy wrapper only (no MCP server): installs the CLI when missing and the `aw-headroom` launcher; setup.sh runs it per provider (Cursor: skipped), fail-open
 scripts/install-tldraw.sh [--dry-run]   # tldraw offline, the canvas agents drive for diagrams: brew cask on macOS, the pinned AppImage on Linux; prints the app's Develop → Install Agent Skills step until a provider has its skill (setup.sh runs it; skip with --no-tldraw), fail-open

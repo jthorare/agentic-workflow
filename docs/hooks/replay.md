@@ -75,7 +75,7 @@ There are three kinds of event. Each has `n`.
 1. A **hook event** has `hook`, `script` and one payload field.
    - `hook` is the host's own event name, as in its hook config: `PreToolUse` for Claude and Codex,
      `beforeShellExecution` for Cursor.
-   - `script` is the canonical hook script in `config/hooks/`, such as `retry-gate.sh`.
+   - `script` is the handler's name with `.sh`, such as `retry-gate`.
    - `payload` is the host's native JSON. Codex payloads carry `turn_id`. Cursor payloads carry `conversation_id` and a
      camelCase event name. So the adapter runs too, not only the canonical script.
    - `payloadRaw` is stdin as text. Use it for a malformed payload: empty, not JSON, or cut short.
@@ -107,7 +107,7 @@ The runner replaces `__ROOT__` with the temp root in every payload string. That 
 | `decision` | `allow`, `advise`, `deny` or `abstain`. |
 | `reasonCode` | The reason code the hook reports, or `null` for any. |
 | `textContains` | A substring the hook's text must hold, or `null`. The text is stderr, or the host's reason field. |
-| `unsupported` | `true` when the host has no mapping for this event (`config/hooks/adapters/README.md`). The decision is then `allow` or `advise`, and the report row says `unsupported`. |
+| `unsupported` | `true` when the host has no mapping for this event (`docs/csharp/hooks.md` "Event mapping"). The decision is then `allow` or `advise`, and the report row says `unsupported`. |
 
 ### Sanitizing and review
 
@@ -141,12 +141,11 @@ Before it runs any case, the runner checks every fixture. It exits 2 on any of t
 Directory arguments skip `verdicts/` dirs.
 
 Per case, the runner makes a temp dir with its own `HOME`, `AW_STATE_DIR`, root, stubs and shims. For each hook event it
-pipes the payload on stdin to the real hook. Claude cases run the script itself. Codex and Cursor cases run
-`config/hooks/adapters/<provider>.sh config/hooks/<script>`. A command inside a payload is only a JSON value the hook
+pipes the payload on stdin to the real hook. It runs `aw-hook dispatch --provider <p> --only <handler>` (`AW_HOOK_BIN`, or the installed one). A command inside a payload is only a JSON value the hook
 reads. Nothing runs it.
 
 The hook's working dir is the root. The runner also sets the payload's `cwd` and each
-`workspace_roots` entry to the root, because the adapters `cd` there. A value that already points under the root stays.
+`workspace_roots` entry to the root, because the program takes the folder from there. A value that already points under the root stays.
 
 The runner holds each case in a box. Each rule has a test in `scripts/tests/replay-hooks.test.sh`.
 
@@ -310,20 +309,20 @@ One rule maps the id to its two override names:
 
 ### Reading the mode
 
-`config/lib/policy.sh` defines `policy_mode <policy>`. It prints `off`, `advisory` or `block`. The first source with a
+`aw-hook` reads the mode: `off`, `advisory` or `block`. The first source with a
 value decides:
 
 1. The env var `AW_POLICY_<NAME>_MODE`.
 2. The mode file `$AW_STATE_DIR/policy/<name>.mode`. `$AW_STATE_DIR` defaults to `~/.agentic-workflow`.
-3. The policy's `mode` in `interventions.json`. The reader looks for it in `../policy/` next to the lib: `config/policy/`
-   in the repo, `<hooks>/policy/` when installed.
+3. The policy's `mode` in `interventions.json`. The program reads `$AW_HOOKS_DIR/policy/`, default `$AW_STATE_DIR/hooks/policy/`.
+   `setup.sh` copies the file there.
 4. `advisory`.
 
 An empty env var counts as not set. So does a mode file with only spaces. These all read as `advisory`:
 
 - a set value that is not `off`, `advisory` or `block` (the reader doesn't fall through to the next source);
 - a policy id that is not `<name>/<version>`, and an id that is not in the JSON;
-- a missing or broken JSON file, and no `jq` on `PATH`;
+- a missing or broken JSON file;
 - a JSON `mode: block` whose `evidence` is `null`.
 
 The reader never writes, never prints to stderr and always returns 0.

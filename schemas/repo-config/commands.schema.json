@@ -66,7 +66,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["all"],
-          "description": "Optional. How the duplicate-script gate (config/hooks/dup-script-gate.sh) knows a script redoes this entry: every regex in all matches the script text, case-insensitive (jq/Oniguruma syntax). An entry without detect is only ever an uncertain match, by its terms.",
+          "description": "Optional. How the duplicate-script gate (aw-hook's dup-script-gate) knows a script redoes this entry: every regex in all matches the script text, case-insensitive (jq/Oniguruma syntax). An entry without detect is only ever an uncertain match, by its terms.",
           "properties": {
             "all": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Regexes that must all match the script text." },
             "params": {

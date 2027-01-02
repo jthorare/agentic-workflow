@@ -193,11 +193,18 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 - **A person's move wins.** A card that a person moved or reopened during the run stays where it is, also when they put it back in the same column.
 - **Other reasons to stay.** The card was hands-off during the run, something else moved it (when it was another workflow, the card says so), or the binding changed after it started the run.
 - **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
-- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`.
+- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`. An agent whose turn ended or failed without that word gets one reminder after 2 minutes. If it stays idle for 10 more minutes, the card waits for you on Needs you (`IdleCardAgents`). Sindri types no reminder into a terminal that you have open or an agent at its usage limit.
   - `done` sends the column's next skill. After the last skill it moves the card to the rule's `outcomeRoutes["done"]` or `outcomeDestination`.
   - `outcomeRoutes` of the rule names a column for each moving word (`done`, `findings`, `clean`, `ready`, `merged`), for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A non-`done` routed word moves the card right away even when more skills remain. A save that leaves it out keeps the routes, and `{}` takes them away.
   - The move happens also with Auto-move off, and its actor is `service:columns`. It sends the next column's skill and starts no workflow there.
   - `blocked`, `needs-answer` and a word without a column leave the card where it is. The card shows the agent's note, and Needs you has a row for it. A card that already went through the column on its own stays too.
+- **A workflow before the skills.** A column's own rule can pin a workflow beside its skills, for example a check that needs no agent. When a card enters, only the workflow starts. How it says it ended (its [`run_outcome`](../../workflows/block-run_outcome.md) step) decides what follows:
+  - `done` moves the card to `outcomeDestination` while Auto-move is on, as for any other workflow.
+  - `needs_skill` sends the column's first skill, also with Auto-move off. Sindri checks under the card's lock that nobody moved the card, set it hands-off or changed the rule since the run started. The skill goes out once per stay in the column.
+  - Any other word leaves the card where it is. So does a run that failed.
+  - A move that a skill's outcome made starts no workflow, so it sends the skills at once.
+- **Saving such a rule.** Send `workflow` and `skills` together, or `workflow` with `workflowOrder: "beforeSkills"` to add one to a saved rule. `beforeSkills` is the only order. A save that leaves `workflow` out keeps it, at the revision it was approved at. `workflow: ""` takes it away and keeps the skills, guidance and offered workflows. Such a column takes no second workflow rule on `enter`.
+- **Who may change it.** Only a person makes, changes, pauses or switches a rule that pins a workflow. An agent session gets `SND-AUTH-002`. A column rule with no workflow stays open to agents.
 - **Two outcome columns.** One move can start two workflows, and both can name an outcome column. The first one that succeeds moves the card. The card then says that another workflow moved it.
 - **A second card.** A column's workflow that names no `concurrency` runs one card at a time, and the next card waits for its turn. A card that leaves the column before its turn is not worked. With `one-per-workflow` in the workflow, the second card says that nothing started.
 - **Circles are refused.** Bindings that bring a card back to the same move are `SND-BOARD-008`. Sindri checks this on save, on preview and when a binding is switched back on. The check follows "on enter" and "on exit" bindings. An "on exit" binding without an outcome column is never refused.
@@ -231,7 +238,8 @@ replays these from the ledger. Session responses fence the comparison text.
 Older `proofs.jsonl` rows default to `fixCheck` with no outcomes. The frozen `check.json`
 and the runs still determine the verdict. A `verificationPack` instead names a Sindri run
 as `sindri:<run>`. Sindri checks the SHA-256 digest, card, head, verdict and outcomes
-against `proofs/staging/<run>/pack.json`. Only the owner can set `autoMergeProven`,
+against `proofs/staging/<run>/pack.json`. A signature lies beside it in `pack.sig`. It is an HMAC of the card, head, digest
+and run with a key that only the running Sindri process holds. So a pack that another program wrote there is refused. Only the owner can set `autoMergeProven`,
 `closePolicy` or `proofRunner` on the board settings endpoint. The runner command is an
 argument array and the timeout defaults to 300 seconds (range 10 to 900).
 
@@ -245,3 +253,60 @@ checks the marker against the ledger before publishing or discarding the staged 
 |---|---|
 | `SND-PROOF-007` | The head, provenance or digest does not match. Rerun the proof on the live PR head. |
 | `SND-PROOF-008` | Supply a valid objective before and after comparison or invariant with a local evidence reference. |
+
+### Who can prove and merge a card
+
+| Command | Route | Who | Exit codes |
+|---|---|---|---|
+| `sindri board card proof-run <card> --head <sha>` | `POST /sindri/board-cards/proof-run` (a job) | you, or a `proof_evaluate` step | 0 proven, 1 refused or failed, 2 error |
+| `sindri board card proof-ingest <card> --pack <path> --owner-attest` | `POST /sindri/board-cards/proof-ingest` | you | 0 proven, 1 refused, 2 error |
+| `sindri board card merge <card> --head <sha>` | `POST /sindri/board-cards/merge` | you, or a `board_card_merge` step | 0 merged, 1 held, 2 error |
+| `sindri board enable-proof-gate <board>` | `POST /sindri/boards/{board}/proof-gate` | you | 0 on, 1 refused, 2 error |
+| `sindri board outcomes <board>` | `GET /sindri/boards/{board}/outcomes`, MCP `board_outcomes` | anyone (fenced for sessions) | 0 all proven, 1 not all, 2 error |
+
+An agent session and the home Mate get `SND-AUTH-002` for the first two and for `enable-proof-gate`, and `SND-MERGE-001` for the merge.
+
+`DeterministicProofRunner` runs the board's command. What it does, step by step, is on the [`proof_evaluate`](../../workflows/blocks/proof_evaluate.md) page.
+It never runs the check that an agent froze on the card. `proof-ingest` sends the pack's text and no path, so the service opens no file that a caller names.
+What a merge by a workflow needs is on the [`board_card_merge`](../../workflows/blocks/board_card_merge.md) page. `OwnerWorkflowAuthority` is the check that you turned the workflow on.
+
+### Turn the proof gate on for a board
+
+`sindri board enable-proof-gate <board> --auto-merge-proven --proof-runner-cmd bash /path/to/prove.sh` does this, in order:
+
+1. It makes five workflows for the board's own repository, named after the first 8 characters of the board's id. `proof-gate-…`, `merge-proven-…` and `close-proof-…` are turned on. `build-proof-…` and `review-2x-…` start agents, so they stay off until you turn them on.
+2. It saves the settings you named and adds the column `Proof Gate` before `Ready to merge`, or before the last column. It only switches things on. `sindri board settings` switches one off.
+3. It binds `Proof Gate` and `Ready to merge` to their workflows, and adds the action `Verify & Close Board` to the last column. A column that has a rule for that event keeps it.
+
+You can run it again. It keeps the workflows and rules it finds, also when you edited them. If a step fails, correct the cause and run it again. The board needs a repository that is in the profile.
+
+`merge-proven-…` proves the head again and then merges when the board allows it (`--auto-merge-proven`). Otherwise it asks you. `close-proof-…` checks that your checkout is at `origin/main`, every card is proven, every pull request is merged, and the sweeps (`--require-sweeps`) and pictures (`--require-live-app-pack`) are there. It needs `jq` and `gh`.
+
+It also needs a proven card named `Post-Ship Perf & Sprawl Audit`, on every board and with no setting to turn that off. The newest proof of that card must hold three objective outcomes, found by the first word of their `metric`:
+
+| `metric` starts with | What it must show |
+|---|---|
+| `Live delivery` | The main flow works end to end in the running product. A unit test doesn't count. Sindri can't tell the two apart, so the reviewer of the audit checks that. |
+| `Sprawl` | `after` is 0: no dead shim, duplicate code or duplicate docs is left in the merged diff. |
+| `Perf` | A value before and a value after: latency, memory, build time or tokens. |
+
+How to do the audit is in [`closing-sweeps.md`](../../../skills/_shared/closing-sweeps.md). `packet_cards.py` makes the card. Sindri doesn't stop you from archiving a board without this check.
+
+### How long proof screenshots stay
+
+The built-in service `proof-images-expire` runs once a day. It deletes PNG files older than 30 days under `proofs/staging` and `proofs/cards` in Sindri's folder, and under each repo's `verification` folder in `~/.agentic-workflow`. It follows no link. The before and after values in `proofs.jsonl` stay, and the card's newest proof then says `artifactPruned: true`.
+
+The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
+`sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.
+
+## Many agents asked for at once
+
+The launcher sets up 2 starts at a time (`LaunchTimings.AtOnce`). Each start checks out the whole repo, so eight at once made each one pass its limit.
+
+- The other requests wait in order in `LaunchWork`. `LaunchWork.TakeDue` takes the oldest one out when a place is free.
+- A start's 60 s deadline counts from the moment it leaves the queue. One launch may take 30 s of it.
+- The checkout does not count: it may take 120 s (`LaunchRules.CheckoutLimit`), and the 30 s start over after it. So a request has its result after 530 s at most (`LaunchRules.SettledWithin`).
+- A request that waits 5 minutes (`LaunchRules.QueueLimit`) fails with `SND-LAUNCH-007`.
+- An attach makes no checkout, so it does not wait.
+- A workflow step's launch does not go through this queue.
+- When a card's first start runs out of time, `CardColumnStarts.Again` asks for a new one with the same message. After 3 starts the card says "the agent didn't start", and the message waits for a press of Start.

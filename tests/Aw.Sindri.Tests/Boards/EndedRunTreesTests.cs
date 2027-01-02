@@ -69,7 +69,7 @@ public sealed class EndedRunTreesTests
     [Fact]
     public async Task A_tree_that_a_process_works_in_stays_until_the_process_ends()
     {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "the process scan reads /proc");
+        Assert.SkipUnless(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS(), "the process scan reads /proc or asks lsof");
         using var rig = await BoardSettleRig.Start();
         var (path, _) = await rig.RunTree(Trigger());
         var kept = new EndedRunKept();
@@ -317,6 +317,8 @@ public sealed class EndedRunTreesTests
         public ValueTask<string?> Unpushed(ManagedWorktree worktree, CancellationToken cancellationToken) => inner.Unpushed(worktree, cancellationToken);
 
         public ValueTask<string> StatusSummary(string path, CancellationToken cancellationToken) => inner.StatusSummary(path, cancellationToken);
+
+        public ValueTask<IReadOnlyList<string>?> PublishedAs(string path, CancellationToken cancellationToken) => inner.PublishedAs(path, cancellationToken);
 
         public ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken) => inner.HeadCommit(path, cancellationToken);
     }

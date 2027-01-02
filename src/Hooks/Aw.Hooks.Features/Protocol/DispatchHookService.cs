@@ -51,7 +51,7 @@ public sealed class DispatchHookService : IService<DispatchHookRequest, EncodedH
         _files.CaptureRawPayload(request.Options.Provider, request.RawStdin);
 
         // Standalone session-start commands can run without a host payload.
-        var emptyContext = request.RawStdin.Length == 0 && request.Options.Only is { Count: 1 } selected
+        var emptyContext = string.IsNullOrWhiteSpace(request.RawStdin) && request.Options.Only is { Count: 1 } selected
             && (selected.Contains("git-context") || selected.Contains("judge-health") || selected.Contains("sindri-nudge"));
         var envelope = codec.Decode(emptyContext ? "{}" : request.RawStdin, request.Options);
         if (envelope.ShortCircuit)

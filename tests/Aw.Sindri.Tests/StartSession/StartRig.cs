@@ -26,7 +26,7 @@ internal sealed class StartRig : IDisposable
 
     public void Dispose() => _human.Dispose();
 
-    /// <summary>Runs the next calls as an agent session: starting an agent is for the person (agents spec §15.2).</summary>
+    /// <summary>Runs the next calls as an agent session, which may start an agent too.</summary>
     public IDisposable AsSession() => Base.Callers.Enter(A.Caller().Session().Build());
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -49,6 +49,8 @@ internal sealed class StartRig : IDisposable
 
     public IAgentCatalog Catalog { get; set; } = new AgentCatalog(SessionData.Agents);
 
+    public FakeModelCatalog Models { get; } = new();
+
     public StartedSessions Book => field ??= new(Base.Store, Base.Events);
 
     public StartSessionService Service() => Service(Book);
@@ -58,7 +60,7 @@ internal sealed class StartRig : IDisposable
 
     private StartSessionService Service(IStartedSessions book) =>
         new(
-            new StartPreflight(Base.Profiles, Catalog, Checks, Host),
+            new StartPreflight(Base.Profiles, Catalog, Checks, Host, Models),
             new DetachedStart(new StartLaunch(Worktrees, Host, Host, Environment, Base.Clock), book, Host, Shutdown, Base.Clock),
             new StartRecord(Choices, Base.Store, Base.Held, Base.Events, Gate),
             Host, book, Base.Callers);

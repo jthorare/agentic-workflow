@@ -168,6 +168,9 @@ internal static class Usage
             + "twice; take a waiting message back; read who sits there (exit 0 delivered or waiting, 3 delivery unknown, 2 refused and nothing sent; on a "
             + "card where no agent runs the ended one is resumed or the card's first agent starts, --repo names its repo when the card has none and --agent "
             + "the agent a person chooses for it; SND-WAKE-099 is a case that is not built)",
+        "       sindri " + CardProofRunVerbs.Usage
+            + "   the owner's proof verbs: run the board's own proof command on the card's live head, as a job; record a pack made elsewhere; merge the "
+            + "card's PR at that whole commit, which must still be its live head",
         "       sindri session links [--json] [--fence | --no-fence] [--no-start]   every session tied to a card, issue or PR, newest first (session wrap and "
             + "the other session verbs are unchanged)",
         "       sindri session focus-rex <block> [--json] [--no-start]   ask the Rex app to focus a block (an agent session may run it; exit 0 focused, 1 not "
@@ -178,10 +181,17 @@ internal static class Usage
         "       sindri gateway token [--json] [--no-start]   mint a one-hour bearer token for /sindri/gateway/mcp, scoped to the profiled repo that holds the "
             + "current directory (a person or an agent session; SND-GATEWAY-001 while harness.gateway.enabled is off, SND-GATEWAY-002 outside every profiled "
             + "repo)",
-        "       sindri board show <board> [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card holds as "
-            + "PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
+        "       sindri board show <board> [--finished <n>] [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card "
+            + "holds as PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
         "       sindri " + BoardNumbersVerb.Usage
             + "   one board's numbers for a period (default 7d): finished cards, rescues by hand, waits, steps run again; --public prints no name or title",
+        "       sindri " + BoardOutcomesVerb.Usage
+            + "   what each card on the board proved, before -> after (exit 0 only when every card is proven)",
+        "       sindri " + BoardSettingsVerb.Usage
+            + "   set what the board does by itself; --proof-runner-cmd takes every word after it, so it comes last",
+        "       sindri " + BoardProofGateVerb.Usage
+            + "   make the board's proof workflows, add the 'Proof Gate' column and bind the columns that have no rule; "
+            + "only you can run it, and it is safe to run again",
         "       sindri board wall <board> [--rebuild] [--json] [--no-start]   sync the board's live tmux panes horizontally into a dedicated Rex Wall session "
             + "(<board>-wall) via `rex split --split=right --ratio round(100*remaining/(remaining+1))`; external non-tmux Rex blocks are focused separately "
             + "with SND-BOARD-006 (exit 0 synced, 1 not running or SND-BOARD-005, 2 refused or invalid)",
@@ -319,7 +329,8 @@ internal static class Usage
             + "agent session gets SND-AUTH-002; exit 0 live again, 1 not running, 2 refused",
         "       sindri agents show <provider>/<id> [--json]   one session in full: host, lane, launch and, at a terminal, directory and state history "
             + "(SND-SESSION-404 when none)",
-        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
+        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy "
+        + "[--model <id>] [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
             + "one-off agent in tmux on Sindri's own tmux server (a person or an agent session; the control plane must be running); prints the id and the "
             + "attach command; exit 0 started, 1 refused or not running, 2 usage",
         "       sindri agents worktree remove <actId> [--json]   remove the worktree a start made (git worktree remove, never --force; SND-AGENT-018 when it "
@@ -334,7 +345,8 @@ internal static class Usage
         "       sindri worktree remove <worktreeId> [--json]   remove a tracked worktree by id, never a path and never forced (exit 0 removed, 1 SND-WT-004 "
             + "when it has uncommitted, untracked or unpushed work or is a folder without .git that a cut-off remove left, 2 refused)",
         "       sindri worktree sweep [--repo <r>] [--dry-run | --apply] [--json]   list (default) or remove the tracked worktrees that are clean and merged "
-            + "into main; never by age, never forced; one with ignored files worth keeping stays, and an agent session sweeps only the trees it made",
+            + "into main, and the finished ones launches made in .claude/worktrees; a finished one that stays loses its .NET build output; never forced; one "
+            + "with a live session, an open pull request, changes or ignored files worth keeping stays, and an agent session sweeps only the trees it made",
         "       sindri skills [--json]   the skill blocks the control plane loaded: id, version, outcomes and the block.yaml each came from, then a 'not "
             + "loaded' line per block it skipped; reads the running control plane and never starts it (exit 1 when it isn't running)",
         "       sindri setup [--json]   where setting Sindri up stands: one line per step (serve, sources, repo, profile, agent, mcp, map, first-workflow) "

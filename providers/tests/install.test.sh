@@ -294,7 +294,7 @@ test_agents_render_per_provider() {
   echo "PASS: test_agents_render_per_provider"
 }
 
-test_resize_hooks_migrate_to_tagged_per_tty_entries() {
+test_old_resize_hooks_are_removed() {
   setup_env
   local f="$HOME/.claude/settings.json" before after out
   mkdir -p "$HOME/.claude"
@@ -311,21 +311,13 @@ JSON
   [ "$(jq '[.. | .command? // empty | select(contains("shell_pid\""))] | length' "$f")" = 2 ] || fail "dry-run changed settings.json"
   claude_install_settings >/dev/null 2>&1 || fail "install failed"
   [ "$(jq '[.. | .command? // empty | select(contains("$HOME/.claude/shell_pid\""))] | length' "$f")" = 0 ] || fail "legacy commands remain"
-  mkdir -p "$HOME/.agentic-workflow/bin/cs/current"
-  ln -s /usr/bin/true "$HOME/.agentic-workflow/bin/cs/current/aw-hook"
-  claude_native_hooks 0 || fail "native migration failed"
-  for e in Stop PreToolUse; do
-    jq -e --arg e "$e" '[.hooks[$e][].hooks[].command] | length == 1 and (.[0] | endswith(",winch # aw:native"))' "$f" >/dev/null || fail "$e: expected one native winch"
-  done
-  jq -e '.hooks.Stop[0].hooks[0].command | contains("--only done-gate,winch")' "$f" >/dev/null || fail "done-gate removed"
-  jq -e '.hooks.PreToolUse[0].hooks[0].command | contains("--only scope-gate,winch")' "$f" >/dev/null || fail "scope-gate removed"
+  [ "$(jq -c '[.hooks[][].hooks[].command]' "$f")" = '["~/.claude/hooks/done-gate.sh","~/.claude/hooks/scope-gate.sh"]' ] || fail "the other hooks changed: $(cat "$f")"
   before="$(cat "$f")"
   claude_install_settings >/dev/null 2>&1 || fail "second install failed"
-  claude_native_hooks 0 || fail "second native migration failed"
   after="$(cat "$f")"
   [ "$before" = "$after" ] || fail "second install changed settings.json"
   teardown_env
-  echo "PASS: test_resize_hooks_migrate_to_tagged_per_tty_entries"
+  echo "PASS: test_old_resize_hooks_are_removed"
 }
 
 test_state_root_follows_aw_state_dir() {
@@ -812,70 +804,29 @@ test_cursor_prune_skips_a_symlinked_marketplace() {
 
 # #6120: a hook config that exists but is empty (or only whitespace) gets the hook, and one that isn't a JSON object fails
 # by name and keeps its bytes. hook_install <provider> [args...] runs that installer in the sandbox HOME.
-hook_config() {
-  case "$1" in
-    claude | claude-settings) echo "$HOME/.claude/settings.json" ;;
-    codex) echo "$HOME/.codex/hooks.json" ;;
-    cursor) echo "$HOME/.cursor/hooks.json" ;;
-    antigravity) echo "$HOME/.gemini/config/hooks.json" ;;
-  esac
-}
-hook_install() {
-  local p="$1"; shift
-  if [ "$p" = claude-settings ]; then
-    CLAUDE_DIR="$HOME/.claude" bash -c 'set -euo pipefail; source "$1/providers/lib.sh"; source "$1/providers/claude/install.sh"; claude_install_settings' _ "$ROOT"
-  else
-    env -u CLAUDE_DIR -u SETTINGS_FILE -u CODEX_HOOKS_FILE -u CURSOR_HOOKS_FILE -u ANTIGRAVITY_HOOKS_FILE -u AW_HOOKS_DIR \
-      bash "$ROOT/providers/$p/install-hooks.sh" "$@"
-  fi
+settings_install() {
+  CLAUDE_DIR="$HOME/.claude" bash -c 'set -euo pipefail; source "$1/providers/lib.sh"; source "$1/providers/claude/install.sh"; claude_install_settings' _ "$ROOT"
 }
 
-test_hook_installers_write_into_an_empty_config() {
-  local p blank f out entry
-  for p in claude claude-settings codex cursor antigravity; do
-    entry=block-destructive; [ "$p" != claude-settings ] || entry='# aw:native'
-    for blank in '' $' \n\t\n'; do
-      setup_env
-      f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$blank" > "$f"
-      out="$(hook_install "$p" 2>&1)" || fail "$p: install into an empty config failed: $out"
-      grep -qF "$entry" "$f" || fail "$p: empty config (${#blank} bytes) has no hook after install: $out"
-      jq -e 'type == "object"' "$f" >/dev/null || fail "$p: config is not a JSON object"
-      teardown_env
-    done
-  done
-  echo "PASS: test_hook_installers_write_into_an_empty_config"
-}
-
-test_hook_installers_refuse_a_broken_config() {
-  local p broken f out
-  for p in claude claude-settings codex cursor antigravity; do
-    for broken in '{"hooks": ' '{} {}' '[]'; do
-      setup_env
-      f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf '%s' "$broken" > "$f"
-      if out="$(hook_install "$p" 2>&1)"; then fail "$p: install over $broken succeeded: $out"; fi
-      grep -qF "$f" <<< "$out" || fail "$p: $broken: the message does not name $f: $out"
-      [ "$(cat "$f")" = "$broken" ] || fail "$p: $broken was changed to $(cat "$f")"
-      teardown_env
-    done
-  done
-  echo "PASS: test_hook_installers_refuse_a_broken_config"
-}
-
-test_hook_uninstall_keeps_an_empty_or_broken_config() {
-  local p f out
-  for p in claude codex cursor antigravity; do
+test_settings_are_written_into_an_empty_config_and_never_over_a_broken_one() {
+  local content f out
+  for content in '' $' \n\t\n'; do
     setup_env
-    f="$(hook_config "$p")"; mkdir -p "$(dirname "$f")"; printf ' \n' > "$f"
-    out="$(hook_install "$p" --uninstall 2>&1)" || fail "$p: uninstall with an empty config failed: $out"
-    [ "$(wc -c < "$f")" -eq 2 ] || fail "$p: uninstall rewrote an empty config"
-    printf '{"hooks": ' > "$f"
-    if out="$(hook_install "$p" --uninstall 2>&1)"; then fail "$p: uninstall of a broken config succeeded: $out"; fi
-    grep -qF "$f" <<< "$out" || fail "$p: uninstall does not name the broken config: $out"
-    [ "$(cat "$f")" = '{"hooks": ' ] || fail "$p: uninstall changed the broken config"
-    [ "$(ls -A "$(dirname "$f")" | grep -c "^$(basename "$f")\.")" = 0 ] || fail "$p: uninstall left a temp file"
+    f="$HOME/.claude/settings.json"; mkdir -p "$HOME/.claude"; printf '%s' "$content" > "$f"
+    out="$(settings_install 2>&1)" || fail "install into an empty config failed: $out"
+    grep -qF '# aw:native' "$f" || fail "no hook entry in $(cat "$f")"
+    jq -e 'type == "object"' "$f" > /dev/null || fail "the config is not a JSON object"
     teardown_env
   done
-  echo "PASS: test_hook_uninstall_keeps_an_empty_or_broken_config"
+  for content in '{"hooks": ' '{} {}' '[]'; do
+    setup_env
+    f="$HOME/.claude/settings.json"; mkdir -p "$HOME/.claude"; printf '%s' "$content" > "$f"
+    if out="$(settings_install 2>&1)"; then fail "install over $content succeeded: $out"; fi
+    grep -qF "$f" <<< "$out" || fail "$content: the message does not name $f: $out"
+    [ "$(cat "$f")" = "$content" ] || fail "$content was changed to $(cat "$f")"
+    teardown_env
+  done
+  echo "PASS: test_settings_are_written_into_an_empty_config_and_never_over_a_broken_one"
 }
 
 test_permission_mode_and_profile_fill_an_empty_settings_file() {
@@ -891,9 +842,7 @@ test_permission_mode_and_profile_fill_an_empty_settings_file() {
   echo "PASS: test_permission_mode_and_profile_fill_an_empty_settings_file"
 }
 
-test_hook_installers_write_into_an_empty_config
-test_hook_installers_refuse_a_broken_config
-test_hook_uninstall_keeps_an_empty_or_broken_config
+test_settings_are_written_into_an_empty_config_and_never_over_a_broken_one
 test_permission_mode_and_profile_fill_an_empty_settings_file
 test_links_managed_and_bootstrap_then_is_idempotent
 test_antigravity_shell_alias
@@ -912,7 +861,7 @@ test_claude_retire_removes_user_and_local_scopes
 test_remove_retired_dir_only_when_untracked
 test_dry_run_writes_nothing
 test_agents_render_per_provider
-test_resize_hooks_migrate_to_tagged_per_tty_entries
+test_old_resize_hooks_are_removed
 test_mcp_catalog_gates_xcodebuildmcp_on_the_ios_pack
 test_xcodebuildmcp_is_retired_from_every_provider_without_the_ios_pack
 test_external_pack_links_are_removed_from_every_provider_on_opt_out

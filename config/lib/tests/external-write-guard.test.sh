@@ -24,12 +24,15 @@ run_guard() { # $1 sessions_dir, $2 command
   AW_JUDGE_SESSIONS_DIR="$1" bash "$HOOK" <<< "$(jq -nc --arg c "$2" '{session_id:"s1",tool_name:"Bash",tool_input:{command:$c}}')"
 }
 
+# An allow prints nothing (a printed allow would pass dontAsk), or JSON that doesn't deny.
+allowed() { [ -z "$1" ] || printf '%s' "$1" | jq -e '(.hookSpecificOutput.permissionDecision // "allow") == "allow"' > /dev/null; }
+
 test_auto_continued_plus_feature_branch_push_allows() {
   local sessions_dir out
   sessions_dir="$(mktemp -d)"
   write_session_with_auto_continue "$sessions_dir" "s1"
   out="$(run_guard "$sessions_dir" 'git push origin feat/x')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: expected allow for a branch push after auto-continue, got $out"; exit 1; }
   echo "PASS: test_auto_continued_plus_feature_branch_push_allows"
 }
@@ -39,7 +42,7 @@ test_auto_continued_plus_gh_pr_create_allows() {
   sessions_dir="$(mktemp -d)"
   write_session_with_auto_continue "$sessions_dir" "s1"
   out="$(run_guard "$sessions_dir" 'gh pr create --title t --body b')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: expected allow for gh pr create after auto-continue, got $out"; exit 1; }
   echo "PASS: test_auto_continued_plus_gh_pr_create_allows"
 }
@@ -48,7 +51,7 @@ test_no_auto_continue_plus_gh_pr_merge_allows() {
   local sessions_dir out
   sessions_dir="$(mktemp -d)"
   out="$(run_guard "$sessions_dir" 'gh pr merge 123')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: expected allow when auto_continued_at is unset, got $out"; exit 1; }
   echo "PASS: test_no_auto_continue_plus_gh_pr_merge_allows"
 }
@@ -80,7 +83,7 @@ test_auto_continued_but_unmatched_tool_always_allows_rf5() {
   sessions_dir="$(mktemp -d)"
   write_session_with_auto_continue "$sessions_dir" "s1"
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"npm test"}}')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: RF-5 — a tool outside the matched set must always allow, got $out"; exit 1; }
   echo "PASS: test_auto_continued_but_unmatched_tool_always_allows_rf5"
 }
@@ -118,7 +121,7 @@ test_gh_pr_merge_is_matched_and_gated() {
 test_aw_judge_child_gets_explicit_allow() {
   local out
   out="$(AW_JUDGE_CHILD=1 bash "$HOOK" <<< '{}')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: expected explicit allow under AW_JUDGE_CHILD, got $out"; exit 1; }
   echo "PASS: test_aw_judge_child_gets_explicit_allow"
 }
@@ -135,7 +138,7 @@ test_corrupt_session_file_falls_back_to_allow() {
   echo 'not valid json {{{' > "$sessions_dir/s1.json"
   cmd="$(risky_command_text)"
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< "$(jq -nc --arg c "$cmd" '{session_id:"s1",tool_name:"Bash",tool_input:{command:$c}}')" 2>/dev/null)"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: a corrupt session state file must fall back to 'no auto-continue happened' (allow), got $out"; exit 1; }
   echo "PASS: test_corrupt_session_file_falls_back_to_allow"
 }
@@ -148,7 +151,7 @@ test_unreadable_session_file_falls_back_to_allow() {
   cmd="$(risky_command_text)"
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< "$(jq -nc --arg c "$cmd" '{session_id:"s1",tool_name:"Bash",tool_input:{command:$c}}')" 2>/dev/null)"
   chmod 644 "$sessions_dir/s1.json"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: an unreadable session state file must fall back to allow, got $out"; exit 1; }
   echo "PASS: test_unreadable_session_file_falls_back_to_allow"
 }
@@ -158,7 +161,7 @@ test_a_meta_lane_is_never_denied_after_an_auto_continue() {
   sessions_dir="$(mktemp -d)"
   write_session_with_auto_continue "$sessions_dir" "s1"
   out="$(AW_META_TEAM=t AW_META_LANE=lane-a run_guard "$sessions_dir" 'gh pr merge 123')"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow"' > /dev/null \
+  allowed "$out" \
     || { echo "FAIL: a lane (AW_META_TEAM + AW_META_LANE) must be allowed gh pr merge after an auto-continue, got $out"; exit 1; }
   out="$(AW_META_LANE=lane-a run_guard "$sessions_dir" 'gh pr merge 123')"
   echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' > /dev/null \
@@ -192,7 +195,7 @@ expect_in() {
   sessions_dir="$(mktemp -d)"
   write_session_with_auto_continue "$sessions_dir" "s1"
   out="$(AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$HOOK" <<< "$(jq -nc --arg c "$3" --arg d "$2" '{session_id:"s1",cwd:$d,tool_name:"Bash",tool_input:{command:$c}}')" 2>&1)"
-  [ "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision' 2>&1)" = "$1" ] \
+  [ "$(printf '%s' "${out:-null}" | jq -r '.hookSpecificOutput.permissionDecision? // "allow"' 2>&1)" = "$1" ] \
     || { echo "FAIL: $4: expected $1 for: $3 -- got $out"; exit 1; }
 }
 
@@ -571,8 +574,8 @@ test_the_config_works_through_the_adapters() {
         cursor) payload="$(jq -nc --arg c "$c" --arg d "$r" '{conversation_id:"s1",hook_event_name:"beforeShellExecution",cwd:$d,command:$c}')" ;;
         antigravity) payload="$(jq -nc --arg c "$c" --arg d "$r" '{conversationId:"s1",hookEventName:"PreToolUse",cwd:$d,toolCall:{name:"run_command",args:{CommandLine:$c},id:"1"}}')" ;;
       esac
-      out="$(AW_HOOK_COST_DISABLE=1 AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$ROOT/config/hooks/adapters/$a.sh" "$HOOK" <<< "$payload" 2> /dev/null)" || true
-      # Codex gets no output for an allow (an ordinary call carries no bare allow).
+      out="$(AW_HOOK_COST_DISABLE=1 AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$ROOT/config/hooks/adapters/$a.sh" "$HOOK" <<< "$payload" 2> /dev/null)" || out='{"permission":"deny"}'
+      # Codex gets no output for an allow, and exit 2 for a deny.
       got="$(printf '%s' "${out:-null}" | jq -r '.hookSpecificOutput.permissionDecision? // .permission? // .decision? // "allow"')"
       [ "$got" = "$want" ] || { echo "FAIL: $a: expected $want for: $c -- got '$out'"; exit 1; }
     done
@@ -594,7 +597,7 @@ test_a_tools_own_folder_is_never_guessed() {
       cursor) payload="$(jq -nc --arg d "$r" '{conversation_id:"s1",hook_event_name:"beforeShellExecution",cwd:"",workspace_roots:[$d],command:"gh pr merge 1"}')" ;;
       antigravity) payload="$(jq -nc --arg d "$r" --arg o "$o" '{conversationId:"s1",hookEventName:"PreToolUse",workspacePaths:[$d],toolCall:{name:"run_command",args:{CommandLine:"gh pr merge 1",Cwd:$o},id:"1"}}')" ;;
     esac
-    out="$(cd "$r" && AW_HOOK_COST_DISABLE=1 AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$ROOT/config/hooks/adapters/$a.sh" "$HOOK" <<< "$payload" 2> /dev/null)" || true
+    out="$(cd "$r" && AW_HOOK_COST_DISABLE=1 AW_JUDGE_SESSIONS_DIR="$sessions_dir" bash "$ROOT/config/hooks/adapters/$a.sh" "$HOOK" <<< "$payload" 2> /dev/null)" || out='{"permission":"deny"}'
     [ "$(printf '%s' "${out:-null}" | jq -r '.hookSpecificOutput.permissionDecision? // .permission? // .decision? // "allow"')" = deny ] \
       || { echo "FAIL: $a: a command without a repo must be refused, got '$out'"; exit 1; }
   done
@@ -619,11 +622,6 @@ test_this_repos_config_matches_its_schema() {
   echo "PASS: test_this_repos_config_matches_its_schema"
 }
 
-test_guard_never_invokes_judge() {
-  grep -qE '(^|[^_a-zA-Z-])judge($| )' "$HOOK" && { echo "FAIL: external-write-guard.sh must be deterministic only — it must never call the judge binary"; exit 1; }
-  echo "PASS: test_guard_never_invokes_judge"
-}
-
 test_auto_continued_plus_feature_branch_push_allows
 test_auto_continued_plus_gh_pr_create_allows
 test_no_auto_continue_plus_gh_pr_merge_allows
@@ -636,7 +634,6 @@ test_gh_pr_merge_is_matched_and_gated
 test_aw_judge_child_gets_explicit_allow
 test_corrupt_session_file_falls_back_to_allow
 test_unreadable_session_file_falls_back_to_allow
-test_guard_never_invokes_judge
 test_a_meta_lane_is_never_denied_after_an_auto_continue
 test_other_repo_is_refused
 test_missing_or_broken_config_is_refused

@@ -2,7 +2,7 @@ version: 1
 name: Weekly papercut to lint
 description: >-
   Every Monday at 09:00 UTC, count findings in the last 30 days of local reviews.
-  Of the ten most frequent findings with at least three hits, ask /harvest-check to
+  Of the ten most frequent findings on at least three pull requests, ask /harvest-check to
   draft a local check for the first one without a recent decision. Only a person can
   approve pushing a draft PR. Remember drafts and skips for 30 days.
   Before activation, run "sindri memory create papercut-to-lint". Install harvest-check,

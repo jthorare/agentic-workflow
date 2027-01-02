@@ -6,6 +6,6 @@ internal enum McpEndpointKind
     /// <summary>/sindri/mcp: every tool, for a registered agent session.</summary>
     Sindri,
 
-    /// <summary>/sindri/mate/mcp: the Centralized Mate, read-only tools, opened only by the Mate launch's secret.</summary>
+    /// <summary>/sindri/mate/mcp: the Centralized Mate, every Sindri tool, opened only by the Mate launch's secret.</summary>
     Mate,
 }

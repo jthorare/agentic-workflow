@@ -27,7 +27,7 @@ mac_stubs() {
 {"devices":{
  "com.apple.CoreSimulator.SimRuntime.iOS-26-4":[{"name":"iPhone 17 Pro","udid":"OLD-PRO","state":"Shutdown","isAvailable":true}],
  "com.apple.CoreSimulator.SimRuntime.iOS-27-0":[
-  {"name":"iPad Air","udid":"NEW-PAD","state":"Booted","isAvailable":true},
+  {"name":"iPad Air","udid":"NEW-PAD","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18","udid":"NEW-PLAIN","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro Max","udid":"NEW-MAX","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro","udid":"NEW-PRO","deviceTypeIdentifier":"type.iPhone-18-Pro","state":"Shutdown","isAvailable":true}]}}
@@ -51,8 +51,46 @@ S
 case " $* " in
   *" -version "*) echo "Xcode $(cat "$F/xcode")"; echo "Build version 27A1" ;;
   *" -checkFirstLaunchStatus "*) [ ! -f "$F/first-launch" ] ;;
-  *" -exportArchive "*) if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
+  *" -exportArchive "*) p=; for a; do [ "$p" = -exportOptionsPlist ] && opts=$a; [ "$p" = -exportPath ] && out=$a; p=$a; done
+    # destination "export": a local .ipa, signed as Apple's tool signs a store build. export-drops and export-adds spoil its rights
+    if grep -q '<string>export</string>' "$opts"; then [ ! -f "$F/local-export.exit" ] || exit "$(cat "$F/local-export.exit")"
+      mkdir -p "$out"; python3 -I - "$out/Phone.ipa" "$F" <<'P'
+import os, plistlib, sys, zipfile
+ipa, f = sys.argv[1:]
+r = {"application-identifier": "fixtureteam.com.example.fixture", "com.apple.developer.team-identifier": "fixtureteam",
+     "beta-reports-active": True, "get-task-allow": False}
+w = dict(r, **{"application-identifier": "fixtureteam.com.example.fixture.widget"})
+if os.path.exists(f + "/signed-rights.plist"):
+    r.update(plistlib.load(open(f + "/signed-rights.plist", "rb")))
+if os.path.exists(f + "/signed-widget-rights.plist"):
+    w.update(plistlib.load(open(f + "/signed-widget-rights.plist", "rb")))
+if os.path.exists(f + "/export-widget-adds"):
+    w[open(f + "/export-widget-adds").read().strip()] = True
+if os.path.exists(f + "/export-drops"):
+    r.pop("aps-environment", None)
+if os.path.exists(f + "/export-adds"):
+    for line in open(f + "/export-adds").read().split("\n"):
+        if line:
+            key, _, value = line.partition("=")
+            r[key] = value or True
+with zipfile.ZipFile(ipa, "w") as z:
+    z.writestr("Payload/Phone.app/stub-rights.plist", plistlib.dumps(r))
+    if os.path.exists(f + "/app-widget"):
+        z.writestr("Payload/Phone.app/PlugIns/SindriWidget.appex/stub-rights.plist", plistlib.dumps(w))
+P
+      exit 0; fi
+    if [ -f "$F/cut" ]; then sig=$(cat "$F/cut"); kill -"${sig:-KILL}" "$(sed -n 1p "$HOME/.aw-ios-release/lock/owner")"; [ -z "$sig" ] || sleep 5; echo "Upload succeeded"; exit 0; fi
     p=; for a; do [ "$p" = -archivePath ] && plutil -p "$a/Info.plist" >"$F/last-archive.txt" && ls -R "$a/Products/Applications" >>"$F/last-archive.txt" && cat "$a"/Products/Applications/*/Info.plist >"$F/last-app.plist"; p=$a; done; cat "$F/export.out" 2>/dev/null; exit "$(cat "$F/export.exit" 2>/dev/null || echo 0)" ;;
+esac
+S
+  # signing keeps the entitlements file it got; -d prints what the exported stand-in app holds
+  mac_stub codesign <<'S'
+for last; do :; done
+case " $* " in
+  *" -d "*) [ -f "$F/codesign-silent" ] || cat "$last/stub-rights.plist" ;;
+  *" --verify "*) [ ! -f "$F/codesign-broken" ] || { echo "a sealed resource is missing or invalid" >&2; exit 1; } ;;
+  *) to=signed-rights.plist; case "$last" in *.appex) to=signed-widget-rights.plist ;; esac
+    p=; for a; do [ "$p" = --entitlements ] && cp "$a" "$F/$to"; p=$a; done ;;
 esac
 S
   mac_stub xcrun <<'S'
@@ -60,6 +98,11 @@ shift   # simctl
 case "$1" in
   list) [ -f "$F/no-runtime" ] && { echo '{"devices":{}}'; exit 0; }; cat "$F/devices.json" ;;
   create) echo BOX-SIM ;;
+  # a simulator opens and closes for real in devices.json. boot-hangs: it never gets there. install-waits: an install takes until the file is gone
+  bootstatus | shutdown) [ "$1" = shutdown ] && to=Shutdown || to=Booted
+    sed 's/\("udid":"'"$2"'"[^}]*"state":"\)[^"]*/\1'"$to/" "$F/devices.json" >"$F/devices.$$" && mv "$F/devices.$$" "$F/devices.json"
+    [ "$1" = shutdown ] || [ ! -f "$F/boot-hangs" ] || exec sleep 60 ;;
+  install) while [ -f "$F/install-waits" ]; do sleep 0.1; done; [ ! -f "$F/install.exit" ] || exit "$(cat "$F/install.exit")" ;;
   get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
   launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
   io) [ "$3" != enumerate ] || { cat "$F/displays" 2>/dev/null; exit 0; }
@@ -76,8 +119,10 @@ import plistlib, sys
 a = sys.argv[1:]
 d = plistlib.load(open(a[-1], "rb"))
 if a[0] == "-extract": 
-    if a[1] not in d: sys.exit(1)
-    v = d[a[1]]
+    v = d
+    for k in a[1].split("."):   # as plutil, a dot goes one level down
+        if k not in v: sys.exit(1)
+        v = v[k]
     print(str(v).lower() if isinstance(v, bool) else v)   # as plutil's raw format
 elif a[0] == "-p": print(d)
 P
@@ -131,7 +176,8 @@ S
 case "$1" in
   --version) [ -s "$F/dotnet-version" ] || { echo "A compatible .NET SDK was not found." >&2; exit 155; }; cat "$F/dotnet-version" ;;
   workload) echo "Installed Workload Id"; cat "$F/workloads" ;;
-  msbuild) for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
+  msbuild) case "$*" in *CodesignEntitlements*) [ ! -f "$F/msbuild.exit" ] || { echo "x.csproj : error MSB4019: no such import"; exit "$(cat "$F/msbuild.exit")"; } ;; esac
+    for a; do case "$a" in -getProperty:*) cat "$F/prop-${a#-getProperty:}" 2>/dev/null ;; esac; done; exit 0 ;;
   restore) case "$2" in *Tests.csproj) [ ! -f "$F/test-restore.out" ] || { cat "$F/test-restore.out"; exit 1; } ;; esac
     [ ! -f "$F/restore.out" ] || { cat "$F/restore.out"; exit 1; } ;;
   build)
@@ -147,6 +193,15 @@ case "$1" in
     if [ -f "$F/own-bin" ]; then app="$(dirname "$2")/bin/$cfg/net10.0-ios/$rid/Phone.app"
     else app="artifacts/bin/$(basename "$2" .csproj)/$(echo "$cfg" | tr '[:upper:]' '[:lower:]')_$rid/Phone.app"; fi
     [ ! -f "$F/archive-leftover" ] || mkdir -p Phone.xcarchive/Products/Applications/Leftover.app
+    [ ! -f "$F/app-plugin" ] || mkdir -p "$app/$(cat "$F/app-plugin")"
+    [ ! -f "$F/app-framework" ] || mkdir -p "$app/Frameworks/libSkiaSharp.framework"
+    # the widget, with the Info.plist keys of $F/app-widget (KEY=VALUE) instead of the right ones
+    if [ -f "$F/app-widget" ]; then w=$app/PlugIns/SindriWidget.appex; mkdir -p "$w"
+      python3 -I -c 'import plistlib,sys; i={"CFBundleIdentifier":sys.argv[2]+".widget","CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","NSExtensionPointIdentifier":"com.apple.widgetkit-extension"}
+i.update(l.strip().split("=") for l in open(sys.argv[4]) if "=" in l); i["NSExtension"]={"NSExtensionPointIdentifier":i.pop("NSExtensionPointIdentifier")}
+plistlib.dump(i, open(sys.argv[1],"wb"))' "$w/Info.plist" "$id" "$ver" "$F/app-widget"
+      [ ! -f "$F/widget-link" ] || ln -s /etc/hostname "$w/leak"
+      [ ! -f "$F/widget-extra" ] || mkdir -p "$w/$(cat "$F/widget-extra")"; fi
     mkdir -p "$app"; if [ -f "$F/app-extra" ]; then touch "$app/$(cat "$F/app-extra")"; fi
     python3 -I -c 'import plistlib,sys; plistlib.dump({"CFBundleIdentifier":sys.argv[2],"CFBundleVersion":sys.argv[3],"CFBundleShortVersionString":"0.1.0","CFBundleExecutable":"Phone"}, open(sys.argv[1],"wb"))' "$app/Info.plist" "$id" "$ver"
     [ ! -f "$F/app-link" ] || ln -s /etc/hostname "$app/leak"

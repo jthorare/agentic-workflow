@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Aw.Sindri.Ui.iOS.Host.Adapters;
 using Aw.Sindri.Ui.Phone.Intents;
 using Aw.Sindri.Ui.Phone.Views;
+using Aw.Sindri.Ui.Phone.Widgets;
 using CoreFoundation;
 
 namespace Aw.Sindri.Ui.iOS.Host.Intents;
@@ -10,7 +12,10 @@ namespace Aw.Sindri.Ui.iOS.Host.Intents;
 internal static unsafe class IntentNativeBridge
 {
     // Only the main queue creates ports (UIKit) or touches the scene. A headless launch needs neither a window nor Avalonia.
-    private static PhoneIntentHost Host => field ??= new PhoneIntentHost(Composition.Ports());
+    private static PhoneIntentHost Host => field ??= new PhoneIntentHost(Composition.Ports(Notices), new WidgetPorts(new WidgetFile(), WidgetFile.Reload));
+
+    /// <summary>Gets the notifications. The app delegate tells them what iOS answers, and the ports hold the same ones.</summary>
+    internal static PhoneNotices Notices { get; } = new();
 
     internal static PhoneApp CreateApp() => new(Host.Ports) { Intents = Host };
 

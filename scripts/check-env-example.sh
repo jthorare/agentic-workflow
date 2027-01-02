@@ -6,7 +6,8 @@
 # What counts as a read (a heuristic scan, not a proof):
 #   TS / JS   process.env.<NAME>, process.env["<NAME>"], <x>.env.<NAME>, <x>.env['<NAME>'],
 #             <x>.env.get('<NAME>') (the mods' $.env), in .ts .tsx .mts .cts .js .mjs .cjs
-#   C#        Environment.GetEnvironmentVariable("<NAME>"), environment("<NAME>") (the Compose lambda)
+#   C#        Environment.GetEnvironmentVariable("<NAME>"), environment("<NAME>") (the Compose lambda),
+#             Env, env, Budget, GetVariable, DirectoryFor and ResolveEnvOrStateSubdir("<NAME>") (the readers in src/Hooks)
 #   shell     ${<NAME>:-…}, ${<NAME>-…}, ${<NAME>:=…}, ${<NAME>:?…}, ${<NAME>:+…} (an override with a default)
 # Only UPPER_CASE names. Not scanned: test files and directories (tests/, test/, __tests__/, fixtures/,
 # *.test.*, *.spec.*), node_modules/, dist/, bin/, obj/, .git/, .claude/. A name read only indirectly
@@ -68,7 +69,7 @@ scan() { # $1 = grep -E pattern, $2 = sed script that reduces a match to the nam
     scan "(^|[^A-Za-z0-9_\$])env(\\.[A-Z][A-Z0-9_]*|\\[[\"'][A-Z][A-Z0-9_]*[\"']\\]|\\.get\\([\"'][A-Z][A-Z0-9_]*[\"'])" \
       "s/.*env(\\.get\\([\"']|\\.|\\[[\"'])//; s/[]\"']+\$//"
   source_files -name '*.cs' |
-    scan "(GetEnvironmentVariable|environment)\\(\"[A-Z][A-Z0-9_]*\"" 's/.*\("//; s/"$//'
+    scan "(GetEnvironmentVariable|environment|GetVariable|ResolveEnvOrStateSubdir|DirectoryFor|Budget|Env|[^A-Za-z]env)\\(\"[A-Z][A-Z0-9_]*[A-Z0-9]\"" 's/.*\("//; s/"$//'
   source_files -name '*.sh' -o -name '*.bash' |
     scan '\$\{[A-Z][A-Z0-9_]*:?[-=?+]' 's/^\$\{//; s/:?[-=?+]$//'
 } > "$TMP/reads.raw"

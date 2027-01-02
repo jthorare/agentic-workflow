@@ -6,9 +6,12 @@ internal static class SessionFixtures
     /// <summary>The uid the fixture tree treats as its own (manifest.json 'ownUid').</summary>
     public const int OwnUid = 1000;
 
+    private static readonly Lazy<string> _procCopy = new(CopyProc);
+
     public static string Root { get; } = FindRoot();
 
-    public static string Proc => Path.Combine(Root, "tests", "fixtures", "sessions", "proc");
+    /// <summary>A copy of the /proc-shaped tree with the symlinks of proc-links.tsv, which git doesn't hold: /review refuses a repo with a tracked link out of the tree.</summary>
+    public static string Proc => _procCopy.Value;
 
     public static string Macos => Path.Combine(Root, "tests", "fixtures", "sessions", "macos");
 
@@ -19,6 +22,29 @@ internal static class SessionFixtures
     public static string Launcher => Path.Combine(Root, "tests", "fixtures", "launcher");
 
     public static byte[] Builtins() => File.ReadAllBytes(Path.Combine(Root, "config", "launcher", "builtins.json"));
+
+    private static string CopyProc()
+    {
+        var sessions = Path.Combine(Root, "tests", "fixtures", "sessions");
+        var source = Path.Combine(sessions, "proc");
+        var copy = Directory.CreateTempSubdirectory("aw-sessions-proc").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Directory.Delete(copy, recursive: true);
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, Path.GetRelativePath(source, file));
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+
+        foreach (var line in File.ReadLines(Path.Combine(sessions, "proc-links.tsv")))
+        {
+            var (link, target) = line.Split('\t') is [var left, var right] ? (Path.Combine(copy, left), right) : throw new InvalidDataException($"proc-links.tsv: '{line}' is not a path, a tab and a target.");
+            _ = Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            _ = File.CreateSymbolicLink(link, target);
+        }
+
+        return copy;
+    }
 
     private static string FindRoot()
     {

@@ -38,7 +38,8 @@ public sealed class ChainRegistrationTests : IDisposable
     }
 
     private static bool IsCustomChain(Type type) =>
-        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
+        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsProofGateSetup(type) || IsWorktreeWrite(type)
+        || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type) || IsModelPick(type);
 
     private static bool IsCustomProcessChain(Type type) =>
         IsStop(type) || IsRestart(type) || IsTestConnection(type) || IsSignInConnection(type) || IsStartSession(type);
@@ -126,12 +127,17 @@ public sealed class ChainRegistrationTests : IDisposable
     // The Linear project sync pulls Linear issues over HTTPS and moves cards under the same per-card gate, so it is ungated too (issue 5524). Board hands-off, move, link and reopen wait on per-card ICardAutomationGate.Owner (which LinearStateMover and BoardSettler hold across Linear HTTPS / git worktree writes); holding the 5 s process-wide CommandGateLock while waiting would fail unrelated commands with SND-API-009.
     [Fact, Trait("Lane", "unit")]
     public void The_board_card_gate_writes_are_audited_and_authorized_but_do_not_hold_the_command_gate_while_waiting_on_a_card() =>
-        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 11);
+        AssertUngatedCommands(IsBoardCardGateCommand, expectedCount: 12);
 
     // Whoever types 'sindri remote off' or 'revoke' may have just lost a phone: neither waits behind another command, the one that phone started included (issue 5561).
     [Fact, Trait("Lane", "unit")]
     public void Remote_off_and_revoke_are_audited_and_authorized_but_do_not_wait_on_the_command_gate() =>
         AssertUngatedCommands(IsRemoteOff, expectedCount: 2);
+
+    // It makes workflows, saves the settings and binds columns. Each of those is a command that takes the gate, so holding it here would block the first one.
+    [Fact, Trait("Lane", "unit")]
+    public void The_proof_gate_setup_is_audited_and_authorized_but_leaves_the_gate_to_its_steps() =>
+        AssertUngatedCommands(IsProofGateSetup, expectedCount: 1);
 
     // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it. A create waits for 'git worktree add' and the checkout the same way (issue 5975): it takes the gate around its claim and around the record's write only.
     [Fact, Trait("Lane", "unit")]
@@ -173,6 +179,12 @@ public sealed class ChainRegistrationTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void Pull_review_submission_does_not_hold_the_command_gate_while_calling_the_forge() => AssertUngatedCommands(IsSubmitPullReview, expectedCount: 1);
 
+    // A pick asks the agent's own command for its models, which takes up to 10 s (issue 5696); the write is one file.
+    [Fact, Trait("Lane", "unit")]
+    public void A_model_pick_does_not_hold_the_command_gate() => AssertUngatedCommands(IsModelPick, expectedCount: 1);
+
+    private static bool IsModelPick(Type service) => service.GenericTypeArguments[0] == typeof(Features.PickSessionModel.PickSessionModelRequest);
+
     private static bool IsSubmitPullReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SubmitPullReview.SubmitPullReviewRequest);
 
     private static bool IsSessionMessage(Type service) => service.GenericTypeArguments[0] == typeof(Features.SessionChat.MessageSessionRequest);
@@ -208,7 +220,10 @@ public sealed class ChainRegistrationTests : IDisposable
         typeof(Features.Boards.ReleaseCardReplyRequest),
         typeof(Features.Boards.SyncBoardLinearRequest),
         typeof(Features.Boards.UpsertBoardCardRequest),
+        typeof(Features.Boards.FixProofs.IngestProofPackRequest),
     ];
+
+    private static bool IsProofGateSetup(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.EnableBoardProofGateRequest);
 
     private static bool IsBoardCardGateCommand(Type service) => _boardCardGateCommands.Contains(service.GenericTypeArguments[0]);
 

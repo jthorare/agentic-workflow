@@ -21,7 +21,13 @@ internal sealed partial class BoardsViewModel
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
     internal Task Reading { get; private set; } = Task.CompletedTask;
 
-    private PhoneBoardCard? Shown => Panes.Beside is [PhoneBoardCard card] ? card : null;
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.Boards(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
+
+    private PhoneBoardCard? Shown => !ShowsKanban && Panes.Beside is [PhoneBoardCard card] ? card : null;
 
     /// <inheritdoc />
     void IPhoneTab.Shown(bool on)
@@ -43,6 +49,14 @@ internal sealed partial class BoardsViewModel
         ReadShown();
     }
 
+    private void ShowWaiting()
+    {
+        foreach (var card in _cards)
+        {
+            card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
+        }
+    }
+
     private PhoneBoardCard CardOf(CardFacts facts)
     {
         if (!_known.TryGetValue(facts.Id, out var card))
@@ -61,6 +75,24 @@ internal sealed partial class BoardsViewModel
         }
     }
 
+    // From a row, whose card wasn't read yet: its session is looked up first.
+    private async Task OpenAgent(PhoneBoardCard card)
+    {
+        if (Kept is not null)
+        {
+            return;
+        }
+
+        Refused.Text = null;
+        if (card.Session is null)
+        {
+            await FindSession(card).ConfigureAwait(true);
+        }
+
+        Refused.Text = card.Session is null ? CardLabels.NoAgent : null;
+        OpenTerminal(card);
+    }
+
     // why: what an agent says writes no ledger event, so the shown card is read on a clock until the tab leaves the screen
     private async Task Watch(int watch)
     {
@@ -76,7 +108,8 @@ internal sealed partial class BoardsViewModel
         }
     }
 
-    private void ReadShown() => Reading = Shown is { } card ? Read(card) : Task.CompletedTask;
+    // why: a kept board shows before there is a link, and a read that reached nothing would put an error on its card
+    private void ReadShown() => Reading = Kept is null && Shown is { } card ? Read(card) : Task.CompletedTask;
 
     private Task Read(PhoneBoardCard card) => Task.WhenAll(ReadTalkThenSession(card), FindIssue(card));
 

@@ -82,5 +82,6 @@ internal static class ProxyHeaderRewrite
         || string.Equals(name, "Keep-Alive", StringComparison.OrdinalIgnoreCase)
         || string.Equals(name, "Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
         || string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(name, "Expect", StringComparison.OrdinalIgnoreCase)
         || string.Equals(name, "Proxy-Connection", StringComparison.OrdinalIgnoreCase);
 }

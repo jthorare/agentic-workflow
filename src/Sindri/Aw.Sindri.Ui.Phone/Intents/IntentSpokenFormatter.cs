@@ -71,6 +71,13 @@ internal sealed class IntentSpokenFormatter(IRedactor? redactor = null)
                 count => $"{CountLabel(count, "item waiting", "items waiting")}{FormatWhereSuffix(mac, multiComputer)}"));
     }
 
+    /// <summary>The pull requests that wait for the owner's review. Siri and the widgets count the same ones.</summary>
+    internal static List<ReviewRowView> WaitingRows(ReviewList list) =>
+        [.. list.Groups
+            .Where(static g => string.Equals(g.Kind, "waiting", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(static g => g.Sections)
+            .SelectMany(static s => s.Rows)];
+
     /// <summary>Formats a CheckReviews response from live review rows waiting on the owner.</summary>
     internal IntentResponse FormatReviews(ReviewList list, string computerId, string computerName, bool multiComputer)
     {
@@ -81,11 +88,7 @@ internal sealed class IntentSpokenFormatter(IRedactor? redactor = null)
             return IntentResponse.Foreground("reviews_setup", prompt, "reviews") with { ComputerId = computerId, ComputerName = mac };
         }
 
-        var waiting = list.Groups
-            .Where(static g => string.Equals(g.Kind, "waiting", StringComparison.OrdinalIgnoreCase))
-            .SelectMany(static g => g.Sections)
-            .SelectMany(static s => s.Rows)
-            .ToList();
+        var waiting = WaitingRows(list);
         return FormatList(
             waiting,
             r => new IntentSnippetItem($"{r.Repo}#{r.Number.ToString(CultureInfo.InvariantCulture)}", Scrub(r.Title), Scrub(r.Repo), r.Ci),

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">The trees git lists that nobody tracks.</param>
 /// <param name="worktrees">The profile's worktree strategy.</param>
 /// <param name="folders">Resolves a tracked tree's real path: git lists real paths.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardRunWorktrees(IViewReader views, BoardRepos repos, IWorktreeInspector inspector, ILaunchWorktrees worktrees, IRepoScanTree folders)
 {
     /// <summary>The start of the folder name of every worktree a run makes: 'wf-&lt;slug&gt;-&lt;revision&gt;-&lt;occurrence&gt;'.</summary>
@@ -76,14 +78,30 @@ internal sealed class CardRunWorktrees(IViewReader views, BoardRepos repos, IWor
     /// <param name="tracked">The paths of the worktrees the manager holds; they are left out.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The trees.</returns>
-    internal async ValueTask<List<CardWorktree>> In(RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
+    internal async ValueTask<List<CardWorktree>> In(
+        RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
+    {
+        var trees = await inspector.Untracked(checkout.Path, tracked, cancellationToken).ConfigureAwait(false);
+        return await Among(trees, checkout, runs, own, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The ones of <paramref name="trees"/> that the runs of <paramref name="own"/> made.</summary>
+    /// <param name="trees">The checkout's trees that nobody tracks.</param>
+    /// <param name="checkout">The checkout.</param>
+    /// <param name="runs">Every workflow run: a folder can fit more than one.</param>
+    /// <param name="own">The runs whose trees are wanted.</param>
+    /// <param name="cancellationToken">Cancels the read of the strategy.</param>
+    /// <returns>The trees.</returns>
+    internal async ValueTask<List<CardWorktree>> Among(
+        IReadOnlyList<UntrackedWorktree> trees, RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs,
+        HashSet<WorkflowRunId> own, CancellationToken cancellationToken)
     {
         var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
         var root = checkout.Path.TrimEnd('/') + "/.claude/worktrees";
         var found = new List<CardWorktree>();
 
         // why IsContained: launches make their trees right under this folder; a link in it to a folder elsewhere, or a tree somebody made elsewhere, is not one of them
-        foreach (var tree in (await inspector.Untracked(checkout.Path, tracked, cancellationToken).ConfigureAwait(false)).Where(t => inspector.FolderExists(t.Path) && inspector.IsContained(root, t.Path)))
+        foreach (var tree in trees.Where(t => inspector.FolderExists(t.Path) && inspector.IsContained(root, t.Path)))
         {
             var makers = Makers(runs, tree);
             if (makers.Find(r => own.Contains(r.Id)) is { } run)

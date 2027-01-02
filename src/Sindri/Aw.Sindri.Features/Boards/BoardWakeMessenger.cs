@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Commands;
@@ -23,6 +24,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="proof">The clock that says whether a launch is still on its way.</param>
 /// <param name="wakes">Keeps the message for an agent that is still starting.</param>
 /// <param name="history">Says on the card when a comment is not sent.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardWakeMessenger(IBoardCards cards, ICardLiveAgent agents, ICallerContextAccessor callers, CardOwnAgents own, CardAgentProof proof, ICardWakes wakes, ICardWakeHistory history)
 {
     private const string CommentKeys = "comment:";

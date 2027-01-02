@@ -117,7 +117,8 @@ internal sealed class LoopbackPostHogStandIn : IAsyncDisposable
         {
             try
             {
-                await ProcessConnectionAsync(new BufferedSocketStream(client.GetStream()), _cts.Token).ConfigureAwait(false);
+                using var stream = new BufferedSocketStream(client.GetStream());
+                await ProcessConnectionAsync(stream, _cts.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or SocketException or InvalidDataException or OperationCanceledException or ObjectDisposedException)
             {

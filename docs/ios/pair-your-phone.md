@@ -66,7 +66,7 @@ Your build must be in TestFlight first, and you must be on its tester list ([tes
 4. Type `studio-mac.local` in **Host**. If you paste `alex@studio-mac.local`, the phone fills **User** too.
 5. Type `alex` in **User**.
 6. Leave **Port** at `22`.
-7. Type your login password in **The computer's password**. The phone uses it once, to add its own key to the computer.
+7. Under **Sign in with**, leave **Password** chosen and type your login password in **The computer's password**. The phone uses it once, to add its own key to the computer.
 8. Tap **Add computer**.
 9. If iOS asks for access to your local network, allow it.
 10. The **Fingerprint** screen says `First time connecting to studio-mac.local. Make sure this is your computer: its fingerprint must match.`
@@ -79,7 +79,7 @@ Under **Connecting…**, the phone ticks these steps: `Reaching studio-mac.local
 ### If the computer takes no password
 
 1. Fill in **Name**, **Host**, **User** and **Port**.
-2. Tap **This computer refuses passwords: use a key**.
+2. Under **Sign in with**, tap **SSH key**. Then tap **Show this phone's key**.
 3. The **Sign in with a key** screen says `Add this line to ~/.ssh/authorized_keys on Studio Mac, then tap Connect.` Tap **Copy line**.
 4. Send the line to the computer.
 5. On the computer, run `mkdir -p -m 700 ~/.ssh`.
@@ -95,7 +95,7 @@ Under **Connecting…**, the phone ticks these steps: `Reaching studio-mac.local
 ## Check that it worked
 
 1. The phone shows the computer's tabs, with `Studio Mac` at the top.
-2. Tap `Studio Mac`. Under **Computers**, its row says `alex@studio-mac.local · connected`.
+2. Tap `Studio Mac`. Under **Computers**, its row is green and says `alex@studio-mac.local connected`.
 3. On the computer, `sindri remote status` lists the phone with its id, its name and when it paired. So does **Paired devices** in the app's settings.
 4. Sindri also adds a notice to `notifications.jsonl` in its folder (`~/.agentic-workflow/sindri-app` unless you changed it). The notice starts `A device was paired with Sindri:` and ends with the command that removes the phone. A Mac shows a banner only with `terminal-notifier` installed, and Linux uses `notify-send`.
 

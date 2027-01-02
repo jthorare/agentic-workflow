@@ -193,13 +193,15 @@ public sealed class OpenDuoTests : IDisposable
     });
 
     [Fact]
-    public Task The_column_pills_have_the_whole_width_on_the_open_phone() => OnUi(async () =>
+    public Task The_open_phone_has_the_board_its_columns_and_every_button_in_one_row() => OnUi(async () =>
     {
         var (window, _) = await Boards(Open, Card("card_1", "First"));
-        var pill = Shown<Button>(window).First(static b => b.Classes.Contains("choice"));
+        var pills = Shown<Button>(window).Where(static b => b.Classes.Contains("choice")).ToList();
 
-        Assert.True(pill.FindAncestorOfType<WrapPanel>()!.Bounds.Width > 800);
-        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > pill.TranslatePoint(default, window)!.Value.Y + pill.Bounds.Height);
+        Assert.Equal(7, pills.Count);
+        _ = Assert.Single(pills.Select(b => b.TranslatePoint(default, window)!.Value.Y).Distinct());
+        var foot = pills[0].TranslatePoint(new Point(0, pills[0].Bounds.Height), window)!.Value.Y;
+        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > foot);
         window.Close();
     });
 
@@ -342,7 +344,7 @@ public sealed class OpenDuoTests : IDisposable
     public Task The_first_card_follows_the_pills_closely_on_the_closed_phone() => OnUi(async () =>
     {
         var (window, _) = await Boards(Closed, Card("card_1", "First"));
-        var pill = Shown<Button>(window).First(static b => b.Classes.Contains("choice"));
+        var pill = Shown<Button>(window).Last(static b => b.Classes.Contains("choice"));
 
         var gap = Top("First", window) - pill.TranslatePoint(default, window)!.Value.Y - pill.Bounds.Height;
         Assert.InRange(gap, 0, 40);

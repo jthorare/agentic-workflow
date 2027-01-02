@@ -112,11 +112,11 @@ public sealed class BoardsFlowTests : IDisposable
         }
 
         var refresh = _tab.Load();
-        await _tab.Boards[1].Open.Run();
+        await _tab.Pick("brd_2");
         held.SetResult();
         await refresh;
 
-        Assert.True(_tab.Boards[1].IsOn);
+        Assert.Equal("Later", _tab.BoardName);
         Assert.Equal("Later task", Assert.Single(_tab.Cards).Title);
         Assert.Null(_tab.Problem);
     }

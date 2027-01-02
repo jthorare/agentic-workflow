@@ -311,8 +311,10 @@ public sealed class ScreenTests
         }
     }
 
-    // A scrollable key can cross the viewport edge. Its full touch target still has to fit a finger.
-    private static bool Swiped(Control control) => control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5;
+    // A scrollable key, a column's pill and a board's column can cross the viewport edge. Its full touch target still has to fit a finger.
+    private static bool Swiped(Control control) => (control.FindAncestorOfType<KeyRow>() is { } row && row.Extent.Width > row.Viewport.Width + 0.5)
+        || control.FindAncestorOfType<BoardKanbanView>() is not null
+        || control.GetVisualAncestors().OfType<ScrollViewer>().Any(static s => s.Classes.Contains("strip"));
 
     private static Task OnUi(Action body) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ScreenTests).Assembly).Dispatch(body, TestContext.Current.CancellationToken);
 }
