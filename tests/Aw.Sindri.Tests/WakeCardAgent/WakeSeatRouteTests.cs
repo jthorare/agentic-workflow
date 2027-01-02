@@ -38,6 +38,7 @@ public sealed class WakeSeatRouteTests
         Assert.Equal(piped.Body, session.Body);
         using var fenced = JsonDocument.Parse(session.Body);
         var seat = fenced.RootElement;
+        Assert.Equal(JsonValueKind.False, seat.GetProperty("waiting")[0].GetProperty("givenUp").ValueKind);   // always there: mac's app reads it (docs/teams/linux/seams.md)
         var recovery = seat.GetProperty("recovery");
         Assert.All(
             [

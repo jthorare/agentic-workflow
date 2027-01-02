@@ -90,7 +90,7 @@ internal sealed class CardSeats(CardReplyTargets targets, ICardWakes wakes, IVie
     }
 
     private static CardWaitingMessage Listed(CardWake wake, string? stays) =>
-        new(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = wake.Failed ? CardWakeSentences.GivenUp : stays };
+        new(wake.Request, wake.Payload, wake.Source, wake.At ?? DateTimeOffset.UnixEpoch) { Note = wake.Failed ? CardWakeSentences.GivenUp : stays, GivenUp = wake.Failed };
 
     // why: a launch that is asked for has no session yet, so nothing can be said about what it continues
     private static string? Known(CardAgentSeat seat) => string.Equals(seat.State, Starting, StringComparison.Ordinal) ? null : seat.Launch;

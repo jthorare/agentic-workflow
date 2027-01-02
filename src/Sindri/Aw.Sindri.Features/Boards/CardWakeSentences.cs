@@ -18,7 +18,7 @@ internal static class CardWakeSentences
 
     internal const string TerminalOnly = "This agent can't report the end of its turn, so Sindri types nothing into it. Write it in its terminal, or take the message back.";
 
-    internal const string Stranded = "Another agent works on this card now. Send it to that one, or take it back.";
+    internal const string Stranded = "Another agent works on this card now, so this isn't sent to it. You can take it back.";
 
     internal const string GivenUp = "Not sent after 5 tries: the agent's terminal took no input. Look there for a question or a draft, then take the message back and send it again.";
 
@@ -54,7 +54,7 @@ internal static class CardWakeSentences
     internal static CardReplyState Add(CardReplyState state, IReadOnlyList<CardWake> open, bool agentRuns = true, IReadOnlySet<string>? stranded = null)
     {
         var waiting = open.Where(static w => w.State is CardWakeState.Waiting or CardWakeState.Dispatched && w.Payload.Length > 0 && Id(w, out _))
-            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source)).ToList();
+            .Select(w => new CardReplyWaiting(BoardReplyId.From(w.Request), stranded?.Contains(w.Request) == true ? Stranded : Note(w, agentRuns), Start(w.Payload), w.Source) { GivenUp = w.Failed }).ToList();
         var named = waiting.Count == 0 ? state : state with { Waiting = waiting };
         var uncertain = open.FirstOrDefault(static w => w.State == CardWakeState.Uncertain);
 
