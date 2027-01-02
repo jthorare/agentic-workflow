@@ -25,14 +25,13 @@ using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Leftovers;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Locks;
+using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Core.Messages;
 using Aw.Sindri.Core.ModelHistory;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Resources;
-using Aw.Sindri.Core.Sandbox;
-using Aw.Sindri.Core.Sandbox.Denials;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Secrets;
@@ -44,11 +43,9 @@ using Aw.Sindri.Core.WaitingNotices;
 using Aw.Sindri.Core.Workflow.Blocks;
 using Aw.Sindri.Core.Workflow.Engine.Effects;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
-using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Infrastructure.Challenges;
 using Aw.Sindri.Infrastructure.Checks;
-using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Connections;
 using Aw.Sindri.Infrastructure.Connections.Polling;
 using Aw.Sindri.Infrastructure.Control;
@@ -57,7 +54,6 @@ using Aw.Sindri.Infrastructure.Evidence;
 using Aw.Sindri.Infrastructure.Evolve;
 using Aw.Sindri.Infrastructure.Forge;
 using Aw.Sindri.Infrastructure.Judge;
-using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Lease;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Infrastructure.Leftovers;
@@ -70,8 +66,6 @@ using Aw.Sindri.Infrastructure.PhonePush;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Resources;
-using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Skills;
 using Aw.Sindri.Infrastructure.Text;
@@ -79,7 +73,6 @@ using Aw.Sindri.Infrastructure.Toolkits;
 using Aw.Sindri.Infrastructure.Views;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflow.Code;
-using Aw.Sindri.Infrastructure.Worktrees;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -100,10 +93,10 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
         return services
             .AddSingleton(settings)
             .AddSingleton(secrets)
-            .AddSindriSessions(environment, settings)
-            .AddSingleton<Core.Sessions.IRexWallSync>(new Boards.RexCliWallSync(new ProcessToolRunner(), environment))
-            .AddSingleton<Core.Sessions.IRexWallRestore>(new Boards.RexCliWallRestore(new ProcessToolRunner(), environment))
-            .AddSindriLauncher(environment, settings)
+            .AddMateStores()
+            // the model proxy, when it is on, puts telemetry.db in its place
+            .AddSingleton<Core.Billing.IExtraUsageStore, Telemetry.NoExtraUsage>()
+            .AddSingleton<Core.Gateway.IGatewayTokens, Gateway.InMemoryGatewayTokens>()   // the gateway endpoint's short-lived tokens
             .AddSindriAdapters(environment)
             .AddAgentRuntimeAdapters()
             .AddSindriMcp(environment)
@@ -114,7 +107,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddJudgeInfrastructure(environment)
             .AddHomeReaders(environment)
             .AddCommandGate()
-            .AddScopeWatch()
+            .AddSingleton<IHeavyLockSweep>(static sp => new HeavyLockSweep(sp.GetRequiredService<TimeProvider>()))
             .AddSkillBlocks(environment)
             .AddSingleton<Core.Reviews.IReviewSummaries, Reviews.FileReviewSummaries>()
             .AddReadiness()
@@ -125,44 +118,34 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
                 new Reviews.GitFixSessions(sp.GetRequiredService<Core.Sessions.ISessionSnapshot>(), new ProcessToolRunner()))
             .AddSingleton<Core.Reviews.IReviewPages, Reviews.FileReviewPages>()
             .AddSingleton<Core.Reviews.IReviewEvidence>(_ => new Reviews.FileReviewEvidence(environment))
-            .AddSingleton(_ => new Todos.NoteLinkCounter(new SandboxProcesses()))
+            .AddSingleton(_ => new Todos.NoteLinkCounter(new ProcessToolRunner()))
             .AddSingleton<Core.Todos.Note.ITodoNoteDisk>(sp => new Todos.FileTodoNoteDisk(sp.GetRequiredService<Todos.NoteLinkCounter>()))
             .AddSingleton<Core.Todos.Note.ITodoNoteFiles>(sp =>
                 new Todos.FileTodoNoteFiles(sp.GetRequiredService<ISindriHome>(), sp.GetRequiredService<TimeProvider>(),
                     sp.GetRequiredService<Todos.NoteLinkCounter>()));
     }
 
-    /// <summary>SB-3a: what 'session wrap --limits' watches a session's systemd scope through (systemctl --user and the cgroup files).</summary>
-    private static IServiceCollection AddScopeWatch(this IServiceCollection services) => services.AddScopeWatch(OperatingSystem.IsMacOS());
-
-    /// <summary>The scope watch with its platform chosen by <paramref name="mac"/>: systemd and cgroup files, or (macOS) the process-group files.</summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="mac">Whether this is macOS.</param>
-    /// <returns>The same collection.</returns>
-    internal static IServiceCollection AddScopeWatch(this IServiceCollection services, bool mac) =>
-        services.AddScopePorts(mac).AddSingleton<IHeavyLockSweep>(static sp => new HeavyLockSweep(sp.GetRequiredService<TimeProvider>()))
-            // SB-4b: the launcher's denials folder
-            .AddSingleton<IDenialFiles>(static sp =>
-                new DiskDenialFiles(sp.GetRequiredService<LauncherOptions>().LaunchDirectory, sp.GetRequiredService<JsonSerializerOptions>()))
-            .AddSingleton<ISessionSandboxes>(static sp => new DiskSessionSandboxes(
-                // SB-6a: a session row's sandbox
-                sp.GetRequiredService<LauncherOptions>().LaunchDirectory, sp.GetRequiredService<JsonSerializerOptions>(), sp.GetRequiredService<ICgroupStats>(),
-                    PlatformSandboxServiceCollectionExtensions.SliceRelativePath(OwnUid.Read())));
-
-    /// <summary>systemd and cgroup files on Linux; on macOS (SB-9c) the process group's files, one object for the scope control and the memory kills.</summary>
-    private static IServiceCollection AddScopePorts(this IServiceCollection services, bool mac) => mac
-        ? services
-            .AddSingleton(static sp => new ProcessGroupScopeControl(ProcessGroupFiles.Directory(sp.GetRequiredService<LauncherOptions>().LaunchDirectory)))
-            .AddSingleton<IScopeControl>(static sp => sp.GetRequiredService<ProcessGroupScopeControl>())
-            .AddSingleton<IMemoryKills>(static sp => sp.GetRequiredService<ProcessGroupScopeControl>())
-            .AddSingleton<IScopeRelease>(static sp => sp.GetRequiredService<ProcessGroupScopeControl>())
-            .AddSingleton<ICgroupStats>(static _ => new ProcessGroupStats(new SandboxProcesses(), footprint: new LibprocPhysFootprint()))
-        : services.AddSingleton<IScopeControl>(static _ => new SystemctlScopeControl(new SandboxProcesses())).AddSingleton<ICgroupStats, CgroupFiles>();
+    /// <summary>The Mate's own files and the standing instructions, under Sindri's home.</summary>
+    private static IServiceCollection AddMateStores(this IServiceCollection services) => services
+        .AddSingleton<Core.Instructions.IStandingInstructions>(static sp => new Instructions.FileStandingInstructions(sp.GetRequiredService<ISindriHome>()))
+        // the watch's scan scratch files (issue 5730)
+        .AddSingleton<IMateScanIndexFactory>(static sp =>
+            new Mate.SqliteMateScanIndexFactory(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "scan")))
+        .AddSingleton<IMateCursorStore>(static sp =>
+            new Mate.FileMateCursorStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "cursor.json")))
+        // which messages of the owner were typed (issue 5668)
+        .AddSingleton<IMateReceiptStore>(static sp =>
+            new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "mate", "messages.json")))
+        // the same for every other session (issue 7040)
+        .AddSingleton<ISessionReceiptStore>(static sp =>
+            new Mate.FileMateReceiptStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "sessions", "messages.json"), Mate.ReceiptRefusals.Sessions))
+        // issue 5966
+        .AddSingleton<IMateRecordStore>(static sp =>
+            new Mate.FileMateRecordStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, MateSession.FolderName)));
 
     /// <summary>Engine P8: the diff signal of an agent run (git) and an agent session's end and spend (the ledger).</summary>
     private static IServiceCollection AddAgentRuntimeAdapters(this IServiceCollection services) =>
         services
-            .AddSingleton<IPrHead, GitPrHead>()
             .AddSingleton<IRunDiff, GitRunDiff>()
             .AddSingleton<IRunBranches, GitRunBranches>()
             .AddSingleton<IWorkspaceRebase, GitWorkspaceRebase>()
@@ -171,10 +154,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IBranchChanges, GitBranchChanges>()
             .AddSingleton<IAgentSessions, LedgerAgentSessions>()
             .AddSingleton<IRunSuspensions, LedgerRunSuspensions>()
-            .AddSingleton<IPrepareSource, GitPrepareSource>()
-            // <real home>/cache/prepare/<key>/ (sandbox spec 3.8)
-            .AddSingleton<IPrepareCache>(sp =>
-                new FilePrepareCache(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "cache", "prepare"), new ProcessToolRunner()))
             .AddSingleton<ICheckCommands>(sp =>
                 new ToolCheckCommands(new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>(), sp.GetRequiredService<TimeProvider>()));
 
@@ -203,27 +182,12 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
 
     /// <summary>The secret pointers, the worktree and tracked-file adapters, and the workflow graph store.</summary>
     private static IServiceCollection AddRecipeAdapters(this IServiceCollection services, Func<string, string?> environment) => services
-            // the latter is the collision radar's diff and status read (#5511 PR 4)
-            .AddSingleton<ITrackedFiles, GitTrackedFiles>().AddSingleton<IWorktreeChanges, GitWorktreeChanges>()
-            .AddSingleton<Core.Attachments.IAgentScreen, Attachments.AgentScreen>()
-            // per-run worktrees (engine spec §6.5)
             .AddSingleton<Core.Attachments.IAttachmentStore>(static sp => new Attachments.FileAttachmentStore(sp.GetRequiredService<ISindriHome>().Path))
-            .AddSingleton<IWorktrees, GitWorktrees>()
-            // D13: the worktrees 'sindri worktree' made, a file under <home>/worktrees
-            .AddSingleton<IWorktreeRegistry>(static sp =>
-                new ForgettingWorktreeRegistry(new FileWorktreeRegistry(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "worktrees", "registry.json")),
-                    sp.GetRequiredService<IWorktreeStates>()))
             // #5249: local triage decisions, clientId receipts and on-call intake baseline/dedup
             .AddSingleton<ILinearTriageStore>(static sp =>
                 new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))
-            // issue 5042: folder sizes measured in the background, in memory
-            .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))
-            .AddSingleton<IWorktreeStates, WorktreeStateCache>()   // issue 6005: tree states in memory, git behind the list
-            .AddSingleton<IBuildOutput, SdkBuildOutput>()   // issue 7651: the build output of finished worktrees
-            .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
-                                                                        // #5252: resume switch + live git HEAD reader
+            // #5252: the resume switch
             .AddSingleton<Core.Graph.Resume.IWorkflowResumeSwitch>(new WorkflowResume.EnvWorkflowResumeSwitch(environment))
-            .AddSingleton<Core.Graph.Resume.IWorktreeBranchReader, GitWorktreeBranchReader>()
             // workflow graphs and their revisions (#2258, PR 5): workflow and workflow_revision in ledger.db
             .AddSingleton<IWorkflowStore, SqliteWorkflowStore>()
             // workflow runs and node runs (#2258, PR 6): workflow_run and workflow_node_run in ledger.db
@@ -265,7 +229,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
                     sp.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICodeRunPort>(sp => new SandboxedCodeRunner(
                 sp.GetRequiredService<CompiledCodeCache>(), sp.GetRequiredService<IApprovedProfile>(), sp.GetRequiredService<ISandbox>(),
-                () => BoxHostFacts.Read(environment, sp.GetRequiredService<SindriSettings>().Home, sp.GetRequiredService<ISandboxMachine>()),
+                sp.GetRequiredService<IProcessSandboxInputs>().Host,
                 // runs the runner beside 'sindri' in the process sandbox
                 Path.Combine(sp.GetRequiredService<SindriSettings>().Home, "code-runs"), Path.Combine(AppContext.BaseDirectory, "sindri-code-runner")))
             .AddConnections();
@@ -292,10 +256,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<ViewsDatabase>()
             .AddSingleton<IViewStore, SqliteViewStore>().AddSingleton<IViewReader, SqliteViewReader>().AddSingleton<IHomeViewReader, SqliteHomeView>()
             .AddSingleton<IDoctorStores, SqliteDoctorStores>()   // first-run spec §3.4: doctor's older-store rows and SQLite guard
-                                                                 // the pick's ports read the approved profile and the model-history view
             .AddSingleton<IModelHistory, SqliteModelHistory>()
-            .AddSingleton<IModelPickSettings, ProfileModelPickSettings>()
-            .AddSingleton<IModelPickHistory, ModelPickHistoryAdapter>()
             .AddSingleton<IJobViews, SqliteJobViews>().AddSingleton<IServicePauses, ViewServicePauses>()
             // the profile, the control plane's endpoint, probe and launcher, the human token and the repo locator: also the CLI's client composition (#3727)
             .AddClientAdapters(environment)
@@ -327,8 +288,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IChallenges, ProcessChallenges>()
             .AddSingleton<ISlotWaits>(static sp =>
                 new SlotWaitFiles(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "locks"), sp.GetRequiredService<IProcessProbe>()))
-            .AddSingleton<IHostLoad>(static sp =>
-                new HostLoadReader(HostCounters.Read, sp.GetRequiredService<ISlotWaits>().WaitingJobs, sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => HeavyLockSettings.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton<IHeavySlots, DirectoryHeavySlots>()
             // issue 3787: the evolve proposals in the ledger
@@ -341,10 +300,10 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<Core.Remote.IRemoteEntropy, Remote.CryptoRemoteEntropy>()
             // engine P6 unit (c): the only OS notifiers (README X5, X50)
             .AddSingleton<IOsNotifier>(static sp =>
-                OperatingSystem.IsLinux() ? new NotifySendNotifier(NotifierCommand.OnPath,
+                OperatingSystem.IsLinux() ? new NotifySendNotifier(Executables.OnPath,
                     NotifierCommand.UiBinary(Environment.GetEnvironmentVariable,
                         AppContext.BaseDirectory)) : new OsascriptNotifier(
-                            OperatingSystem.IsMacOS(), NotifierCommand.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable,
+                            OperatingSystem.IsMacOS(), Executables.OnPath, NotifierCommand.UiBinary(Environment.GetEnvironmentVariable,
                             AppContext.BaseDirectory), sp.GetRequiredService<ILogger<OsascriptNotifier>>()))
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
@@ -370,7 +329,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             // #1111: `setup:banners`
             .AddScoped<IDoctorChecks>(static _ =>
                 new BannerDoctorChecks(OperatingSystem.IsMacOS(), static () =>
-                    NotifierCommand.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => NotifierCommand.OnPath("notify-send")))
+                    Executables.OnPath("terminal-notifier"), OperatingSystem.IsLinux(), static () => Executables.OnPath("notify-send")))
             .AddPhonePush();
 
     /// <summary>The claude CLI and the providers' MCP config files, with their settings.</summary>

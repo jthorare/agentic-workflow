@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Skills;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Skills;
 using Aw.Sindri.Tests.Workflow.Effects;

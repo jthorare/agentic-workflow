@@ -11,7 +11,6 @@ using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Connections;
 using Aw.Sindri.Infrastructure.Ledger;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;

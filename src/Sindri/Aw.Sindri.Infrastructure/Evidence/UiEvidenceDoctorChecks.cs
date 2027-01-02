@@ -1,6 +1,5 @@
 using System.Globalization;
 using Aw.Sindri.Core.Doctor;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Evidence;
 

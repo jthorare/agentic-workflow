@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing.Prepare;
 using Aw.Sindri.Tests.Sandbox.Egress;
 

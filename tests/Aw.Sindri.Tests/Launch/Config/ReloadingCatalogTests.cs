@@ -1,6 +1,6 @@
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Tests.Launch.Config;
 
@@ -22,7 +22,7 @@ public sealed class ReloadingCatalogTests : IDisposable
     }
 
     private ReloadingAgentCatalog Catalog(string? env = null) =>
-        LauncherStartup.Catalog(name => name == "AW_LAUNCHER_CONFIG" ? env : null, new SindriSettings(_home, Path.Combine(_home, "profile.yaml")) { StateDirectory = _home });
+        LauncherStartup.Catalog(name => name == "AW_LAUNCHER_CONFIG" ? env : null, new SindriFolders(_home, _home));
 
     private static void AssertIds(ReloadingAgentCatalog catalog, params string[] expected) => Assert.Equal(expected, [.. catalog.All.Select(static a => a.Id.Value)], StringComparer.Ordinal);
 

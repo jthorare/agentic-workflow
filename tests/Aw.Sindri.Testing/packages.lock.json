@@ -174,6 +174,29 @@
           "YamlDotNet": "[18.1.2, 18.1.2]"
         }
       },
+      "aw.sindri.launch": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Data": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )",
+          "Aw.Sindri.Core": "[1.0.0, )",
+          "Aw.Sindri.Sandbox": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]",
+          "ModelContextProtocol.Core": "[2.2.0, 2.2.0]"
+        }
+      },
+      "aw.sindri.sandbox": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Data": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Sindri.Core": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.12, 10.0.12]"
+        }
+      },
       "aw.workshop.core": {
         "type": "Project",
         "dependencies": {

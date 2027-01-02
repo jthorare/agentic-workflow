@@ -1,5 +1,4 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Processes;
 

@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Checks;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing.Checks;
 
 namespace Aw.Sindri.Tests.Checks;

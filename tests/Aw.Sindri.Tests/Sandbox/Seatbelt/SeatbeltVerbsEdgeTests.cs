@@ -6,7 +6,6 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
@@ -42,7 +41,7 @@ public sealed class SeatbeltVerbsEdgeTests : IDisposable
 
     private ServiceProvider MacServices() => new ServiceCollection()
         .AddSingleton<ISandbox, UnavailableSandbox>()
-        .AddSingleton(new SindriSettings("/Users/owner/.agentic-workflow/sindri-app", "/Users/owner/.agentic-workflow/sindri-app/profile.yaml"))
+        .AddSingleton(new SindriFolders("/Users/owner/.agentic-workflow/sindri-app", "/Users/owner/.agentic-workflow/sindri-app"))
         .AddSingleton(new LauncherOptions(_launchDirectory))
         .AddSingleton<TimeProvider>(new FakeTimeProvider())
         .AddSindriPlatformSandbox(Env, linux: false, uid: 501, mac: true)

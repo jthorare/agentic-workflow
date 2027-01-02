@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Judge;
 using Aw.Sindri.Infrastructure.Judge;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Judge;
 

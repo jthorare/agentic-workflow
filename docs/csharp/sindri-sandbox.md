@@ -261,7 +261,7 @@ reads from its worktree.
 
 ## SB-2: the bubblewrap adapter and the owner-copy login
 
-`Aw.Sindri.Infrastructure/Sandbox/` holds `BubblewrapSandbox` (Probe, Plan, Wrap, SelfCheck), `BubblewrapArgv` (plan to arguments), `OwnerCopyCredentialSource`, the canaries and the run-area preparer.
+`Aw.Sindri.Sandbox/Sandbox/` holds `BubblewrapSandbox` (Probe, Plan, Wrap, SelfCheck), `BubblewrapArgv` (plan to arguments), `OwnerCopyCredentialSource`, the canaries and the run-area preparer.
 `AddSindriBubblewrapSandbox` registers them; **nothing calls it until SB-5a**, and a test pins that the product Host registers only `UnavailableSandbox`.
 
 - **Argv.** `--die-with-parent --unshare-net --clearenv`, then the mount stack in plan order (`--ro-bind`, `--bind`, `--dev`, `--proc`, `--perms 0700 --size N --tmpfs` for the home and `/run`), then `--setenv` for every
@@ -288,7 +288,7 @@ reads from its worktree.
 
 ## Egress (SB-4a)
 
-`Aw.Sindri.Infrastructure/Sandbox/Egress*` is the outside half of spec §3.2 and the init script of the inside half. All types are internal until SB-5a wires the launcher
+`Aw.Sindri.Sandbox/Sandbox/Egress*` is the outside half of spec §3.2 and the init script of the inside half. All types are internal until SB-5a wires the launcher
 (three carry a `MA0182` pragma; **SB-5a removes them**).
 
 **Rules the proxy enforces (enforce mode; learn mode is below):**

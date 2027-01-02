@@ -7,7 +7,9 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 | `Aw.Sindri.Contracts` | What goes over the wire: records, route and error-code constants, no logic |
 | `Aw.Sindri.Core` | Domain types, ports, errors, the graph spec |
 | `Aw.Sindri.Features` | One folder per use case |
-| `Aw.Sindri.Infrastructure` | SQLite, git, agent launch, sandbox adapters |
+| `Aw.Sindri.Infrastructure` | SQLite stores, the profile, connections and other adapters |
+| `Aw.Sindri.Launch` | Agent launch, sessions, worktrees |
+| `Aw.Sindri.Sandbox` | The sandbox adapters |
 | `Aw.Sindri.Workflows` | The Temporal worker, the only project that uses `Temporalio` |
 | `Aw.Sindri.Host` | Composition, endpoints, CLI commands, the MCP server |
 | `Aw.Sindri.CodeRunner` | The process a Code node runs in |
@@ -17,6 +19,7 @@ The control plane: the CLI and HTTP host, the ledger, the workflow engine's adap
 
 - Pick the page in `docs/csharp/sindri/` for the app shell and API (`cli-core.md`, `api-core.md`, `boards-and-scheduler.md` and others). Read `docs/csharp/sindri-graph.md` for workflows and `docs/csharp/sindri-launcher.md` for agent launches. Search those two by heading: they are long.
 - Workflow code follows the Temporal rules in `.agents/rules/csharp-types-errors.md`. `ARCH-WF-001` checks them.
+- The adapter projects reference Core, not each other. Only Launch references Sandbox (`docs/csharp/sindri-projects.md`).
 - Sindri reaches other packages through their `Core`. A new edge is a reviewed change to `deps.yaml`.
 
 ## When you change

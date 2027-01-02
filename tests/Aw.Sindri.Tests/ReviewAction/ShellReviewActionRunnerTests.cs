@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Features.RunReviewAction;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Reviews;
 
 namespace Aw.Sindri.Tests.ReviewAction;

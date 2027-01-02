@@ -69,13 +69,6 @@ internal static partial class NotifierCommand
     internal static string UiBinary(Func<string, string?> environment, string baseDirectory) =>
         environment(UiVariable) is { Length: > 0 } path ? path : Path.Combine(baseDirectory, "sindri-ui");
 
-    /// <summary>The full path of an executable found on PATH.</summary>
-    /// <param name="name">The program's name.</param>
-    /// <returns>The path; null when it is not on PATH.</returns>
-    internal static string? OnPath(string name) =>
-        (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Select(directory => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
-
     // why: terminal-notifier reads each value as a property list or as its next option, and takes a leading backslash off
     private static string Value(string value) => value is ['[' or '(' or '{' or '"' or '<' or '-' or '\\', ..] ? "\\" + value : value;
 

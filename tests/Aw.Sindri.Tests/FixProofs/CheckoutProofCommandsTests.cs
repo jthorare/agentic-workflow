@@ -3,7 +3,6 @@ using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Infrastructure.FixProofs;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Effects;

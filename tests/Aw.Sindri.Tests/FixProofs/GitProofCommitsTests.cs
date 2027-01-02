@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure.FixProofs;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.FixProofs;

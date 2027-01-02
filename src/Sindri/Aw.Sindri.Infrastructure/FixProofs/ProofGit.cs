@@ -1,8 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.FixProofs;
-using Aw.Sindri.Infrastructure.Forge;
-using Aw.Sindri.Infrastructure.Processes;
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Infrastructure.FixProofs;
 
@@ -70,7 +68,7 @@ internal sealed partial class ProofGit : IProofGit
         }
 
         var own = OwnRemote(remotes);
-        if (own is null || await Git(worktree, ct, "remote", "get-url", "--", own).ConfigureAwait(false) is not [var url] || GitForgeRepos.Parse(url) is null)
+        if (own is null || await Git(worktree, ct, "remote", "get-url", "--", own).ConfigureAwait(false) is not [var url] || RemoteUrls.Repo(url) is null)
         {
             return (null, "Sindri can't tell which remote is the repo's own");
         }

@@ -67,7 +67,7 @@ internal static class DomainCycleRules
 
     private static IEnumerable<string> Calls()
     {
-        foreach (var layer in new[] { "Core", "Features", "Infrastructure", "Workflows", "Host" })
+        foreach (var layer in new[] { "Core", "Features", "Infrastructure", "Launch", "Sandbox", "Workflows", "Host" })
         {
             using var module = ModuleDefinition.ReadModule(Path.Combine(AppContext.BaseDirectory, Solution.AssemblyOf(Prefix + layer) + ".dll"));
             foreach (var type in module.GetTypes())

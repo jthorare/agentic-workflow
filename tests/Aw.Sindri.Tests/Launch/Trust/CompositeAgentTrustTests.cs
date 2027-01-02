@@ -2,8 +2,8 @@ using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -28,7 +28,7 @@ public sealed class CompositeAgentTrustTests : IDisposable
     {
         var sindriHome = Path.Combine(_home, ".agentic-workflow", "sindri-app");
         await using var provider = new ServiceCollection()
-            .AddSindriLauncher(key => key switch { "HOME" => _home, "CLAUDE_CONFIG_DIR" => _home, _ => null }, new SindriSettings(sindriHome, Path.Combine(sindriHome, "profile.yaml")))
+            .AddSindriLauncher(key => key switch { "HOME" => _home, "CLAUDE_CONFIG_DIR" => _home, _ => null }, new SindriFolders(sindriHome, sindriHome))
             .BuildServiceProvider();
 
         var trust = provider.GetRequiredService<IAgentTrust>();

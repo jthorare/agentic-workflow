@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Features.Scrub;
 using Aw.Sindri.Infrastructure.Setup;
 using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Scrub;

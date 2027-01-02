@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Forge;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Connections;
 using Microsoft.Extensions.Time.Testing;

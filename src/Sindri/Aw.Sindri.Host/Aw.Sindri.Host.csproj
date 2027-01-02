@@ -32,6 +32,8 @@
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Launch/Aw.Sindri.Launch.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Sandbox/Aw.Sindri.Sandbox.csproj" />
     <ProjectReference Include="../../Context/Aw.Context.Core/Aw.Context.Core.csproj" />
     <ProjectReference Include="../../CodeIndex/Aw.CodeIndex.Core/Aw.CodeIndex.Core.csproj" />
     <ProjectReference Include="../../CodeIndex/Aw.CodeIndex.Features/Aw.CodeIndex.Features.csproj" />

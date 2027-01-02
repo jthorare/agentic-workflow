@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Infrastructure.Home;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.HomeLanes;

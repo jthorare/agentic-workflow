@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Testing;
 

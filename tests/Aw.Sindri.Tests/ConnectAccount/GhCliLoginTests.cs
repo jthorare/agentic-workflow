@@ -1,5 +1,4 @@
 using Aw.Sindri.Infrastructure.Connections;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.ConnectAccount;

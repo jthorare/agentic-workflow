@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Ledger;
+using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Tests.Ledger;
@@ -40,13 +41,13 @@ public sealed class CardStageLaunchTests
         var stages = new CardStageLaunches(database);
         if (moveBeforeDispatch)
         {
-            var racing = new Launcher(parts with { Approved = _ => MoveDuringApproval(connection) }, stages);
+            var racing = new Launcher(parts with { Approved = _ => MoveDuringApproval(connection) }, stages.Check);
             await Refused(racing, Request(home.Path, "flow@1:1"));
             Assert.Empty(host.Started);
             return;
         }
 
-        await CheckOwners(home.Path, connection, host, new Launcher(parts, stages), stages);
+        await CheckOwners(home.Path, connection, host, new Launcher(parts, stages.Check), stages);
     }
 
     [Theory]
@@ -70,7 +71,7 @@ public sealed class CardStageLaunchTests
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
         };
-        var launcher = new Launcher(parts, new CardStageLaunches(database));
+        var launcher = new Launcher(parts, new CardStageLaunches(database).Check);
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(Request(home.Path, "flow@1:1"), cancellation));
         using (var command = connection.CreateCommand())
         {
@@ -105,7 +106,7 @@ public sealed class CardStageLaunchTests
         {
             ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
         };
-        var launcher = new Launcher(parts, new CardStageLaunches(database));
+        var launcher = new Launcher(parts, new CardStageLaunches(database).Check);
         var first = Request(home.Path, "flow@1:2");
         _ = Assert.IsType<StartedLaunch>(await launcher.Launch(first, cancellation));
         CheckLifecycleStarted(connection, first);

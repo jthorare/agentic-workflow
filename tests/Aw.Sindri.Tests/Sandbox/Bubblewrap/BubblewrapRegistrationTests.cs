@@ -2,7 +2,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Plan;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -17,7 +16,7 @@ public sealed class BubblewrapRegistrationTests
     public void Bubblewrap_registration_resolves_the_sandbox_and_both_credential_sources()
     {
         var services = new ServiceCollection()
-            .AddSingleton(new SindriSettings("/home/owner/.agentic-workflow/sindri-app", "/home/owner/.agentic-workflow/sindri-app/profile.yaml"))
+            .AddSingleton(new SindriFolders("/home/owner/.agentic-workflow/sindri-app", "/home/owner/.agentic-workflow/sindri-app"))
             .AddSingleton<TimeProvider>(new FakeTimeProvider())
             .AddSindriBubblewrapSandbox(static name => string.Equals(name, "HOME", StringComparison.Ordinal) ? "/home/owner" : null);
         using var provider = services.BuildServiceProvider();

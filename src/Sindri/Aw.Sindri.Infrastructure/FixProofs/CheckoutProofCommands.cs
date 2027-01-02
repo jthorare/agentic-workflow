@@ -4,8 +4,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.FixProofs;
-using Aw.Sindri.Infrastructure.Processes;
-using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.FixProofs;
 

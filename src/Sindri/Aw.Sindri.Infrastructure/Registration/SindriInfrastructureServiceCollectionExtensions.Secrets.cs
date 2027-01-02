@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Secrets;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Secrets;
 using Microsoft.Extensions.DependencyInjection;

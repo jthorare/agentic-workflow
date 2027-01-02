@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Threading.Channels;
 using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Microsoft.Extensions.Time.Testing;
 

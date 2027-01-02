@@ -3,7 +3,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Toolkits;
-using Aw.Sindri.Infrastructure.Confinement;
 
 namespace Aw.Sindri.Infrastructure.Toolkits;
 
@@ -13,7 +12,7 @@ namespace Aw.Sindri.Infrastructure.Toolkits;
 /// </summary>
 /// <param name="sandbox">The confinement.</param>
 /// <param name="inputs">The box facts (the same ones an agent launch uses).</param>
-internal sealed class ToolkitProcess(ISandbox sandbox, ISandboxLaunchInputs inputs) : IToolkitProcessLauncher
+internal sealed class ToolkitProcess(ISandbox sandbox, IProcessSandboxInputs inputs) : IToolkitProcessLauncher
 {
     public async ValueTask<Result<IToolkitProcess>> Launch(Toolkit toolkit, CancellationToken cancellationToken)
     {
@@ -26,7 +25,7 @@ internal sealed class ToolkitProcess(ISandbox sandbox, ISandboxLaunchInputs inpu
 
         var launch = LaunchId.For(Guid.NewGuid());
         var request = new ProcessSandboxRequest(launch, "toolkit:" + toolkit.Name, binary, inputs.RunAreaFor(launch), [], new Dictionary<string, string>(StringComparer.Ordinal), [],
-            new SandboxNetFacts(inputs.NetDirFor(launch), inputs.SindriPort(), inputs.ProxyPort()), inputs.Host());
+            inputs.NetFor(launch), inputs.Host());
         var plan = sandbox.PlanProcess(request);
         if (plan.IsError)
         {

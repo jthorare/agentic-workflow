@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Aw.Sindri.Core.Todos.Note;
-using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Todos;
 
@@ -13,7 +12,7 @@ internal sealed class FileTodoNoteDisk(NoteLinkCounter links, Func<string, strin
     private readonly ConcurrentDictionary<string, NoteFolderFacts> _probed = new(StringComparer.Ordinal);
 
     public FileTodoNoteDisk()
-        : this(new NoteLinkCounter(new SandboxProcesses()), Libc.SwapFiles)
+        : this(new NoteLinkCounter(new ProcessToolRunner()), Libc.SwapFiles)
     {
     }
 

@@ -45,6 +45,8 @@ internal static class Packages
         "Aw.Sindri.Core",
         "Aw.Sindri.Features",
         "Aw.Sindri.Infrastructure",
+        "Aw.Sindri.Launch",
+        "Aw.Sindri.Sandbox",
         "Aw.Sindri.Host",
         "Aw.Sindri.Ui",
         "Aw.Sindri.Ui.Desktop",

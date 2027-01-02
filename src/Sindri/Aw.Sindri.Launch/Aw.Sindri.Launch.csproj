@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Sindri.Launch: the adapters that start, watch and end agent sessions (tmux, T3, Rex, viewers, worktrees, the session
+       collector) and the step that confines a launch. Like Aw.Sindri.Workflows it is an Infrastructure-layer project of Sindri:
+       its namespaces stay under Aw.Sindri.Infrastructure, so the layer rules cover it, and its types are internal
+       (ARCH-INFRA-001). It references Aw.Sindri.Sandbox, never Aw.Sindri.Infrastructure (docs/csharp/sindri-projects.md). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Aw.Sindri.Infrastructure</RootNamespace>
+    <!-- The libSystem calls use [LibraryImport], whose generated marshalling is unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="ModelContextProtocol.Core" />   <!-- the T3 session host calls T3 Code's /mcp tools -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the built-in agent catalog, once in config/launcher (collector spec CA-0) -->
+    <EmbeddedResource Include="../../../config/launcher/builtins.json" LogicalName="builtins.json" Link="Launch/builtins.json" />
+    <EmbeddedResource Include="../../../config/launcher/terminals.json" LogicalName="terminals.json" Link="Launch/terminals.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Sandbox/Aw.Sindri.Sandbox.csproj" />
+    <ProjectReference Include="../../Aw.Kernel.Platform/Aw.Kernel.Platform.csproj" />
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <ProjectReference Include="../../Aw.Kernel.Data/Aw.Kernel.Data.csproj" />
+    <ProjectReference Include="../../Redaction/Aw.Redaction/Aw.Redaction.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Testing" />
+    <InternalsVisibleTo Include="sindri" />   <!-- the Host (assembly name sindri): the model proxy reads the launcher options -->
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
+</Project>

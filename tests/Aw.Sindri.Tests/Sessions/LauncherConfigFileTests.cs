@@ -2,8 +2,8 @@ using System.Text;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Tests.Sessions;
 
@@ -75,7 +75,7 @@ public sealed class LauncherConfigFileTests
     [Fact, Trait("Lane", "integration")]
     public void Startup_reads_the_sessions_section_and_lets_the_test_override_replace_the_records_dir()
     {
-        var settings = new SindriSettings(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "profile.yaml"));
+        var settings = new SindriFolders(Path.GetTempPath(), Path.GetTempPath());
         var file = Path.Combine(SessionFixtures.Launcher, "sessions.json");
         string? Env(string name) => name switch { "AW_LAUNCHER_CONFIG" => file, _ => null };
         string? Overridden(string name) => name == "AW_SESSIONS_CLAUDE_DIR" ? "/nonexistent-fixture-root/claude-sessions" : Env(name);
@@ -92,7 +92,7 @@ public sealed class LauncherConfigFileTests
     [Fact, Trait("Lane", "integration")]
     public void An_invalid_launcher_json_leaves_the_builtins_and_says_so()
     {
-        var settings = new SindriSettings(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "profile.yaml"));
+        var settings = new SindriFolders(Path.GetTempPath(), Path.GetTempPath());
         var file = Path.Combine(SessionFixtures.Launcher, "sessions-bogus.json");
 
         var load = LauncherStartup.Load(name => name == "AW_LAUNCHER_CONFIG" ? file : null, settings);
@@ -109,7 +109,7 @@ public sealed class LauncherConfigFileTests
         {
             var file = Path.Combine(directory, "launcher.json");
             File.WriteAllText(file, json);
-            return LauncherStartup.Load(name => name == "AW_LAUNCHER_CONFIG" ? file : null, new SindriSettings(directory, Path.Combine(directory, "profile.yaml")));
+            return LauncherStartup.Load(name => name == "AW_LAUNCHER_CONFIG" ? file : null, new SindriFolders(directory, directory));
         }
         finally
         {
