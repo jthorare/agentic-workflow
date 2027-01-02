@@ -127,8 +127,9 @@ public sealed class DeterministicProofRunnerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, Printed, "SND-PROOF-009")]
-    [InlineData(0, "all good", "SND-PROOF-008")]
+    [InlineData(2, Printed, "SND-PROOF-009")]
+    [InlineData(1, Printed, "SND-PROOF-011")]
+    [InlineData(0, "all good", "SND-PROOF-011")]
     public async Task A_command_that_fails_or_shows_no_outcome_proves_nothing(int exit, string printed, string code)
     {
         var card = await Card();

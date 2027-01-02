@@ -62,8 +62,8 @@ public sealed class CheckoutProofCommandsTests : IDisposable
         var head = (await repo.Git("rev-parse", "HEAD")).Trim();
 
         Assert.Equal("SND-PROOF-007", (await Run(repo.Path, new string('d', 40), ProofRunnerMode.CliStdout, "true")).Error.Code);
-        Assert.Equal("SND-PROOF-009", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "../evil.sh")).Error.Code);
-        Assert.Equal("SND-PROOF-009", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "no-such-program-here")).Error.Code);
+        Assert.Equal("SND-PROOF-011", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "../evil.sh")).Error.Code);
+        Assert.Equal("SND-PROOF-011", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "no-such-program-here")).Error.Code);
     }
 
     [Theory]
