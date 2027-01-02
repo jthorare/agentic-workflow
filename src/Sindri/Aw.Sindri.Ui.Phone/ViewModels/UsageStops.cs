@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Aw.Sindri.Ui.Api.Home;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Home;
+using Aw.Sindri.Contracts.Sessions;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 

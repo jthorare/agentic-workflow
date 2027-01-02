@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Widgets;
 

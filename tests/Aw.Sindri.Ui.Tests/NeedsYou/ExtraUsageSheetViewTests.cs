@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Quota;
+using Aw.Sindri.Contracts.Quota;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;
 using Aw.Sindri.Ui.Tests.Views;

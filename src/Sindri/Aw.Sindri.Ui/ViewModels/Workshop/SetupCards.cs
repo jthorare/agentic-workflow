@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Workshop;
 

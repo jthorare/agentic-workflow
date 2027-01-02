@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Components;

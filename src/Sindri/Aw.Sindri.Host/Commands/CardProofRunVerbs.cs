@@ -1,11 +1,10 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.FixProofs;
-using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Features.Boards.FixProofs;
-using Aw.Sindri.Features.GetJob;
+using FixProof = Aw.Sindri.Core.FixProofs.FixProof;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -120,7 +119,7 @@ internal sealed class CardProofRunVerbs(
     {
         var card = parsed.Words[0];
         var head = Head(parsed);
-        var shown = await client.Get<GetCardMergeResponse>("/sindri/board-cards/" + Uri.EscapeDataString(card) + "/merge", ct).ConfigureAwait(false);
+        var shown = await client.Get<CardMergeView>("/sindri/board-cards/" + Uri.EscapeDataString(card) + "/merge", ct).ConfigureAwait(false);
         if (shown.IsError)
         {
             return await Say(shown.Error).ConfigureAwait(false);
@@ -133,8 +132,8 @@ internal sealed class CardProofRunVerbs(
             return await End(moved, Refused).ConfigureAwait(false);
         }
 
-        var request = new MergeCardRequest(pull.Head, MergeRequestId.From(Guid.NewGuid().ToString("D")), card, pull.Pull) { Base = pull.Base };
-        var merged = await client.Post<MergeCardRequest, MergeCardResponse>("/sindri/board-cards/merge", request, ct).ConfigureAwait(false);
+        var request = new CardMergeBody(card, pull.Head, Guid.NewGuid().ToString("D"), pull.Pull, pull.Base);
+        var merged = await client.Post<CardMergeBody, CardMergeResult>("/sindri/board-cards/merge", request, ct).ConfigureAwait(false);
         return merged.IsError ? await Say(merged.Error).ConfigureAwait(false)
             : parsed.Has("--json") ? await output.Raw(merged.Value.Body, 0).ConfigureAwait(false)
             : await output.Text(

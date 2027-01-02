@@ -48,7 +48,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task Opening_a_workflow_asks_the_server_to_validate_it()
     {
-        _ = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "passed"));
+        _ = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "passed"));
 
         Assert.Equal([Slug], _f.Server.ValidatedWorkflows, StringComparer.Ordinal);
     }
@@ -56,7 +56,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task Validate_checks_the_revision_the_graph_draws_not_the_newest()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "passed"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "passed"));
 
         Assert.Equal((1, 2), (page.Runs.Shown!.Revision, page.Runs.Shown!.LatestRevision));   // the golden runs revision 1 and holds a newer 2: the graph draws 1
         Assert.Equal(1, Assert.Single(_f.Server.ValidatedRevisions));
@@ -65,7 +65,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task No_findings_mark_no_step_and_leave_the_header_empty()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "passed"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "passed"));
         _ = page.Runs.Graph!.SelectNode("agent");
 
         Assert.Equal((false, string.Empty), (page.Findings.HasFindings, page.Findings.HeaderText));
@@ -76,7 +76,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task A_prompt_that_reads_no_data_marks_its_step_and_shows_the_servers_words()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
 
         var agent = Node(page, "agent");
         Assert.Equal((1, false, "⚠ 1"), (agent.FindingCount, agent.IsFindingError, agent.FindingMark));
@@ -93,7 +93,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task Finding_names_the_step_by_its_card_title()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
         _ = page.Runs.Graph!.SelectNode("agent");
 
         var finding = Assert.Single(page.StepFindings);
@@ -147,7 +147,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task Fix_opens_the_steps_sheet_on_its_question_and_asks_for_the_field_picker()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
         var finding = Assert.Single(page.Findings.All);
 
         await page.FixFinding(finding, Token);
@@ -160,7 +160,7 @@ public sealed class WorkflowFindingsTests
     [Fact]
     public async Task Closing_the_sheet_forgets_the_field_to_focus()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
         await page.FixFinding(Assert.Single(page.Findings.All), Token);
 
         page.CloseSettings();

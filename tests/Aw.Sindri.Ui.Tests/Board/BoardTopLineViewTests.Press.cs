@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 
 namespace Aw.Sindri.Ui.Tests.Board;
 

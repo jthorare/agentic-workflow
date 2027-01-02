@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workflows;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
@@ -67,7 +67,7 @@ public sealed class WorkflowFindingsFollowUpTests
     [Fact]
     public async Task No_whole_workflow_finding_lists_nothing()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
 
         Assert.Equal((false, 0), (page.Findings.HasWholeWorkflow, page.Findings.WholeWorkflow.Count));
     }
@@ -80,7 +80,7 @@ public sealed class WorkflowFindingsFollowUpTests
         Assert.Equal((true, false), (page.Findings.HasFailed, page.Findings.HasFindings));
         Assert.False(string.IsNullOrWhiteSpace(page.Findings.FailedText));
 
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data");
         await page.OpenWorkflow(Slug, Token);
         await page.FindingsRead;
 
@@ -95,7 +95,7 @@ public sealed class WorkflowFindingsFollowUpTests
         golden["archivedAt"] = "2026-01-01T00:00:00Z";
         _f.Server.WorkflowAnswers[Slug] = new RouteAnswer(HttpStatusCode.OK, golden.ToJsonString());
 
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
 
         var finding = Assert.Single(page.Findings.All);
         Assert.Equal((false, false), (page.CanEdit, finding.HasFix));
@@ -106,7 +106,7 @@ public sealed class WorkflowFindingsFollowUpTests
     [Fact]
     public async Task Fix_shows_on_an_editable_workflow()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data"));
 
         Assert.Equal((true, true), (page.CanEdit, Assert.Single(page.Findings.All).HasFix));
     }
@@ -115,14 +115,14 @@ public sealed class WorkflowFindingsFollowUpTests
     public async Task An_answer_for_an_older_revision_that_arrives_late_never_shows()
     {
         _f.Server.WorkflowBlocksAnswer = new RouteAnswer(HttpStatusCode.OK, Blocks);
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data");
         var gate = _f.Server.ValidateWorkflowGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
         var first = page.FindingsRead;   // asked, held
 
         ServeRevision(Slug, 3);   // the workflow moved on: a newer ask, answered at once with nothing found
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "passed");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "passed");
         await page.OpenWorkflow(Slug, Token);
         await page.FindingsRead;
         gate.SetResult();
@@ -136,7 +136,7 @@ public sealed class WorkflowFindingsFollowUpTests
     {
         const string other = "evening-check";
         _f.Server.WorkflowBlocksAnswer = new RouteAnswer(HttpStatusCode.OK, Blocks);
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data");
         var gate = _f.Server.ValidateWorkflowGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var page = await _f.Shown(Token);
         await page.OpenWorkflow(Slug, Token);
@@ -144,7 +144,7 @@ public sealed class WorkflowFindingsFollowUpTests
 
         ServeRevision(other, 1);
         _f.Server.WorkflowRunsAnswers[other] = RouteAnswer.Api("workflows-slug-runs", "list-three");
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "passed");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "passed");
         await page.OpenWorkflow(other, Token);
         await page.FindingsRead;
         gate.SetResult();
@@ -160,7 +160,7 @@ public sealed class WorkflowFindingsFollowUpTests
         Assert.True(page.Findings.HasFailed);
         Assert.DoesNotContain("open", page.Findings.FailedText, StringComparison.OrdinalIgnoreCase);   // the person is on the workflow already: "when you open it" is not something to act on
 
-        _f.Server.ValidateWorkflowAnswer = RouteAnswer.SpecShaped("workflows-validate", "prompt-reads-no-data");
+        _f.Server.ValidateWorkflowAnswer = RouteAnswer.UiScenarios("workflows-validate", "prompt-reads-no-data");
         await page.RetryFindings();
 
         Assert.Equal(2, _f.Server.ValidatedWorkflows.Count);
@@ -171,7 +171,7 @@ public sealed class WorkflowFindingsFollowUpTests
     [Fact]
     public async Task Fix_shows_once_the_page_is_back_on_the_workflow_after_findings_came_in_on_a_run_page()
     {
-        var page = await OnRuns(RouteAnswer.SpecShaped("workflows-validate", "passed"));
+        var page = await OnRuns(RouteAnswer.UiScenarios("workflows-validate", "passed"));
         await page.OpenRun(RunId, Token);   // the run page: no editor, so a fix cannot be offered while the findings arrive
         var asked = new WorkflowValidated(
             Passed: false, Hash: null,

@@ -6,6 +6,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.RunWorkflow;
 using Aw.Sindri.Host.Endpoints;

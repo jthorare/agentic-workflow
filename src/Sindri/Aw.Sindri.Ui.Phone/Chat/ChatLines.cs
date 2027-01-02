@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 
 namespace Aw.Sindri.Ui.Phone.Chat;
 

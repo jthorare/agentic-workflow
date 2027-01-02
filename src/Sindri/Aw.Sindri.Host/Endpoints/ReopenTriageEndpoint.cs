@@ -9,7 +9,8 @@ internal static class ReopenTriageEndpoint
     internal static RouteGroupBuilder MapReopenTriage(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/triage/{key}/reopen", static async (string key, IService<ReopenTriageRequest, ReopenTriageResponse> service, CancellationToken ct) =>
-            (await service.Handle(new ReopenTriageRequest(key), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new ReopenTriageRequest(key), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.ReopenTriageResponse>();
         return group;
     }
 }

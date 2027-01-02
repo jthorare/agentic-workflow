@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api.Sessions;
 
 namespace Aw.Sindri.Ui.Api;

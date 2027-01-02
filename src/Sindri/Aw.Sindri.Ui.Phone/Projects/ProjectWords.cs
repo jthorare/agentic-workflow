@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Net;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Projects;

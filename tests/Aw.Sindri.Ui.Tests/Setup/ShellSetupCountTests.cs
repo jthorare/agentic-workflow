@@ -12,7 +12,7 @@ namespace Aw.Sindri.Ui.Tests.Setup;
 public sealed class ShellSetupCountTests
 {
     private readonly InMemoryEndpointRecords _records = new();
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.SpecShaped("commands", "extra-approve-all-ready") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.UiScenarios("commands", "extra-approve-all-ready") };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -21,7 +21,7 @@ public sealed class ShellSetupCountTests
     {
         var list = GoldenFiles.Node("needs-you", "fixture");
         var rows = list["rows"]!.AsArray();
-        foreach (var row in JsonNode.Parse(GoldenFiles.SpecShaped("needs-you", "extra-setup-rows"))!["rows"]!.AsArray().ToArray())
+        foreach (var row in JsonNode.Parse(GoldenFiles.UiScenarios("needs-you", "extra-setup-rows"))!["rows"]!.AsArray().ToArray())
         {
             rows.Add(JsonNode.Parse(row!.ToJsonString()));
         }

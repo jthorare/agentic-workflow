@@ -1,4 +1,5 @@
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Testing;

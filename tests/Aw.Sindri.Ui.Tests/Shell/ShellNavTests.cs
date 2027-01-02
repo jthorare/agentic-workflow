@@ -21,7 +21,7 @@ public sealed class ShellNavTests
     {
         var records = new InMemoryEndpointRecords();
         records.Write(A.Record());
-        var server = new FakeSindriApi { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting") };
+        var server = new FakeSindriApi { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting") };
         var clock = new FakeTimeProvider(A.Noon);
         var shell = new ShellViewModel(records, server, clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
@@ -43,7 +43,7 @@ public sealed class ShellNavTests
         {
             clock.Advance(TimeSpan.FromSeconds(5));
             var before = shell.Navigation[3].Count;
-            server.QueueView = RouteAnswer.SpecShaped("queue", view);
+            server.QueueView = RouteAnswer.UiScenarios("queue", view);
             await shell.Queue.Refresh(new Uri("http://127.0.0.1:7410/"), Token);   // awaited on the one thread: an event's refresh would race the reads
             Assert.NotEqual(before, shell.Navigation[3].Count, StringComparer.Ordinal);
             Assert.Same(tab, shell.SelectedNav);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Features.ListLinearProjects;
 using Aw.Sindri.Features.ListProjects;
@@ -20,6 +21,6 @@ internal sealed class ProjectFencing(JsonSerializerOptions json) : IProjectFenci
     private static Microsoft.AspNetCore.Http.HttpResults.ContentHttpResult Fenced(byte[] body, FencePlan plan)
     {
         using var document = JsonDocument.Parse(body);
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        return TypedResults.Text(JsonFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
 }

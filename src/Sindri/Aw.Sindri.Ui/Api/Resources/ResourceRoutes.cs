@@ -1,10 +1,12 @@
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Resources;
 
 /// <summary>The paths of the resource calls.</summary>
 internal static class ResourceRoutes
 {
     /// <summary>The list.</summary>
-    internal const string Root = "/sindri/resources";
+    internal const string Root = SindriRoutes.ResourceRoot;
 
     /// <summary>The purge.</summary>
     internal const string Purge = Root + "/purge";

@@ -2,8 +2,8 @@ using System.Net;
 using System.Text;
 using System.Web;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Jobs;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Jobs;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.ViewModels;
 using static Aw.Sindri.Ui.Tests.Workflows.WorkflowsFixture;
 

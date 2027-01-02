@@ -9,7 +9,8 @@ internal static class AttachArtifactEndpoint
     internal static RouteGroupBuilder MapAttachArtifact(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/artifacts/attach", static async (AttachArtifactRequest body, IService<AttachArtifactRequest, AttachArtifactResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.AttachArtifactRequest, Contracts.Home.Http.AttachArtifactResponse>();
         return group;
     }
 }

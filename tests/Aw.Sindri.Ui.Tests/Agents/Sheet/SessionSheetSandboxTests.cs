@@ -22,7 +22,7 @@ public sealed class SessionSheetSandboxTests
     // The one-session read of a spec-shaped row: the row inside the sheet's envelope.
     private static RouteAnswer One(string id)
     {
-        var rows = JsonNode.Parse(GoldenFiles.SpecShaped("sessions", "sandbox-rows"))!["sessions"]!.AsArray();
+        var rows = JsonNode.Parse(GoldenFiles.UiScenarios("sessions", "sandbox-rows"))!["sessions"]!.AsArray();
         var row = rows.Single(r => string.Equals(r!["id"]!.GetValue<string>(), id, StringComparison.Ordinal))!.DeepClone();
         var body = new JsonObject { ["session"] = row, ["cwd"] = "/work/api", ["stateHistory"] = new JsonArray(), ["asOf"] = "2026-10-28T09:00:00.0000000Z" };
         return new RouteAnswer(HttpStatusCode.OK, body.ToJsonString());

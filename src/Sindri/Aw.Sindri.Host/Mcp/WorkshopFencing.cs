@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Mcp;

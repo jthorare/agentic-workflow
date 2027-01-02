@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Setup;
@@ -112,7 +112,7 @@ public sealed class SetupRepoScanTests
         ];
         _f.Server.AddRepoAnswerFor = req => string.Equals(req.Path, "/work/bad", StringComparison.Ordinal)
             ? RouteAnswer.Problem("setup-repos", "not-a-checkout")
-            : RouteAnswer.SpecShaped("setup-repos", "started");
+            : RouteAnswer.Api("setup-repos", "started");
 
         _f.Server.JobAnswers[AddJob] = RouteAnswer.Api("jobs-id", "succeeded");
 

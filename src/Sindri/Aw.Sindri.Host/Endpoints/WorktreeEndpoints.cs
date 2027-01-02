@@ -16,18 +16,22 @@ internal static class WorktreeEndpoints
     internal static RouteGroupBuilder MapWorktreeReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/worktrees", static async (string? repo, bool? stale, bool? cached, IService<ListWorktreesRequest, ListWorktreesResponse> service, CancellationToken ct)
-            => (await service.Handle(new ListWorktreesRequest(repo, stale == true, cached == true), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListWorktreesRequest(repo, stale == true, cached == true), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Worktrees.WorktreeList>();
         return group;
     }
 
     internal static RouteGroupBuilder MapWorktreeWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/worktrees", static async (CreateWorktreeRequest request, IService<CreateWorktreeRequest, WorktreeView> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Projects.Http.CreateWorktreeRequest, Contracts.Projects.Http.WorktreeView>();
         _ = group.MapDelete("/worktrees/{worktreeId}", static async (string worktreeId, IService<RemoveWorktreeRequest, RemovedManagedWorktree> service, CancellationToken ct)
-            => (await service.Handle(new RemoveWorktreeRequest(worktreeId), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new RemoveWorktreeRequest(worktreeId), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Worktrees.RemovedWorktree>();
         _ = group.MapPost("/worktrees/sweep", static async (SweepWorktreesRequest request, IService<SweepWorktreesRequest, SweepWorktreesResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Worktrees.SweepWorktreesBody, Contracts.Worktrees.SweepWorktreesResult>();
         return group;
     }
 }

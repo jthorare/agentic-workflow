@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Terminal;
 using Aw.Sindri.Ui.Phone.Views;

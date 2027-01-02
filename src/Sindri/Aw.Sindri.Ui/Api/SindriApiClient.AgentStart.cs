@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api.Sessions;
 
 namespace Aw.Sindri.Ui.Api;
@@ -9,7 +9,7 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<AgentStartedView>> Start(Uri api, StartAgentRequest request, CancellationToken cancellationToken) =>
-        Call<AgentStartedView>(api, HttpMethod.Post, SessionRoutes.Start, cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<AgentStartedView>(api, HttpMethod.Post, SessionRoutes.Start, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 
     /// <inheritdoc />
     public Task<Result<AgentLastStartView>> LastStart(Uri api, CancellationToken cancellationToken) =>

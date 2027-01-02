@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Worktrees;
+using Aw.Sindri.Contracts.Worktrees;
 
 namespace Aw.Sindri.Ui.Testing;
 

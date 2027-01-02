@@ -2,10 +2,11 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.GetStatus;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -96,7 +97,7 @@ internal sealed partial class ControlPlaneClient(IControlPlaneProbe probe, JsonS
     /// <returns>The answer, or the API's error.</returns>
     public async Task<Result<ApiAnswer<T>>> GetView<T>(string route, CancellationToken ct)
     {
-        var status = await Send<GetStatusResponse>(HttpMethod.Get, "/sindri/status", content: null, after: null, ct).ConfigureAwait(false);
+        var status = await Send<GetStatusResponse>(HttpMethod.Get, SindriRoutes.Status, content: null, after: null, ct).ConfigureAwait(false);
         if (status.IsError)
         {
             return status.Error;

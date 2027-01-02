@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Worktrees;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.ViewModels.Resources;
 
 namespace Aw.Sindri.Ui.ViewModels.Worktrees;

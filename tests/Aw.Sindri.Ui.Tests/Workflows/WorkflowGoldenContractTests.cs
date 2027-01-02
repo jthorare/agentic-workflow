@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;

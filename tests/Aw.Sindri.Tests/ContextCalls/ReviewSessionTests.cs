@@ -27,7 +27,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void It_starts_by_offering_the_bulk_accept_of_the_deterministic_proposals_with_their_count()
     {
-        var session = new ReviewSession(Queue());
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue()));
 
         var first = session.Start();
 
@@ -38,7 +38,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void Yes_sends_the_bulk_accept_then_each_item_is_accepted_rejected_or_skipped_and_quit_keeps_what_was_decided()
     {
-        var session = new ReviewSession(Queue());
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue()));
         _ = session.Start();
 
         var bulk = session.Answer("y");
@@ -64,7 +64,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void No_to_the_bulk_accept_lists_the_deterministic_items_one_by_one()
     {
-        var session = new ReviewSession(Queue());
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue()));
         _ = session.Start();
 
         var step = session.Answer("n");
@@ -76,7 +76,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void Rename_and_move_ask_for_their_value_first_and_an_orphan_is_dropped_or_repointed()
     {
-        var session = new ReviewSession(Queue());
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue()));
         _ = session.Start();
         _ = session.Applied(session.Answer("y"));
 
@@ -106,7 +106,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void An_unknown_key_asks_again_and_the_end_of_the_queue_ends_the_loop()
     {
-        var session = new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout")], 0));
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout")], 0)));
         _ = session.Start();
 
         var again = session.Answer("zzz");
@@ -122,13 +122,13 @@ public sealed class ReviewSessionTests
     public void A_link_entry_is_decided_by_its_link_id_and_an_empty_queue_has_nothing_to_ask()
     {
         var link = LinkId.From("edge:0123456789abcdef");
-        var session = new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [Entry("code:src/a.ts", ReviewGroup.Model, "src/a.ts implements Layout", link)], 0));
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [Entry("code:src/a.ts", ReviewGroup.Model, "src/a.ts implements Layout", link)], 0)));
 
         _ = session.Start();
         var accept = session.Answer("a");
 
         Assert.Equal(("accept", link.Value, null), (accept.Send!.Verb, accept.Send.Link, accept.Send.Node));
-        Assert.Null(new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [], 0)).Start().Prompt);
+        Assert.Null(new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [], 0))).Start().Prompt);
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -136,7 +136,7 @@ public sealed class ReviewSessionTests
     {
         var shown = ReviewQueueView.Of("v14@0a1b2c3", [Entry("surface:command/close-tab", ReviewGroup.Deterministic, "Close tab"), Entry("feature:layout", ReviewGroup.Model, "Layout")], 0);
         var capped = shown with { Counts = new QueueCounts(Deterministic: 412, Model: 1, Orphaned: 0), Truncated = new ReviewTruncated(Deterministic: true, Model: false, Orphaned: false) };
-        var session = new ReviewSession(capped);
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(capped));
 
         var prompt = session.Start().Prompt;
         var bulk = session.Answer("y");
@@ -152,7 +152,7 @@ public sealed class ReviewSessionTests
     {
         var shown = ReviewQueueView.Of("v14@0a1b2c3", [Entry("surface:command/close-tab", ReviewGroup.Deterministic, "Close tab"), Entry("feature:layout", ReviewGroup.Model, "Layout")], 0);
         var capped = shown with { Counts = new QueueCounts(Deterministic: 412, Model: 1, Orphaned: 0), Truncated = new ReviewTruncated(Deterministic: true, Model: false, Orphaned: false) };
-        var session = new ReviewSession(capped);
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(capped));
         _ = session.Start();
 
         var bulk = session.Answer("y");
@@ -168,7 +168,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void A_single_decision_the_server_refused_changes_nothing_in_the_session()
     {
-        var session = new ReviewSession(Queue());
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue()));
         _ = session.Start();
         _ = session.Answer("n");
         var accept = session.Answer("a");
@@ -184,7 +184,7 @@ public sealed class ReviewSessionTests
     [Fact, Trait("Lane", "unit")]
     public void A_bulk_accept_counts_the_rows_the_server_wrote_not_the_number_listed()
     {
-        var session = new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [Entry("surface:a", ReviewGroup.Deterministic, "A"), Entry("surface:b", ReviewGroup.Deterministic, "B"), Entry("surface:c", ReviewGroup.Deterministic, "C")], 0));
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [Entry("surface:a", ReviewGroup.Deterministic, "A"), Entry("surface:b", ReviewGroup.Deterministic, "B"), Entry("surface:c", ReviewGroup.Deterministic, "C")], 0)));
         _ = session.Start();
         var bulk = session.Answer("y");
 
@@ -199,14 +199,14 @@ public sealed class ReviewSessionTests
         var shown = ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout")], 0);
         var capped = shown with { Counts = new QueueCounts(Deterministic: 0, Model: 250, Orphaned: 0), Truncated = new ReviewTruncated(Deterministic: false, Model: true, Orphaned: false) };
 
-        Assert.Equal(249, new ReviewSession(capped).Hidden);
-        Assert.Equal(0, new ReviewSession(Queue()).Hidden);
+        Assert.Equal(249, new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(capped)).Hidden);
+        Assert.Equal(0, new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(Queue())).Hidden);
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_rename_keeps_the_item_current_shows_its_new_name_only_once_the_server_agrees_and_counts_then()
     {
-        var session = new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout"), Entry("feature:zoom", ReviewGroup.Model, "Zoom")], 0));
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout"), Entry("feature:zoom", ReviewGroup.Model, "Zoom")], 0)));
         _ = session.Start();
         _ = session.Answer("n");
 
@@ -228,7 +228,7 @@ public sealed class ReviewSessionTests
     [InlineData("m", "feature:tabs")]
     public void A_refused_rename_or_move_keeps_the_cursor_on_the_first_item_and_counts_nothing(string key, string value)
     {
-        var session = new ReviewSession(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout"), Entry("feature:zoom", ReviewGroup.Model, "Zoom")], 0));
+        var session = new ReviewSession(CliPayload<Contracts.Context.Http.ReviewQueueView>.Read(ReviewQueueView.Of("v14@0a1b2c3", [Entry("feature:layout", ReviewGroup.Model, "Layout"), Entry("feature:zoom", ReviewGroup.Model, "Zoom")], 0)));
         _ = session.Start();
         _ = session.Answer(key);
         var edit = session.Answer(value);

@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Sources;
+using Aw.Sindri.Contracts.Sources;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -9,7 +9,7 @@ internal sealed partial class FakeSindriApi
     private int _indexCalls;
 
     /// <summary>GET /sindri/index/status's answer: the per-source golden by default.</summary>
-    public RouteAnswer IndexStatusAnswer { get; set; } = RouteAnswer.SpecShaped("index-status", "per-source");
+    public RouteAnswer IndexStatusAnswer { get; set; } = RouteAnswer.UiScenarios("index-status", "per-source");
 
     /// <summary>How many times the status was read.</summary>
     public int IndexCalls => Volatile.Read(ref _indexCalls);

@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

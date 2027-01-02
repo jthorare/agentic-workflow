@@ -1,11 +1,12 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
+using BoardCardLinkKind = Aw.Sindri.Contracts.Boards.Http.BoardCardLinkKind;
+using BoardCardRow = Aw.Sindri.Contracts.Boards.Http.BoardCardRow;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -20,7 +21,12 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console.</param>
 /// <param name="stdin">Where 'card reply --stdin' reads the reply from; the default is the console.</param>
-internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<TextReader>? stdin = null)
+internal sealed partial class BoardCardVerbs(
+    ControlPlaneClient client,
+    Output output,
+    Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null,
+    Func<bool>? stdoutIsTerminal = null,
+    Func<TextReader>? stdin = null)
 {
     internal const string Usage = "board card add <board> --title <text> [--linear-issue <id>] [--key <issueKey>] [--workspace <name>] [--local-key <key>] [--column <column>] [--json] [--no-start]"
         + " | board card link <card> (--pr <owner/name#n> | --run <id> | --session <id> | --branch <owner/name:branch> | --evidence <ref>) [--primary] [--from <text>] [--version <n>] [--json] [--no-start]"
@@ -54,14 +60,18 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
 
         return verb switch
         {
-            "add" => await Write("/sindri/board-cards", new UpsertBoardCardRequest(parsed.Words[0], parsed.Value("--title") ?? string.Empty, parsed.Value("--linear-issue"), parsed.Value("--key"),
+            "add" => await Write(SindriRoutes.BoardCards, new UpsertBoardCardRequest(parsed.Words[0], parsed.Value("--title") ?? string.Empty,
+                parsed.Value("--linear-issue"), parsed.Value("--key"),
                 parsed.Value("--workspace"), parsed.Value("--local-key"), parsed.Value("--column")), parsed, ct).ConfigureAwait(false),
-            "link" => await Write("/sindri/board-cards/link", Link(parsed), parsed, ct).ConfigureAwait(false),
+            "link" => await Write(SindriRoutes.BoardCardLink, Link(parsed), parsed, ct).ConfigureAwait(false),
             "reopen" => await Write("/sindri/board-cards/reopen", new ReopenBoardCardRequest(parsed.Words[0], parsed.Value("--reason") ?? string.Empty, parsed.Value("--revert-pr"), Version(parsed)), parsed, ct).ConfigureAwait(false),
-            "details" => await Write("/sindri/board-cards/details", new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"), parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
+            "details" => await Write(SindriRoutes.BoardCardDetails, new SetBoardCardDetailsRequest(parsed.Words[0], parsed.Value("--notes"),
+                parsed.Value("--priority"), parsed.Value("--due"), parsed.Value("--labels")), parsed, ct).ConfigureAwait(false),
             "hands-off" => await HandsOff(parsed, ct).ConfigureAwait(false),
-            "move" => await Write("/sindri/board-cards/move", new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty, Version(parsed)), parsed, ct).ConfigureAwait(false),
-            "remove" or "restore" => await Write("/sindri/board-cards/archive", new ArchiveBoardCardRequest(parsed.Words[0], string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "move" => await Write(SindriRoutes.BoardCardMove, new MoveBoardCardRequest(parsed.Words[0], parsed.Value("--column") ?? string.Empty,
+                Version(parsed)), parsed, ct).ConfigureAwait(false),
+            "remove" or "restore" => await Write(SindriRoutes.BoardCardArchive, new ArchiveBoardCardRequest(parsed.Words[0],
+                string.Equals(verb, "remove", StringComparison.Ordinal), Version(parsed)), parsed, ct).ConfigureAwait(false),
             "reply" => await Reply(parsed, ct).ConfigureAwait(false),
             _ => await Show(parsed, ct).ConfigureAwait(false),
         };
@@ -124,7 +134,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     // hands-off on also cancels the card's runs: the line says how many, and a run it could not cancel is exit 1 with the way to finish
     private async Task<int> HandsOff(BoardCardArgs parsed, CancellationToken ct)
     {
-        var answer = await client.Post<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>("/sindri/board-cards/hands-off", new SetBoardCardHandsOffRequest(parsed.Words[0], parsed.Has("--on"), Version(parsed)), ct).ConfigureAwait(false);
+        var answer = await client.Post<SetBoardCardHandsOffRequest, BoardCardHandsOffResponse>(SindriRoutes.BoardCardHandsOff,
+            new SetBoardCardHandsOffRequest(parsed.Words[0], parsed.Has("--on"), Version(parsed)), ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -168,7 +179,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
         var card = "/sindri/boards/cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/reply";
         if (parsed.Value("--release") is { } outstanding)
         {
-            var released = await client.Post<BoardEndpoints.ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new BoardEndpoints.ReleaseCardReplyBody(outstanding), ct).ConfigureAwait(false);
+            var released = await client.Post<ReleaseCardReplyBody, ReplyToCardResponse>(card + "/release", new ReleaseCardReplyBody(outstanding),
+                ct).ConfigureAwait(false);
             return released.IsError
                 ? await output.Error(released.Error).ConfigureAwait(false)
                 : await Sent(released.Value.Body, released.Value.Value, parsed).ConfigureAwait(false);
@@ -195,7 +207,8 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
             return await output.Error(NoDestination(detail)).ConfigureAwait(false);
         }
 
-        var sent = await client.Post<BoardEndpoints.ReplyToCardBody, ReplyToCardResponse>(card, new BoardEndpoints.ReplyToCardBody(id, text, detail.Card.Version, target), ct).ConfigureAwait(false);
+        var sent = await client.Post<ReplyToCardBody, ReplyToCardResponse>(card, new ReplyToCardBody(id, text, detail.Card.Version,
+            target), ct).ConfigureAwait(false);
         return sent.IsError
             ? await output.Error(sent.Error with { Message = sent.Error.Message + BoardCardReplyAdvice.For(sent.Error, id) }).ConfigureAwait(false)
             : await Sent(sent.Value.Body, sent.Value.Value, parsed).ConfigureAwait(false);
@@ -274,24 +287,6 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     }
 
     private static string Opt(string before, string? value, string after = "") => value is null ? string.Empty : before + value + after;
-
-    internal static string Words(BoardCardHistoryRow line) => line.Change switch
-    {
-        BoardCardChange.ProofRecorded => "proof recorded",
-        BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
-        BoardCardChange.Updated when line.Reason is { } said => said,
-        BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",
-        BoardCardChange.Linked => $"linked {line.Target}{Opt(" from ", line.From)}",
-        BoardCardChange.Primary => $"primary PR {Opt(string.Empty, PrimaryTarget(line.Target))}{Opt(line.Target is null ? "taken away, was " : ", replaced ", line.Replaced)}",
-        BoardCardChange.LinkConflict => $"link refused: {line.Target} is held by the card {line.HeldBy?.Value}",
-        BoardCardChange.Reopened => $"reopened in {line.Column}: {line.Reason}",
-        BoardCardChange.Moved => $"moved to {line.Column}{Opt(" by ", line.From)}",
-        BoardCardChange.HandsOff => "hands-off " + line.HandsOff + Opt("; ", line.Reason),
-        BoardCardChange.Removed => "removed from the board",
-        BoardCardChange.Restored => "restored" + Opt("; ", line.Reason),
-        BoardCardChange.AutoMove => line.Reason ?? string.Empty,
-        _ => throw new ArgumentOutOfRangeException(nameof(line), line.Change, "not a card change"),
-    };
 
     // an unfenced PR target strips its 'pr:' prefix; a fenced value (<untrusted ...>pr:...</untrusted>) stays intact so the fence tag is never sliced
     private static string? PrimaryTarget(string? target) =>

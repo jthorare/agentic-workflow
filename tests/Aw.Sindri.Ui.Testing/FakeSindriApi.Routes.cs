@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -15,10 +16,10 @@ internal sealed partial class FakeSindriApi
     public RouteAnswer Catalog { get; set; } = RouteAnswer.Api("commands", "catalog");
 
     /// <summary>GET /sindri/services's answer: a spec-shaped healthy view by default (P2 isn't built).</summary>
-    public RouteAnswer ServiceView { get; set; } = RouteAnswer.SpecShaped("services", "fixture");
+    public RouteAnswer ServiceView { get; set; } = RouteAnswer.UiScenarios("services", "fixture");
 
     /// <summary>POST /sindri/views/rebuild's answer: a spec-shaped accepted command by default.</summary>
-    public RouteAnswer Rebuild { get; set; } = RouteAnswer.SpecShaped("views-rebuild", "accepted");
+    public RouteAnswer Rebuild { get; set; } = RouteAnswer.UiScenarios("views-rebuild", "accepted");
 
     /// <summary>When set, each rebuild waits for it before it answers (a command in flight); null answers at once.</summary>
     public TaskCompletionSource? RebuildGate { get; set; }

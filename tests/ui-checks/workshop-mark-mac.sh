@@ -39,7 +39,7 @@ mkdir -p "$out/Golden"
 ln -s "$root/tests/Aw.Sindri.Tests/Golden/Api" "$out/Golden/Api"
 ln -s "$root/tests/Aw.Sindri.Tests/Layout/Golden" "$out/Golden/Layout"
 ln -s "$root/tests/Aw.Sindri.Tests/Golden/ledger" "$out/Golden/Ledger"
-ln -s "$root/tests/Aw.Sindri.Ui.Tests/Golden/SpecShaped" "$out/Golden/SpecShaped"
+ln -s "$root/tests/Aw.Sindri.Ui.Tests/Golden/UiScenarios" "$out/Golden/UiScenarios"
 clang -fobjc-arc -dynamiclib -framework Cocoa -framework WebKit -framework ScreenCaptureKit "$src/Input.m" -o "$out/libInput.dylib"
 for tag in button a; do
   rc=0

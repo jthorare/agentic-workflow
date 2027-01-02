@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Jobs;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Features.BuildToolkit;
 using Aw.Sindri.Features.ListToolkitCalls;
@@ -242,6 +243,6 @@ internal static partial class ToolkitTools
     private static CallToolResult Answer(JsonObject body, string summary, FencePlan plan)
     {
         using var document = JsonDocument.Parse(body.ToJsonString());
-        return new CallToolResult { StructuredContent = McpFencing.Apply(document.RootElement, plan), Content = [new TextContentBlock { Text = summary }] };
+        return new CallToolResult { StructuredContent = JsonFencing.Apply(document.RootElement, plan), Content = [new TextContentBlock { Text = summary }] };
     }
 }

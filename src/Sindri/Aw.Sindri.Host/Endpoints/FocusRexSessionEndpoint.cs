@@ -9,7 +9,8 @@ internal static class FocusRexSessionEndpoint
     internal static RouteGroupBuilder MapFocusRexSession(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/rex/focus", static async (FocusRexSessionRequest body, IService<FocusRexSessionRequest, FocusRexSessionResponse> service, CancellationToken ct) =>
-            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.FocusRexBody, Contracts.Boards.FocusRexResult>();
         return group;
     }
 }

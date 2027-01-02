@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Resources;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Resources;
 
 namespace Aw.Sindri.Ui.ViewModels.Resources;
 

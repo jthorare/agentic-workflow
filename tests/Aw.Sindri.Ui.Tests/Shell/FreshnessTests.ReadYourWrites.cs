@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Shell;
 
@@ -18,7 +18,7 @@ public sealed partial class FreshnessTests
         _server.Lag = ViewsLag.Stalled;
         _ = await _server.RebuildViews(_api, TestContext.Current.CancellationToken);
         _server.Current = Status(new AsOfView(42, 42, A.Noon, Rebuilding: false, Stalled: true), new HealthView("stalled", []));
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
 
         _server.Push(A.Event(1, "views.rebuild.started"));
         await Until(() => _vm.Banner.IsStalled && _vm.Pill.Word == "Stalled");
@@ -37,7 +37,7 @@ public sealed partial class FreshnessTests
         _server.Lag = ViewsLag.Behind;
         _ = await _server.RebuildViews(_api, TestContext.Current.CancellationToken);
         _server.Current = Status(new AsOfView(12, 42, A.Noon, Rebuilding: true, Stalled: false), new HealthView("healthy", []));
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "rebuilding");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "rebuilding");
 
         _server.Push(A.Event(1, "views.rebuild.started"));
         await Until(() => _vm.Banner.IsRebuilding);

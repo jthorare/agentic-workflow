@@ -1,0 +1,6 @@
+namespace Aw.Sindri.Contracts.Workflows.Http;
+
+/// <summary>One pickable value of a field.</summary>
+/// <param name="Value">What the config stores.</param>
+/// <param name="Label">What the picker shows.</param>
+public sealed record BlockChoiceView(string Value, string Label);

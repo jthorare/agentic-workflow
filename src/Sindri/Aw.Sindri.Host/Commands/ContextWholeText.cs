@@ -1,6 +1,6 @@
 using System.Text;
-using Aw.Context.Core.WholeMap;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Host.Commands.Context;
 
 namespace Aw.Sindri.Host.Commands;
 

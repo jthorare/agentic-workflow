@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using Aw.Sindri.Ui.Api.Notices;
+using Aw.Sindri.Contracts.Notices;
 
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;
 

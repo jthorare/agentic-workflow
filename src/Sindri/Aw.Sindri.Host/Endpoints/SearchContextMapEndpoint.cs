@@ -14,7 +14,8 @@ internal static class SearchContextMapEndpoint
     internal static RouteGroupBuilder MapSearchContextMap(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/search", static async (string? q, int? limit, string? area, string? repo, bool? draft, string? mapVersion, IService<SearchContextMapRequest, MapSearchView> search, CancellationToken ct) =>
-            (await search.Handle(new SearchContextMapRequest(q, limit, area, repo, draft ?? false, mapVersion), ct).ConfigureAwait(false)).ToHttpResult());
+            (await search.Handle(new SearchContextMapRequest(q, limit, area, repo, draft ?? false, mapVersion), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.Http.MapSearchView>();
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/search", [HttpMethods.Query], static async (SearchContextMapRequest request, IService<SearchContextMapRequest, MapSearchView> search, CancellationToken ct) =>
             (await search.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         return group;

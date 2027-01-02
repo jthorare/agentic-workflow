@@ -26,7 +26,7 @@ public sealed class ContextOpenForItemNoteTests
     private static FakeSindriApi ApiWithItem()
     {
         var api = new FakeSindriApi();
-        api.Items[Item] = RouteAnswer.SpecShaped("items-id", "new");
+        api.Items[Item] = RouteAnswer.UiScenarios("items-id", "new");
         return api;
     }
 

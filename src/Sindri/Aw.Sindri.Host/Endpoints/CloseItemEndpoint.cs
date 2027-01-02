@@ -12,7 +12,8 @@ internal static class CloseItemEndpoint
         {
             var item = ItemRoute.Item(itemId);
             return item.IsError ? item.ToHttpResult() : (await service.Handle(body.ToRequest(item.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.CloseItemRequest, Contracts.CommandAcceptedView>();
         return group;
     }
 }

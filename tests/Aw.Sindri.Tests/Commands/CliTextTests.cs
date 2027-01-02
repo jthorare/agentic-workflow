@@ -20,7 +20,7 @@ public sealed class CliTextTests
             new ProfileStatus(_hash, Problem: null, "/home/profile.yaml"),
             [new ServiceStatus(ServiceName.From("heartbeat"), "5s", KnownInstants.Epoch)]);
 
-        var text = SummaryText.Render(status, _endpoint, ui: "opened (sindri-ui, pid 77)");
+        var text = SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: "opened (sindri-ui, pid 77)");
 
         Assert.Equal(string.Join('\n',
             "  profile   /home/profile.yaml (hash 3f1c2a)",
@@ -38,7 +38,7 @@ public sealed class CliTextTests
     {
         var status = new GetStatusResponse(Running: true, 42, 3, LeaseExpiresAt: null, new ProfileStatus(_hash, Problem: "p", "/p.yaml"), []);
 
-        var text = SummaryText.Render(status, _endpoint, ui: null);
+        var text = SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: null);
 
         Assert.Contains("running; the live profile file has a problem", text, StringComparison.Ordinal);
         Assert.DoesNotContain("ui ", text, StringComparison.Ordinal);
@@ -49,7 +49,7 @@ public sealed class CliTextTests
     {
         var status = new GetStatusResponse(Running: true, 42, 3, LeaseExpiresAt: null, new ProfileStatus(_hash, Problem: null, "/p.yaml"), []);
 
-        var text = SummaryText.Render(status, _endpoint, ui: null).ReplaceLineEndings("\n");
+        var text = SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: null).ReplaceLineEndings("\n");
 
         Assert.Contains("  services  none scheduled\n", text, StringComparison.Ordinal);
     }

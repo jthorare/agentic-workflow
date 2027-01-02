@@ -1,5 +1,6 @@
 using System.Net;
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -127,7 +128,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task Services_answer_their_empty_sentence_and_freshness()
     {
-        var server = new FakeSindriApi { ServiceView = RouteAnswer.SpecShaped("services", "stalled") };
+        var server = new FakeSindriApi { ServiceView = RouteAnswer.UiScenarios("services", "stalled") };
 
         var view = (await Reach(server).Services(_api, Token)).Value;
 
@@ -340,7 +341,7 @@ public abstract partial class SindriApiContract
     [Fact]
     public async Task An_empty_queue_answers_the_views_sentence()
     {
-        var queue = (await Reach(new FakeSindriApi { QueueView = RouteAnswer.SpecShaped("queue", "empty") }).Queue(_api, Token)).Value;
+        var queue = (await Reach(new FakeSindriApi { QueueView = RouteAnswer.UiScenarios("queue", "empty") }).Queue(_api, Token)).Value;
 
         Expect.True(queue.Groups.All(g => g.Items.Count == 0 && g.Empty is { Length: > 0 }));
         Expect.Equal("Nothing in the queue. Add one with `sindri item add`.", queue.Empty);

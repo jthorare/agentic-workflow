@@ -29,7 +29,8 @@ internal static class ModelPickEndpoints
 
             var pick = new PickSessionModelRequest(session.Value, agent, string.IsNullOrEmpty(body.Model) ? null : body.Model);
             return (await service.Handle(pick, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Sessions.ModelPickView, Contracts.Sessions.SessionModelPickView>();
         _ = group.MapDelete("/sessions/{provider}/{id}/model-pick", static async Task<IResult> (string provider, string id,
             IService<CancelModelPickRequest, SessionModelPick> service, CancellationToken ct) =>
         {
@@ -37,7 +38,8 @@ internal static class ModelPickEndpoints
             return session.IsError
                 ? session.ToHttpResult()
                 : (await service.Handle(new CancelModelPickRequest(session.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Sessions.SessionModelPickView>();
         return group;
     }
 

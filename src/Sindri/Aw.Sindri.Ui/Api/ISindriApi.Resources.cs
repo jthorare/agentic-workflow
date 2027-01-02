@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Resources;
+using Aw.Sindri.Contracts.Resources;
 
 namespace Aw.Sindri.Ui.Api;
 

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Sindri.Features.LinearIssues;
-using Aw.Sindri.Host.Endpoints;
+using Aw.Sindri.Contracts.Linear.Http;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -91,11 +90,11 @@ internal sealed class LinearProjectVerbs(ControlPlaneClient client, Output outpu
         {
             if (command.One("--" + flag) is { } value)
             {
-                set[field] = LinearChangeFields.Json(value);
+                set[field] = LinearProjectOpened.Json(value);
             }
             else if (command.Switches.Contains("--clear-" + flag))
             {
-                set[field] = LinearChangeFields.Json(value: null);
+                set[field] = LinearProjectOpened.Json(value: null);
             }
         }
 

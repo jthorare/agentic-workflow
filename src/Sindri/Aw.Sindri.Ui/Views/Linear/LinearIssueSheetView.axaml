@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
-             xmlns:boards="using:Aw.Sindri.Ui.Api.Boards"
+             xmlns:boards="using:Aw.Sindri.Contracts.Boards"
              xmlns:lvm="using:Aw.Sindri.Ui.ViewModels.Linear"
              xmlns:views="using:Aw.Sindri.Ui.Views.Linear"
              x:Class="Aw.Sindri.Ui.Views.Linear.LinearIssueSheetView"

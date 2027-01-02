@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Api.Setup;
 
 namespace Aw.Sindri.Ui.Testing;

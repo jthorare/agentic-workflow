@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.ScanRepos;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -59,7 +60,7 @@ internal sealed class SetupScanVerb(ControlPlaneClient client, Output output)
             }
         }
 
-        return query.Count == 0 ? "/sindri/setup/repos" : "/sindri/setup/repos?" + string.Join('&', query);
+        return query.Count == 0 ? SindriRoutes.SetupRepos : "/sindri/setup/repos?" + string.Join('&', query);
     }
 
     private static bool Add(List<string> query, string name, string value)

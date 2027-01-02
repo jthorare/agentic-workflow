@@ -1,7 +1,7 @@
 using System.Net;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Workflows;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

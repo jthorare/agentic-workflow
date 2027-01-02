@@ -12,7 +12,8 @@ internal static class GetCodeIndexStatusEndpoint
         {
             var answer = await status.Handle(new GetCodeIndexStatusRequest(repo), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.CodeIndex.CodeIndexStatusView>();
         return group;
     }
 }

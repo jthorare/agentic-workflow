@@ -18,7 +18,7 @@ public sealed class ShellLibraryReadTests
     private readonly FakeSindriApi _server = new()
     {
         Catalog = RouteAnswer.Api("commands", "catalog"),
-        QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting"),
+        QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting"),
         NeedsYouView = RouteAnswer.Api("needs-you", "empty"),
         TodoNoteAnswer = new RouteAnswer(HttpStatusCode.OK, TodoNoteSetupSample.NoteIn("not set")),   // why: a note that is not set shows the vaults the library read named
     };

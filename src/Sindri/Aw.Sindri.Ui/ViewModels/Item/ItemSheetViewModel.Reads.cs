@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.ViewModels.Item;
 

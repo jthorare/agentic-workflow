@@ -100,7 +100,7 @@ public sealed class QueueFocusTests : IDisposable
         [.. Named<Control>(window, "QueuePage").GetVisualDescendants().OfType<ItemRow>().Where(r => r.IsEffectivelyVisible)];
 
     private static void Renamed(FakeSindriApi server, string from, string to) =>
-        server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace(from, to, StringComparison.Ordinal));
+        server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace(from, to, StringComparison.Ordinal));
 
     // L1 (§3.3): a re-served queue keeps the focused control: the row is updated in place, not rebuilt.
     [Fact]
@@ -127,7 +127,7 @@ public sealed class QueueFocusTests : IDisposable
     public Task A_refresh_keeps_focus_on_the_same_timeline_row() => OnUi(async () =>
     {
         // The first page is the last one, so the event reads the lines after it (#3800): 152 is appended under the focused row.
-        _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id-timeline", "fixture").Replace("\"next\": 151", "\"next\": null", StringComparison.Ordinal));
+        _server.TimelinePages[0] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id-timeline", "fixture").Replace("\"next\": 151", "\"next\": null", StringComparison.Ordinal));
         var (window, shell) = await Connected();
         shell.OpenItem(A.NewItem);
         await Until(window, () => shell.Item.HasItem && shell.Item.Timeline.Count > 2);
@@ -139,7 +139,7 @@ public sealed class QueueFocusTests : IDisposable
         Assert.True(row.Focus(NavigationMethod.Tab));
         var calls = _server.TimelineCalls;
 
-        _server.Items[A.NewItem] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("items-id", "new").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
+        _server.Items[A.NewItem] = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("items-id", "new").Replace("Try the queue", "Renamed item", StringComparison.Ordinal));
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Item.Title == "Renamed item" && _server.TimelineCalls > calls && shell.Item.Timeline[^1].Sequence == 152);
 
@@ -161,7 +161,7 @@ public sealed class QueueFocusTests : IDisposable
         var live = Named<TextBlock>(window, "QueueLive");
         Assert.Equal(Labels.Sindri, live.Text);
 
-        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace(gone, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace(gone, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.SelectedId == "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff");
 
@@ -172,7 +172,7 @@ public sealed class QueueFocusTests : IDisposable
     // The queue served with one queued item moved to the running group (its row is rebuilt in the other group).
     private static RouteAnswer Moved(string id)
     {
-        var view = JsonNode.Parse(GoldenFiles.SpecShaped("queue", "fixture"))!.AsObject();
+        var view = JsonNode.Parse(GoldenFiles.UiScenarios("queue", "fixture"))!.AsObject();
         var groups = view["groups"]!.AsArray();
         var queued = groups.First(g => g!["group"]!.GetValue<string>() == "queued")!["items"]!.AsArray();
         var running = groups.First(g => g!["group"]!.GetValue<string>() == "running")!["items"]!.AsArray();
@@ -206,7 +206,7 @@ public sealed class QueueFocusTests : IDisposable
         var (window, shell) = await Connected();
         Settle(window);
         shell.Queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.HasHeld);
         var pill = Named<Button>(window, "HomeHeldPill");
@@ -232,7 +232,7 @@ public sealed class QueueFocusTests : IDisposable
         var queued = shell.Queue.QueuedRows.Select(r => r.Id).ToList();
         var next = queued[queued.IndexOf(gone) + 1];
 
-        var view = JsonNode.Parse(GoldenFiles.SpecShaped("queue", "fixture"))!;
+        var view = JsonNode.Parse(GoldenFiles.UiScenarios("queue", "fixture"))!;
         foreach (var group in view["groups"]!.AsArray())
         {
             var items = group!["items"]!.AsArray();
@@ -257,7 +257,7 @@ public sealed class QueueFocusTests : IDisposable
         var (window, shell) = await Connected();
         Settle(window);
         shell.Queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.HasHeld);
         var pill = Named<Button>(window, "HomeHeldPill");
@@ -392,7 +392,7 @@ public sealed class QueueFocusTests : IDisposable
         await Until(window, () => shell.IsSheetShown && string.Equals(Focused(window)?.Name, "SheetTitle", StringComparison.Ordinal));
 
         const string successor = "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff";
-        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace(opener, successor, StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace(opener, successor, StringComparison.Ordinal));
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(window, () => shell.Queue.SelectedId == successor);
 

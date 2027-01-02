@@ -9,14 +9,16 @@ internal static class NotificationEndpoints
     internal static RouteGroupBuilder MapNotificationReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/notifications", static async (IService<GetBannersRequest, BannersResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetBannersRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new GetBannersRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.BannersView>();
         return group;
     }
 
     internal static RouteGroupBuilder MapNotificationWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/notifications", static async (SetBannersRequest request, IService<SetBannersRequest, BannersResponse> service, CancellationToken ct) =>
-            (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.BannersView, Contracts.BannersView>();
         return group;
     }
 }

@@ -1,8 +1,8 @@
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.Phone.Tests.Support;

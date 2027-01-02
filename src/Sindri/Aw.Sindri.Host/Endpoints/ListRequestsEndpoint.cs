@@ -11,7 +11,8 @@ internal static class ListRequestsEndpoint
         {
             var filter = RequestRoute.State(state).Bind(s => RequestRoute.Item(item).Map(i => new ListRequestsRequest(s, i)));
             return filter.IsError ? filter.ToHttpResult() : (await service.Handle(filter.Value, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.RequestList>();
         return group;
     }
 }
