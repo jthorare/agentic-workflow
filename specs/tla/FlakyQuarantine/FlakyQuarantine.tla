@@ -38,7 +38,7 @@ Init ==
     /\ evid = [t \in Tests |-> 0] /\ streak = [t \in Tests |-> 0]
     /\ manifest = Nobody /\ open = FALSE /\ pr = Nobody /\ base = {} /\ api = "up"
 
-\* ci.yml on main runs every test, also a listed one, and keeps the report
+\* main-watch.yml runs every test, also a listed one, and keeps the report
 Pass(t) ==
     /\ streak[t] < Green
     /\ streak' = [streak EXCEPT ![t] = @ + 1]
