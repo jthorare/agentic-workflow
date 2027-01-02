@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The bash-tests job runs on macos-15 (bash 3.2, BSD sed/find/touch). Six suites passed on the Linux box and failed there (#2534):
+# The bash-tests-macos job runs on macos-15 (bash 3.2, BSD sed/find/touch). Six suites passed on the Linux box and failed there (#2534):
 # meta-hooks, check-skill-blocks, check-skill-requires, eval-av-fakes, heavy and install-cs. This test reproduces the runner's
 # conditions on any box, in three parts:
 #   1. a static scan of those suites (and the stubs they run) for what bash 3.2 or BSD tools reject;
@@ -10,8 +10,9 @@
 # A suite made portable passes every part on Linux and macOS alike; none of this weakens a suite's own assertions.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SUITES="config/hooks/tests/meta-hooks.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/check-skill-requires.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/heavy.test.sh scripts/tests/install-cs.test.sh"
-FILES="$SUITES $(cd "$ROOT" && ls evals/stubs/bin/* | tr '\n' ' ')"
+# meta-hooks is only scanned: it needs a built aw-hook, so the .NET job runs it (config/hooks/tests/run-native.sh).
+SUITES="scripts/tests/check-skill-blocks.test.sh scripts/tests/check-skill-requires.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/heavy.test.sh scripts/tests/install-cs.test.sh"
+FILES="config/hooks/tests/meta-hooks.test.sh $SUITES $(cd "$ROOT" && ls evals/stubs/bin/* | tr '\n' ' ')"
 FAILS=0
 bad() { FAILS=$((FAILS + 1)); echo "FAIL: $1"; }
 ok()  { echo "PASS: $1"; }
@@ -162,7 +163,7 @@ exec "$real_find" "\$@"
 SH
 chmod +x "$SHIM/sed" "$SHIM/touch" "$SHIM/find"
 
-for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh config/hooks/tests/meta-hooks.test.sh scripts/tests/meta-start-lock-guard.test.sh; do
+for s in scripts/tests/check-skill-requires.test.sh scripts/tests/check-skill-blocks.test.sh scripts/tests/eval-av-fakes.test.sh scripts/tests/meta-start-lock-guard.test.sh; do
   if native_bsd_tools; then native_skip "$s with BSD-style sed, touch and find"; continue; fi
   if out="$(cd "$ROOT" && env -u AW_META_LANE -u AW_META_TEAM -u TMUX PATH="$SHIM:$PATH" bash "$s" 2>&1)"; then
     ok "$s passes with BSD-style sed, touch and find"

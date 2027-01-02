@@ -44,6 +44,11 @@ expect "the statusline, the hooks' shared libraries or the hook-contract test al
   "$(printf 'config/statusline.sh\nconfig/policy/policy.json\nconfig/lib/locks.sh\nconfig/lib/tests/judge-cs-hook-surface.test.sh\n')" \
   "$(printf 'bash=true\ndotnet=true\ntla=false')"
 
+for f in config/lib/tests/sindri-cs-hook-surface.test.sh scripts/forge-fixture.sh scripts/tests/forge-fixture.test.sh \
+         scripts/cutover-clean-ts.sh scripts/tests/cutover-clean-ts.test.sh; do
+  expect "$f also runs dotnet, whose job runs the suites that build a .NET tool" "$f" "$(printf 'bash=true\ndotnet=true\ntla=false')"
+done
+
 expect "another config/lib change runs bash tests only" \
   "$(printf 'config/lib/json-config.sh\n')" \
   "$(printf 'bash=true\ndotnet=false\ntla=false')"
