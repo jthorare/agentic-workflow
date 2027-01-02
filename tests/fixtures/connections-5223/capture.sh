@@ -12,6 +12,6 @@ dotnet build "$work/Capture.csproj" --verbosity quiet
 mkdir "$work/home"
 for variant in mixed multiple; do
     HOME="$work/home" AW_STATE_DIR="$work/home/aw" AW_SINDRI_HOME="$work/home/sindri" \
-        dotnet "$work/bin/Debug/net10.0/Aw.Sindri.Ui.Frames.Tests.dll" "$work" "$variant"
+        dotnet "$work/bin/Debug/net10.0/Aw.Sindri.Ui.Frames.Workflows.Tests.dll" "$work" "$variant"
 done
 (cd "$work" && shasum -a 256 -c "$fixture/SHA256SUMS")
