@@ -38,7 +38,7 @@ public sealed class StrategicEvolutionRunTests
         Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Lock} "));
 
         // The fake embedder gives every fact the same vector, so without their own tags these facts would merge.
-        // The fake agent repeats its first answer.
+        // The fake agent repeats its last answer.
         var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
         Assert.Equal(WorkflowRunStatus.Succeeded, second.Status);
         Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Rule} "));
@@ -117,7 +117,7 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
         env.Commands.Next = Report(Lock, Rule);
 
-        // The fake agent repeats its first answer, so both runs fail on the unknown lens.
+        // The fake agent repeats its last answer, so both runs fail on the unknown lens.
         var first = await env.Audit(rig, workflow, occurrence: 1, Proposed("vibes", "Be better"));
         var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
 
