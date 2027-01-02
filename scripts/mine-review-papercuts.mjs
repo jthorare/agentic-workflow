@@ -72,14 +72,25 @@ function cooldown(file) {
   }));
 }
 
+// Each review round of a change is its own file. A round from before the pull request had a number shares its issue with
+// the later ones, or else its title, which follows the newest commit.
+function changeOf(reviews) {
+  const keys = pr => [pr?.issue && `#${pr.issue}`, clean(pr?.title)].filter(Boolean);
+  const numbers = new Map(reviews.filter(({ review }) => review.pr?.number)
+    .flatMap(({ review }) => keys(review.pr).map(key => [key, review.pr.number])));
+  return ({ name, review }) => {
+    const own = keys(review.pr);
+    return review.pr?.number ?? numbers.get(own.find(key => numbers.has(key))) ?? own[0] ?? name;
+  };
+}
+
 function mine(dir, days, minCount, ignored) {
   const groups = new Map();
-  let scannedFiles = 0;
-  for (const name of archive(dir)) {
-    const review = readReview(join(dir, name), now - days * day);
-    if (!review) continue;
-    scannedFiles++;
-    for (const reviewer of review.reviewers) {
+  const reviews = archive(dir).map(name => ({ name, review: readReview(join(dir, name), now - days * day) }))
+    .filter(({ review }) => review);
+  const change = changeOf(reviews);
+  for (const entry of reviews) {
+    for (const reviewer of entry.review.reviewers) {
       const agent = clean(reviewer?.agent);
       if (!agent || !Array.isArray(reviewer.issues)) continue;
       for (const issue of reviewer.issues) {
@@ -93,22 +104,23 @@ function mine(dir, days, minCount, ignored) {
           groups.set(signatureHash, {
             signatureHash, agent: agent.slice(0, 64), lens_id: lens.slice(0, 100),
             sampleSummary: summary.slice(0, 200).replace(/[\uD800-\uDBFF]$/, ""),
-            samplePaths: [], count: 0,
+            samplePaths: [], changes: new Set(),
           });
         }
         const group = groups.get(signatureHash);
-        group.count++;
+        group.changes.add(change(entry));
         if (group.samplePaths.length < 3 && safePath(issue.path) && !group.samplePaths.includes(issue.path)) {
           group.samplePaths.push(issue.path);
         }
       }
     }
   }
-  const ranked = [...groups.values()].filter(group => group.count >= minCount)
+  const ranked = [...groups.values()].map(({ changes, ...group }) => ({ ...group, count: changes.size }))
+    .filter(group => group.count >= minCount)
     .sort((a, b) => b.count - a.count || a.signatureHash.localeCompare(b.signatureHash));
   const topCandidate = ranked[0] ?? null;
   return {
-    scannedFiles, candidateCount: ranked.length, topSignatureHash: topCandidate?.signatureHash ?? null,
+    scannedFiles: reviews.length, candidateCount: ranked.length, topSignatureHash: topCandidate?.signatureHash ?? null,
     topSignature: topCandidate?.sampleSummary ?? null, topCandidate, candidates: ranked.slice(0, 10),
   };
 }
