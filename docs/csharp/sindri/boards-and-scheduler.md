@@ -198,6 +198,13 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
   - `outcomeRoutes` of the rule names a column for each moving word (`done`, `findings`, `clean`, `ready`, `merged`), for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A non-`done` routed word moves the card right away even when more skills remain. A save that leaves it out keeps the routes, and `{}` takes them away.
   - The move happens also with Auto-move off, and its actor is `service:columns`. It sends the next column's skill and starts no workflow there.
   - `blocked`, `needs-answer` and a word without a column leave the card where it is. The card shows the agent's note, and Needs you has a row for it. A card that already went through the column on its own stays too.
+- **A workflow before the skills.** A column's own rule can pin a workflow beside its skills, for example a check that needs no agent. When a card enters, only the workflow starts. How it says it ended (its [`run_outcome`](../../workflows/block-run_outcome.md) step) decides what follows:
+  - `done` moves the card to `outcomeDestination` while Auto-move is on, as for any other workflow.
+  - `needs_skill` sends the column's first skill, also with Auto-move off. Sindri checks under the card's lock that nobody moved the card, set it hands-off or changed the rule since the run started. The skill goes out once per stay in the column.
+  - Any other word leaves the card where it is. So does a run that failed.
+  - A move that a skill's outcome made starts no workflow, so it sends the skills at once.
+- **Saving such a rule.** Send `workflow` and `skills` together, or `workflow` with `workflowOrder: "beforeSkills"` to add one to a saved rule. `beforeSkills` is the only order. A save that leaves `workflow` out keeps it, at the revision it was approved at. `workflow: ""` takes it away and keeps the skills, guidance and offered workflows. Such a column takes no second workflow rule on `enter`.
+- **Who may change it.** Only a person makes, changes, pauses or switches a rule that pins a workflow. An agent session gets `SND-AUTH-002`. A column rule with no workflow stays open to agents.
 - **Two outcome columns.** One move can start two workflows, and both can name an outcome column. The first one that succeeds moves the card. The card then says that another workflow moved it.
 - **A second card.** A column's workflow that names no `concurrency` runs one card at a time, and the next card waits for its turn. A card that leaves the column before its turn is not worked. With `one-per-workflow` in the workflow, the second card says that nothing started.
 - **Circles are refused.** Bindings that bring a card back to the same move are `SND-BOARD-008`. Sindri checks this on save, on preview and when a binding is switched back on. The check follows "on enter" and "on exit" bindings. An "on exit" binding without an outcome column is never refused.
@@ -245,3 +252,14 @@ checks the marker against the ledger before publishing or discarding the staged 
 |---|---|
 | `SND-PROOF-007` | The head, provenance or digest does not match. Rerun the proof on the live PR head. |
 | `SND-PROOF-008` | Supply a valid objective before and after comparison or invariant with a local evidence reference. |
+
+## Many agents asked for at once
+
+The launcher sets up 2 starts at a time (`LaunchTimings.AtOnce`). Each start checks out the whole repo, so eight at once made each one pass its limit.
+
+- The other requests wait in order in `LaunchWork`. `LaunchWork.TakeDue` takes the oldest one out when a place is free.
+- A start's 120 s deadline counts from the moment it leaves the queue. One launch may take 90 s of it.
+- A request that waits 5 minutes (`LaunchRules.QueueLimit`) fails with `SND-LAUNCH-007`.
+- An attach makes no checkout, so it does not wait.
+- A workflow step's launch does not go through this queue.
+- When a card's first start runs out of time, `CardColumnStarts.Again` asks for a new one with the same message. After 3 starts the card says "the agent didn't start", and the message waits for a press of Start.

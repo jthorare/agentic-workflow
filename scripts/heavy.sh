@@ -417,13 +417,31 @@ mkdir -p "$LOCKS/heavy-session" "$LOCKS/heavy-wait" "$(dirname "$LOCK")"
 # timeout and in both traps. A job that gets its slots at once writes none. A write failure never delays the job.
 WAITFILE="$LOCKS/heavy-wait/$$"; WAIT_SINCE=""; WAIT_EPOCH=""; MY_START=""
 rm_wait() { rm -f "$WAITFILE" 2>/dev/null; return 0; }
-# A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd>" (epoch seconds): Sindri gives a step's time
-# limit that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
-note_waited() {
+# wait_kind: what the job runs, for the wait log: solution-build, solution-test, project-build, project-test, format, publish,
+# else its job type (bash-test, lint, ...) or "other". A build or test that names no project, src/ or tests/ path is the solution's.
+wait_kind() {
+  local what
+  case $CMDLINE in
+    *" dotnet test "*) what=test ;;
+    *" dotnet build "*|*" dotnet msbuild "*) what=build ;;
+    *" dotnet format "*) echo format; return ;;
+    *" dotnet publish "*|*" dotnet pack "*) echo publish; return ;;
+    *) if [ "$job_type" = default ]; then echo other; else echo "$job_type"; fi; return ;;
+  esac
+  case $CMDLINE in
+    *".slnx "*|*".sln "*|*" --solution "*|*" --solution="*) echo "solution-$what" ;;
+    *proj" "*|*" --project "*|*" --project="*|*src/*|*tests/*) echo "project-$what" ;;
+    *) echo "solution-$what" ;;
+  esac
+}
+# A wait that ended goes to <locks>/heavy-waited.log as "<since> <until> <cwd><TAB><pool><TAB><kind>": the times in epoch seconds,
+# the pool as the wait file's "lock", the kind from wait_kind. Older lines end with the cwd. Sindri gives a step's time limit
+# that time back (#6323). Lines older than two days, and lines that are not that, are dropped on each write.
+note_waited() {   # <pool>
   [ -n "$WAIT_EPOCH" ] || return 0
   local now log="$LOCKS/heavy-waited.log"
   now="$(date +%s)"
-  { { awk -v cut="$((now - 172800))" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 + 0 >= cut + 0' "$log" 2>/dev/null; printf '%s %s %s\n' "$WAIT_EPOCH" "$now" "$PWD"; } > "$log.tmp.$$" && mv -f "$log.tmp.$$" "$log"; } 2>/dev/null || true
+  { { awk -v cut="$((now - 172800))" '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 + 0 >= cut + 0' "$log" 2>/dev/null; printf '%s %s %s\t%s\t%s\n' "$WAIT_EPOCH" "$now" "$PWD" "$1" "$(wait_kind)"; } > "$log.tmp.$$" && mv -f "$log.tmp.$$" "$log"; } 2>/dev/null || true
   WAIT_EPOCH=""
 }
 # write_wait <label> <argv...>
@@ -878,13 +896,13 @@ acquire() {
     else
       rtold=0
     fi
-    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; note_waited; rm_wait; exit 75; }
+    [ "$waited" -ge "$TIMEOUT" ] && { status_say "heavy: $label lock timeout ($base)"; note_waited "$label"; rm_wait; exit 75; }
     # A pass that skipped a free reserved slot was blocked only by the reservation, and a light pass held back for a box-wide
     # waiter only by that hold: neither counts. Any other pass does.
     sleep 1; [ "$free_wait" = 1 ] || waited=$((waited + 1))
   done
   _HEAVY_REG_PINNED=0
-  note_waited
+  note_waited "$label"
   rm_wait
   echo "$$ $(date -u +%FT%TZ) session=$session $*" > "$got/owner" 2>/dev/null || true
   HELD+=("$got")

@@ -7,8 +7,11 @@ there when agents run it often.
 
 ```bash
 
+scripts/verify-changed.sh [--base REF] [--dry-run] [--json]   # Before each push: format, prose, dependency and tool-example checks, and the bash suites and test projects your diff affects, with zero warnings. Takes light heavy slots itself. Exit 0 pass, 1 a check failed, 2 usage or setup
+
 # C# build
-dotnet build -warnaserror               # Whole solution (AgenticWorkflow.slnx); zero warnings
+heavy --light dotnet build <project.csproj> -warnaserror   # One project; zero warnings. The daily build
+heavy dotnet build -warnaserror         # Whole solution (AgenticWorkflow.slnx). CI runs it for each pull request with a .NET change; locally only for a held change or a repair of main
 # Lane runs (xUnit v3 on Microsoft.Testing.Platform, MTP options only). Exit 8 = no test matched the filter in some
 # project (e.g. an integration-only project in the unit lane): ignored for filtered runs only. The unfiltered
 # `dotnet test --solution AgenticWorkflow.slnx` keeps exit 8 as a failure.

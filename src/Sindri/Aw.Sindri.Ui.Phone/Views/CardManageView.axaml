@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.CardManageView"
+             x:DataType="vm:PhoneBoardCard">
+  <StackPanel Spacing="12" IsVisible="{Binding IsStored}">
+    <Border Classes="phone-card" Padding="12">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="This card" />
+        <TextBlock Classes="phone-caption" Text="{Binding Face.Work}" TextWrapping="Wrap" IsVisible="{Binding Face.Work, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <v:AnswerRow>
+          <Button Classes="phone small" Content="Edit" Command="{Binding Edit}" AutomationProperties.Name="Edit notes, priority, due date and labels" />
+          <Button Classes="phone small" Content="Link" Command="{Binding AddLink}" AutomationProperties.Name="Link a pull request, branch or page" />
+          <Button Classes="phone small" Content="Proof" Command="{Binding Proof}" />
+        </v:AnswerRow>
+        <Button Classes="phone small" Content="Ask the Mate" Command="{Binding AskMate}" />
+        <Button Classes="phone small" Content="{Binding HandsOffLabel}" Command="{Binding HandsOff}" />
+      </StackPanel>
+    </Border>
+    <!-- Apart from the others, so that no finger on its way to them lands here. -->
+    <Button Classes="phone small danger" Margin="0,12,0,0" Content="Remove from board…" Command="{Binding Remove}" />
+  </StackPanel>
+</UserControl>
