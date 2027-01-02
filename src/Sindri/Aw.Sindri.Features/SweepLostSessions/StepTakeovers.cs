@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
@@ -13,7 +14,8 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="host">The sessions, to see whether a terminal is open on one; null in a test that has none.</param>
 /// <param name="launcher">Stops a session; null in a test that has none.</param>
 /// <param name="terminals">Which sessions a person has open in the app or on the phone.</param>
-internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null, TerminalInputTimes? terminals = null)
+/// <param name="skills">The column skills without an outcome; null in a test that has none.</param>
+internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instances, ILaunchFiles? files = null, ISessionHost? host = null, ILauncher? launcher = null, TerminalInputTimes? terminals = null, IUnreportedColumnSkills? skills = null)
 {
     private static readonly TimeSpan _shownFor = TimeSpan.FromMinutes(30);
 
@@ -44,11 +46,23 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
         // resumed is nobody's, unless somebody has a terminal open on it: it ends as idle like a step's (issue 6752)
         if (row is { Step: { Instance: null, Run: null } })
         {
-            return row.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false);
+            return row.Resumes is null || await Open(launch, cancellationToken).ConfigureAwait(false) || await Unreported(launch, cancellationToken).ConfigureAwait(false);
         }
 
         return row.Step.Instance is { } address && await TakenOver(address, cancellationToken).ConfigureAwait(false);
     }
+
+    // why: an agent that is to report its column's skill is reminded, and its card told, before its session ends (IdleCardAgents)
+    private async ValueTask<bool> Unreported(LaunchId launch, CancellationToken cancellationToken) =>
+        skills is not null && await skills.Of([launch], cancellationToken).ConfigureAwait(false) is not { IsError: false, Value.Count: 0 };
+
+    /// <summary>Whether a person is at a card agent's session: they took it over, were asked by it, or looked at its terminal a short while ago.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True also when the launch can't be read.</returns>
+    public async ValueTask<bool> Attended(LaunchId launch, CancellationToken cancellationToken) =>
+        files?.TakenOver(launch) == true || files?.OwnerWaiting(launch) == true
+        || await views.Get(launch, cancellationToken).ConfigureAwait(false) is not { IsError: false, Value: { } row } || Shown(row, launch);
 
     // why: a person may be about to type where they look, so an open terminal keeps the agent for a while after its turn or their last key
     private bool Shown(LaunchRow row, LaunchId launch) =>
@@ -60,7 +74,11 @@ internal sealed class StepTakeovers(ILaunchViews views, IInstanceReader instance
         return instance.IsError || instance.Value.TakenOverBy is not null;
     }
 
-    private async ValueTask<bool> Open(LaunchId launch, CancellationToken cancellationToken) =>
+    /// <summary>Whether somebody has a terminal open on the session.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>True also when no host can say.</returns>
+    public async ValueTask<bool> Open(LaunchId launch, CancellationToken cancellationToken) =>
         host is null || await host.AttachedClients(new HostRef(HostKind.Tmux, LaunchSessionName.For(launch)), cancellationToken).ConfigureAwait(false) > 0;
 
     /// <summary>Whether a wake started the launch: a resumed conversation with no Step, so no run ends its session and it has no workflow to report to.</summary>

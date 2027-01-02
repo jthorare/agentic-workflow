@@ -50,6 +50,13 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
     // The sessions whose turn ended: the idle ones are ended, and a long wait for background work is said on Needs you (issue 6245).
     private async Task SweepTurns(IServiceProvider services, CancellationToken cancellationToken)
     {
+        // why: first, so a card whose agent stayed idle is told before the next sweep ends that agent's session
+        var told = await services.GetRequiredService<IIdleCardAgents>().Sweep(cancellationToken).ConfigureAwait(false);
+        if (told > 0)
+        {
+            LogSilent(log, told);
+        }
+
         var idle = await services.GetRequiredService<IIdleSessions>().Sweep(cancellationToken).ConfigureAwait(false);
         if (idle > 0)
         {
@@ -64,6 +71,9 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Count} launched session(s) ended a turn without reporting and were ended as idle")]
     private static partial void LogIdle(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} card agent(s) stayed idle without an outcome for their column's skill, and their cards wait for a person")]
+    private static partial void LogSilent(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The silent-session sweep threw {Type}: {Detail}; trying again")]
     private static partial void LogFailed(ILogger logger, string type, string detail);
