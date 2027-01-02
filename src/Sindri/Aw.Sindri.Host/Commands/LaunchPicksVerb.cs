@@ -90,7 +90,7 @@ internal sealed class LaunchPicksVerb(ControlPlaneClient client, Output output)
     private static string Cost(LaunchPickView pick) =>
         pick.CostUsd is { } usd ? "$" + usd.ToString("0.00", CultureInfo.InvariantCulture) : pick.InputTokens + pick.OutputTokens > 0 ? "cost unknown" : "-";
 
-    private static string Jev(Contracts.Home.Http.ModelPicked? pick) => pick switch
+    private static string Jev(Contracts.Http.ModelPicked? pick) => pick switch
     {
         null => "-",
         { JevCalls: 0 } => "jev not asked",

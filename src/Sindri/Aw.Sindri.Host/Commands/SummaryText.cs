@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Sindri.Contracts.Home.Http;
-using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Core.Control;
 using ViewsStatus = Aw.Sindri.Contracts.Home.Http.ViewsStatus;

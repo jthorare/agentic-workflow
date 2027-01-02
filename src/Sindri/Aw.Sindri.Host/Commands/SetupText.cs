@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
-using SetupState = Aw.Sindri.Contracts.Setup.Http.SetupState;
+using SetupState = Aw.Sindri.Contracts.Http.SetupState;
 
 namespace Aw.Sindri.Host.Commands;
 

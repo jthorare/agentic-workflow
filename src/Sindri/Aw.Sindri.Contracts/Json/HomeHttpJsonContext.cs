@@ -12,7 +12,7 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Home.Http.AttachedFile))]
 [JsonSerializable(typeof(Home.Http.ChangeTodoBody))]
 [JsonSerializable(typeof(Home.Http.CloseItemBody))]
-[JsonSerializable(typeof(Home.Http.CommandAccepted))]
+[JsonSerializable(typeof(Http.CommandAccepted))]
 [JsonSerializable(typeof(Home.Http.CreateHandoffItemRequest))]
 [JsonSerializable(typeof(Home.Http.DecideBody))]
 [JsonSerializable(typeof(Home.Http.DraftWorkshopResponse))]

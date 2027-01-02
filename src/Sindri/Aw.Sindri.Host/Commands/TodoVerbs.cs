@@ -4,7 +4,7 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Todos;
-using AsOf = Aw.Sindri.Contracts.Home.Http.AsOf;
+using AsOf = Aw.Sindri.Contracts.Http.AsOf;
 using TodoId = Aw.Sindri.Contracts.Ids.TodoId;
 using TodoItem = Aw.Sindri.Contracts.Home.Http.TodoItem;
 using TodoListState = Aw.Sindri.Contracts.Home.Http.TodoListState;

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Host.Commands;

@@ -2,7 +2,7 @@ using System.Globalization;
 using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
-using CommandAccepted = Aw.Sindri.Contracts.Home.Http.CommandAccepted;
+using CommandAccepted = Aw.Sindri.Contracts.Http.CommandAccepted;
 
 namespace Aw.Sindri.Host.Commands;
 

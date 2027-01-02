@@ -1,4 +1,4 @@
-using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Contracts.Setup.Http;

@@ -1,3 +1,5 @@
+using Aw.Sindri.Contracts.Http;
+
 namespace Aw.Sindri.Contracts.Home.Http;
 
 /// <summary>The item list (API spec §3.1).</summary>

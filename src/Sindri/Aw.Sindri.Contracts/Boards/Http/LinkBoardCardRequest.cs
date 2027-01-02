@@ -1,4 +1,3 @@
-
 namespace Aw.Sindri.Contracts.Boards.Http;
 
 /// <summary>

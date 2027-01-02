@@ -6,11 +6,11 @@ using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Projects;
-using AsOf = Aw.Sindri.Contracts.Home.Http.AsOf;
+using AsOf = Aw.Sindri.Contracts.Http.AsOf;
 using ProjectAccepted = Aw.Sindri.Contracts.Projects.Http.ProjectAccepted;
 using ProjectCard = Aw.Sindri.Contracts.Boards.Http.ProjectCard;
-using ProjectState = Aw.Sindri.Contracts.Projects.Http.ProjectState;
-using ProjectTruth = Aw.Sindri.Contracts.Projects.Http.ProjectTruth;
+using ProjectState = Aw.Sindri.Contracts.Http.ProjectState;
+using ProjectTruth = Aw.Sindri.Contracts.Http.ProjectTruth;
 
 namespace Aw.Sindri.Host.Commands;
 

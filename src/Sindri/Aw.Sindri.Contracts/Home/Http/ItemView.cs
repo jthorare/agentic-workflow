@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Ids;
 using Aw.Sindri.Contracts.Sessions.Http;
 

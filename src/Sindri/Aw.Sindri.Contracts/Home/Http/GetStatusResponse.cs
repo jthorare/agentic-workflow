@@ -1,4 +1,4 @@
-using Aw.Sindri.Contracts.Projects.Http;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Contracts.Setup.Http;
 

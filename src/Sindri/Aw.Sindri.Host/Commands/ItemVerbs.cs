@@ -8,7 +8,7 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Views;
 using CloseReason = Aw.Sindri.Contracts.Home.Http.CloseReason;
-using CommandAccepted = Aw.Sindri.Contracts.Home.Http.CommandAccepted;
+using CommandAccepted = Aw.Sindri.Contracts.Http.CommandAccepted;
 using ItemSummary = Aw.Sindri.Contracts.Home.Http.ItemSummary;
 using QueueGroup = Aw.Sindri.Contracts.Home.Http.QueueGroup;
 

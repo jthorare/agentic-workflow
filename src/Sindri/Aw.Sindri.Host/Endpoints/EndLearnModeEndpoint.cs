@@ -11,7 +11,7 @@ internal static class EndLearnModeEndpoint
     {
         _ = group.MapPost("/sandbox/learn-off", static async (EndLearnModeRequest request, IService<EndLearnModeRequest, CommandAccepted> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
-            .WithContract<Contracts.Home.Http.EndLearnModeRequest, Contracts.Home.Http.CommandAccepted>();
+            .WithContract<Contracts.Home.Http.EndLearnModeRequest, Contracts.Http.CommandAccepted>();
         return group;
     }
 }

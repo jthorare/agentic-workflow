@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Ids;
 using Aw.Sindri.Contracts.Workflows.Http;
 

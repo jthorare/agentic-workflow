@@ -1,3 +1,5 @@
+using Aw.Sindri.Contracts.Http;
+
 namespace Aw.Sindri.Contracts.Home.Http;
 
 /// <summary>The note's state (todo spec §4.4 'sindri todo note').</summary>
