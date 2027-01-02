@@ -1,5 +1,6 @@
 using System.Text;
 using Aw.Evidence.Core.Desktop;
+using Aw.Evidence.Core.Images;
 using Aw.Evidence.Core.Ios;
 using Aw.Evidence.Core.Lint;
 using Aw.Evidence.Core.Visual;
@@ -36,6 +37,19 @@ public sealed class IosLooksRunTests
         Assert.Equal([Verdict.Unchanged, Verdict.Unchanged, Verdict.Unchecked, Verdict.Unchanged], summary.Frames.Select(static f => f.Verdict));
         Assert.StartsWith("failed: 1 of 4 frames; 6-home closed dark-large: visual", summary.Headline, StringComparison.Ordinal);
         Assert.Contains("| 6-home, dark-large |", IosComment.Render(summary, static p => p), StringComparison.Ordinal);
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public async Task A_frame_of_three_pixels_per_point_is_compared_with_an_approved_one_of_one_pixel_per_point()
+    {
+        var harness = With("""{"name":"6-home","poses":["closed"]}""");
+        harness.Shows = static (_, pose) => (RgbaImage.Filled(466 * 3, 678 * 3, Phone.Dark), Phone.Tree(pose));
+
+        var summary = (await harness.Run()).Value.Summary;
+
+        Assert.Equal((Verdict.Unchanged, 0d), (Assert.Single(summary.Frames).Verdict, summary.Frames[0].DiffPercent));
+        var toApprove = harness.Codec.Decode(harness.Files.Files["/runs/ios-1/at-1x/6-home-closed.png"]).Value;
+        Assert.Equal((466, 678), (toApprove.Width, toApprove.Height));
     }
 
     [Fact, Trait("Lane", "unit")]

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Threading;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
@@ -127,6 +128,18 @@ internal sealed class TitleRow : Panel
     private void See(double width)
     {
         var size = TextElement.GetFontSize(Children[0]);
+        if (_seen.Width > 0 && width != _seen.Width)
+        {
+            // why: a tab hears of the new width after this row, so what stands here now can still be the other width's buttons
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    _seen.Buttons = 0;
+                    InvalidateMeasure();
+                },
+                DispatcherPriority.Loaded);
+        }
+
         var before = (width, Title, size) == (_seen.Width, _seen.Title, _seen.Size) ? _seen.Buttons : 0;
         _seen = (width, Title, size, Math.Max(before, Taken(Children[3])));
     }

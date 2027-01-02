@@ -44,18 +44,18 @@ open frame is taken after the first fold and the closed one after the second. Ea
 | `low-contrast` | the strongest pixel of an enabled text has under 4.5:1 contrast with the most common colour behind it |
 | `sliced-text` | letters reach the last row of pixels of their text |
 | `cut-by-screen` | a control or text that no list scrolls is partly outside the screen |
-| `status-column` | a control or text reaches into the 85 points on the right that iOS keeps for the time and the battery |
+| `status-column` | a control or text reaches into the 84 points on the right that iOS keeps for the time and the battery |
 | `keyboard` | the keyboard isn't up, or the box being typed in is behind it |
 | `lost-on-fold` | the draft or a text of `keeps` is gone after a fold |
 | `first-card` | the first card starts lower than `maxTop`, or the list shows none |
 | `overlap`, `phone-overflow`, `unresolved-placeholder` | the page lint of `run` finds it, or a text says "coming soon" |
 
-A control or text that a scrolling list shows only in part has no size or last row to judge. `misaligned-edge` findings are in `advice[]` and fail nothing.
+What an open sheet covers isn't judged. Text in the fade at the foot of a list isn't judged for contrast. A control or text that a scrolling list shows only in part has no size or last row to judge. `misaligned-edge` findings are in `advice[]` and fail nothing.
 
-**The visual verdict** is the gate of `run`, per frame: the same pixels as the approved frame are `unchanged`, without a model. Different pixels, or no approved frame, go to
+**The visual verdict** is the gate of `run`, per frame: the same pixels as the approved frame are `unchanged`, without a model. Both are compared at one pixel per point. Different pixels, or no approved frame, go to
 one `judge visual-critique`. Without an answer the verdict is `unchecked`, and the frame fails.
 
-**To approve frames**, look at each one, then copy it: `cp <run-dir>/<frame>/<frame>.png docs/sindri/ui-evidence/ios-baselines/`. The pull request shows the change.
+**To approve frames**, look at each one, then copy it: `cp <run-dir>/at-1x/<frame>.png docs/sindri/ui-evidence/ios-baselines/`. The pull request shows the change.
 
 **Run files**: `summary.json` (`schema: "ui-evidence.ios/1"`, `kind: "ios"`, `runId`, `startedAt`, `finishedAt`, `appBuild`, `device`, `manifestSha256`, `poses`, `looks`, `outcome`, `headline`,
 `frames[]` with `name`, `pose`, `look`, `size`, `passed`, `problem`, `lint`, `advice`, `verdict`, `reasons`, `diffPercent`, `files` {`frame`, `tree`, `baseline`, `diff`}, then `invocations`, `refusal`, `error`), `report.md`, and per

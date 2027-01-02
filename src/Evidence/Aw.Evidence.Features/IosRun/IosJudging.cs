@@ -71,14 +71,14 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
             return (Unjudged(frame, $"the capture can't be read: {(image.IsError ? image.Error : read.Error).Message}"), calls);
         }
 
-        var baseline = await CopyBaselineAsync(frame, cancellationToken).ConfigureAwait(false);
-        if (baseline.IsError)
+        var input = await CompareWithAsync(frame, image.Value, cancellationToken).ConfigureAwait(false);
+        if (input.IsError)
         {
-            return (baseline.Error, calls);
+            return (input.Error, calls);
         }
 
         var found = PhoneLayout.Check(read.Value, image.Value, frame.Shot.Screen, frame.Shot.Pose).ToLookup(PhoneLayout.IsAdvice);
-        var visual = await gate.DecideAsync(Input(frame, baseline.Value), calls, cancellationToken).ConfigureAwait(false);
+        var visual = await gate.DecideAsync(input.Value, calls, cancellationToken).ConfigureAwait(false);
         var passed = !found[false].Any() && visual.Verdict is Verdict.Unchanged or Verdict.LooksRight;
         return (
             new IosFrameResult(
@@ -92,9 +92,32 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
                 visual.Verdict,
                 visual.Reasons,
                 visual.DiffScore is { } score ? Math.Round(score * 100, 2, MidpointRounding.AwayFromZero) : null,
-                frame.Files with { Baseline = baseline.Value, Diff = visual.DiffImage },
+                frame.Files with { Baseline = input.Value.Baseline, Diff = visual.DiffImage },
                 frame.Shot.Look),
             calls);
+    }
+
+    private async ValueTask<Result<VisualGateInput>> CompareWithAsync(Frame frame, RgbaImage image, CancellationToken cancellationToken)
+    {
+        var baseline = await CopyBaselineAsync(frame, cancellationToken).ConfigureAwait(false);
+        if (baseline.IsError)
+        {
+            return baseline.Error;
+        }
+
+        var small = await ShrinkAsync(frame, image, cancellationToken).ConfigureAwait(false);
+        return small.IsError ? small.Error : Input(frame, small.Value, baseline.Value);
+    }
+
+    // Approved frames are kept at one pixel per point, a ninth of the simulator's pixels: a run writes its own like that too, to compare and to approve.
+    private async ValueTask<Result<string>> ShrinkAsync(Frame frame, RgbaImage image, CancellationToken cancellationToken)
+    {
+        var folder = RunPath.Combine(frame.Plan.Request.RunDirectory, "at-1x");
+        var path = RunPath.Combine(folder, frame.Shot.Name + ".png");
+        var scale = Math.Max(1, image.Width / IosPoses.SizeOf(frame.Shot.Pose).W);
+        var made = await files.CreateDirectoryAsync(folder, cancellationToken).ConfigureAwait(false);
+        var written = made.IsError ? made : await files.WriteAsync(path, codec.Encode(ImageOps.Shrink(image, scale)), cancellationToken).ConfigureAwait(false);
+        return written.IsError ? written.Error : path;
     }
 
     // The judge reads pictures in the run's own folder only. Null when this frame has no approved one; any other failed read stops the run, so a comparison is never skipped unseen.
@@ -118,8 +141,9 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
         return written.IsError ? written.Error : Results.Success<string?>(copy);
     }
 
-    private VisualGateInput Input(Frame frame, string? baseline) => new(
-        frame.Files.Frame,
+    // why: without an approved frame the judge sees every pixel; with one, both sides have the same size
+    private VisualGateInput Input(Frame frame, string small, string? baseline) => new(
+        baseline is null ? frame.Files.Frame : small,
         baseline,
         HasFailedSteps: false,
         frame.Instance,

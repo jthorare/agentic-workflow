@@ -114,7 +114,7 @@ public static class PhoneLayout
             yield break;   // one flat colour: something opaque is drawn over it
         }
 
-        if (text.Node.Enabled && ink.Contrast < TextContrast)
+        if (text.Node.Enabled && !text.InFade && ink.Contrast < TextContrast)
         {
             yield return new(LintRule.LowContrast, Label(text.Node), Text($"{ink.Contrast:0.0}:1; text needs {TextContrast}:1"));
         }

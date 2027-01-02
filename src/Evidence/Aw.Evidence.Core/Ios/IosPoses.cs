@@ -13,8 +13,8 @@ public static class IosPoses
     /// <returns>466x678 closed, 951x669 open.</returns>
     public static ViewportSize SizeOf(IosPose pose) => pose == IosPose.Closed ? new ViewportSize(466, 678) : new ViewportSize(951, 669);
 
-    /// <summary>The width iOS keeps on the right of both screens for the time and the battery, in points (the same rule file).</summary>
-    public const double StatusColumn = 85;
+    /// <summary>The width iOS keeps on the right of both screens for the time and the battery, in points, as the app reads it on the simulator.</summary>
+    public const double StatusColumn = 84;
 
     /// <summary>The pose's name, as the command line and the files write it.</summary>
     /// <param name="pose">The pose.</param>

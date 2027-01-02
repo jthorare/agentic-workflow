@@ -61,4 +61,14 @@ public sealed class ImageOpsTests
     [Fact, Trait("Lane", "unit")]
     public void Raw_pixels_must_match_the_declared_size() =>
         Assert.Equal(EvidenceErrors.ImageInvalid.Code, RgbaImage.Create(2, 2, new byte[15]).Error.Code);
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_shrunk_image_averages_each_square_and_leaves_out_what_fills_none()
+    {
+        byte[] pixels = [0, 0, 0, 255, 100, 0, 0, 255, 9, 9, 9, 255, 100, 0, 0, 255, 200, 0, 0, 255, 9, 9, 9, 255];
+
+        var small = ImageOps.Shrink(RgbaImage.Create(3, 2, pixels).Value, 2);
+
+        Assert.Equal((1, 1, 0x640000FFu), (small.Width, small.Height, small.PixelAt(0, 0)));
+    }
 }

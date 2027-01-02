@@ -116,7 +116,7 @@ public sealed class PhoneLayoutTests
     [Fact, Trait("Lane", "unit")]
     public void Nothing_may_reach_under_the_time_and_the_battery()
     {
-        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(281, 100, 100, 44)))));
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(282, 100, 100, 44)))));
         Assert.Equal([LintRule.StatusColumn], Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(283, 100, 100, 44)))));
         Assert.Equal([LintRule.StatusColumn], Rules(Phone.Screen(IosPose.Open, Phone.Node("Button", new Region(800, 100, 100, 44))), pose: IosPose.Open));
     }
@@ -140,6 +140,29 @@ public sealed class PhoneLayoutTests
 
         Assert.Equal([LintRule.Overlap], Rules(Phone.Screen(IosPose.Closed, title, button)));
         Assert.Empty(Rules(Phone.Screen(IosPose.Closed, title with { Width = 170 }, button)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void What_an_open_sheet_covers_is_not_judged_and_what_is_in_it_is()
+    {
+        var tab = Phone.Node("Button", new Region(0, 600, 100, 20));
+        var sheet = Phone.Node("ModalSheetHost", new Region(0, 0, 466, 678), children: [Phone.Node("Button", new Region(0, 590, 100, 44))]);
+
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, tab, sheet)));
+        Assert.Equal([LintRule.TouchTarget], Rules(Phone.Screen(IosPose.Closed, sheet with { Children = [tab] })));
+        Assert.Equal([LintRule.TouchTarget], Rules(Phone.Screen(IosPose.Closed, tab, sheet with { Visible = false })));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(300, 1)]   // in the middle of the list
+    [InlineData(560, 0)]   // its last 32 points, which fade out
+    public void Text_in_the_fade_at_the_foot_of_a_list_may_be_pale(int y, int found)
+    {
+        var list = Phone.Node("ScrollContentPresenter", new Region(0, 100, 380, 490), children: [Phone.Node("TextBlock", new Region(18, y, 60, 20), "Hello")]);
+
+        var rules = Rules(Phone.Screen(IosPose.Closed, list), Phone.Drawn(IosPose.Closed, (new Region(20, y + 4, 10, 10), 0x606060FF)));
+
+        Assert.Equal(Enumerable.Repeat(LintRule.LowContrast, found), rules);
     }
 
     [Fact, Trait("Lane", "unit")]

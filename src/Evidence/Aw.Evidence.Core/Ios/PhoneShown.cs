@@ -8,6 +8,8 @@ namespace Aw.Evidence.Core.Ios;
 internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadOnlyList<PhoneShownNode> Texts)
 {
     private const double Slack = 0.5;
+    private const double Fade = 32;   // the height of Border.list-fade in the app's PhoneStyles.axaml
+    private const string Sheet = "ModalSheetHost";   // the app's sheet: opaque, and over everything drawn before it
 
     internal static PhoneShown Of(PhoneNode root)
     {
@@ -28,10 +30,15 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
             return;
         }
 
+        if (Is(node, Sheet))
+        {
+            Cover(node.Box, controls, texts);
+        }
+
         var seen = Common(node.Box, window);
         if (seen is not null)
         {
-            Keep(new PhoneShownNode(node, seen, place.InControl, place.InList, seen.W < node.Width - Slack || seen.H < node.Height - Slack), place.InControl, controls, texts);
+            Keep(Seen(node, seen, window, place), place.InControl, controls, texts);
         }
 
         // only a scrolling part hides what is outside it
@@ -43,6 +50,18 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
             Walk(child, inner, within, controls, texts);
         }
     }
+
+    private static void Cover(Box sheet, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
+    {
+        _ = controls.RemoveAll(c => Common(c.Seen, sheet) is not null);
+        _ = texts.RemoveAll(t => Common(t.Seen, sheet) is not null);
+    }
+
+    private static PhoneShownNode Seen(PhoneNode node, Box seen, Box window, Place place) =>
+        new(node, seen, place.InControl, place.InList, seen.W < node.Width - Slack || seen.H < node.Height - Slack)
+        {
+            InFade = place.InList && seen.Y + seen.H > window.Y + window.H - Fade,
+        };
 
     private static void Keep(PhoneShownNode shown, bool inControl, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
     {
