@@ -18,7 +18,7 @@ internal sealed class InstallBox : IDisposable
         _environment = new(StringComparer.Ordinal) { ["HOME"] = Root, ["AW_STATE_DIR"] = Path.Combine(Root, "state"), ["AW_LOG_LEVEL"] = "none" };
         if (binary)
         {
-            _ = Write(Binary, "#!/bin/sh\n");
+            _ = Write(Binary, "");   // never run: the installer only looks at the mode
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(Binary, UnixFileMode.UserRead | UnixFileMode.UserExecute);
