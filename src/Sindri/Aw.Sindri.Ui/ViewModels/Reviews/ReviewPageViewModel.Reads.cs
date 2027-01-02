@@ -120,6 +120,7 @@ internal sealed partial class ReviewPageViewModel
         var place = string.Equals(head, _diffHead, StringComparison.Ordinal) ? Diff.Place() : null;
         _diffHead = head;
         Diff.Show(page.Diff, viewed);
+        Diff.ShowThreads(_threads?.All ?? []);
         if (place is not null)
         {
             Diff.Restore(place);

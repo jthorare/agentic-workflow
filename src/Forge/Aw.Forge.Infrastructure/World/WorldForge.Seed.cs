@@ -94,7 +94,14 @@ internal partial class WorldForge
     private static ForgeThread ToThread(ForgeKind kind, WorldPull p, WorldThread t) =>
         new(t.Key, t.Kind, t.Author, t.Association, t.IsBot, t.Resolved, t.Outdated, t.Path, t.Body,
             [.. ForgeMarker.Of(t.Body).Concat(t.Replies.SelectMany(r => ForgeMarker.Of(r)))],
-            t.CreatedAt, t.Line, t.EditedAt, new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number).Link + "#" + t.Key);
+            t.CreatedAt, t.Line, t.EditedAt, new ForgeRef(kind, p.Host, p.Owner, p.Repo, p.Number).Link + "#" + t.Key)
+        {
+            Replies = [.. t.Replies.Select((body, i) => ToReply(t, body, i))],
+        };
+
+    // why: the fake keeps a reply's text only; who wrote it and when stand beside it where a world holds them
+    private static ForgeReply ToReply(WorldThread thread, string body, int index) =>
+        index < thread.ReplyBy.Count ? new(thread.ReplyBy[index].Author, body, thread.ReplyBy[index].At) : new(string.Empty, body, thread.CreatedAt);
 
     private Result<Delivery> ReplyTo(WorldPull p, ReplyRequest request)
     {
@@ -127,6 +134,12 @@ internal partial class WorldForge
             return Delivery.AlreadyDelivered;
         }
 
+        while (thread.ReplyBy.Count < thread.Replies.Count)
+        {
+            thread.ReplyBy.Add(new WorldReplyBy { Author = string.Empty, At = thread.CreatedAt });
+        }
+
+        thread.ReplyBy.Add(new WorldReplyBy { Author = actingLogin, At = _clock.GetUtcNow() });
         thread.Replies.Add(ForgeMarker.Append(request.Text, request.Marker));
         return Delivery.Delivered;
     }

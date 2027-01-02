@@ -28,9 +28,14 @@ public sealed class ReviewFindingFrameTests : FrameHost
 
         var finding = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewFinding", StringComparison.Ordinal));
         var line = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewDiffLine", StringComparison.Ordinal) && string.Equals(c.Tag as string, Line, StringComparison.Ordinal));
-        var under = finding.TranslatePoint(default, window)!.Value.Y - line.TranslatePoint(default, window)!.Value.Y;
+        // the served page has a review thread on the same line: it stands first, the finding under it
+        var thread = window.GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewDiffRows", StringComparison.Ordinal))
+            .GetVisualDescendants().OfType<Control>().First(static c => string.Equals(c.Name, "ReviewThreadHeader", StringComparison.Ordinal));
+        double Top(Control control) => control.TranslatePoint(default, window)!.Value.Y;
+        var under = Top(thread) - Top(line);
 
-        Assert.True(under > 0 && under <= line.Bounds.Height + 16, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the finding drew {under} below its line"));
+        Assert.True(under > 0 && under <= line.Bounds.Height + 16, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the thread drew {under} below its line"));
+        Assert.True(Top(finding) > Top(thread), "the finding drew above the thread");
         Assert.Equal("Blocking finding, src/Api/A/A.Core/X.cs:12: Loses data.", ((ReviewFindingViewModel)finding.DataContext!).AutomationName);
         var note = window.GetVisualDescendants().OfType<TextBlock>().First(static c => string.Equals(c.Name, "ReviewFileFindings", StringComparison.Ordinal) && c.IsEffectivelyVisible);
         Assert.Equal("1 finding", note.Text);

@@ -31,5 +31,8 @@ internal sealed class WorldThread
 
     public List<string> Replies { get; set; } = [];
 
+    /// <summary>Who wrote each of <see cref="Replies"/> and when, by position.</summary>
+    public List<WorldReplyBy> ReplyBy { get; set; } = [];
+
     public List<string> Reactions { get; set; } = [];
 }

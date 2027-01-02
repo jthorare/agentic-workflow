@@ -17,4 +17,7 @@ internal enum ReviewDiffRowKind
 
     /// <summary>A review's finding under its line (issue 6742).</summary>
     Finding,
+
+    /// <summary>A review thread under its line (#2980).</summary>
+    Thread,
 }

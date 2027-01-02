@@ -6,6 +6,36 @@
              x:Class="Aw.Sindri.Ui.Views.Reviews.ReviewPageView"
              x:DataType="rvm:ReviewPageViewModel">
   <UserControl.Resources>
+    <!-- One review thread (#2980): the header folds it, a resolved one starts folded. It draws at its line and in the conversation panel. -->
+    <DataTemplate x:Key="ReviewThreadCard" x:DataType="rvm:ReviewThreadViewModel">
+      <Border BorderBrush="{DynamicResource Brush.Hairline}" BorderThickness="1" CornerRadius="6" Padding="8,4">
+        <StackPanel Spacing="{StaticResource Space.XS}">
+          <Button x:Name="ReviewThreadHeader" Classes="flat" Click="OnToggleThread" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding AutomationName}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" AutomationProperties.AccessibilityView="Raw">
+              <StackPanel>
+                <TextBlock Classes="caption mono subtle" Text="{Binding Where}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="caption muted" Text="{Binding Summary}" IsVisible="{Binding IsFolded}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <TextBlock x:Name="ReviewThreadState" Grid.Column="1" Classes="caption" VerticalAlignment="Center" Text="{Binding StateText}" IsVisible="{Binding HasState}" />
+              <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding ToggleText}" />
+            </Grid>
+          </Button>
+          <ItemsControl ItemsSource="{Binding Comments}" IsVisible="{Binding IsExpanded}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="rvm:ReviewThreadCommentViewModel">
+                <StackPanel Margin="0,4" Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="body-strong" Text="{Binding Author}" />
+                    <TextBlock Classes="caption subtle" VerticalAlignment="Center" Text="{Binding When}" />
+                  </StackPanel>
+                  <TextBlock x:Name="ReviewThreadBody" Classes="body" Text="{Binding Body}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
     <!-- One finding (#6742): what goes wrong, and what a person does with it. Only "Post to GitHub" sends anything. -->
     <DataTemplate x:Key="ReviewFindingCard" x:DataType="rvm:ReviewFindingViewModel">
       <StackPanel Spacing="{StaticResource Space.XS}">
@@ -182,6 +212,13 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
+                      <ItemsControl x:Name="ReviewThreads" ItemsSource="{Binding Threads}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="rvm:ReviewThreadViewModel">
+                            <ContentControl Margin="0,2" Content="{Binding}" ContentTemplate="{StaticResource ReviewThreadCard}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
                       <ItemsControl ItemsSource="{Binding Lines}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="rvm:ReviewPanelLine">
@@ -278,7 +315,10 @@
                           <TextBlock x:Name="ReviewDiffFile" Grid.Column="1" Classes="caption mono" VerticalAlignment="Center" Focusable="True" Tag="{Binding Path}" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
                           <TextBlock Grid.Column="2" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Status}" Margin="8,0" />
                           <TextBlock Grid.Column="3" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding Stat}" Margin="0,0,8,0" />
-                          <TextBlock x:Name="ReviewFileFindings" Grid.Column="4" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <StackPanel Grid.Column="4" Orientation="Horizontal">
+                            <TextBlock x:Name="ReviewFileThreads" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding ThreadsNote}" IsVisible="{Binding ThreadsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock x:Name="ReviewFileFindings" Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0" Text="{Binding FindingsNote}" IsVisible="{Binding FindingsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          </StackPanel>
                           <CheckBox x:Name="ReviewDiffViewed" Grid.Column="5" MinWidth="0" Padding="4,0,0,0" Content="{Binding ViewedText}" IsChecked="{Binding IsViewed, Mode=TwoWay}" AutomationProperties.Name="{Binding ViewedName}" />
                         </Grid>
                       <Grid ColumnDefinitions="*,Auto,Auto" Margin="8,2" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -305,6 +345,11 @@
                         <TextBlock Grid.Column="3" Classes="caption mono" Text="{Binding Text}" TextWrapping="Wrap" />
                       </Grid>
                     </Border>
+                  </Border>
+                </DataTemplate>
+                <DataTemplate DataType="rvm:ReviewDiffThreadRow" x:DataType="rvm:ReviewDiffThreadRow">
+                  <Border Classes="diff-card" Classes.last="{Binding IsLast}">
+                    <ContentControl Margin="96,4,8,4" Content="{Binding Thread}" ContentTemplate="{StaticResource ReviewThreadCard}" />
                   </Border>
                 </DataTemplate>
                 <DataTemplate DataType="rvm:ReviewDiffFindingRow" x:DataType="rvm:ReviewDiffFindingRow">

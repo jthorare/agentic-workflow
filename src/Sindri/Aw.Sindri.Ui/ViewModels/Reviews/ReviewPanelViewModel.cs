@@ -68,6 +68,9 @@ internal sealed class ReviewPanelViewModel : ObservableObject
     /// <summary>The plain lines of the testPlan, ci, evidence, risk and conversation panels.</summary>
     public IReadOnlyList<ReviewPanelLine> Lines { get; internal init; } = [];
 
+    /// <summary>The review threads, for the conversation panel.</summary>
+    public IReadOnlyList<ReviewThreadViewModel> Threads { get; internal init; } = [];
+
     /// <summary>True when the panel has rows to draw.</summary>
     public bool IsReady => State == ReviewPanelState.Ready;
 
