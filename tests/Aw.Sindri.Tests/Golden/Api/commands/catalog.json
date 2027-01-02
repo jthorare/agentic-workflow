@@ -487,7 +487,7 @@
       "cli": "sindri agents show <provider>/<id>",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -1882,7 +1882,7 @@
       "cli": "sindri wf switch <run> <node> [--item <index>]",
       "ui": "ready",
       "destructive": false,
-      "readsViews": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

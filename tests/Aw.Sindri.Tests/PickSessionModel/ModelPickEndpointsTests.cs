@@ -20,6 +20,7 @@ public sealed class ModelPickEndpointsTests
     public async Task Both_verbs_refuse_an_Origin_and_answer_404_for_an_unknown_session(bool post, bool fromPage, HttpStatusCode status, string code)
     {
         await using var host = await AgentChoicesScenarios.Start(TestContext.Current.CancellationToken);
+        await ViewScenarios.CatchUp(host, TestContext.Current.CancellationToken);   // why: both commands read the views, so they must be live first
         var headers = ItemScenarios.Human(host);
         var request = post ? Post(Route, Body, headers) : Delete(Route, headers);
         if (fromPage)
