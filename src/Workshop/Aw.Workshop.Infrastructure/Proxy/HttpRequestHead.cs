@@ -45,6 +45,10 @@ internal sealed record HttpRequestHead(
         return string.Equals(Version, "HTTP/1.0", StringComparison.OrdinalIgnoreCase) ? !hasKeepAlive : hasClose;
     }
 
+    internal bool ExpectsContinue() =>
+        string.Equals(Version, "HTTP/1.1", StringComparison.Ordinal)
+        && string.Equals(FirstHeader("Expect")?.Trim(), "100-continue", StringComparison.OrdinalIgnoreCase);
+
     internal bool IsWebSocketUpgrade() =>
         string.Equals(FirstHeader("Upgrade")?.Trim(), "websocket", StringComparison.OrdinalIgnoreCase)
         && HasConnectionToken("upgrade");

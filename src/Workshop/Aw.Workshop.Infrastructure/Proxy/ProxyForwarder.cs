@@ -47,7 +47,8 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
                 return;
             }
 
-            await RelayWebSocketHandshakeAsync(client, new BufferedSocketStream(upstream.GetStream()), attempt, cancellationToken).ConfigureAwait(false);
+            using var stream = new BufferedSocketStream(upstream.GetStream());
+            await RelayWebSocketHandshakeAsync(client, stream, attempt, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -94,7 +95,8 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
                 return false;
             }
 
-            return await ExchangeHttpAsync(client, new BufferedSocketStream(upstream.GetStream()), attempt, cancellationToken).ConfigureAwait(false);
+            using var stream = new BufferedSocketStream(upstream.GetStream());
+            return await ExchangeHttpAsync(client, stream, attempt, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -105,7 +107,7 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
     private async ValueTask<bool> ExchangeHttpAsync(BufferedSocketStream client, BufferedSocketStream upstream, ForwardAttempt attempt, CancellationToken cancellationToken)
     {
         await SendHttpRequestAsync(upstream.Inner, attempt, cancellationToken).ConfigureAwait(false);
-        var responseHead = await HttpWire.ReadResponseHeadAsync(upstream, cancellationToken).ConfigureAwait(false);
+        var responseHead = await ReadFinalResponseHeadAsync(client, upstream, attempt.Head, cancellationToken).ConfigureAwait(false);
         var clientHeaders = ProxyHeaderRewrite.FilterClientResponseHeaders(responseHead);
         await HttpWire.WriteHeadersBlockAsync(client.Inner, responseHead.StatusLine, clientHeaders, cancellationToken).ConfigureAwait(false);
         await client.Inner.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -113,6 +115,24 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
         var keepAlive = await HttpWire.StreamResponseBodyAsync(upstream, client.Inner, responseHead, attempt.Head.Method, cancellationToken).ConfigureAwait(false);
         RecordIfIncluded(attempt.Head, responseHead.StatusCode, attempt.StartedTimestamp, attempt.Traceparent);
         return keepAlive && !attempt.Head.WantsClose();
+    }
+
+    /// <summary>Passes early answers such as 103 Early Hints on, and returns the head of the answer that ends the request.</summary>
+    private static async ValueTask<HttpResponseHead> ReadFinalResponseHeadAsync(BufferedSocketStream client, BufferedSocketStream upstream, HttpRequestHead request, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            var head = await HttpWire.ReadResponseHeadAsync(upstream, cancellationToken).ConfigureAwait(false);
+            if (!head.IsInterim)
+            {
+                return head;
+            }
+
+            if (head.StatusCode != 100 && string.Equals(request.Version, "HTTP/1.1", StringComparison.Ordinal))
+            {
+                await HttpWire.WriteHeadersBlockAsync(client.Inner, head.StatusLine, head.Headers, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private async ValueTask DispatchDuplicatesAsync(WorkshopGateDecision decision, ForwardAttempt attempt, CancellationToken cancellationToken)
@@ -149,7 +169,7 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
                 return;
             }
 
-            var stream = new BufferedSocketStream(upstream.GetStream());
+            using var stream = new BufferedSocketStream(upstream.GetStream());
             await SendHttpRequestAsync(stream.Inner, attempt, cancellationToken).ConfigureAwait(false);
             _ = await HttpWire.ReadResponseHeadAsync(stream, cancellationToken).ConfigureAwait(false);
         }
