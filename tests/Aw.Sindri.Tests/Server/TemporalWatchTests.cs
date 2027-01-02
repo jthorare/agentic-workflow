@@ -102,7 +102,10 @@ public sealed class TemporalWatchTests : IDisposable
         await Until(() => _worker.Polled.Count == 2, ct);
 
         Assert.Equal([first, first], _worker.Polled);
-        Assert.Equal(1, _server.Starts);
+        Assert.Equal((1, 1), (_server.Starts, _server.Ensures));   // why: an Ensure would probe, and kill, a server that only answers slowly
+        Assert.Equal(first, (await _file.Read(ct)).Value?.Temporal);
+        Assert.Contains(_log.Lines, static l => l.Contains("worker runs again", StringComparison.Ordinal));
+        Assert.DoesNotContain(_log.Lines, static l => l.Contains("server runs again", StringComparison.Ordinal));
         await Stop(run, ct);
     }
 
@@ -139,6 +142,87 @@ public sealed class TemporalWatchTests : IDisposable
         await Stop(run, ct);
 
         Assert.Equal(refused, _server.Refused);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task A_slow_drain_blocks_no_restart_and_starts_no_second_worker()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, run) = await Start(ct);
+        _worker.HoldStops();
+        _server.StartFailure = FakeTemporalServer.MissingBinary();
+
+        _server.Die();
+        await Until(() => _server.Refused >= 1, ct);
+        Assert.Null((await _file.Read(ct)).Value?.Temporal);
+        Assert.Equal(1, _worker.Running);
+        _server.StartFailure = null;
+        var from = _clock.GetUtcNow();
+        await Until(() => _server.Starts == 2 && _clock.GetUtcNow() - from >= TimeSpan.FromSeconds(40), ct);
+
+        Assert.Equal(_server.Running, (await _file.Read(ct)).Value?.Temporal);
+        Assert.Equal((1, 1), (_worker.Running, _worker.Polled.Count));
+        Assert.Contains(_log.Lines, static l => l.Contains("has not stopped", StringComparison.Ordinal));
+        _worker.ReleaseStops();
+        await Until(() => _worker.Polled.Count == 2, ct);
+        Assert.Equal(_server.Running, _worker.Polled[1]);
+        Assert.Equal((1, 1), (_worker.Running, _worker.MostAtOnce));
+        await Stop(run, ct);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task A_drain_longer_than_a_minute_does_not_count_as_time_the_server_was_up()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, run) = await Start(ct);
+        _worker.HoldStops();
+        _server.DiesAtOnce = true;
+
+        _server.Die();
+        var from = _clock.GetUtcNow();
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(3), ct);
+        _worker.ReleaseStops();
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(6), ct);
+
+        Assert.InRange(_server.Starts, 8, 13);   // why: 1+2+4+8+16+32 s, then one a minute
+        _ = Assert.Single(_log.Lines, static l => l.Contains("starting it again", StringComparison.Ordinal));
+        await Stop(run, ct);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task A_look_that_throws_is_logged_and_the_watch_goes_on()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (first, run) = await Start(ct);
+
+        _server.ListenFailure = new InvalidOperationException("the look broke");
+        await Until(() => _worker.Polled.Count == 2, ct);
+
+        Assert.Equal([first, first], _worker.Polled);
+        Assert.Equal(1, _worker.MostAtOnce);
+        Assert.Contains("the look broke", Assert.Single(_log.Lines), StringComparison.Ordinal);
+        _server.Die();
+        await Until(() => _server.Starts == 2 && _worker.Polled.Count == 3, ct);
+        await Stop(run, ct);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task A_stop_during_a_drain_ends_the_watch_only_once_the_worker_has_stopped()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, run) = await Start(ct);
+        _worker.HoldStops();
+        _server.StartFailure = FakeTemporalServer.MissingBinary();
+        _server.Die();
+        await Until(() => _server.Refused >= 1, ct);
+
+        await _stop.CancelAsync();
+        await Task.Delay(TimeSpan.FromMilliseconds(100), TimeProvider.System, ct);
+        var ended = run.IsCompleted;
+        _worker.ReleaseStops();
+
+        await Stop(run, ct);
+        Assert.False(ended);
     }
 
     private async Task<(TemporalEndpoint First, Task Run)> Start(CancellationToken ct)

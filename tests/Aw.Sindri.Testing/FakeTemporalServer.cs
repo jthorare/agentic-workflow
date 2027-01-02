@@ -16,6 +16,8 @@ public sealed class FakeTemporalServer : ITemporalServer
     private int _nextPid = 7000;
     private volatile TemporalEndpoint? _running;
     private volatile int _refused;
+    private volatile int _ensures;
+    private Exception? _listenFailure;
 
     /// <summary>The running server, or null.</summary>
     public TemporalEndpoint? Running => _running;
@@ -29,6 +31,16 @@ public sealed class FakeTemporalServer : ITemporalServer
     /// <summary>When set, <see cref="Ensure"/> fails with it (and starts nothing).</summary>
     public Error? StartFailure { get; set; }
 
+    /// <summary>How many times <see cref="Ensure"/> was called.</summary>
+    public int Ensures => _ensures;
+
+    /// <summary>When set, the next <see cref="Listens"/> throws it, once.</summary>
+    public Exception? ListenFailure
+    {
+        get => _listenFailure;
+        set => _ = Interlocked.Exchange(ref _listenFailure, value);
+    }
+
     /// <summary>How many calls of <see cref="Ensure"/> failed with <see cref="StartFailure"/>.</summary>
     public int Refused => _refused;
 
@@ -41,6 +53,7 @@ public sealed class FakeTemporalServer : ITemporalServer
     /// <inheritdoc/>
     public ValueTask<Result<TemporalEndpoint>> Ensure(CancellationToken cancellationToken)
     {
+        _ = Interlocked.Increment(ref _ensures);
         if (StartFailure is { } failure)
         {
             _ = Interlocked.Increment(ref _refused);
@@ -60,7 +73,8 @@ public sealed class FakeTemporalServer : ITemporalServer
     }
 
     /// <inheritdoc/>
-    public ValueTask<bool> Listens(TemporalEndpoint endpoint, CancellationToken cancellationToken) => ValueTask.FromResult(_running == endpoint);
+    public ValueTask<bool> Listens(TemporalEndpoint endpoint, CancellationToken cancellationToken) =>
+        Interlocked.Exchange(ref _listenFailure, value: null) is { } failure ? throw failure : ValueTask.FromResult(_running == endpoint);
 
     /// <summary>Runs as <see cref="Stop"/> begins, before the server goes.</summary>
     public Action? BeforeStop { get; set; }
