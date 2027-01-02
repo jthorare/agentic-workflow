@@ -189,6 +189,9 @@ internal static class Usage
             + "   what each card on the board proved, before -> after (exit 0 only when every card is proven)",
         "       sindri " + BoardSettingsVerb.Usage
             + "   set what the board does by itself; --proof-runner-cmd takes every word after it, so it comes last",
+        "       sindri " + BoardProofGateVerb.Usage
+            + "   make the board's proof workflows, add the 'Proof Gate' column and bind the columns that have no rule; "
+            + "only you can run it, and it is safe to run again",
         "       sindri board wall <board> [--rebuild] [--json] [--no-start]   sync the board's live tmux panes horizontally into a dedicated Rex Wall session "
             + "(<board>-wall) via `rex split --split=right --ratio round(100*remaining/(remaining+1))`; external non-tmux Rex blocks are focused separately "
             + "with SND-BOARD-006 (exit 0 synced, 1 not running or SND-BOARD-005, 2 refused or invalid)",

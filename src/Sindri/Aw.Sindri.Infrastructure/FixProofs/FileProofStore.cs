@@ -184,6 +184,12 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
             proofs.Add(entry);
         }
 
+        // why only the newest: a newer proof's pictures replace the older ones
+        if (proofs is [.., { Pictures.Count: > 0 } newest])
+        {
+            proofs[^1] = newest with { ArtifactPruned = newest.Pictures.Any(side => !File.Exists(PictureOf(FolderOf(card), side))) };
+        }
+
         var starts = await Lines(Path.Combine(FolderOf(card), "starts"), cancellationToken).ConfigureAwait(false);
         var reused = starts.Count(static line => string.Equals(line, "reused", StringComparison.Ordinal));
         return new ProofHistory(proofs, starts.Length - reused) { Reused = reused };

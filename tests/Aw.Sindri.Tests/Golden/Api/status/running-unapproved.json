@@ -79,6 +79,11 @@
       "lastRun": null
     },
     {
+      "name": "proof-images-expire",
+      "every": "24h",
+      "lastRun": null
+    },
+    {
       "name": "messages-retention",
       "every": "24h",
       "lastRun": null

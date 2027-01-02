@@ -434,7 +434,9 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     }
 
     [Theory]
-    [InlineData("reviewed", "true", "done", null)]
+    [InlineData("proof", "proven", "done", null)]
+    [InlineData("proof", "needs_subjective", "done", null)]
+    [InlineData("proof", "unproven", "done", null)]
     [InlineData("reviewed", "false", "stopped", null)]
     [InlineData("finished", "false", "stopped", null)]
     [InlineData("idle", null, "nothing", null)]
@@ -453,7 +455,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
 
     // why: an agent that stops on unclear scope still ends its step well, so only what it reports tells the run from a built one
     [Theory]
-    [InlineData(false, false, "done", "Built on {{build.branch}} and reviewed.")]
+    [InlineData(false, false, "done", "Built on {{build.branch}} and reviewed. Not proven yet: {{proof.reason}}.")]
     [InlineData(true, false, "stopped", "The build step stopped: {{build.summary}}")]
     [InlineData(false, true, "stopped", "The review step stopped: {{review.summary}}")]
     public void A_build_or_review_that_reports_it_is_blocked_is_not_done(bool build, bool review, string kind, string text)
@@ -468,9 +470,22 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
             var taken = when!.Evaluate(reference => JsonValue.Create(reference == "build.blocked" ? build : review)) ? "true" : "false";
             var from = node.Id;
             node = spec.Nodes.Single(n => n.Id == spec.Edges.Single(e => e.From == from && e.Output == taken).To);
+            if (node.Type == "proof_evaluate")
+            {
+                node = spec.Nodes.Single(n => n.Id == spec.Edges.Single(e => e.From == node.Id && e.Output == "unproven").To);
+            }
         }
 
         Assert.Equal(("run_outcome", kind, text), (node.Type, node.Config["kind"]!.GetValue<string>(), node.Config["text"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void The_proof_step_reads_the_reviewed_commit_and_runs_nothing()
+    {
+        var proof = Assert.Single(GraphTemplates.Find(Plan)!.Spec.Nodes, static n => n.Type == "proof_evaluate");
+
+        Assert.Equal("{{build.commit}}", proof.Config["head"]!.GetValue<string>());
+        Assert.False(proof.Config.ContainsKey("run"));
     }
 
     [Fact]
@@ -569,9 +584,13 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
         Assert.Contains("build", after);
         string[] local = ["condition", "board_card", "code", "run_agent", "notify", "run_outcome"];
         Assert.All(after, id => Assert.True(
-            local.Contains(nodes[id]["type"]!.GetValue<string>(), StringComparer.Ordinal) && nodes[id]["config"]!["allowPush"] is null,
+            (local.Contains(nodes[id]["type"]!.GetValue<string>(), StringComparer.Ordinal) || ReadsProof(nodes[id])) && nodes[id]["config"]!["allowPush"] is null,
             $"the step '{id}' can act outside this machine after a yes that a since-revoked phone may have given; first replace the 'human' code step with one that looks the device up (issue 5654)"));
     }
+
+    // without 'run' and with a commit given, 'proof_evaluate' only reads the card's row
+    private static bool ReadsProof(JsonNode node) =>
+        node["type"]!.GetValue<string>() == "proof_evaluate" && node["config"]!["run"] is null && node["config"]!["head"] is not null;
 
     private static Result<string> Execute(string name, string id, Func<string, JsonNode?> lookup)
     {
