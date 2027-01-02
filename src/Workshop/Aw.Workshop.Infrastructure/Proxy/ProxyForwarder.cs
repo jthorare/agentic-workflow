@@ -118,7 +118,11 @@ internal sealed class ProxyForwarder(ProxyForwarderContext context)
     }
 
     /// <summary>Passes early answers such as 103 Early Hints on, and returns the head of the answer that ends the request.</summary>
-    private static async ValueTask<HttpResponseHead> ReadFinalResponseHeadAsync(BufferedSocketStream client, BufferedSocketStream upstream, HttpRequestHead request, CancellationToken cancellationToken)
+    private static async ValueTask<HttpResponseHead> ReadFinalResponseHeadAsync(
+        BufferedSocketStream client,
+        BufferedSocketStream upstream,
+        HttpRequestHead request,
+        CancellationToken cancellationToken)
     {
         while (true)
         {
