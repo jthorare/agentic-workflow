@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="defaults">Makes the default boards that are missing.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="callers">The caller; a read needs one.</param>
+[AwQuery]
 internal sealed class GetBoardsService(
     IViewReader views,
     BoardReading reading,

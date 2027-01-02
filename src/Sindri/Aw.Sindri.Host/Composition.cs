@@ -12,6 +12,7 @@ using Aw.RemoteLink.Infrastructure;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Doctor;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Validation;
@@ -25,28 +26,32 @@ using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Registration;
 using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
+using Aw.Workshop.Core;
+using Aw.Workshop.Core.Registration;
+using Aw.Workshop.Features;
+using Aw.Workshop.Infrastructure.Registration;
 
 namespace Aw.Sindri.Host;
 
 /// <summary>The one composition root, shared by Program.cs and the DI validation test: only the projects' Add…() calls, the clock and the JSON options.</summary>
 internal static partial class Composition
 {
-    /// <summary>The child-process factory (Infrastructure's), for the Host code that starts a process but may not use Infrastructure itself.</summary>
+    /// <summary>The child-process factory, for the Host code that starts a process but may not use Infrastructure itself.</summary>
     /// <param name="fileName">The executable.</param>
     /// <param name="arguments">Its arguments.</param>
     /// <returns>The start info with the pod-mode child environment applied.</returns>
     internal static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
         ChildEnvironment.Start(fileName, arguments);
 
-    /// <summary>Ends this process at once with <paramref name="code"/> (Infrastructure's '_exit'): serve's last resort.</summary>
+    /// <summary>Ends this process at once with <paramref name="code"/> (the platform's '_exit'): serve's last resort.</summary>
     /// <param name="code">The exit code.</param>
-    internal static void EndProcess(int code) => Infrastructure.Locks.Libc.EndProcess(code);
+    internal static void EndProcess(int code) => Libc.EndProcess(code);
 
     /// <summary>The state directory (AW_SINDRI_HOME or its default), for the Host code that runs before or beside the container.</summary>
     /// <param name="environment">Reads an environment variable.</param>
@@ -81,6 +86,7 @@ internal static partial class Composition
             .AddSindriCore()
             .AddSindriFeatures()
             .AddSindriInfrastructure(environment, secrets)
+            .AddWorkshopServices(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
@@ -110,8 +116,21 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddExecutorChecks(environment);
+
+    private static IServiceCollection AddExecutorChecks(this IServiceCollection services, Func<string, string?> environment)
+        => services
+            .AddSingleton(sp => new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)))
             .AddScoped<IDoctorChecks>(sp => new ExecutorDoctorChecks(   // the 'executor' row (#5510): none unless scripts/install-executor.sh turned the gateway on
-                new ExecutorSettings(sp.GetRequiredService<SindriSettings>().Home, ExecutorSettings.DataDirOf(environment)), ExecutorDoctorChecks.LoopbackClient));
+                sp.GetRequiredService<ExecutorSettings>(), ExecutorDoctorChecks.LoopbackClient));
+
+    private static IServiceCollection AddWorkshopServices(this IServiceCollection services, Func<string, string?> environment)
+        => services
+            .AddSingleton<IWorkshopOrigins, GitWorkshopOrigins>()
+            .AddScoped<IProofApps, WorkshopProofApps>()
+            .AddWorkshopCore()
+            .AddWorkshop()
+            .AddWorkshopInfrastructure(environment, StateHome(environment));
 
     /// <summary>What 'sindri remote connect' needs (compose edge).</summary>
     private static IServiceCollection AddRemoteConnect(this IServiceCollection services, Func<string, string?> environment)

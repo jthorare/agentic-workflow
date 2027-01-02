@@ -24,23 +24,23 @@ internal sealed partial class PickList : UserControl
 
     /// <summary>Tells a tab's list how wide its view is, and picks the item a person works in, so that opening the phone shows that one.</summary>
     /// <param name="view">The tab's view.</param>
-    /// <param name="stacked">What draws every item on the closed phone.</param>
-    /// <param name="side">What scrolls the picked item.</param>
-    /// <param name="shown">What draws the picked item.</param>
+    /// <param name="parts">What it draws the list and the item with.</param>
     /// <param name="panes">The tab's list, once the view has its model.</param>
-    internal static void Follow(Control view, ItemsControl stacked, ScrollViewer side, ItemsControl shown, Func<ListDetail?> panes)
+    internal static void Follow(Control view, PickListParts parts, Func<ListDetail?> panes)
     {
+        void Reach() => PickList.Reach(parts, panes());
+
         // why: noted while scrolling, because by the time the size change is told the cards are laid out for the new width, and other ones are in view
         string? inFront = null;
         view.SizeChanged += (_, e) =>
         {
-            Fit(view, panes(), e.NewSize.Width, inFront);
+            Fit(view, Reach, panes(), e.NewSize.Width, inFront);
             inFront = e.NewSize.Width < Wide ? inFront : null;
         };
         view.DataContextChanged += (_, _) =>
         {
-            panes()?.BringUp = () => BringUp(view, panes(), closed: false);
-            Fit(view, panes(), view.Bounds.Width, inFront);
+            panes()?.BringUp = () => BringUp(view, Reach, panes(), closed: false);
+            Fit(view, Reach, panes(), view.Bounds.Width, inFront);
         };
         view.AddHandler(
             ScrollViewer.ScrollChangedEvent,
@@ -48,7 +48,7 @@ internal sealed partial class PickList : UserControl
             {
                 if (e.OffsetDelta.Y != 0 && panes() is { IsWide: false } list && view.Bounds.Width < Wide)
                 {
-                    inFront = InFront(view, stacked, list);
+                    inFront = InFront(view, parts.Stacked, list);
                 }
             },
             RoutingStrategies.Bubble);
@@ -63,7 +63,7 @@ internal sealed partial class PickList : UserControl
                 }
             },
             RoutingStrategies.Bubble);
-        OpenAtTop(side, shown);
+        OpenAtTop(parts.Side, parts.Beside);
     }
 
     // why: another item scrolled down shows its buttons without its title; the same item in new words stays where it was
@@ -79,7 +79,7 @@ internal sealed partial class PickList : UserControl
         };
     }
 
-    private static void Fit(Control view, ListDetail? panes, double width, string? inFront)
+    private static void Fit(Control view, Action reach, ListDetail? panes, double width, string? inFront)
     {
         if (panes is null || width <= 0 || panes.IsWide == (width >= Wide))
         {
@@ -92,20 +92,41 @@ internal sealed partial class PickList : UserControl
             panes.Lead(inFront);
         }
 
-        KeptTyping.Across(view, () => panes.IsWide = width >= Wide);
-        BringUp(view, panes, closed: !panes.IsWide);
+        KeptTyping.Across(view, () => panes.IsWide = width >= Wide, reach);
+        BringUp(view, reach, panes, closed: !panes.IsWide);
     }
 
     // why: the item has its place only after the next layout
-    private static void BringUp(Control view, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
+    private static void BringUp(Control view, Action reach, ListDetail? panes, bool closed) => Dispatcher.UIThread.Post(
         () =>
         {
+            reach();
             if (panes is not null && Place(view, panes) is { } place)
             {
                 Bring(view, place, closed);
             }
         },
         DispatcherPriority.Background);
+
+    // Makes the picked item's row, or its card between the others, when it is so far from what shows that the list has not made it.
+    private static void Reach(PickListParts parts, ListDetail? panes)
+    {
+        if (panes?.Picked is not { } picked)
+        {
+            return;
+        }
+
+        var list = panes.IsWide ? parts.Rows : parts.Stacked;
+        var at = list.Items.ToList().FindIndex(i => i is ListRow { IsOn: true } || ReferenceEquals(i, picked));
+        if (at >= 0 && list.ContainerFromIndex(at) is null)
+        {
+            // why: this asks the page around the list to scroll too, past a note the person has not closed; Bring decides that
+            var page = list.FindAncestorOfType<PageScroll>();
+            var offset = page?.Offset ?? default;
+            list.ScrollIntoView(at);
+            page?.Offset = offset;
+        }
+    }
 
     private static void Bring(Control view, Control place, bool closed)
     {

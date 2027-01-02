@@ -6,6 +6,19 @@ internal sealed partial class ToolkitSupervisor
 {
     private sealed class Running(IToolkitProcess first, Toolkit toolkit)
     {
+        private readonly Queue<DateTimeOffset> _crashes = [];
+
+        internal int RecordCrash(DateTimeOffset now)
+        {
+            _crashes.Enqueue(now);
+            while (_crashes.Peek() < now - Window)
+            {
+                _ = _crashes.Dequeue();
+            }
+
+            return _crashes.Count;
+        }
+
         internal Toolkit Toolkit { get; } = toolkit;
 
         internal IToolkitProcess? Process { get; set; } = first;

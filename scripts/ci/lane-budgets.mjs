@@ -3,8 +3,16 @@
 // .agents/rules/csharp-testing.md "Lane budgets").
 //
 //   node scripts/ci/lane-budgets.mjs [--root DIR] [--configuration C] [--dotnet PATH] [--budget unit=S,integration=S]
+//   node scripts/ci/lane-budgets.mjs --from-results DIR [--projects A,B] [--root DIR] [--budget unit=S,integration=S]
 //
-// For every test project in AgenticWorkflow.slnx (a project named *.Tests, or *.Tests.<x>) and every
+// --from-results runs no test: it reads the CTRF reports (*.ctrf) that `dotnet test --report-xunit-ctrf --results-directory DIR` wrote.
+// CI uses it, so the lanes need no second build and test run. A project's time in a lane is the clock time in which at least one of
+// that lane's tests ran: tests that run side by side count once. It leaves out the start of the test host. Every test project of the
+// solution needs a report; --projects (names or paths) narrows that to the projects the run was for.
+//
+// --list-missing with it prints the projects without a report, one path per line, and checks nothing else (scripts/ci/lost-reports.sh).
+//
+// Without it, for every test project in AgenticWorkflow.slnx (a project named *.Tests, or *.Tests.<x>) and every
 // budgeted lane, it times
 //   dotnet test --project <test project> --no-build --configuration <C> --filter-trait "Lane=<lane>" --ignore-exit-code 8
 // sums the wall clock per package (the deps.yaml package whose projectPrefix starts the project's name,
@@ -17,7 +25,7 @@
 // of what an agent waits for. --budget overrides the numbers (for this check's own tests); CI passes none.
 //
 // Rule ids: LANE-PKG-001 a package's lane at or over its budget (a warning, also shown on the GitHub run); LANE-PKG-002 a timed run
-// failed (a red test, or any exit but 0 and 8). Exit codes: 0 ok or only over budget, 1 a timed run failed, 2 a tool error. Node builtins only.
+// failed (a red test, or any exit but 0 and 8), or, with --from-results, a report has a failed test, is missing or can't be read. Exit codes: 0 ok or only over budget, 1 a timed run failed, 2 a tool error. Node builtins only.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -46,6 +54,7 @@ const BUDGETS = { unit: 10, integration: 60 };
 // 129.2 s (run 43164688102) -> 130 s. This leaves no headroom, so the next slow CI box goes over it again.
 const PACKAGE_BUDGETS = {
   SindriUi: { unit: 17, integration: 130 },
+  Workshop: { unit: 5 },
   Sindri: { unit: 37, integration: 195 },
   Context: { unit: 30 },
 };
@@ -84,7 +93,7 @@ const SOLUTION = "AgenticWorkflow.slnx";
 class ToolError extends Error {}
 
 function parseArgs(argv) {
-  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set() };
+  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set(), results: null, projects: null, listMissing: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -94,6 +103,9 @@ function parseArgs(argv) {
     if (a === "--root") opts.root = path.resolve(value());
     else if (a === "--configuration") opts.configuration = value();
     else if (a === "--dotnet") opts.dotnet = value();
+    else if (a === "--from-results") opts.results = path.resolve(value());
+    else if (a === "--list-missing") opts.listMissing = true;
+    else if (a === "--projects") opts.projects = value().split(",").map((p) => p.trim()).filter(Boolean);
     else if (a === "--budget") {
       for (const pair of value().split(",")) {
         const [lane, secs] = pair.split("=");
@@ -105,7 +117,21 @@ function parseArgs(argv) {
       }
     } else throw new ToolError(`unknown argument '${a}'`);
   }
+  if (opts.projects && !opts.results) throw new ToolError("--projects needs --from-results");
+  if (opts.listMissing && !opts.results) throw new ToolError("--list-missing needs --from-results");
+  if (opts.projects?.length === 0) throw new ToolError("--projects names no project");
   return opts;
+}
+
+const nameOf = (project) => path.basename(project, ".csproj");
+
+// The solution's test projects that --projects names, by project name or path.
+function chosen(projects, wanted) {
+  if (!wanted) return projects;
+  const names = new Set(wanted.map((w) => nameOf(w.replaceAll("\\", "/"))));
+  const unknown = [...names].filter((n) => !projects.some((p) => nameOf(p) === n));
+  if (unknown.length > 0) throw new ToolError(`--projects: not a test project of ${SOLUTION}: ${unknown.join(", ")}`);
+  return projects.filter((p) => names.has(nameOf(p)));
 }
 
 // Test projects in the solution, as repo-relative paths. Only *.Tests projects run tests; *.Testing
@@ -178,6 +204,50 @@ export function failedLines(output, status) {
   return [...shown, ...(status === 2 && failed > 0 && totals >= 0 ? lines.slice(totals) : lines).slice(-SHOWN.tail)];
 }
 
+// The seconds covered by at least one [start, stop] interval (milliseconds).
+function unionSeconds(intervals) {
+  let total = 0;
+  let end = -Infinity;
+  for (const [start, stop] of [...intervals].sort((a, b) => a[0] - b[0])) {
+    if (stop > end) { total += stop - Math.max(start, end); end = stop; }
+  }
+  return total / 1000;
+}
+
+// Every CTRF report in dir, as project name -> { lanes: lane -> intervals, failed: tests }, and the files that are no whole report.
+// The report's own file name says nothing about the project; the suite's filePath is the test assembly.
+function readReports(dir) {
+  const reports = new Map();
+  const unreadable = [];
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".ctrf")).sort() : [];
+  for (const file of files) {
+    let results;
+    try { results = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")).results; } catch { results = null; }
+    const assembly = results?.extra?.suites?.[0]?.filePath;
+    if (typeof assembly !== "string" || !Array.isArray(results.tests)) { unreadable.push(file); continue; }
+    const name = path.basename(assembly, path.extname(assembly));
+    if (!reports.has(name)) reports.set(name, { lanes: new Map(), failed: [] });
+    const report = reports.get(name);
+    for (const test of results.tests) {
+      if (test.status === "failed") report.failed.push(test);
+      if (!Number.isFinite(test.start) || !Number.isFinite(test.stop)) throw new ToolError(`${file}: ${test.name} has no start and stop time`);
+      for (const lane of [test.labels?.Lane ?? []].flat()) {
+        if (!report.lanes.has(lane)) report.lanes.set(lane, []);
+        report.lanes.get(lane).push([test.start, test.stop]);
+      }
+    }
+  }
+  return { reports, unreadable };
+}
+
+// A report's failed tests, in the words of a failed timed run, cut to the same sizes.
+function reportedFailures(name, failed) {
+  const head = (text, n) => String(text ?? "").split("\n").filter((l) => l.trim() !== "").slice(0, n).map((l) => `  ${l}`);
+  const lines = failed.slice(0, SHOWN.tests).flatMap((t) => [`failed ${t.name}`, ...head(t.message, SHOWN.message), ...head(t.trace, SHOWN.stack)]);
+  if (failed.length > SHOWN.tests) lines.push(`… and ${failed.length - SHOWN.tests} more failed tests`);
+  return [`LANE-PKG-002 ${name}: ${failed.length} failed test${failed.length === 1 ? "" : "s"}`, ...lines.map((l) => `    | ${l}`)];
+}
+
 // A package's limit for a lane: --budget, else the package's own exception, else the lane's budget.
 const limitFor = (opts, pkg, lane) => (opts.explicit.has(lane) ? undefined : (PROJECT_BUDGETS[pkg] ?? PACKAGE_BUDGETS[pkg])?.[lane]) ?? opts.budgets[lane];
 
@@ -188,14 +258,27 @@ const fmt = (s) => {
   return (Math.floor(s * f + 1e-9) / f).toFixed(digits).replace(/\.?0+$/, "") || "0";
 };
 
+// Which part of the solution the step summary's table covers.
+function scopeLine(all, projects, packages) {
+  if (projects.length === all.length) return `Scope: full-solution (${all.length} test projects)`;
+  const owners = (list) => new Set(list.map((p) => ownerOf(nameOf(p), packages)));
+  const ran = owners(projects);
+  const skipped = [...owners(all)].filter((p) => !ran.has(p)).sort();
+  return `Scope: affected (${projects.length} of ${all.length} test projects). Skipped packages: ${skipped.join(", ") || "none"}`;
+}
+
 export function main(argv, out = (l) => console.log(l)) {
   let opts;
+  let all;
   let projects;
   let packages;
+  let read = null;
   try {
     opts = parseArgs(argv);
-    projects = testProjects(opts.root);
+    all = testProjects(opts.root);
+    projects = chosen(all, opts.projects);
     packages = packagesOf(opts.root);
+    if (opts.results) read = readReports(opts.results);
   } catch (e) {
     if (e instanceof ToolError) { console.error(`lane-budgets: ${e.message}`); return 2; }
     throw e;
@@ -204,12 +287,30 @@ export function main(argv, out = (l) => console.log(l)) {
   const rows = new Map(); // `${pkg}\t${lane}` -> { pkg, lane, secs, projects: [{ project, secs, command }] }
   const failures = [];
   const warnings = [];
+  if (read) {
+    for (const file of read.unreadable) failures.push(`LANE-PKG-002 ${file}: not a whole CTRF report; its test host may have died while it wrote`);
+    const expected = new Set(projects.map(nameOf));
+    for (const name of read.reports.keys()) {
+      if (!expected.has(name)) failures.push(`LANE-PKG-002 ${name}: has a report but is not in this run; empty the results folder before a run`);
+    }
+  }
+  if (opts.listMissing) {
+    for (const project of projects) if (!read.reports.has(nameOf(project))) out(project);
+    return 0;
+  }
   for (const project of projects) {
-    const name = path.basename(project, ".csproj");
+    const name = nameOf(project);
     const pkg = ownerOf(name, packages);
+    const report = read?.reports.get(name);
+    if (read && !report) failures.push(`LANE-PKG-002 ${name}: no test report in ${opts.results}; its test host crashed or never ran`);
+    if (report?.failed.length > 0) failures.push(...reportedFailures(name, report.failed));
     for (const lane of Object.keys(opts.budgets)) {
       let run;
-      try { run = time(opts, project, lane); } catch (e) {
+      try {
+        run = read
+          ? { secs: unionSeconds(report?.lanes.get(lane) ?? []), status: 0, command: shown(commandFor(opts, project, lane)) }
+          : time(opts, project, lane);
+      } catch (e) {
         if (e instanceof ToolError) { console.error(`lane-budgets: ${e.message}`); return 2; }
         throw e;
       }
@@ -241,7 +342,7 @@ export function main(argv, out = (l) => console.log(l)) {
     }
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Lane budgets per package\n\n${summary.join("\n")}\n\n`);
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Lane budgets per package\n\n${scopeLine(all, projects, packages)}\n\n${summary.join("\n")}\n\n`);
   }
   if (warnings.length > 0) {
     out("");

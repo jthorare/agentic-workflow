@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Mate;
 
 /// <summary>Holds recent card-agent questions, serializes writes and wakes waiters when the Mate answers (issue 6109).</summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class MateAskGate(TimeProvider clock) : IDisposable
 {
     internal const int Most = 500;

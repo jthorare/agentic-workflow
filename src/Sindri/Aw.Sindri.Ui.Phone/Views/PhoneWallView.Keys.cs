@@ -35,6 +35,7 @@ internal sealed partial class PhoneWallView
         _heard = wall;
         wall?.PropertyChanged += OnWall;
         Place();
+        Reveal();
     }
 
     private void OnWall(object? sender, PropertyChangedEventArgs e)
@@ -42,6 +43,7 @@ internal sealed partial class PhoneWallView
         if (string.Equals(e.PropertyName, nameof(PhoneWallViewModel.Typed), StringComparison.Ordinal))
         {
             Place();
+            Reveal();
         }
     }
 

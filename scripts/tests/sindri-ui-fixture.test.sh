@@ -40,8 +40,15 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 export TMPDIR="$WORK/tmp" AW_STATE_DIR="$WORK/state"
 mkdir -p "$TMPDIR" "$AW_STATE_DIR" "$WORK/elsewhere" "$WORK/bin"
+# Each home needs its own profile and databases. Share the agent stubs and call log so
+# the suite doesn't leave a Python Jev server running per home until EXIT. The top-level
+# 'down' still stops it, and the next verb starts it again. Any model call fails the suite.
+mkdir -p "$WORK/agents" || exit 1
+fixture_home() {
+  mkdir -p "$1" && ln -s "$WORK/agents" "$1/ui-fixture-agents" || exit 1
+}
 H="$TMPDIR/home"
-mkdir -p "$H"
+fixture_home "$H"
 
 # --- usage ---
 out="$(bash "$FIXTURE" 2>&1)"; check "no verb exits 2" "$?" "2"
@@ -116,6 +123,7 @@ printf '#!/bin/sh\ncase "$*" in *"import sqlite3"*) exit 1 ;; esac\nexit 0\n' > 
 chmod +x "$WORK/nosql/python3"
 out="$(PATH="$WORK/nosql:$PATH" AW_SINDRI_HOME="$H" SINDRI_UI_FIXTURE_SQL=python bash "$FIXTURE" stall 2>&1)"; check "python3 without sqlite3 exits 2" "$?" "2"
 contains "it says which tool is missing" "$out" "sqlite3 (or python3) is needed for 'stall'"
+fixture_home "$TMPDIR/empty"
 out="$(AW_SINDRI_HOME="$TMPDIR/empty" bash "$FIXTURE" stall 2>&1)"; check "stall with no ledger exits 2" "$?" "2"
 contains "stall with no ledger says to run up" "$out" "run 'up' first"
 
@@ -146,7 +154,7 @@ EOF
 chmod +x "$STUB"
 export STUB_LOG="$WORK/calls"
 U="$TMPDIR/up"
-mkdir -p "$U"
+fixture_home "$U"
 AW_SINDRI_HOME="$U" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1; check "up exits 0" "$?" "0"
 contains "up writes a profile with a heartbeat" "$(cat "$U/profile/profile.yaml")" "heartbeat: { every: 5s }"
 check "up validates the profile (no approval: edits apply on save), starts headless, then pauses the services that ask a model (#5650)" "$(tr '\n' ';' < "$STUB_LOG")" \
@@ -276,7 +284,7 @@ check "items --large stops at the first refused request" "$(grep -c '^curl .*sin
 
 # --- T-F: context up | draft | down (the Context page's data, U9) ---
 C="$TMPDIR/ctx"
-mkdir -p "$C"
+fixture_home "$C"
 AW_SINDRI_HOME="$C" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1
 : > "$STUB_LOG"
 out="$(AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" context up 2>&1)"; check "context up refuses outside a guarded home" "$?" "2"
@@ -343,7 +351,7 @@ AW_SINDRI_HOME="$C" SINDRI="$STUB" bash "$FIXTURE" context up >/dev/null 2>&1
 contains "a changed map file is imported again" "$(cat "$STUB_LOG")" "context map import"
 
 # AW_SINDRI_PROFILE outside the home: the real file is untouched, the home's profile is used
-G="$TMPDIR/ctx3"; mkdir -p "$G" "$WORK/realprofile"
+G="$TMPDIR/ctx3"; fixture_home "$G"; mkdir -p "$WORK/realprofile"
 AW_SINDRI_HOME="$G" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1
 printf 'schemaVersion: 1\nuser: owner\n' > "$WORK/realprofile/profile.yaml"; cp "$WORK/realprofile/profile.yaml" "$WORK/realprofile/orig"
 AW_SINDRI_PROFILE="$WORK/realprofile/profile.yaml" AW_SINDRI_HOME="$G" SINDRI="$STUB" bash "$FIXTURE" context up >/dev/null 2>&1
@@ -360,7 +368,7 @@ AW_SINDRI_HOME="$C" SINDRI="$STUB" bash "$FIXTURE" context up >/dev/null 2>&1; c
 
 # --- sessions up | ask | end | back | disable | enable | down (the Agents page's data, U11a) ---
 S="$TMPDIR/sess"
-mkdir -p "$S"
+fixture_home "$S"
 AW_SINDRI_HOME="$S" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1
 for v in "up" "ask 211" "end 211" "back 211" "disable" "enable" "down"; do
   # shellcheck disable=SC2086
@@ -434,6 +442,7 @@ fi
 
 # --- context publish: the Context map card's six states (F1P-c, code index spec 6.4) ---
 P="$TMPDIR/pub"
+fixture_home "$P"
 mkdir -p "$P/context"
 migrate "$P/ledger.db" "$ROOT/src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0001_events.sql"
 migrate "$P/context/context.db" "$ROOT/src/Context/Aw.Context.Infrastructure/Store/Migrations/0002_s3a_graph.sql"
@@ -514,7 +523,7 @@ pub pause >/dev/null 2>&1; pub resume >/dev/null 2>&1
 check "pause and resume only toggle the service" "$(tr '\n' ';' < "$STUB_LOG")" "services pause context-map-refresh;services resume context-map-refresh;"
 
 # --- context whole over | under: the whole-map fixture (whole-map spec 8) ---
-W="$TMPDIR/ctxw"; mkdir -p "$W"
+W="$TMPDIR/ctxw"; fixture_home "$W"
 AW_SINDRI_HOME="$W" SINDRI="$STUB" bash "$FIXTURE" up >/dev/null 2>&1
 AW_SINDRI_HOME="$W" bash "$FIXTURE" context whole over >/dev/null 2>&1; check "context whole refuses before context up (exit 2)" "$?" "2"
 AW_SINDRI_HOME="$W" SINDRI="$STUB" bash "$FIXTURE" context up >/dev/null 2>&1
@@ -585,6 +594,7 @@ AW_SINDRI_HOME="$S" bash "$FIXTURE" sandbox clear >/dev/null 2>&1; check "sandbo
 # --- projects: the Projects page's data (projects page spec 4.1, 5, 12 Ph5, 13.1) ---
 contains "the usage lists projects" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh projects"
 PJ="$TMPDIR/proj"
+fixture_home "$PJ"
 mkdir -p "$PJ/profile" "$PJ/context"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$PJ/profile/profile.yaml"
 PJDB="$PJ/context/context.db"
@@ -635,6 +645,7 @@ contains "that refusal names the key to add" "$out" "teams: [SPL]"
 # --- linear-catchup: the Work > Linear "Since you last looked" strip (#2536) ---
 contains "the usage lists linear-catchup" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh linear-catchup"
 LC="$TMPDIR/lcatch"
+fixture_home "$LC"
 mkdir -p "$LC/profile" "$LC/context"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$LC/profile/profile.yaml"
 LCDB="$LC/context/context.db"
@@ -705,6 +716,7 @@ check "linear-catchup after linear-thread is back at its 37 rows" "$(sqlq "$LCDB
 # --- context sources: the node panel's source links (#1702) ---
 contains "the usage lists context sources" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh context sources"
 SX="$TMPDIR/srcs"
+fixture_home "$SX"
 mkdir -p "$SX/profile" "$SX/context"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$SX/profile/profile.yaml"
 SXDB="$SX/context/context.db"
@@ -735,6 +747,7 @@ absent "a second context sources imports nothing" "$(cat "$STUB_LOG")" "context 
 # --- todos: the todo panel's data (todo spec §10 Ph2), added through the CLI with fixed client ids ---
 contains "the usage lists todos" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh todos"
 TD="$TMPDIR/todos"
+fixture_home "$TD"
 mkdir -p "$TD/profile"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$TD/profile/profile.yaml"
 tds() { AW_SINDRI_HOME="$TD" SINDRI="$STUB" bash "$FIXTURE" todos "$@"; }
@@ -757,22 +770,24 @@ absent "a second todos marks nothing done again" "$(cat "$STUB_LOG")" "todo done
 # --- resources: the Resources page's data (#2258 PR18b, #2494), files under <home>/resources ---
 contains "the usage lists resources" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh resources"
 RS="$TMPDIR/resources"
+fixture_home "$RS"
 mkdir -p "$RS/profile"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$RS/profile/profile.yaml"
 rss() { AW_SINDRI_HOME="$RS" SINDRI="$STUB" bash "$FIXTURE" resources "$@"; }
 AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" resources >/dev/null 2>&1; check "resources refuses outside a guarded home" "$?" "2"
 [ ! -e "$WORK/elsewhere/resources" ]; check "a refused resources writes nothing" "$?" "0"
 rss extra >/dev/null 2>&1; check "resources takes no arguments (exit 2)" "$?" "2"
-rss >/dev/null 2>&1; check "resources exits 0" "$?" "0"
+rss >/dev/null; check "resources exits 0" "$?" "0"
 check "the workflow's database is 1.2 MB" "$(wc -c < "$RS/resources/workflow/morning-check/state.db" | tr -d ' ')" "1258291"
 check "the workflow's disk holds 300 KB" "$(wc -c < "$RS/resources/workflow/morning-check/scratch/notes.txt" | tr -d ' ')" "307200"
 check "the toolkit's disk holds 40 KB" "$(wc -c < "$RS/resources/toolkit/notes/cache/index.bin" | tr -d ' ')" "40960"
-rss >/dev/null 2>&1; check "a second resources exits 0" "$?" "0"
+rss >/dev/null; check "a second resources exits 0" "$?" "0"
 check "a second resources keeps the same three files" "$(find "$RS/resources" -type f | wc -l | tr -d ' ') $(wc -c < "$RS/resources/workflow/morning-check/state.db" | tr -d ' ')" "3 1258291"
 
 # --- connections: the Connections page's data (#2537), rows of the connection table ---
 contains "the usage lists connections" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh connections"
 CN="$TMPDIR/connections"
+fixture_home "$CN"
 mkdir -p "$CN/profile"
 printf 'schemaVersion: 1\nuser: fixture\nservices:\n  heartbeat: { every: 5s }\n' > "$CN/profile/profile.yaml"
 cns() { AW_SINDRI_HOME="$CN" SINDRI="$STUB" bash "$FIXTURE" connections "$@"; }
@@ -780,7 +795,7 @@ AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" connections typical >/dev/null 
 cns bogus >/dev/null 2>&1; check "connections refuses an unknown state (exit 2)" "$?" "2"
 cns typical >/dev/null 2>&1; check "connections without a ledger exits 2" "$?" "2"
 migrate "$CN/ledger.db" "$ROOT/src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0010_connections.sql"
-cns typical >/dev/null 2>&1; check "connections typical exits 0" "$?" "0"
+cns typical >/dev/null; check "connections typical exits 0" "$?" "0"
 check "typical writes four rows" "$(sqlq "$CN/ledger.db" "SELECT COUNT(*) FROM connection")" "4"
 check "typical: three connected oauth presets and one custom rest row" "$(sqlq "$CN/ledger.db" "SELECT group_concat(name || ':' || status, ',') FROM (SELECT * FROM connection ORDER BY name)")" "billing-api:prod:connected,github:sam-rivera:connected,google:sam-acme:connected,linear:acme:connected"
 check "the custom row has no preset and no refresh time" "$(sqlq "$CN/ledger.db" "SELECT ifnull(preset, 'none') || ' ' || ifnull(last_refreshed_at, 'never') FROM connection WHERE name = 'billing-api:prod'")" "none never"
@@ -801,7 +816,7 @@ check "empty removes every row" "$(sqlq "$CN/ledger.db" "SELECT COUNT(*) FROM co
 # --- home: the Home page's data (home spec §15, S0), home.row.raised events written to the ledger like stall's row ---
 contains "the usage lists home" "$(bash "$FIXTURE" --help 2>&1)" "sindri-ui-fixture.sh home [clear]"
 HM="$TMPDIR/home-rows"   # its own home: "$TMPDIR/home" is $H above, whose ledger already holds the stall rows (#4071)
-mkdir -p "$HM"
+fixture_home "$HM"
 migrate "$HM/ledger.db" "$ROOT/src/Sindri/Aw.Sindri.Infrastructure/Ledger/Migrations/0001_events.sql"
 hms() { AW_SINDRI_HOME="$HM" bash "$FIXTURE" home "$@"; }
 AW_SINDRI_HOME="$WORK/elsewhere" bash "$FIXTURE" home >/dev/null 2>&1; check "home refuses outside a guarded home" "$?" "2"
@@ -814,4 +829,5 @@ check "the meta row carries its three edges" "$(sqlq "$HM/ledger.db" "SELECT jso
 hms >/dev/null 2>&1; check "a second home adds nothing" "$(sqlq "$HM/ledger.db" "SELECT COUNT(*) FROM events")" "6"
 out="$(hms clear 2>&1)"; check "home clear says what it removed" "$out" "6 row(s) removed"
 
+check "the scratch homes share one Jev listener" "$(find "$WORK" -type f -name jev.port | wc -l | tr -d ' ')" "1"
 exit "$fail"
