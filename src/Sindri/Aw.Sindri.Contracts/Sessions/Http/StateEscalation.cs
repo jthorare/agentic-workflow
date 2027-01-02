@@ -6,4 +6,8 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Runs">The recent runs that count (a crash is not the model's, so it is left out).</param>
 /// <param name="Retried">How many of them were refused or failed their check, so the step was retried on a stronger model.</param>
 /// <param name="EscalationRate">Retried over runs, 0 to 1.</param>
-public sealed record StateEscalation(string State, string Model, int Runs, int Retried, double EscalationRate);
+public sealed record StateEscalation(string State, string Model, int Runs, int Retried, double EscalationRate)
+{
+    /// <summary>The footer sentence: 'retried on a stronger model in 3 of 20 runs'.</summary>
+    public string? Sentence { get; init; }
+}
