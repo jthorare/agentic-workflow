@@ -1,81 +1,34 @@
+using System.Globalization;
 using Aw.Sindri.Core.Billing;
+using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Infrastructure.Telemetry;
 
 internal sealed partial class TelemetryDatabase
 {
-    private async Task RunWriterLoopAsync(CancellationToken cancellationToken)
-    {
-        var batch = new List<ProxyCallRecord>(32);
-        while (await _callChannel.Reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            while (batch.Count < 32 && _callChannel.Reader.TryRead(out var item))
-            {
-                batch.Add(item);
-            }
-
-            if (batch.Count > 0)
-            {
-                await WriteProxyCallBatchAsync(batch, cancellationToken).ConfigureAwait(false);
-                batch.Clear();
-            }
-        }
-    }
-
-    private async Task WriteProxyCallBatchAsync(IReadOnlyList<ProxyCallRecord> batch, CancellationToken cancellationToken)
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            var conn = OpenConnection();
-            await using (conn.ConfigureAwait(false))
-            {
-                await conn.OpenAsync(cancellationToken).ConfigureAwait(false);
-                var tx = await BeginImmediateAsync(conn, cancellationToken).ConfigureAwait(false);
-                await using (tx.ConfigureAwait(false))
-                {
-                    foreach (var r in batch)
-                    {
-                        await InsertProxyCallAsync(conn, tx, r, cancellationToken).ConfigureAwait(false);
-                    }
-
-                    await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
-                }
-            }
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
-    }
+    // why: a call and an approval name their reservation, so the reservations go last and one day later
+    private const string PruneSql =
+        "DELETE FROM proxy_calls WHERE created_at < @before; DELETE FROM quota_grants WHERE created_at < @before; " +
+        "DELETE FROM quota_asks WHERE asked_at < @before; DELETE FROM quota_reservations WHERE utc_day < @day;";
 
     // Every reservation calls it under the gate; it deletes with the first one after a start and of each UTC day.
-    private async Task PruneProxyCallsAsync(
-        Microsoft.Data.Sqlite.SqliteConnection conn,
-        Microsoft.Data.Sqlite.SqliteTransaction tx,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
+    private async Task PruneAsync(SqliteConnection conn, SqliteTransaction tx, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (_prunedDay == now.UtcDateTime.Date)
         {
             return;
         }
 
-        var cmd = conn.CreateCommand();
-        await using (cmd.ConfigureAwait(false))
-        {
-            cmd.Transaction = tx;
-            cmd.CommandText = "DELETE FROM proxy_calls WHERE created_at < @before;";
-            _ = cmd.Parameters.AddWithValue("@before", now.AddDays(-DefaultRetentionDays).ToUnixTimeMilliseconds());
-            _ = await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
-
+        var before = now.AddDays(-DefaultRetentionDays);
+        await RunAsync(conn, tx, PruneSql,
+            [("@before", before.ToUnixTimeMilliseconds()), ("@day", before.AddDays(-1).UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))],
+            cancellationToken).ConfigureAwait(false);
         _prunedDay = now.UtcDateTime.Date;
     }
 
     private static async Task InsertProxyCallAsync(
-        Microsoft.Data.Sqlite.SqliteConnection conn,
-        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        SqliteConnection conn,
+        SqliteTransaction tx,
         ProxyCallRecord r,
         CancellationToken cancellationToken)
     {
