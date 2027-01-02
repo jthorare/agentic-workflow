@@ -23,7 +23,7 @@ jobs:
   evaluate:
     name: Read main's test reports
     runs-on: ubuntu-24.04
-    # About 20 reports a day for 14 days, 2 to 4 s each.
+    # 4 reports a day for 14 days, 2 to 4 s each.
     timeout-minutes: 45
     permissions:
       contents: read
@@ -43,12 +43,13 @@ jobs:
       - name: Evaluate
         id: evaluate
         # Exit 1 after a plan means more flaky tests than places: the plan still goes out, and the run is red so that somebody looks.
+        # ci.yml: until 2027-01-16 its last reports of main still count.
         # Exit 2 means a report or the API could not be read: no plan, and the list stays as it is.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           rc=0
-          node scripts/ci/quarantine.mjs evaluate --repo "$GITHUB_REPOSITORY" --workflow ci.yml --json > "$RUNNER_TEMP/plan.json" || rc=$?
+          node scripts/ci/quarantine.mjs evaluate --repo "$GITHUB_REPOSITORY" --workflow main-watch.yml --workflow ci.yml --json > "$RUNNER_TEMP/plan.json" || rc=$?
           [ "$rc" = 2 ] || [ ! -s "$RUNNER_TEMP/plan.json" ] || echo "plan=$(cat "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
           exit "$rc"
 

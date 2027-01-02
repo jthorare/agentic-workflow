@@ -54,8 +54,8 @@ internal sealed partial class FileProofStore
                 return SindriErrors.ProofStoreUnusable.With("Cannot resolve a pending proof without its ledger");
             }
 
-            var key = await File.ReadAllTextAsync(marker, cancellationToken).ConfigureAwait(false);
-            var recorded = await ledger.ByKey(key, cancellationToken).ConfigureAwait(false);
+            var pending = await File.ReadAllTextAsync(marker, cancellationToken).ConfigureAwait(false);
+            var recorded = await ledger.ByKey(pending, cancellationToken).ConfigureAwait(false);
             if (recorded.IsError)
             {
                 return recorded.Error;

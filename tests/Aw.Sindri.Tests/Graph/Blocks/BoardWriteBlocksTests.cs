@@ -38,7 +38,8 @@ public sealed class BoardWriteBlocksTests
             h.Boards.Views.Views,
             h.Boards.Slice.Store,
             h.Boards.Views.Progress);
-        var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate);
+        var linker = new WorkflowBoardCardLinker(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate,
+            new OwnerWorkflowAuthority(new InMemoryWorkflowRunStore(h.Boards.Slice.Clock), new InMemoryWorkflowStore(h.Boards.Slice.Clock), h.Boards.Slice.Store, h.Boards.Slice.Events));
         return new WorkflowBoardWriter(creator, upserter, linker, new WorkflowBoardCardMover(h.Cards(cardGate), h.Boards.Slice.Callers, cardGate, h.Boards.Slice.Clock, dispatcher, runs));
     }
 

@@ -41,6 +41,7 @@ public sealed class WorkflowDocsTests
             .. GraphBlockRegistry.CodeBlocks(new FlowFakes.ScriptedCodePort()),
             .. GraphBlockRegistry.TranscriptBlocks(new FakeGraphTranscripts([]), new FakeTimeProvider()),
             .. GraphBlockRegistry.BoardSettleBlocks(new FakeBoardSettlePort()),
+            .. GraphBlockRegistry.ProofBlocks(null!, null!),
             .. GraphBlockRegistry.BoardWakeBlocks(new FakeBoardWakePort()),
             .. GraphBlockRegistry.DraftPullBlocks(new NoDraftPulls()),
             .. GraphBlockRegistry.TriageBlocks(new NoTriagePort()),

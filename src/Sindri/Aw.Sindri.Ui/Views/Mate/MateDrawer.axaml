@@ -5,8 +5,8 @@
              xmlns:term="using:Aw.Sindri.Ui.Views.Terminal"
              x:Class="Aw.Sindri.Ui.Views.Mate.MateDrawer"
              x:DataType="mate:MateDrawerViewModel">
-  <!-- The Centralized Mate's drawer (Boards PR 8): a right-hand card over the page with the Mate's live terminal, or a status card with Start when its session is not running.
-       It is no modal: the page stays visible and clickable on the left. Cmd+Shift+M (Ctrl+Shift+M) and the close button close it; Esc belongs to the terminal. -->
+  <!-- The Centralized Mate's drawer (Boards PR 8): a right-hand card beside the page with the Mate's live terminal, or a status card with Start when its session is not running.
+       It is no modal: the page stays visible and clickable on the left. The shell gives it its width (ShellView.Fit). Cmd+Shift+M (Ctrl+Shift+M) and the close button close it; Esc belongs to the terminal. -->
   <UserControl.Styles>
     <Style Selector="Border.mate-card">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
@@ -15,7 +15,7 @@
       <Setter Property="Padding" Value="{StaticResource Space.MD.Thickness}" />
     </Style>
   </UserControl.Styles>
-  <Border x:Name="MateCard" Classes="mate-card focus-region" Focusable="True" Width="560" HorizontalAlignment="Right"
+  <Border x:Name="MateCard" Classes="mate-card focus-region" Focusable="True"
           AutomationProperties.Name="{Binding Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Window">
     <DockPanel>
       <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">

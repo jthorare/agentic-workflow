@@ -53,7 +53,7 @@ bash scripts/ci/bash-tests.sh                                 # every bash suite
 ./setup.sh --providers claude,codex,cursor,antigravity --dry-run   # print every change, write nothing
 ```
 
-CI runs `dotnet build -warnaserror`, `dotnet test --solution AgenticWorkflow.slnx` and the format check for each pull request with a .NET change. Don't run them locally. Only a held change (`docs/teams/protocol.md` section 5) or a repair of main needs that.
+CI builds (`dotnet build -warnaserror`), tests and formats what a pull request can reach. Every 6 hours it runs `dotnet test --solution AgenticWorkflow.slnx` on main. Don't run that locally. Only a held change (`docs/teams/protocol.md` section 5) or a repair of main needs that.
 
 Test exit 8 means no test matched the filter; ignore it only in filtered runs. Pull requests and issues go through the `gh` CLI. Scaffolds: `/new-package`, `/new-slice`, `/new-toolkit`. After installing for Codex, run `/hooks` in `codex` to trust the `aw:*` hooks.
 
@@ -70,7 +70,7 @@ Many agents share one computer. Nine builds at once outside the lock used up its
 
 For the three teams, `docs/teams/protocol.md` section 5 decides which of these run before a merge and which run on main afterwards.
 
-1. `scripts/verify-changed.sh` passes locally. CI owns the rest: the whole-solution build and tests, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. CI checks the lane budgets on the reports of its one test run (`node scripts/ci/lane-budgets.mjs --from-results`). The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
+1. `scripts/verify-changed.sh` passes locally. CI owns the rest: build, tests, `dotnet format --verify-no-changes` and `scripts/dotnet-verify-packages.sh`. CI checks the lane budgets on the reports of its one test run (`node scripts/ci/lane-budgets.mjs --from-results`). The heavy lane runs only by hand, never on CI. The ratchet baseline at the end of `.editorconfig` didn't grow.
 2. `bash scripts/ci/bash-tests.sh` passes.
 3. `scripts/sync-rules.sh --check` passes.
 4. `node scripts/check-deps.mjs` passes (a new edge in `deps.yaml` is a reviewed change). `scripts/check-env-example.sh` passes.

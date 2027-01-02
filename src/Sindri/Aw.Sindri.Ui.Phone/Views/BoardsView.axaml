@@ -24,9 +24,9 @@
         </l:BesideOrUnder>
         <WrapPanel IsVisible="{Binding HasBoard}">
           <Button Classes="phone pill choice" Classes.on="{Binding IsSearching}" Content="Search" Command="{Binding ToggleSearch}" />
-          <Button Classes="phone pill choice" Content="Add card" Command="{Binding AddCard}" />
+          <Button Classes="phone pill choice" Content="Add card" Command="{Binding AddCard}" IsEnabled="{Binding CanChange}" />
           <Button Classes="phone pill choice" Content="{Binding KanbanLabel}" Command="{Binding ToggleKanban}" IsVisible="{Binding CanKanban}" />
-          <Button Classes="phone pill choice" Content="More" Command="{Binding More}" AutomationProperties.Name="More for this board" />
+          <Button Classes="phone pill choice" Content="More" Command="{Binding More}" IsEnabled="{Binding CanChange}" AutomationProperties.Name="More for this board" />
         </WrapPanel>
         <Button Classes="phone primary" Content="New board" Command="{Binding NewBoard}" IsVisible="{Binding HasNoBoard}" />
         <ItemsControl ItemsSource="{Binding Pills}" IsVisible="{Binding !ShowsKanban}">
@@ -91,6 +91,7 @@
         <Button Classes="phone small" Content="Try again" Command="{Binding Reload}" />
       </StackPanel>
     </Border>
+    <TextBlock Classes="phone-caption" Margin="0,8,0,8" Text="{Binding Kept}" TextWrapping="Wrap" IsVisible="{Binding Kept, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <TextBlock Classes="phone-caption" Margin="0,8,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" IsVisible="{Binding SourceText, Converter={x:Static ObjectConverters.IsNotNull}}" />
   </StackPanel>
   </ScrollViewer>

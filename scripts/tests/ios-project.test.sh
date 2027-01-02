@@ -52,6 +52,10 @@ if scene.get("UIApplicationSupportsMultipleScenes") is False and not scene.get("
 PY
 )"
 ok "only the simulator gets the entitlements" 1 "$(grep -c "<CodesignEntitlements Condition=\"\$(RuntimeIdentifier.StartsWith('iossimulator'))\">Simulator.entitlements<" "$PROJ")"
+# What the tabs showed last is work data: the shared code asks for both, and only this adapter can do them.
+ok "snapshots are written with complete file protection" 1 "$(grep -c 'NSDataWritingOptions.Atomic | NSDataWritingOptions.FileProtectionComplete,' "$DIR/Adapters/ProtectedFiles.cs")"
+ok "snapshots stay out of backups" 1 "$(grep -c 'SetResource(NSUrl.IsExcludedFromBackupKey, NSNumber.FromBoolean(value: true), out' "$DIR/Adapters/ProtectedFiles.cs")"
+ok "the app keeps its snapshots there" 1 "$(grep -c 'IProtectedFiles? Snapshots { get; } = new ProtectedFiles();' "$DIR/Adapters/PhoneFile.cs")"
 ok "no file that every build would sign with" "" "$(find "$DIR" -name Entitlements.plist)"
 ok "the privacy file is in the app and reads as a plist" 3 "$([ "$(grep -c 'BundleResource Include="PrivacyInfo.xcprivacy"' "$PROJ")" = 1 ] && python3 -c 'import plistlib,sys; print(len(plistlib.load(open(sys.argv[1],"rb"))["NSPrivacyAccessedAPITypes"]))' "$DIR/PrivacyInfo.xcprivacy")"
 # The icon: the project names the set, takes the catalog, and the one image is 1024x1024 with no transparency (the App Store refuses anything else).

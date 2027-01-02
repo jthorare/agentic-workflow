@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Features.ListWorkflowTemplates;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Graph.Blocks;
 using Aw.Sindri.Tests.Toolkits;
 using static Aw.Sindri.Tests.Graph.GraphFixtures;
@@ -20,7 +21,8 @@ public sealed class StockTemplatesTests
 {
     private static GraphBlockRegistry Registry() => GraphBlockRegistry.Standard(
         new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"),
-        more: [new CallToolBlock(new FakeRunningToolkits([]), new NoConnections())]);
+        more: [new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()), new BoardCardBlock(views: null!, ledger: null!, progress: null!), new AskOwnerBlock(null!, TimeProvider.System),
+            .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!), .. GraphBlockRegistry.ProofBlocks(null!, null!)]);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -31,13 +33,13 @@ public sealed class StockTemplatesTests
 
         Assert.True(result.IsSuccess, result.IsError ? result.Error.ToString() : null);
         var rows = result.Value.Templates;
-        Assert.Equal(["A", "B", "C"], rows.Select(static t => t.Id), StringComparer.Ordinal);
-        Assert.Equal(["Review every PR", "Plan a labelled issue", "Watch main, open an issue on red"], rows.Select(static t => t.Title), StringComparer.Ordinal);
-        Assert.Equal(["github.pr.opened", "github.issue.labeled", "schedule"], rows.Select(static t => t.Trigger), StringComparer.Ordinal);
-        Assert.Equal([3, 3, 4], rows.Select(static t => t.Steps));
+        Assert.Equal(["A", "B", "C", "D"], rows.Select(static t => t.Id), StringComparer.Ordinal);
+        Assert.Equal(["Review every PR", "Plan a labelled issue", "Watch main, open an issue on red", "Deterministic proof gate"], rows.Select(static t => t.Title), StringComparer.Ordinal);
+        Assert.Equal(["github.pr.opened", "github.issue.labeled", "schedule", "manual"], rows.Select(static t => t.Trigger), StringComparer.Ordinal);
+        Assert.Equal([3, 3, 4, 10], rows.Select(static t => t.Steps));
         Assert.All(rows, t =>
         {
-            Assert.Equal(["connection:github"], t.Needs);
+            Assert.Equal(t.Id == "D" ? [] : ["connection:github"], t.Needs);
             Assert.Null(t.LastRunAt);
         });
     }
@@ -59,7 +61,7 @@ public sealed class StockTemplatesTests
         var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
 
         Assert.Equal(
-            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "board-auto-fill",
+            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "deterministic-proof-gate", "board-auto-fill",
                 "steering-miner", "steering-miner-payload", "skill-proposer", "review-learning-v1", "toolkit-maintenance-v1"],
             result.Value.Starters.Select(static t => t.Name), StringComparer.Ordinal);
     }
@@ -91,6 +93,7 @@ public sealed class StockTemplatesTests
     [InlineData("A")]
     [InlineData("B")]
     [InlineData("C")]
+    [InlineData("D")]
     public void A_template_has_one_trigger_and_every_node_type_is_a_block_the_catalog_knows(string id)
     {
         var template = StockTemplates.Find(id);
@@ -105,6 +108,7 @@ public sealed class StockTemplatesTests
     [InlineData("A")]
     [InlineData("B")]
     [InlineData("C")]
+    [InlineData("D")]
     public void A_template_validates_clean_as_a_draft_with_the_blocks_it_needs(string id)
     {
         var template = StockTemplates.Find(id);
@@ -117,6 +121,17 @@ public sealed class StockTemplatesTests
         var unexpected = validation.Blocking.Where(static f => !(f.Code == "GRAPH-CONFIG-001" && f.Field == "config.repo"));
         Assert.Empty(unexpected.Select(static f => f.ToString()));
         Assert.DoesNotContain(validation.Findings, static f => f.Code.StartsWith("GRAPH-BLOCK-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_proof_gate_calls_no_model_and_asks_only_the_owner()
+    {
+        var template = StockTemplates.Find("D")!;
+
+        Assert.Empty(template.Needs);
+        Assert.Equal(template.Spec.Nodes.Select(static n => n.Type), GraphTemplates.Find("deterministic-proof-gate")!.Spec.Nodes.Select(static n => n.Type), StringComparer.Ordinal);
+        Assert.Empty(template.Spec.Nodes.Select(static n => n.Type).Intersect(["prompt", "run_agent", "run_skill", "call_tool"], StringComparer.Ordinal));
+        Assert.True(AskOwnerBlock.HumanOnlyOf(template.Spec.Nodes.Single(static n => n.Type == "ask_owner").Config));
     }
 
     private sealed class NoConnections : IConnectionToolPort
