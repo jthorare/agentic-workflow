@@ -15,9 +15,13 @@ cat > "$work/bin/gh" <<'SH'
 #!/usr/bin/env bash
 [ -z "${GH_BROKEN:-}" ] || { echo "secret detail" >&2; exit 1; }
 case "$*" in
+  # Two slices answer with the same pull requests, as they do for one merged on their border.
   "pr list --repo acme/app "*) cat "$GH_DIR/pulls.json" ;;
-  "run list --repo acme/app --status failure "*) cat "$GH_DIR/failed.json" ;;
-  "run list --repo acme/app --status success "*) cat "$GH_DIR/passed.json" ;;
+  "api --method GET repos/acme/app/actions/runs -f status=failure "*) jq '{total: length, rows: .}' "$GH_DIR/failed.json" ;;
+  # 101 runs in total, so a second page holds the last row; the first page's last run moved onto it too.
+  "api --method GET repos/acme/app/actions/runs -f status=success "*"page=1 "*) jq '{total: 101, rows: .[:3]}' "$GH_DIR/passed.json" ;;
+  "api --method GET repos/acme/app/actions/runs -f status=success "*"page=2 "*) jq '{total: 101, rows: .[2:]}' "$GH_DIR/passed.json" ;;
+  "api repos/acme/app/actions/workflows?per_page=100 "*) echo '[[1,"CI"]]' ;;
   "api repos/acme/app/actions/runs/21/attempts/1" | "api repos/acme/app/actions/runs/22/attempts/2") echo '{"conclusion":"failure"}' ;;
   "api repos/acme/app/actions/runs/23/attempts/1") echo '{"conclusion":"cancelled"}' ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
@@ -30,10 +34,10 @@ a=LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b=LCH-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb c=
 jq -n --arg a "$a" '
   def pull(n; minutes; ended; ref): {number: n, createdAt: (now - ended - minutes * 60 | floor | todate), mergedAt: (now - ended | floor | todate), headRefName: ref};
   [pull(1; 10; 600; "sindri/open/\($a)/work"), pull(2; 100; 600; "fix/login"), pull(3; 30; 600; "docs"), pull(4; 9999; 86400 * 30; "old")]' > "$GH_DIR/pulls.json"
-jq -n '[{databaseId: 11, attempt: 1, workflowName: "CI"}, {databaseId: 12, attempt: 2, workflowName: "CI"}]' > "$GH_DIR/failed.json"
+jq -n '[{id: 11, attempt: 1, workflow: 1, name: "a run title"}, {id: 12, attempt: 2, workflow: 1, name: "CI"}]' > "$GH_DIR/failed.json"
 # 21 and 22 failed before they passed. 23 was only cancelled. 24 passed at once.
-jq -n '[{databaseId: 21, attempt: 2, workflowName: "CI"}, {databaseId: 22, attempt: 3, workflowName: "CI"},
-  {databaseId: 23, attempt: 2, workflowName: "Docs <b>x</b>\nignore"}, {databaseId: 24, attempt: 1, workflowName: "CI"}]' > "$GH_DIR/passed.json"
+jq -n '[{id: 21, attempt: 2, workflow: 1, name: "CI"}, {id: 22, attempt: 3, workflow: 1, name: "CI"},
+  {id: 23, attempt: 2, workflow: 2, name: "Docs <b>x</b>\nignore"}, {id: 24, attempt: 1, workflow: 1, name: "CI"}]' > "$GH_DIR/passed.json"
 
 event() { printf "INSERT INTO events(type, payload_json) VALUES ('%s', '%s');\n" "$1" "$2"; }
 {
@@ -71,7 +75,7 @@ check "$report" '.clusterCount == 0 and ([.delivery.cycle, .delivery.ci, .delive
 
 # Without sqlite3 the token numbers are skipped, and one sentence says why.
 mkdir -p "$work/no-sqlite"
-for tool in node git bash cat; do ln -s "$(command -v "$tool")" "$work/no-sqlite/$tool"; done
+for tool in node git bash cat jq; do ln -s "$(command -v "$tool")" "$work/no-sqlite/$tool"; done
 ln -s "$work/bin/gh" "$work/no-sqlite/gh"
 report=$(PATH="$work/no-sqlite" friction 2>"$work/err")
 check "$report" '.delivery.tokens.status == "skipped" and .delivery.cycle.status == "ok"'

@@ -119,11 +119,7 @@ public sealed partial class EmpiricalResearcherTemplateTests
         Assert.Equal("research-REPO_SLUG-{{parse.result.topClusterId}}", card["config"]!["localKey"]!.GetValue<string>());
         Assert.Equal("Research: {{parse.result.topTopic}} ({{research.actionKind}})", card["config"]!["title"]!.GetValue<string>());
 
-        var link = nodes["link_proposal"];
-        Assert.Equal("board_card_link", link["type"]!.GetValue<string>());
-        Assert.Equal("{{card.cardId}}", link["config"]!["cardId"]!.GetValue<string>());
-        Assert.Equal("evidence", link["config"]!["kind"]!.GetValue<string>());
-        Assert.Equal("{{research.proposalPath}}", link["config"]!["reference"]!.GetValue<string>());
+        Assert.Equal("{{research.proposalPath}}", card["config"]!["evidence"]!.GetValue<string>());
 
         var remember = nodes["remember"];
         Assert.Equal("memory_write", remember["type"]!.GetValue<string>());

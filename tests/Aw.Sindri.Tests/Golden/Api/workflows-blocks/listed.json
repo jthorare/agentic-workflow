@@ -4459,6 +4459,13 @@
               "required": false,
               "caption": "Notes",
               "advanced": false
+            },
+            {
+              "name": "evidence",
+              "type": "text",
+              "required": false,
+              "caption": "Evidence",
+              "advanced": false
             }
           ],
           "outputs": {
