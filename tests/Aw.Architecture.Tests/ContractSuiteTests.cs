@@ -6,7 +6,7 @@ namespace Aw.Architecture.Tests;
 [Trait("Lane", "integration")]
 public sealed class ContractSuiteTests
 {
-    private const string Port = "Aw.Made.Core.Git.IProofGit";
+    private const string Port = "Aw.Made.Core.Stores.IMadeStore";
 
     [Fact]
     public void Every_port_with_an_adapter_has_a_contract_class()
@@ -17,8 +17,9 @@ public sealed class ContractSuiteTests
         var ports = ContractSuiteRules.AdapterPorts(Production.Assemblies.SelectMany(static a => a.GetTypes()));
         Assert.NotEmpty(ports);
 
-        // why: bin and obj hold no source of ours, and walking them costs more than reading the files
+        // why: bin and obj hold no source of ours, and walking them costs more than reading the files; this project only holds samples of contracts
         var sources = Directory.EnumerateDirectories(tests)
+            .Where(static project => Path.GetFileName(project) != "Aw.Architecture.Tests")
             .SelectMany(static project => Directory.EnumerateFiles(project).Concat(Directory.EnumerateDirectories(project)
                 .Where(static d => Path.GetFileName(d) is not ("bin" or "obj"))
                 .SelectMany(static d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))))
@@ -29,18 +30,18 @@ public sealed class ContractSuiteTests
     }
 
     [Theory]
-    [InlineData("public abstract class ProofGitContractTests { protected abstract IProofGit Create(); }")]
-    [InlineData("public abstract partial class ProofGitContract { protected abstract IProofGit Create(); }")]
-    [InlineData("internal static class ProofGitContract { internal static Task Reads(IProofGit git) => git.Read(); }")]
-    [InlineData("/// <summary>The contract every <see cref=\"IProofGit\"/> honours.</summary>\npublic abstract class ProofGitContract { protected abstract Fixture Create(); }")]
+    [InlineData("public abstract class MadeStoreContractTests { protected abstract IMadeStore Create(); }")]
+    [InlineData("public abstract partial class MadeStoreContract { protected abstract IMadeStore Create(); }")]
+    [InlineData("internal static class MadeStoreContract { internal static Task Reads(IMadeStore store) => store.Read(); }")]
+    [InlineData("/// <summary>The contract every <see cref=\"IMadeStore\"/> honours.</summary>\npublic abstract class MadeStoreContract { protected abstract Fixture Create(); }")]
     public void A_port_with_a_contract_class_passes(string source) =>
         Verify.None(ContractSuiteRules.Check([Port], [source], []));
 
     [Theory]
-    [InlineData("public sealed class ProofGitTests { private readonly IProofGit _git = new FakeProofGit(); }")]
-    [InlineData("public sealed class OtherContractTests : OtherContract { private sealed class Git : IProofGit; }")]
-    [InlineData("// class ProofGitContract is still to come\npublic sealed class ProofGitTests { private readonly IProofGit _git; }")]
-    [InlineData("public abstract class OtherContract { protected abstract IProofGitHost Create(); }")]
+    [InlineData("public sealed class MadeStoreTests { private readonly IMadeStore _store = new FakeMadeStore(); }")]
+    [InlineData("public sealed class OtherContractTests : OtherContract { private sealed class Git : IMadeStore; }")]
+    [InlineData("// class MadeStoreContract is still to come\npublic sealed class MadeStoreTests { private readonly IMadeStore _store; }")]
+    [InlineData("public abstract class OtherContract { protected abstract IMadeStoreHost Create(); }")]
     public void A_port_without_a_contract_class_is_reported(string source) =>
         Verify.Exactly(ContractSuiteRules.Check([Port], [source], []), ContractSuiteRules.Id, Port);
 
@@ -48,7 +49,7 @@ public sealed class ContractSuiteTests
     public void A_listed_port_passes_until_it_has_a_contract_class()
     {
         Verify.None(ContractSuiteRules.Check([Port], [], [Port]));
-        Verify.Exactly(ContractSuiteRules.Check([Port], ["abstract class GitContract { abstract IProofGit Create(); }"], [Port]),
+        Verify.Exactly(ContractSuiteRules.Check([Port], ["abstract class GitContract { abstract IMadeStore Create(); }"], [Port]),
             ContractSuiteRules.Id, Port + " is listed");
     }
 

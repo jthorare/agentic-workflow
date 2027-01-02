@@ -96,6 +96,7 @@ Aw.Sindri.Core.EngineReads.IMirroredSequences
 Aw.Sindri.Core.FixProofs.IProofChecks
 Aw.Sindri.Core.FixProofs.IProofCommands
 Aw.Sindri.Core.FixProofs.IProofCommits
+Aw.Sindri.Core.FixProofs.IProofGit
 Aw.Sindri.Core.FixProofs.IProofPacks
 Aw.Sindri.Core.FixProofs.IProofStore
 Aw.Sindri.Core.Forge.IBranchTips
@@ -266,7 +267,7 @@ Aw.Workshop.Core.Learn.IWorkshopRouteProber
 Aw.Workshop.Core.McpClient.IMcpServerApprovalStore
 Aw.Workshop.Core.McpClient.IOutboundMcpClient
 Aw.Workshop.Core.McpClient.IRepoMcpDiscovery
-Aw.Workshop.Core.Multiverse.IMultiverseWorldDriver
 Aw.Workshop.Core.Otel.IWorkshopOtelReceiver
 Aw.Workshop.Core.Otel.IWorkshopXRayCorrelator
 Aw.Workshop.Core.Proxy.IWorkshopProxy
+Aw.Workshop.Core.Proxy.IWorkshopRequestGate
