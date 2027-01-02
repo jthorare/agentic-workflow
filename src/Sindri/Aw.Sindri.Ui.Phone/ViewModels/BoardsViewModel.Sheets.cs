@@ -52,13 +52,23 @@ internal sealed partial class BoardsViewModel
     });
 
     public PhoneCommand More => field ??= new PhoneCommand(() => Present(ports => new BoardMenuSheet(
-        [new("Board settings", IsOn: false, Settings), new("Removed and finished cards", IsOn: false, Past), new("New board", IsOn: false, NewBoard)], ports)));
+        [
+            new("Search cards", IsOn: false, new PhoneCommand(SearchFromSheet)), new("Add card", IsOn: false, AddCard),
+            new("Board settings", IsOn: false, Settings), new("Removed and finished cards", IsOn: false, Past), new("New board", IsOn: false, NewBoard),
+        ], ports)));
+
+    private void SearchFromSheet()
+    {
+        CloseSheet();
+        IsSearching = true;
+    }
 
     /// <summary>Takes the sheet off. What it read or changed is read again with the rules.</summary>
     internal void CloseSheet()
     {
         var was = Sheet;
         Sheet = null;
+        was?.Closed();
         if (was is BoardSettingsSheet)
         {
             _rulesOf = null;
@@ -68,10 +78,15 @@ internal sealed partial class BoardsViewModel
 
     private void Present(Func<BoardSheetPorts, BoardSheet> make)
     {
-        if (!CanChange)
+        if (CanChange)   // why: these sheets can lead to a write, and a kept board may say what is no longer so
         {
-            return;   // why: every sheet can lead to a write, and a kept board may say what is no longer so
+            ShowSheet(make);
         }
+    }
+
+    private void ShowSheet(Func<BoardSheetPorts, BoardSheet> make)
+    {
+        Sheet?.Closed();
 
         // why: a late answer of a sheet that was closed must not close the one that shows now
         BoardSheet? mine = null;

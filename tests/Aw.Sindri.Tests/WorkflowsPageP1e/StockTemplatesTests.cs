@@ -61,7 +61,7 @@ public sealed class StockTemplatesTests
         var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
 
         Assert.Equal(
-            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "deterministic-proof-gate", "board-auto-fill",
+            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "deterministic-proof-gate", "stage-board-close-proof", "board-auto-fill",
                 "steering-miner", "steering-miner-payload", "skill-proposer", "review-learning-v1", "toolkit-maintenance-v1"],
             result.Value.Starters.Select(static t => t.Name), StringComparer.Ordinal);
     }
@@ -121,6 +121,16 @@ public sealed class StockTemplatesTests
         var unexpected = validation.Blocking.Where(static f => !(f.Code == "GRAPH-CONFIG-001" && f.Field == "config.repo"));
         Assert.Empty(unexpected.Select(static f => f.ToString()));
         Assert.DoesNotContain(validation.Findings, static f => f.Code.StartsWith("GRAPH-BLOCK-", StringComparison.Ordinal));
+    }
+
+    // #7655: the plan template has a fan-out to three reviewers, and every reference after it must still be one the validator takes
+    [Fact]
+    public void The_plan_template_with_its_committee_validates_clean_as_a_draft()
+    {
+        var blocks = new Dictionary<string, IGraphBlockType>(Registry().Types, StringComparer.Ordinal) { ["code"] = new CodeBlock(runner: null!) };   // why: validation never runs it
+        var validation = Validator(blocks: blocks).Validate(GraphTemplates.Find("board-plan-build")!.Spec, GraphMode.Draft);
+
+        Assert.Empty(validation.Blocking.Select(static f => f.ToString()));
     }
 
     [Fact]

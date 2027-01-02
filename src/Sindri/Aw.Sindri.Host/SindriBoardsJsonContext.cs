@@ -55,6 +55,9 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.ArchiveBoardRequest))]
 [JsonSerializable(typeof(Features.Boards.ArchiveBoardResponse))]
 [JsonSerializable(typeof(BoardEndpoints.ArchiveBoardBody))]
+[JsonSerializable(typeof(BoardEndpoints.EnableProofGateBody))]
+[JsonSerializable(typeof(Features.Boards.EnableBoardProofGateRequest))]
+[JsonSerializable(typeof(Features.Boards.EnableBoardProofGateResponse))]
 [JsonSerializable(typeof(Features.Banners.BannersResponse)), JsonSerializable(typeof(Features.Banners.SetBannersRequest))]   // #3026: the banner switch
 // a board's numbers (issue 4912)
 [JsonSerializable(typeof(Features.Boards.GetBoardNumbersRequest))]

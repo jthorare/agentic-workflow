@@ -2,4 +2,6 @@
 Exit check: every surface is at or under its budget.
 ### Ph4 Bug sweep
 Exit check: every finding is an issue in the repo's tracker.
-### Ph5 History panel on the lookup page
+### Ph5 Post-ship perf & sprawl audit
+Exit check: one proof shows three things.
+### Ph6 History panel on the lookup page

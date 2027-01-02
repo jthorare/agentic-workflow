@@ -1065,6 +1065,23 @@
       "confirm": null
     },
     {
+      "action": "EnableBoardProofGate",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/boards/{board}/proof-gate",
+      "cli": "sindri board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] [--proof-runner-mode <mode>] [--json] [--no-start] [--proof-runner-cmd <program>]",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "EndLearnMode",
       "class": "desk",
       "allowedCallers": [

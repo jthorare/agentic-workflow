@@ -25,17 +25,17 @@ internal sealed partial class BoardsViewModel
     {
         if (_snapshots.Read<BoardsSnapshot>() is { } kept)
         {
-            (_all, _board, _boardId) = (kept.Boards, kept.Board, kept.Board.Board.Id);
+            (_all, _read, _boardId) = (kept.Boards, new RecentBoard(kept.Board, kept.At), kept.Board.Board.Id);
             Kept = PhoneLabels.Kept(PhoneTime.Of(_clock).Past(kept.At));
-            Show();
+            Redraw();
         }
     }
 
     private void KeepBoard(int turn)
     {
-        if (_board is not null)
+        if (_read is not null)
         {
-            _snapshots.Keep(BoardsSnapshot.Of(_clock.GetUtcNow(), _all, _board), turn);
+            _snapshots.Keep(BoardsSnapshot.Of(_read.At, _all, _read.Board), turn);
         }
     }
 

@@ -20,4 +20,5 @@ internal sealed record ComputerRecord(
     bool WantsNotices = false,
     bool MayHoldAddress = false,
     bool AddressConfirmed = false,
-    bool LacksAppleKey = false);
+    bool LacksAppleKey = false,
+    BoardPicks? Boards = null);

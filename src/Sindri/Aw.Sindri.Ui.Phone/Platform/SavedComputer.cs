@@ -43,4 +43,7 @@ public sealed record SavedComputer(Computer Computer, bool HasKey = false, DateT
 
     /// <summary>Gets a value indicating whether the computer said, with its yes to the address, that it has no Apple key to send with.</summary>
     public bool LacksAppleKey { get; init; }
+
+    /// <summary>Gets the boards that were opened last there and the starred ones.</summary>
+    public BoardPicks Boards { get; init; } = BoardPicks.None;
 }

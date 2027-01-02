@@ -47,6 +47,7 @@ You can optionally pressure-test the outputs before moving on. Run each lens on 
 /productReview    # Founder/product lens: is this the right thing to build?
 /archReview       # Engineering lens: is this the right way to build it?
 /autoplan         # productReview + archReview + planDesignReview + planDevexReview + cso(plan), in parallel
+                  # --committee: then a blind review each by Claude, Codex and Antigravity (default for a /system-design packet)
 ```
 
 ### Stage 3 — Design System & Mockups

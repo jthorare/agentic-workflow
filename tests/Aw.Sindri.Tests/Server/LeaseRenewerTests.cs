@@ -245,7 +245,7 @@ public sealed class LeaseRenewerTests : IDisposable
         Assert.Equal(0, _exit.Code);
     }
 
-    private LeaseRenewer Renewer() => new(_lease, _h.Held, _shutdown, _exit, _endpoints, _clock, _log);
+    private LeaseRenewer Renewer() => new(_lease, _h.Held, _shutdown, _exit, new EndpointRecord(_endpoints), _clock, _log);
 
     private LedgerEntry Entry(string key) => _h.Events.Entry(EventTypes.ProcessStopped, new ProcessStopped(1, 1, StopReason.Signal), key);
 

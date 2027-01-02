@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.FixProofs;
@@ -40,6 +41,10 @@ public sealed record FixProof(BoardCardId Card, string CheckHash, string OldComm
 
     /// <summary>When the person approved it.</summary>
     public DateTimeOffset? SubjectiveApprovedAt { get; init; }
+
+    /// <summary>Whether a picture of this proof is gone from disk: old screenshots are deleted, the comparisons stay. Set when the newest proof is read, and never stored.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArtifactPruned { get; init; }
 
     /// <summary>Checks a full Git object name for either repository hash format.</summary>
     /// <param name="value">The Git object name.</param>

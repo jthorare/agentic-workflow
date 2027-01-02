@@ -81,7 +81,7 @@ internal static class PhoneTabs
             CanReview = () => context.ReviewRequested is not null,
             Mate = context.OpenMateWithPrompt,
             Explain = error => context.FeatureMismatch(status: null, error.Code, "this board action") ?? error.Message,
-        }, context.Clock, context.Snapshots);
+        }, context.Clock, context.Snapshots, context.Boards);
         context.BoardRequested = boards.Request;
         return boards;
     }

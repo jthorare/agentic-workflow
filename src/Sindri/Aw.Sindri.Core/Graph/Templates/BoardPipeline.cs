@@ -53,7 +53,8 @@ internal static partial class BoardPipeline
         Step("work", "run_agent", "Prepare the local report", Agent(Context + Scoped(kind) + Instructions(kind) + (kind == Plan ? Again : string.Empty) + Proof), "true");
         if (kind == Plan)
         {
-            Step("decision", "ask_owner", "Review the plan", Approval());
+            AddCommittee(nodes, edges);
+            Step("decision", "ask_owner", "Review the plan", Approval(), "true");
             Step("continue_plan", "condition", "Continue after the decision?", new JsonObject { ["when"] = "decision.answer != \"stop\"" }, "answered");
             Step("human", "code", "Require a person’s answer", Code(_human, "{{decision.answeredBy}}"), "true");
             Step("approved", "condition", "Approved for local implementation?", new JsonObject { ["when"] = "decision.answer == \"build\"" });
@@ -78,6 +79,7 @@ internal static partial class BoardPipeline
         AddRevision(nodes, edges);
         AddTimeout(nodes, edges);
         AddNothingToDo(nodes, edges);
+        AddRefusedPlan(nodes, edges);
         AddOutcomes(nodes, edges);
     }
 
@@ -141,7 +143,9 @@ internal static partial class BoardPipeline
 
     private static JsonObject Approval() => new()
     {
-        ["question"] = "Card {{card.cardId}} v{{card.version}} • {{card.issueKey}} • {{card.boardRepo}}. Spec {{trigger.payload.revision}}, scope {{route.result.scopeDigest}}. Build this exact local plan? {{work.summary}}",
+        ["question"] = "Card {{card.cardId}} v{{card.version}} • {{card.issueKey}} • {{card.boardRepo}}. "
+            + "Spec {{trigger.payload.revision}}, scope {{route.result.scopeDigest}}. Build this exact local plan? {{work.summary}}"
+            + " Committee: {{committee.result.report}}",
         ["choices"] = new JsonArray("build", "revise", "stop"),
         ["timeout"] = "1d",
         ["default"] = "stop",
@@ -202,9 +206,25 @@ internal static partial class BoardPipeline
         nodes.Add((JsonNode)new JsonObject { ["id"] = "reviewed", ["type"] = "condition", ["title"] = "Did the review finish?", ["config"] = new JsonObject { ["when"] = "review.blocked == false" } });
         edges.Add((JsonNode)new JsonObject { ["from"] = "finished", ["output"] = "true", ["to"] = "reviewed" });
         After("finished", "build_stopped", "Record that the build stopped", Outcome("stopped", "The build step stopped: {{build.summary}}"), "false");
-        After("reviewed", "done", "Record that it was built", Outcome("done", "Built on {{build.branch}} and reviewed."), "true");
+        // why both ways end as done: this commit is local, so most first builds have no proof yet, and the outcome says which
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "proof",
+            ["type"] = "proof_evaluate",
+            ["title"] = "Is the commit proven?",
+            ["config"] = new JsonObject { ["cardId"] = "{{card.cardId}}", ["head"] = "{{build.commit}}" },
+        });
+        edges.Add((JsonNode)new JsonObject { ["from"] = "reviewed", ["output"] = "true", ["to"] = "proof" });
+        After("proof", "done", "Record that it was built and proven",
+            Outcome("done", "Built on {{build.branch}}, reviewed and proven: {{proof.headline}}."), "proven");
+        After("proof", "done_look", "Record that a person must look",
+            Outcome("done", "Built on {{build.branch}} and reviewed. The proof passed and waits for your look."), "needs_subjective");
+        After("proof", "done_unproven", "Record that it was built without a proof",
+            Outcome("done", "Built on {{build.branch}} and reviewed. Not proven yet: {{proof.reason}}."), "unproven");
         After("reviewed", "review_stopped", "Record that the review stopped", Outcome("stopped", "The review step stopped: {{review.summary}}"), "false");
         After("idle", "idle_outcome", "Record that there was nothing to do", Outcome("nothing", "{{route.result.reason}}"));
+        var refused = Outcome("stopped", "The committee did not pass the plan. Nothing was built.");
+        After("refused", "refused_outcome", "Record that the committee refused", refused);
         After("expired", "expired_outcome", "Record that nobody answered", Outcome("stopped", "Nobody answered the plan in one day. Nothing was built."));
         After("continue_plan", "stopped_outcome", "Record the stop", Outcome("stopped", "Stopped at Review the plan. Nothing was built.", Decider), "false");
         After("revise", "revised_outcome", "Record that the changes are saved", Outcome("stopped", "Your changes are saved. A new plan starts when no other run of this workflow is running.", Decider), "true");

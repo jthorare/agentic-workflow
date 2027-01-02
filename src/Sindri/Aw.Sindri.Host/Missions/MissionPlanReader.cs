@@ -84,7 +84,10 @@ internal sealed class MissionPlanReader : IMissionPlanReader
             tasksJson,
             Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(tasksJson))),
             planFiles[DecisionsFile],
-            failed is null ? null : new RuleFailure(failed.Rule, failed.Message, failed.Fix));
+            failed is null ? null : new RuleFailure(failed.Rule, failed.Message, failed.Fix))
+        {
+            ProofCriteria = mission.ProofCriteria ?? [],
+        };
     }
 
     private static bool HasNullEntry(PacketTask t) => t is null
