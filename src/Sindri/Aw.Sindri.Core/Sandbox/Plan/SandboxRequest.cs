@@ -1,5 +1,5 @@
+using Aw.Sindri.Core.Execution;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
 using Aw.Sindri.Core.Sandbox.Resources;
@@ -75,7 +75,7 @@ public sealed record SandboxRequest(
     /// <summary>True when a step's wall time still holds although the session is a person's.</summary>
     public bool KeepsStepTime { get; init; }
 
-    /// <summary>The host groups a graph node adds (<see cref="AgentTask.HostGroups"/>): 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>
+    /// <summary>The host groups a graph node adds: 'github' for a node that names a repo, and its connections' groups. Null for any other launch.</summary>
     public IReadOnlyList<string>? AddGroups { get; init; }
 
     /// <summary>Null, or one non-protected branch name (a PR's head branch) the sandbox pre-push hook allows in addition to <see cref="RunNamespace"/> when GitHub push is enabled.</summary>

@@ -32,7 +32,7 @@ public sealed class LauncherAttendedSandboxTests : IDisposable
         }
     }
 
-    private Launcher Make(ISandboxLaunch? sandbox) =>
+    private Launcher Make(ISandboxExecPort? sandbox) =>
         new(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => _host, new FakeTerminalViewer(), new LauncherOptions(_home) { SindriHome = _sindriHome }, _clock) { Sandbox = sandbox, ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null) });
 
     private async Task<(LaunchRequest Request, TempGitRepo Repo)> Open()

@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;

@@ -116,7 +116,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return SindriErrors.InvalidInput.With($"'{repo}' is not a repo name");
         }
 
-        if (!Core.Launch.AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
+        if (!Core.Ids.AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
         {
             return SindriErrors.InvalidInput.With($"'{agent}' is not an agent id");
         }

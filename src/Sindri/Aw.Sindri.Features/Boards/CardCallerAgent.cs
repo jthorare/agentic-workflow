@@ -9,7 +9,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Says which lines the calling agent session answers for (issue 6774).</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardCallerAgent(ICallerContextAccessor callers, IViewReader views)
+internal sealed class CardCallerAgent(ICallerContextAccessor callers, IBoardViewReader views)
 {
     internal async ValueTask<Result<Caller>> Read(CancellationToken cancellationToken)
     {

@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;
 

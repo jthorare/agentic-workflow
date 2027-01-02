@@ -27,7 +27,7 @@ public sealed class ContractFieldParityTests
     [Fact]
     public void Every_server_field_on_the_wire_is_in_the_contract_of_the_same_name()
     {
-        var server = new[] { typeof(Core.Boards.BoardRow).Assembly, typeof(GetBoardOutcomesRequest).Assembly, typeof(BoardVerbs).Assembly }
+        var server = new[] { typeof(Core.CardContracts.BoardRow).Assembly, typeof(GetBoardOutcomesRequest).Assembly, typeof(BoardVerbs).Assembly }
             .SelectMany(static a => a.GetTypes())
             .ToLookup(static t => t.Name, StringComparer.Ordinal);
         var pairs = typeof(SetBoardSettingsBody).Assembly.GetTypes()

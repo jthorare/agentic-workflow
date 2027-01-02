@@ -3,10 +3,11 @@ using System.Text.RegularExpressions;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.SkillCatalog;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 
@@ -17,7 +18,8 @@ namespace Aw.Sindri.Features.Boards;
 /// installed where the card's agent works.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IViewReader views, BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchFiles files)
+internal sealed partial class ColumnSkillLine(ICardSkillOutputs outputs, IAgentSkills skills, IBoardViewReader views,
+    BoardRepos repos, CardFirstPlace places, ITextScrubber scrubber, ILaunchSignals files)
 {
     internal async ValueTask<Result<string>> Of(BoardCardDetail card, ColumnSkill skill, CancellationToken cancellationToken)
     {

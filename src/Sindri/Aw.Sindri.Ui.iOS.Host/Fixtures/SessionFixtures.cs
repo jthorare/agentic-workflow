@@ -55,7 +55,7 @@ internal static class SessionFixtures
         var tab = new SessionTab(
             new WallTarget(sample.Provider, "api"), new Canned(view, sample.Refuses, sample.Delivers), static () => WallFixtures.Open(columns: 40, state: null), new Nothing(), new StillClock());
 #pragma warning restore CA2000
-        var home = shows(new PhonePage(Title, tab, static () => new SessionPageView()));
+        var home = shows(SessionPageView.Page(Title, tab));
         then?.Invoke(home, tab);
         return home;
     }

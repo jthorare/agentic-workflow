@@ -3,10 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Profile;
@@ -19,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// A start that failed, and an agent of the card's own that ended and whose conversation can't go on, make the next count.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed partial class CardFirstLook(IViewReader views, ILedgerStore ledger, EventFactory events, CardAgentProof proof, IApprovedProfile profiles)
+internal sealed partial class CardFirstLook(IBoardViewReader views, IBoardLedger ledger, EventFactory events, CardAgentProof proof, IApprovedProfile profiles)
 {
     /// <summary>The agent the card gets now, or the one that starts; null when the card has one, or had one that another part of the wake brings back.</summary>
     /// <param name="card">The card.</param>

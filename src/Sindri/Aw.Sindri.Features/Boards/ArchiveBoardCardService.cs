@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
@@ -26,7 +26,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller.</param>
 /// <param name="titles">The issues Sindri knows by their key, or null when none are read.</param>
 [AwUngatedCommand]
-internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomationGate gate, ICardRuns runs, IViewReader views, IClosedIssueIndex issues, ICallerContextAccessor callers, IIssueTitleLookup? titles = null)
+internal sealed class ArchiveBoardCardService(IBoardCards cards, ICardAutomationGate gate, ICardRuns runs, IBoardViewReader views,
+    IClosedIssueIndex issues, ICallerContextAccessor callers, IIssueTitleLookup? titles = null)
     : IService<ArchiveBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(ArchiveBoardCardRequest request, CancellationToken cancellationToken)

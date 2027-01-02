@@ -15,9 +15,27 @@ internal sealed class Draft : ObservableObject
             {
                 Set(ref field, value);
                 Flag(changed: false);
+                IsOpen |= !string.IsNullOrWhiteSpace(value);
             }
         }
     } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the box shows. Under choices it waits for a tap, or for words that are there already.</summary>
+    public bool IsOpen
+    {
+        get;
+        internal set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanOpen));
+        }
+    }
+
+    /// <summary>Gets or sets a value indicating whether the question takes typed words beside its choices.</summary>
+    public bool IsOffered { get; internal set; }
+
+    /// <summary>Gets a value indicating whether the button that opens the box shows.</summary>
+    public bool CanOpen => IsOffered && !IsOpen;
 
     /// <summary>Gets a value indicating whether the question changed since it was typed.</summary>
     public bool Changed { get; private set; }
@@ -37,6 +55,7 @@ internal sealed class Draft : ObservableObject
     internal void Take(Draft before, bool sameQuestion)
     {
         Text = before.Text;
+        IsOpen |= IsOffered && before.IsOpen;
         Flag(!string.IsNullOrWhiteSpace(Text) && (before.Changed || !sameQuestion));
     }
 

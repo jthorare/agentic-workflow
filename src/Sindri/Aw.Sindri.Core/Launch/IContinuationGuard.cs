@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>Whether an ended graph step may be continued in its own worktree without a second agent.</summary>

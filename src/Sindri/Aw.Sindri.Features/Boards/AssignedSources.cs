@@ -11,4 +11,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Progress">How fresh the views are.</param>
 /// <param name="Ledger">The ledger the views follow.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed record AssignedSources(ILinearAssignments? Assignments = null, BoardWriter? Writer = null, IProjectorStatus? Progress = null, ILedgerStore? Ledger = null);
+internal sealed record AssignedSources(ILinearAssignments? Assignments = null,
+    BoardWriter? Writer = null, IProjectorStatus? Progress = null, IBoardLedger? Ledger = null);

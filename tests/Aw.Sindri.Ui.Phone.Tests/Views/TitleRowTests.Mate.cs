@@ -53,7 +53,8 @@ public sealed partial class TitleRowTests
         }
 
         Assert.Contains(Buttons(window), static b => Named(b, "Type"));
-        Assert.Equal(top, HeaderOf(window));
+        // why: on the closed phone the terminal covers the chat, and its own buttons take a row over it
+        Assert.InRange(HeaderOf(window), top, open ? top : top + (48 * text));
         window.Close();
     });
 

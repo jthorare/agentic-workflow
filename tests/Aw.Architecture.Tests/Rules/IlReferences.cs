@@ -31,7 +31,7 @@ internal static class IlReferences
     }
 
     // Every type an instruction names: a method's or field's owner, a type operand, and the generic arguments of each.
-    private static IEnumerable<TypeReference> Named(Instruction instruction) => instruction.Operand switch
+    internal static IEnumerable<TypeReference> Named(Instruction instruction) => instruction.Operand switch
     {
         GenericInstanceMethod generic => [.. Unwrapped(generic.DeclaringType), .. generic.GenericArguments.SelectMany(Unwrapped)],
         MethodReference method => Unwrapped(method.DeclaringType),
@@ -48,7 +48,7 @@ internal static class IlReferences
         _ => [type],
     };
 
-    private static TypeReference Outermost(TypeReference type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
+    internal static TypeReference Outermost(TypeReference type) => type.DeclaringType is { } outer ? Outermost(outer) : type;
 
     private static string Name(TypeReference type)
     {

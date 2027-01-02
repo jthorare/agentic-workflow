@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// its step's settings, must have a step Sindri can still read (issue 6752).
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardResumeGate(IViewReader views, IApprovedProfile profiles, IWorkflowRunStore runs, IWorkflowStore workflows, IRepoCheckouts folders)
+internal sealed class CardResumeGate(IBoardViewReader views, IApprovedProfile profiles,
+    IWorkflowRunStore runs, IWorkflowStore workflows, IRepoCheckouts folders)
 {
     private const string Unknown = "Sindri can't tell what settings this step's agent had, so it doesn't come back by itself. Your message waits. Take it back, or run the card's workflow again.";
 

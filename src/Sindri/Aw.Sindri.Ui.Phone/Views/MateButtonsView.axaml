@@ -11,7 +11,11 @@
     <Button Classes="phone small" Classes.primary="{Binding ActionIsMain}" Classes.looking="{Binding Mate.IsChecking}" Content="{Binding Mate.ActionLabel}" Command="{Binding Mate.Act}" IsVisible="{Binding OffersAction}" />
     <!-- What runs as the Mate, and the way to change it. A long model name is cut: the sheet has all of it. -->
     <Button x:Name="Sheet" Classes="phone small" MinWidth="44" MaxWidth="130" Command="{Binding Orchestrator.Open}" IsVisible="{Binding OffersSheet}" AutomationProperties.Name="{Binding Orchestrator.Name}">
-      <TextBlock Text="{Binding Orchestrator.Label}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+      <Panel>
+        <TextBlock Text="{Binding Orchestrator.Label}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsVisible="{Binding NamesModel}" />
+        <Path Width="20" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource Brush.Ink}" StrokeThickness="1.8" StrokeLineCap="Round"
+              Data="M1,5 H19 M1,13 H19 M7,2 V8 M13,10 V16" IsVisible="{Binding !NamesModel}" />
+      </Panel>
     </Button>
   </WrapPanel>
 </UserControl>

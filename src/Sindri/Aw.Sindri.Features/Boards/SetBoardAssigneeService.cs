@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Refused for a project board and for Triage, which receives intake. Asking again just syncs.
 /// </summary>
 [AwCommand]
-internal sealed class SetBoardAssigneeService(IViewReader views, BoardLinearProjectSync sync, BoardWriter writer)
+internal sealed class SetBoardAssigneeService(IBoardViewReader views, BoardLinearProjectSync sync, BoardWriter writer)
     : IService<SetBoardAssigneeRequest, SyncBoardLinearResponse>
 {
     public async ValueTask<Result<SyncBoardLinearResponse>> Handle(SetBoardAssigneeRequest request, CancellationToken cancellationToken)

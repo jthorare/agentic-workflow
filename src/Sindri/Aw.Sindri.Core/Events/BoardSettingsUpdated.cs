@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Events;

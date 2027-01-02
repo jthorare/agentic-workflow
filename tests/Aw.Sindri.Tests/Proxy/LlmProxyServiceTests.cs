@@ -6,9 +6,10 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Features.ExtraUsage;
 using Aw.Sindri.Host;
@@ -208,6 +209,7 @@ public sealed class LlmProxyServiceTests
         ctx.Response.Body = new MemoryStream();
         await ProxyListener.Dispatch(ctx, host.GetRequiredService<LlmProxyService>(), ready: true);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, ctx.Response.StatusCode);
+        Assert.True(host.GetRequiredService<ILaunchFiles>().QuotaRefused(LaunchId.From(ValidLaunchId)));
     }
 
     [Theory, Trait("Lane", "integration")]
@@ -376,6 +378,12 @@ public sealed class LlmProxyServiceTests
 
     private sealed class StubLaunchFiles(bool valid) : ILaunchFiles
     {
+        private LaunchId? _refused;
+
+        public void MarkQuotaRefused(LaunchId launch) => _refused = launch;
+
+        public bool QuotaRefused(LaunchId launch) => _refused is { } refused && launch.Equals(refused);
+
         public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) =>
             valid ? Unit.Value : SindriErrors.AuthLaunchSecret.With("invalid");
 

@@ -96,7 +96,7 @@ internal sealed class SandboxDenialsVerb(ControlPlaneClient client, Output outpu
         await output.Error(SindriErrors.InvalidInput.With($"{message} ({Usage})")).ConfigureAwait(false);
 
     private static Core.Sandbox.Denials.DenialFile ForDisplay(Contracts.Sandbox.Http.DenialFile file) =>
-        new(Core.Launch.LaunchId.From(file.LaunchId.Value), file.UpdatedAt,
+        new(Core.Ids.LaunchId.From(file.LaunchId.Value), file.UpdatedAt,
             [.. file.Entries.Select(static e => new Core.Sandbox.Denials.DenialEntry(
                 (Core.Events.DenialKind)e.Kind, e.Target, e.Rule, e.Count, e.First, e.Last))],
             [.. file.Overflow.Select(static o => new Core.Sandbox.Denials.DenialOverflow((Core.Events.DenialKind)o.Kind, o.Count))]);

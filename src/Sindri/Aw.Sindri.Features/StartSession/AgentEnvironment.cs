@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Connections;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
 

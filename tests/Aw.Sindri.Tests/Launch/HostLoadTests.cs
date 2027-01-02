@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure.Launch;
 using Microsoft.Extensions.Time.Testing;

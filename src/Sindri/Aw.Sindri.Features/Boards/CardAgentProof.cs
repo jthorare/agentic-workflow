@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardAgentProof(
     TimeProvider clock, ISessionSnapshot? snapshot = null, ITranscripts? transcripts = null, IAgentCatalog? catalog = null,
-    ILaunchFiles? files = null, IViewReader? views = null)
+    ILaunchSignals? files = null, IBoardViewReader? views = null)
 {
     private static readonly SessionEndReason[] _stopped = [SessionEndReason.Exit, SessionEndReason.Limit, SessionEndReason.Interrupted];
 

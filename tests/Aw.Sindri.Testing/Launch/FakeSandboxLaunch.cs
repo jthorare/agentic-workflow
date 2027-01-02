@@ -5,8 +5,8 @@ using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Testing.Launch;
 
-/// <summary>An <see cref="ISandboxLaunch"/> that wraps the argv in 'fake-sandbox --' (or refuses with the error it is given) and records what it was asked.</summary>
-public sealed class FakeSandboxLaunch : ISandboxLaunch
+/// <summary>An <see cref="ISandboxExecPort"/> that wraps the argv in 'fake-sandbox --' (or refuses with the error it is given) and records what it was asked.</summary>
+public sealed class FakeSandboxLaunch : ISandboxExecPort
 {
     private readonly List<LaunchId> _released = [];
     private readonly List<(LaunchRequest Request, IReadOnlyList<string> Argv)> _prepared = [];

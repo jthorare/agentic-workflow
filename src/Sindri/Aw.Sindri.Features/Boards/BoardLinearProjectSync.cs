@@ -6,6 +6,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
@@ -23,7 +24,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class BoardLinearProjectSync(
-    IViewReader views,
+    IBoardViewReader views,
     IApprovedProfile approvals,
     IContextEngine engine,
     IBoardCards cards,
@@ -34,7 +35,7 @@ internal sealed partial class BoardLinearProjectSync(
     private const int MaxPages = 20;
 
     /// <summary>Validates and resolves a typed project key ('linear:project/&lt;id&gt;' or attached 'prj_...') to a canonical Linear project key, or null when blank.</summary>
-    internal static async ValueTask<Result<string?>> ResolveProjectKey(IViewReader views, string? typed, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<string?>> ResolveProjectKey(IBoardViewReader views, string? typed, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(typed))
         {

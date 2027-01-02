@@ -1,8 +1,8 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 
 namespace Aw.Sindri.Tests.Sandbox.Launch;

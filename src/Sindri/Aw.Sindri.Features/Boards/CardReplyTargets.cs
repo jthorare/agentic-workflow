@@ -4,13 +4,13 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
+using Aw.Sindri.Core.TerminalDelivery;
 using Aw.Sindri.Core.Views;
 
 namespace Aw.Sindri.Features.Boards;
@@ -20,7 +20,8 @@ namespace Aw.Sindri.Features.Boards;
 /// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchFiles files, CardRunIndex? cardRuns = null)
+internal sealed partial class CardReplyTargets(IBoardViewReader views, IWorkflowRunStore runs, ILedgerReader ledger,
+    EventFactory events, ICardReplyTerminal terminal, ILaunchSignals files, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";
     internal const string TerminalRoute = "terminal";

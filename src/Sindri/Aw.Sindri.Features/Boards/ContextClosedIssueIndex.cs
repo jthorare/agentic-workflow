@@ -3,7 +3,7 @@ using Aw.Context.Core.Facade;
 using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.Boards;

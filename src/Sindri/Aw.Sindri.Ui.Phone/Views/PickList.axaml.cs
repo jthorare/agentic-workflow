@@ -56,7 +56,8 @@ internal sealed partial class PickList : UserControl
             GotFocusEvent,
             (_, e) =>
             {
-                if (e.Source is StyledElement { DataContext: IListed item })
+                // why: a card's page also shows its question, which is an item of Needs You and not of this list
+                if (e.Source is StyledElement { DataContext: IListed item } && panes()?.Holds(item.Id) == true)
                 {
                     inFront = null;
                     panes()?.Pick(item.Id);

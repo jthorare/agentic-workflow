@@ -52,6 +52,7 @@ internal sealed partial class BoardsViewModel
     });
 
     public PhoneCommand More => field ??= new PhoneCommand(() => Present(ports => new BoardMenuSheet(
+        "Board",
         [
             new("Search cards", IsOn: false, new PhoneCommand(SearchFromSheet)), new("Add card", IsOn: false, AddCard),
             new("Board settings", IsOn: false, Settings), new("Removed and finished cards", IsOn: false, Past), new("New board", IsOn: false, NewBoard),
@@ -107,6 +108,7 @@ internal sealed partial class BoardsViewModel
         CardSheetKind.Link => new LinkCardSheet(card, _board?.Board.Repo, ports),
         CardSheetKind.Proof => new CardProofSheet(card, ports),
         CardSheetKind.Merge => new CardMergeSheet(card, ports),
+        CardSheetKind.Move => BoardMenuSheet.Moves(card, ports),
         CardSheetKind.Remove => new RemoveCardSheet(card, ports),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
     });

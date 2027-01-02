@@ -10,6 +10,7 @@ internal sealed class ChatBubble : ObservableObject
     private readonly TimeProvider _clock;
     private const string Hidden = "[REDACTED";
 
+    private readonly string _words;
     private DateTimeOffset _at;
     private string? _mark;
     private bool _givenUp;
@@ -32,7 +33,8 @@ internal sealed class ChatBubble : ObservableObject
         (IsYours, Text, _at, _clock) = (yours, text, at, clock);
         Links = ChatWords.LinksIn(text);
         Retry = new PhoneCommand(static () => { });
-        IsLong = LongText.IsLong(text);
+        _words = TextLinks.WithoutPulls(text, Links);
+        IsLong = LongText.IsLong(_words);
         ShowAll = new PhoneCommand(Unfold);
     }
 
@@ -40,8 +42,8 @@ internal sealed class ChatBubble : ObservableObject
 
     public string Text { get; }
 
-    /// <summary>Gets the text on the screen: the start of a very long one, until a tap.</summary>
-    public string Shown => IsLong ? LongText.Start(Text) : Text;
+    /// <summary>Gets the text on the screen, without the address of a pull request that has a button: the start of a very long one, until a tap.</summary>
+    public string Shown => IsLong ? LongText.Start(_words) : _words;
 
     /// <summary>Gets a value indicating whether only the start shows.</summary>
     public bool IsLong { get; private set => Set(ref field, value); }

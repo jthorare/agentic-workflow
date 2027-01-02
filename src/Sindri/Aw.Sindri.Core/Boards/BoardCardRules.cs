@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -16,45 +17,15 @@ public static class BoardCardRules
     public const int MaxNote = 300;
 
     /// <summary>The longest display workspace name on a Linear card source.</summary>
-    public const int MaxWorkspace = 100;
+    public const int MaxWorkspace = CardText.MaxWorkspace;
 
     private const string InProgress = "In Progress";
 
-    /// <summary>One line of text a card stores: a title, a reason, a note, a column.</summary>
-    /// <param name="typed">What was sent.</param>
-    /// <param name="max">The most characters.</param>
-    /// <returns>The text with the outer spaces dropped; null when it is empty, too long or holds a control character.</returns>
-    public static string? Line(string? typed, int max)
-    {
-        var text = typed?.Trim();
-        return text is { Length: > 0 } && text.Length <= max && !text.Any(char.IsControl) ? text : null;
-    }
+    /// <inheritdoc cref="CardText.Line"/>
+    public static string? Line(string? typed, int max) => CardText.Line(typed, max);
 
-    /// <summary>Validates and normalizes an optional Linear workspace name: null or whitespace-only becomes null; control characters or names over <see cref="MaxWorkspace"/> fail.</summary>
-    /// <param name="workspace">The workspace text sent, or null.</param>
-    /// <param name="clean">The trimmed workspace name, or null when omitted or whitespace-only.</param>
-    /// <returns>True when valid; false when it contains a control character or exceeds <see cref="MaxWorkspace"/>.</returns>
-    public static bool TryWorkspace(string? workspace, out string? clean)
-    {
-        clean = null;
-        if (workspace is null)
-        {
-            return true;
-        }
-
-        if (workspace.Any(char.IsControl))
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(workspace))
-        {
-            return true;
-        }
-
-        clean = Line(workspace, MaxWorkspace);
-        return clean is not null;
-    }
+    /// <inheritdoc cref="CardText.TryWorkspace"/>
+    public static bool TryWorkspace(string? workspace, out string? clean) => CardText.TryWorkspace(workspace, out clean);
 
     /// <summary>What an upsert changes on a card that exists: only its title and its issue key, and only when one of them differs.</summary>
     /// <param name="card">The card as the views hold it.</param>
@@ -95,16 +66,8 @@ public static class BoardCardRules
         return null;
     }
 
-    /// <summary>The board's column a move names.</summary>
-    /// <param name="columns">The board's columns, left to right.</param>
-    /// <param name="wanted">The column as typed.</param>
-    /// <returns>The column as the board spells it (the match ignores case and outer spaces); null when the board has no such column.</returns>
-    public static string? Column(IReadOnlyList<string> columns, string? wanted)
-    {
-        ArgumentNullException.ThrowIfNull(columns);
-        var typed = wanted?.Trim();
-        return columns.FirstOrDefault(c => string.Equals(c, typed, StringComparison.OrdinalIgnoreCase));
-    }
+    /// <inheritdoc cref="CardText.Column"/>
+    public static string? Column(IReadOnlyList<string> columns, string? wanted) => CardText.Column(columns, wanted);
 
     /// <summary>The column a reopened card goes to.</summary>
     /// <param name="columns">The board's columns, left to right.</param>

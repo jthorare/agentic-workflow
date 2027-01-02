@@ -5,7 +5,7 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Profile;

@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>The settings of a build with no profile adapter yet: the pick is off for every agent.</summary>

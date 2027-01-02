@@ -1,5 +1,5 @@
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -21,7 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cache">What the last passes read.</param>
 /// <param name="log">Where a skipped tree is named, once per reason until it is read again.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IViewReader views, IWorktreeInspector inspector, IWorktreeChanges changes, WorktreeChangeCache cache, ILogger<WorktreeScanner> log)
+internal sealed partial class WorktreeScanner(IWorktreeRegistry registry, IBoardViewReader views, IWorktreeInspector inspector,
+    IWorktreeChanges changes, WorktreeChangeCache cache, ILogger<WorktreeScanner> log)
 {
     /// <summary>The most trees one pass looks at (the packet's per-tick cap).</summary>
     internal const int MaxChecksPerTick = 5;

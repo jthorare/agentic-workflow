@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Resume;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.WorkflowResume;

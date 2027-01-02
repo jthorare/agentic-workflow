@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 
@@ -17,7 +17,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="gate">The cards' locks.</param>
 /// <param name="runs">Cancels a card's runs.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardHandsOffSweep(IViewReader views, ILedgerStore ledger, IProjectorStatus progress, ICardAutomationGate gate, BoardCardRunStop runs)
+internal sealed class BoardHandsOffSweep(IBoardViewReader views, IBoardLedger ledger,
+    IProjectorStatus progress, ICardAutomationGate gate, BoardCardRunStop runs)
 {
     /// <summary>Who the cancelled runs' events name.</summary>
     internal const string By = "service:board-pr-sweep";

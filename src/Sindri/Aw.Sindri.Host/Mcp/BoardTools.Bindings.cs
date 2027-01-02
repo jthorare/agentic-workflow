@@ -3,7 +3,7 @@ using System.Text.Json;
 using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;

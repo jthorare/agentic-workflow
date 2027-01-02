@@ -1,4 +1,3 @@
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Credentials;
 
@@ -199,7 +198,7 @@ internal static class PlanMounts
         m.Add(new PlanMount(c.RunArea + "/sandbox-plan.json", PlanMountKind.ReadOnly, Reason: "the value-free summary 'sandbox explain' reads"));
     }
 
-    // A skill's state folders (SkillLaunchEnv.StateFoldersOf, the list its result paths are checked against) are made, never skipped.
+    // A skill's state folders (Execution.SkillPaths.StateFoldersOf, the list its result paths are checked against) are made, never skipped.
     private static void AddSkillState(List<PlanMount> m, PlanContext c)
     {
         if (c.ToolkitFolder is { } toolkit)
@@ -220,7 +219,7 @@ internal static class PlanMounts
             return;
         }
 
-        foreach (var (path, reason) in SkillLaunchEnv.StateFoldersOf(directory, c.StateDir))
+        foreach (var (path, reason) in Execution.SkillPaths.StateFoldersOf(directory, c.StateDir))
         {
             Beneath(m, new PlanMount(path, PlanMountKind.ReadWrite, Reason: reason));
         }

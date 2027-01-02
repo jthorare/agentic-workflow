@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Microsoft.Data.Sqlite;
 
 namespace Aw.Sindri.Infrastructure.Telemetry;

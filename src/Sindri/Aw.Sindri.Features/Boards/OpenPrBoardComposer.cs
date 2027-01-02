@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
@@ -24,9 +25,10 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="sources">The live sessions and the Rex block each runs in: a fleet file's block is served only while its session runs in it.</param>
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class OpenPrBoardComposer(
-    IViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+    IBoardViewReader views, BoardPullReads pulls, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
 {
-    internal OpenPrBoardComposer(IViewReader views, IReviewFacts facts, IReviewSummaries summaries, IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
+    internal OpenPrBoardComposer(IBoardViewReader views, IReviewFacts facts, IReviewSummaries summaries,
+        IApprovedProfile approvals, TimeProvider clock, BoardLiveSources sources)
         : this(views, new BoardPullReads(facts, closed: null), summaries, approvals, clock, sources)
     {
     }
@@ -249,7 +251,12 @@ internal sealed class OpenPrBoardComposer(
             var status = await Status(pull, at.Sync, at.Now, cancellationToken).ConfigureAwait(false);
             statuses[key] = status;
             var sessions = RunningFirst(local.SessionsOf(card: null, key), at.Alive);
-            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? BoardPrOnlyCard.Drafts : BoardPrOnlyCard.InReview, local.WorktreesOf(card: null, key), sessions) { RexBlocks = at.Live.BlocksOf(sessions), WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running) });
+            prOnly.Add(new BoardPrOnlyCard(status, pull.Draft ? DefaultBoard.Drafts : DefaultBoard.InReview,
+                local.WorktreesOf(card: null, key), sessions)
+            {
+                RexBlocks = at.Live.BlocksOf(sessions),
+                WorkingSessions = BoardWorkingSessions.Count(sessions, at.Running),
+            });
         }
 
         return prOnly;

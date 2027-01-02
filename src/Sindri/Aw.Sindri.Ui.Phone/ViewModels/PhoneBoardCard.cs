@@ -10,7 +10,6 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
 {
     private readonly CardTaps _taps;
     private Uri? _issuePage;
-    private string? _waits;
     private bool _notesOpen;
 
     /// <summary>A card.</summary>
@@ -23,7 +22,7 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
         (Moves, Links, NoteLinks) = (MovesOf(facts), LinksOf(), NoteLinksOf(facts));
         ShowNotes = new PhoneCommand(OpenNotes);
         OpenTerminal = new PhoneCommand(() => _taps.Terminal(this));
-        AnswerThere = new PhoneCommand(() => _taps.NeedsYou(_waits));
+        AnswerThere = new PhoneCommand(() => _taps.NeedsYou(_waits?.Id));
         talk?.PropertyChanged += (_, e) =>
         {
             if (string.Equals(e.PropertyName, nameof(CardTalk.Question), StringComparison.Ordinal))
@@ -51,12 +50,20 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets a value indicating whether a merge can be asked for.</summary>
     public bool CanMerge => IsStored && Face.Pull is { IsOpen: true };
 
+    /// <summary>Gets a value indicating whether the merge leads the page: nothing is left to wait for.</summary>
+    public bool IsReadyToMerge => CanMerge && Face.Pull is { IsReady: true };
+
+    /// <summary>Gets a value indicating whether the merge stands with the pull request instead.</summary>
+    public bool CanMergeBelow => CanMerge && !IsReadyToMerge;
+
     /// <summary>Gets what the button about its automation says.</summary>
     public string HandsOffLabel => Facts.Stored is { HandsOff: true } ? "Hand back to automation" : "Take out of automation";
 
     public PhoneCommand Review => field ??= new PhoneCommand(() => { if (Face.Pull is { } pull) { _taps.Review(pull); } });
 
     public PhoneCommand Merge => field ??= Sheet(CardSheetKind.Merge);
+
+    public PhoneCommand Move => field ??= Sheet(CardSheetKind.Move);
 
     public PhoneCommand Edit => field ??= Sheet(CardSheetKind.Edit);
 
@@ -121,12 +128,6 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
     /// <summary>Gets what stands under a link that didn't open.</summary>
     public LinkNote Link { get; } = new();
 
-    /// <summary>Gets what its agent waits for an answer to, or null.</summary>
-    public string? Question => Talk?.Question ?? Facts.Question;
-
-    /// <summary>Gets a value indicating whether Needs You has its question.</summary>
-    public bool IsInNeedsYou => _waits is not null || Talk?.Question is not null;
-
     /// <summary>Gets a value indicating whether an agent works on it now, with a terminal to open.</summary>
     public bool HasTerminal => Session is not null;
 
@@ -134,7 +135,7 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
     public string OpenLabel => Session is { HasChat: true } ? "Open chat" : "Open terminal";
 
     /// <summary>Gets a value indicating whether there is anything to open.</summary>
-    public bool HasActions => HasTerminal || Links.Count > 0;
+    public bool HasActions => HasTerminal || CanMove || Links.Count > 0;
 
     /// <summary>Gets what shows that session: its page with chat and terminal, or its terminal alone.</summary>
     public PhoneCommand OpenTerminal { get; }
@@ -185,7 +186,7 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
         if (!facts.MoveTo.SequenceEqual(old.MoveTo, StringComparer.Ordinal))
         {
             Moves = MovesOf(facts);
-            Tell(nameof(Moves), nameof(CanMove));
+            Tell(nameof(Moves), nameof(CanMove), nameof(HasActions));
         }
 
         if (!string.Equals(facts.Issue, old.Issue, StringComparison.Ordinal))
@@ -206,7 +207,7 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
             Tell(nameof(Face));
         }
 
-        Tell(nameof(CanReview), nameof(CanMerge), nameof(HandsOffLabel));
+        Tell(nameof(CanReview), nameof(CanMerge), nameof(IsReadyToMerge), nameof(CanMergeBelow), nameof(HandsOffLabel));
         Asks();
     }
 
@@ -227,17 +228,7 @@ internal sealed partial class PhoneBoardCard : ObservableObject, IListed
         Tell(nameof(HasTerminal), nameof(HasActions), nameof(OpenLabel));
     }
 
-    /// <summary>Needs You was read.</summary>
-    /// <param name="row">Its row about this card, or null.</param>
-    internal void ShowWaiting(string? row)
-    {
-        _waits = row;
-        Asks();
-    }
-
     private PhoneCommand Sheet(CardSheetKind kind) => new(() => _taps.Sheet(this, kind));
-
-    private void Asks() => Tell(nameof(Question), nameof(IsInNeedsYou));
 
     // why: a move names the version of the card as it is shown when the finger lifts, so the buttons don't change with each version
     private IReadOnlyList<PhoneChoice> MovesOf(CardFacts facts) =>

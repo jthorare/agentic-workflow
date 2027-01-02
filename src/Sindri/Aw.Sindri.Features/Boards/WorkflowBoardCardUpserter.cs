@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -25,8 +25,8 @@ internal sealed class WorkflowBoardCardUpserter(
     IBoardCardDetails details,
     ICallerContextAccessor callers,
     ICardAutomationGate cardGate,
-    IViewReader views,
-    ILedgerStore ledger,
+    IBoardViewReader views,
+    IBoardLedger ledger,
     IProjectorStatus progress)
 {
     public async ValueTask<Result<BoardCardMade>> Upsert(BoardCardToUpsert card, CancellationToken cancellationToken)

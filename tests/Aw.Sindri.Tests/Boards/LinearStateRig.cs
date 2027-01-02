@@ -4,7 +4,7 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;

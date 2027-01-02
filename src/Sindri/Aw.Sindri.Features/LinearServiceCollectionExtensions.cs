@@ -1,5 +1,5 @@
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Features.Commands;
 using Aw.Sindri.Features.LinearIssues;
 using Microsoft.Extensions.DependencyInjection;

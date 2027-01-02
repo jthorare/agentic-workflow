@@ -1,7 +1,7 @@
 using Aw.Kernel.Services;
 using Aw.Kernel.Telemetry;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;

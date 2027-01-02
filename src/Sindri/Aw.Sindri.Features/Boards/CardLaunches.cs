@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -53,7 +53,7 @@ internal sealed class CardLaunches
 
     /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>. <paramref name="live"/> is the last scan and the launches' marker files, which answer for an agent that the scan could not read; null asks none.</summary>
     public static async ValueTask<Result<CardLaunches>> Read(
-        IViewReader views, IReadOnlyList<BoardCardRow> cards, (SessionSnapshot? Scan, ILaunchFiles? Files) live,
+        IBoardViewReader views, IReadOnlyList<BoardCardRow> cards, (SessionSnapshot? Scan, ILaunchSignals? Files) live,
         DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (cards.Count == 0)
@@ -73,7 +73,8 @@ internal sealed class CardLaunches
     }
 
     // why: view_board_card_history indexes card, so single-card and normal board reads avoid scanning all historical rows
-    private static async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> ReadHistory(IViewReader views, IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
+    private static async ValueTask<Result<IReadOnlyList<BoardCardHistoryRow>>> ReadHistory(IBoardViewReader views,
+        IReadOnlyList<BoardCardRow> cards, CancellationToken cancellationToken)
     {
         if (cards.Count > IndexedCardLimit)
         {
@@ -112,7 +113,7 @@ internal sealed class CardLaunches
 
     private static CardLaunches Of(
         IReadOnlyList<BoardCardRow> cards, IReadOnlyList<BoardCardHistoryRow> lines, IReadOnlyList<LaunchRow> launches,
-        (SessionSnapshot? Scan, ILaunchFiles? Files) live, DateTimeOffset now)
+        (SessionSnapshot? Scan, ILaunchSignals? Files) live, DateTimeOffset now)
     {
         var wanted = cards.Select(static c => c.Id).ToHashSet();
         var byCard = new Dictionary<BoardCardId, List<Agent>>();
@@ -159,7 +160,7 @@ internal sealed class CardLaunches
     }
 
     // why: the session a scan saw goes by the ref the session list has; before that, by the ref the card's link and seat have
-    private static Agent Of(LaunchRow launch, (SessionSnapshot? Scan, ILaunchFiles? Files) live, DateTimeOffset now, HashSet<string> working)
+    private static Agent Of(LaunchRow launch, (SessionSnapshot? Scan, ILaunchSignals? Files) live, DateTimeOffset now, HashSet<string> working)
     {
         var seen = ObservedFor(launch, live.Scan, now);
         if (seen is null && now - (launch.OutcomeAt ?? launch.RequestedAt) < LaunchRules.LostAfter)
@@ -179,7 +180,7 @@ internal sealed class CardLaunches
         BoardWorkingSessions.Fresh(scan, now) is not null && seen.Source != StateSource.None && !(seen.Estimated && seen.State == SessionState.Idle);
 
     // the files the card's seat reads (CardSeats.Live), without a look at the terminal
-    private static bool InTurn(LaunchRow launch, ILaunchFiles? files) =>
+    private static bool InTurn(LaunchRow launch, ILaunchSignals? files) =>
         files is not null && launch.Live && CardAgents.ReportsTurns(files, launch.Id, launch.Target.Value)
         && files.Started(launch.Id) && !files.OwnerWaiting(launch.Id) && CardAgentTurns.End(files, launch.Id) is null;
 

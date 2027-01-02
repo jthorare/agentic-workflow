@@ -115,8 +115,9 @@ public sealed class CardsStayTests : IDisposable
         await tab.Load();
         tab.Panes.Pick("card_1");
         var window = Open(new BoardsView { DataContext = tab });
-        var moves = Assert.Single(window.GetVisualDescendants().OfType<Expander>());
-        moves.IsExpanded = true;
+        await Assert.Single(tab.Cards).Move.Run();
+        Dispatcher.UIThread.RunJobs();
+        var moves = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "To Do"));
 
         Board(Card("card_2", "New one") + "," + Card("card_1", "Fix the thing"));
         await tab.Load();
@@ -124,7 +125,7 @@ public sealed class CardsStayTests : IDisposable
 
         Assert.Equal(["New one", "Fix the thing"], tab.Cards.Select(static c => c.Title), StringComparer.Ordinal);
         Assert.Contains(moves, window.GetVisualDescendants());
-        Assert.True(moves.IsExpanded);
+        Assert.True(moves.IsEffectivelyVisible);
         window.Close();
     });
 

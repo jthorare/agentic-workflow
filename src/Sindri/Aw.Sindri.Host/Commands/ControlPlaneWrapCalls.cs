@@ -3,7 +3,6 @@ using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Host.Commands.SessionWrap;
 using Resources = Aw.Sindri.Contracts.Resources.Http;

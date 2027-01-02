@@ -55,6 +55,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             }
         };
         Reload = new PhoneCommand(Load);
+        _doors.NeedsYou.Refused = ShowRefused;
         _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
         ShowKept();
     }

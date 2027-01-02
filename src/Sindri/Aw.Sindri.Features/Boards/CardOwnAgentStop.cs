@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// something. Whatever can't be told counts as not at rest. Its conversation is kept, and the card's history says why it stopped.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardOwnAgentStop(CardAgentProof proof, CardAgentRest rest, ILauncher launcher, ICardWakeHistory history)
+internal sealed class CardOwnAgentStop(CardAgentProof proof, CardAgentRest rest, ILaunchStop launcher, ICardWakeHistory history)
 {
     /// <summary>The sentence the step waits with, or null when this launch is in the way no more.</summary>
     internal async ValueTask<Result<string?>> Waits((BoardCardId Card, WorkflowRunId Run) by, LaunchId launch, LaunchRow? row, CancellationToken cancellationToken)

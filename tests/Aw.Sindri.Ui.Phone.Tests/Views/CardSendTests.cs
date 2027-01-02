@@ -29,10 +29,10 @@ public sealed class CardSendTests
         ' ', Enumerable.Range(1, 30).Select(static n => string.Create(CultureInfo.InvariantCulture, $"Sentence {n} of the draft.")));
 
     public static MatrixTheoryData<string, double, double> Cases => new(
-        ["6c-card|Reply to the agent|Send", "7b-needs-you-choices||Send answer"], [Closed, Open], [1, 1.5, Largest]);
+        ["6c-card|Reply to the agent|Send", "7f-needs-you-writing||Send answer"], [Closed, Open], [1, 1.5, Largest]);
 
     public static MatrixTheoryData<string, double> Boxes => new(
-        ["6c-card|Reply to the agent|Send", "7b-needs-you-choices||Send answer", "9-mate|Message Mate|Send"], [1, 1.5, Largest]);
+        ["6c-card|Reply to the agent|Send", "7f-needs-you-writing||Send answer", "9-mate|Message Mate|Send"], [1, 1.5, Largest]);
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -83,7 +83,7 @@ public sealed class CardSendTests
 
     [Theory]
     [InlineData("6c-card|Reply to the agent|Send")]
-    [InlineData("7b-needs-you-choices||Send answer")]
+    [InlineData("7f-needs-you-writing||Send answer")]
     public Task The_box_has_its_own_height_again_without_the_keyboard(string page) => OnUi(Largest, () =>
     {
         var (window, box, _) = Shown(page, Closed);

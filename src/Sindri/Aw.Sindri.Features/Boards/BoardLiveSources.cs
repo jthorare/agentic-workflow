@@ -15,4 +15,4 @@ namespace Aw.Sindri.Features.Boards;
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed record BoardLiveSources(
     IFleetStates Fleet, ISessionSnapshot Sessions, IRepoOrigins? Origins = null, CardEndedAgents? Ended = null,
-    EffectiveForge? Forge = null, ILaunchFiles? Files = null);
+    EffectiveForge? Forge = null, ILaunchSignals? Files = null);

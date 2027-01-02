@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -11,9 +11,6 @@ namespace Aw.Sindri.Ui.Phone.Views;
 /// <summary>The Needs You tab. It says when a person touches the cards or types in one, so that none moves meanwhile.</summary>
 internal sealed partial class NeedsYouView : UserControl
 {
-    /// <summary>Gets what lays out one question's answers.</summary>
-    public static FuncTemplate<Panel?> Answers { get; } = new(static () => new AnswerRow());
-
     public NeedsYouView()
     {
         InitializeComponent();
@@ -50,6 +47,7 @@ internal sealed partial class NeedsYouView : UserControl
 
     private void Focused()
     {
+        KeepTyped();
         if (IsTyping)
         {
             Now(static _ => { });
@@ -59,6 +57,11 @@ internal sealed partial class NeedsYouView : UserControl
             Later(static _ => { });
         }
     }
+
+    // why: the keyboard leaves the list little room, and its panel takes a card that is far off down and makes it anew. The box in it would lose the focus, and
+    // that closes the keyboard. The panel leaves only this element alone.
+    private void KeepTyped() => KeyboardNavigation.SetTabOnceActiveElement(
+        Stacked, IsTyping ? Stacked.GetRealizedContainers().FirstOrDefault(static card => card.IsKeyboardFocusWithin) : null);
 
     // why: the tap itself comes after the release, and must still find its card where it was
     private void Later(Action<HandsOn> change)

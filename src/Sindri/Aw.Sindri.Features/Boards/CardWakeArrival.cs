@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Mate;
 
 namespace Aw.Sindri.Features.Boards;

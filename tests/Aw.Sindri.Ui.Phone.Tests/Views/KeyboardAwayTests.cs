@@ -49,7 +49,7 @@ public sealed partial class KeyboardAwayTests
     [InlineData("title", true)]
     public Task So_it_does_on_Needs_You(string spot, bool open) => OnUi(1, () =>
     {
-        var (window, view, box) = Typing("7b-needs-you-choices", open);
+        var (window, view, box) = Typing("7f-needs-you-writing", open);
 
         Touch(window, Spot(window, view, spot));
 
@@ -101,7 +101,7 @@ public sealed partial class KeyboardAwayTests
     [Fact]
     public Task Three_hundred_typed_letters_leave_Send_answer_in_view_at_large_text() => OnUi(1.5, () =>
     {
-        var (window, _, box) = Typing("7b-needs-you-choices", open: false);
+        var (window, _, box) = Typing("7f-needs-you-writing", open: false);
 
         box.Text = string.Concat(Enumerable.Repeat("Retry three times and then stop. ", 10));
         Dispatcher.UIThread.RunJobs();
@@ -159,7 +159,7 @@ public sealed partial class KeyboardAwayTests
     [Fact]
     public Task The_sample_app_sends_an_answer() => OnUi(1, () =>
     {
-        var (window, _, _) = Typing("7b-needs-you-choices", open: false);
+        var (window, _, _) = Typing("7f-needs-you-writing", open: false);
 
         var send = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && Equals(b.Content, "Send answer"));
         send.Command!.Execute(send.CommandParameter);

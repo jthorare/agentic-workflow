@@ -11,9 +11,9 @@ using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
 using Aw.Sindri.Features.CompleteStep;
 using Aw.Sindri.Infrastructure;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Sandbox;
@@ -76,20 +76,13 @@ public sealed class SandboxLaunchSecretTests : IDisposable
             new HostlessBox(_provider.GetRequiredService<ISandbox>(), Path.Combine(SindriHome, "launch"), hideLaunchDirectory),
             new FixedStages(Request()),
             new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), SindriHome, new LauncherOptions(LauncherHome).SecretsDirectory, () => control),
-            Registry);   // wiring only (#2163): SandboxLaunch now takes the registry it Puts the launch secret into
+            Registry, new Host.Sandbox.LaunchSandboxContext(new LaunchFileStore(new LauncherOptions(LauncherHome))));
     }
 
     [Fact]
     public async Task A_sandboxed_Step_gets_its_launch_secret_on_descriptor_3_and_never_in_an_argument()
     {
-        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
-        var host = new FakeSessionHost();
-        var launcher = new Launcher(new LauncherParts(new AgentCatalog([AgentEntries.ClaudeCode]), _ => host, new FakeTerminalViewer(), new LauncherOptions(LauncherHome) { SindriHome = SindriHome }, new FakeTimeProvider(KnownInstants.Epoch))
-        {
-            Sandbox = MakeLaunch(hideLaunchDirectory: false),
-            ResolveBin = static (_, _) => ValueTask.FromResult<string?>(null),
-        });
-        var request = A.LaunchRequest().InDirectory(work).Unattended(new StepArgs(Model: null, Policy: null, Ref: new StepRef("build", "agent"))).Build();
+        var (launcher, host, request) = Step();
 
         var launched = await launcher.Launch(request, TestContext.Current.CancellationToken);
 
@@ -107,13 +100,30 @@ public sealed class SandboxLaunchSecretTests : IDisposable
     }
 
     [Fact]
+    public async Task A_staged_secret_that_disagrees_with_the_hash_never_reaches_the_registry()
+    {
+        var launch = MakeLaunch(hideLaunchDirectory: false);
+        var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
+        var directory = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;
+        LaunchSecrets.Write(directory, request.Launch, LaunchSecrets.Mint());
+        var ct = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(directory, request.Launch), "wrong", ct);
+
+        var prepared = await launch.Prepare(request, ["claude"], chosenSession: null, ct);
+
+        Assert.True(prepared.IsError);
+        Assert.Equal("SND-AUTH-003", prepared.Error.Code);
+        Assert.Empty(Registry.For(request.Launch));
+    }
+
+    [Fact]
     public async Task A_launch_refused_after_it_was_prepared_leaves_no_secret_registered_for_it()
     {
         var launch = MakeLaunch(hideLaunchDirectory: true);
         var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
         var hidden = Path.Combine(SindriHome, "launch", "mcp-hidden.json");   // a path the plan's mask hides: refused before the agent starts (#2151)
         var secrets = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;   // the launcher makes this folder before it mints
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
 
         var prepared = await launch.Prepare(request, ["claude", "--mcp-config", hidden], chosenSession: null, TestContext.Current.CancellationToken);
 
@@ -153,9 +163,13 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         _ = await launcher.Launch(request, TestContext.Current.CancellationToken);
         Assert.True(Registry.For(request.Launch).ContainsKey(SecretVariable));
 
+        var directory = new LauncherOptions(LauncherHome).SecretsDirectory;
+        Assert.True(File.Exists(LaunchSecrets.PathFor(directory, request.Launch)));
         _ = await launcher.Stop(request.Launch, TestContext.Current.CancellationToken);
 
         Assert.Empty(Registry.For(request.Launch));
+        Assert.False(File.Exists(LaunchSecrets.PathFor(directory, request.Launch)));
+        Assert.False(File.Exists(LaunchSecrets.SecretPathFor(directory, request.Launch)));
     }
 
     [Fact]
@@ -200,7 +214,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
         var launch = MakeLaunch(hideLaunchDirectory: false);
         var request = A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build();
         var secrets = Directory.CreateDirectory(new LauncherOptions(LauncherHome).SecretsDirectory).FullName;
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
         var prepared = await launch.Prepare(request, ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
         Assert.True(prepared.IsSuccess, prepared.IsError ? prepared.Error.Message : null);
         Assert.True(Registry.For(request.Launch).ContainsKey(SecretVariable));
@@ -233,7 +247,8 @@ public sealed class SandboxLaunchSecretTests : IDisposable
 
         public Result<SandboxPlan> Plan(SandboxRequest request)
         {
-            var planned = real.Plan(request);
+            // These Linux paths belong to the fixture. Resolving /home/owner on macOS can block on the automounter.
+            var planned = SandboxPlanner.Build(SandboxMechanism.Bubblewrap, request);
             if (planned.IsError)
             {
                 return planned.Error;

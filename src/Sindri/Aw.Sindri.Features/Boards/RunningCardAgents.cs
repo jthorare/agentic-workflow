@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Boards;
 /// left and no message on its way, is idle and takes none. Neither does one that only waits for its own background work, such as a watch on a pull request's checks (<see cref="_watches"/>), and neither does an agent that was asked for before its card came into a finished column. An agent that never reports the end of a turn takes its slot until it ends.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped, typeof(IRunningCardAgents))]
-internal sealed class RunningCardAgents(IViewReader views, CardAgentIndex index, ILaunchFiles files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
+internal sealed class RunningCardAgents(IBoardViewReader views, CardAgentIndex index,
+    ILaunchSignals files, ICardWakes wakes, TimeProvider clock) : IRunningCardAgents
 {
     // why: a build or a test that an agent left in the background is over by then, or waits for a slot of the 'heavy' lock. What runs longer is a watch: on 2026-12-31 seven of
     // thirty-one sessions held a slot for one (#7566). A tool call of a background subagent starts the time again

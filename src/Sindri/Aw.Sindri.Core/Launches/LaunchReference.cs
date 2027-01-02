@@ -20,7 +20,7 @@ public static class LaunchReference
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(names);
-        return names.Contains(Launch.LaunchSessionName.For(launch.Id))
+        return names.Contains(Ids.LaunchSessionName.For(launch.Id))
             || (launch.SessionId is { } known && names.Contains(known.Value))
             || (launch.ReportedSessionId is { } reported && names.Contains(reported.Value));
     }
