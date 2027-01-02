@@ -40,7 +40,8 @@ internal static partial class PhoneFixtures
         ["7b-needs-you-choices"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true)),
         ["7f-needs-you-writing"] = () => PhoneQuestionFixtures.Writing(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7d-needs-you-refused"] = () => PhoneQuestionFixtures.Refused(
-            PhoneQuestionFixtures.Writing(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))), "That question has changed. Read it again, then answer."),
+            PhoneQuestionFixtures.Writing(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
+            "That question has changed. Read it again, then answer."),
         ["7e-needs-you-changed"] = () => PhoneQuestionFixtures.Changed(Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Offers: true))),
         ["7c-needs-you-not-sent"] = () => NotSent(Home(LinkState.Connected(7415), "Needs You"), PhoneLabels.ListMoved),
         ["6b-boards-refused"] = () => NotSent(Home(LinkState.Connected(7415)), "This card changed since the board was read. Look at it again, then move it."),

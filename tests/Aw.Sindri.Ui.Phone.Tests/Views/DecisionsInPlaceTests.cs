@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -120,6 +121,15 @@ public sealed class DecisionsInPlaceTests
             Assert.Single(Assert.Single(AnswerButtons.Named(window, name)).GetVisualDescendants().OfType<TextBlock>()).TextAlignment;
     });
 
+    [Fact]
+    public Task The_filled_answer_has_the_light_words_of_every_filled_button() => OnUi(() =>
+    {
+        var window = Show("7-needs-you", Closed);
+        var yes = Assert.Single(AnswerButtons.Named(window, "Approve"));
+        Assert.Equal(yes.Foreground, Assert.Single(yes.GetVisualDescendants().OfType<TextBlock>()).Foreground);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(Closed)]
     [InlineData(Open)]
@@ -134,6 +144,48 @@ public sealed class DecisionsInPlaceTests
         Assert.All(answers, a => Assert.True(Top(a, window) + a.Bounds.Height <= Top(move, window), "Move to comes before an answer"));
         Assert.All(answers, a => Assert.True(Top(a, window) + a.Bounds.Height <= Top(side, window) + side.Bounds.Height, "an answer needs scrolling"));
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(Closed)]
+    [InlineData(Open)]
+    public Task Writing_an_answer_on_a_card_opens_its_box_and_the_card_stays(double width) => OnUi(() =>
+    {
+        var window = Show("6f-card-question", width);
+        var write = Assert.Single(Shown<Button>(window), static b => Equals(b.Content, "Write an answer"));
+        new ButtonAutomationPeer(write).Invoke();
+        Settle();
+
+        Assert.DoesNotContain(Shown<TextBlock>(window), static t => t.Text?.StartsWith("This card left", StringComparison.Ordinal) == true);
+        Assert.True(Assert.Single(Shown<TextBox>(window), static b => string.Equals(b.Name, "Words", StringComparison.Ordinal)).IsFocused, "the keyboard doesn't open");
+        window.Close();
+    });
+
+    // why: "Hide keyboard" stands at the row's right end while a message is typed
+    [Theory]
+    [InlineData("9-mate", Closed)]
+    [InlineData("9-mate", Open)]
+    [InlineData("12-session-chat", Closed)]
+    [InlineData("12-session-chat", Open)]
+    public Task Hide_keyboard_shares_its_place_with_no_other_button(string fixture, double width) => OnUi(() =>
+    {
+        var side = width > 700 ? default : new Thickness(0, 0, 85, 0);
+        var window = Show(fixture, width + side.Right);
+        Assert.True(Assert.Single(Shown<TextBox>(window), static b => b.Classes.Contains("compose")).Focus());
+        Assert.Single(Shown<PhoneView>(window)).Fit(side, 270);
+        Settle();
+
+        var hide = Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "Hide keyboard", StringComparison.Ordinal));
+        var row = Shown<Button>(window).Where(b => b.Opacity > 0 && Math.Abs(Top(b, window) - Top(hide, window)) < hide.Bounds.Height).ToList();
+        foreach (var (one, other) in row.SelectMany((one, i) => row.Skip(i + 1).Select(other => (one, other))))
+        {
+            Assert.False(Place(one).Intersects(Place(other)), $"{Says(one)} at {Place(one)} lies on {Says(other)} at {Place(other)}");
+        }
+
+        window.Close();
+
+        Rect Place(Button button) => new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size).Deflate(0.5);
+        static string Says(Button button) => AutomationProperties.GetName(button) ?? button.Content?.ToString() ?? "a button";
     });
 
     [Theory]

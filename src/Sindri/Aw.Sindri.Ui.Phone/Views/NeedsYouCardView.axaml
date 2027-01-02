@@ -6,6 +6,8 @@
              x:DataType="vm:NeedsYouCard">
   <!-- One thing that waits, with its answers: in Needs You, and on the page of the card it is about. Every text here is somebody else's data. -->
   <UserControl.Styles>
+    <!-- The app's own TextBlock style would paint the filled button's words Ink. -->
+    <Style Selector="Button.primary > TextBlock"><Setter Property="Foreground" Value="{DynamicResource Brush.OnPrimary}" /></Style>
     <!-- One under the other, words of several lines read from the left. Short ones side by side stand in the middle. -->
     <Style Selector="ContentPresenter.stacked Button"><Setter Property="HorizontalContentAlignment" Value="Left" /></Style>
     <Style Selector="ContentPresenter.stacked Button TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>

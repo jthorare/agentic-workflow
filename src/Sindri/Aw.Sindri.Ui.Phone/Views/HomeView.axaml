@@ -23,7 +23,7 @@
       <Setter Property="Margin" Value="0" />
     </Style>
     <!-- While a message is typed, the row's right end is the keyboard's button. -->
-    <Style Selector="v|PhoneView.composing ItemsControl#TitleTools">
+    <Style Selector="v|PhoneView.composing ItemsControl#TitleTools, v|PhoneView.composing ContentControl#SheetTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <!-- Return makes a new line in such a box, and a screen reader finds no other way out of it. -->
@@ -37,7 +37,9 @@
     <Style Selector="v|PhoneView.cramped Button.computer, v|PhoneView.cramped ItemsControl#ComputerTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- Whether it shows is set here and not on the button, where it would win over the row below. -->
     <Style Selector="Button#More">
+      <Setter Property="IsVisible" Value="{Binding HasMore}" />
       <Setter Property="Margin" Value="0,0,8,0" />
     </Style>
     <Style Selector="v|PhoneView.composing Button#More">
@@ -137,7 +139,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Button x:Name="More" Classes="phone nav" Classes.on="{Binding MoreSelected}"
-                IsVisible="{Binding HasMore}" AutomationProperties.Name="{Binding MoreName}" Click="OpenMore">
+                AutomationProperties.Name="{Binding MoreName}" Click="OpenMore">
           <Panel Width="24" Height="24">
             <Path Data="M3,12 H3.1 M12,12 H12.1 M21,12 H21.1" StrokeThickness="4" StrokeLineCap="Round" />
             <Border IsVisible="{Binding MoreBadge}" Background="{DynamicResource Brush.Link}" CornerRadius="4"
@@ -168,7 +170,7 @@
           </Button>
           <v:TitleText Classes="phone-title" Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}" Classes.closes="{Binding Sheet.Closes}" Text="{Binding Sheet.Label}" />
         </l:BackAndName>
-        <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
+        <ContentControl x:Name="SheetTools" Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet.Model.Tools}" Margin="0,0,8,0" />
         <ContentControl Classes="sheet-part" IsEnabled="{Binding IsLive}" Content="{Binding Sheet}" Margin="0,0,8,0">
           <ContentControl.ContentTemplate><v:PhonePageTemplate IsBeside="True" /></ContentControl.ContentTemplate>
         </ContentControl>
