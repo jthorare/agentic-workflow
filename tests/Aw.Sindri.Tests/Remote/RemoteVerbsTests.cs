@@ -62,7 +62,7 @@ public sealed class RemoteVerbsTests
         var status = new RemoteStatusResponse(Enabled: true, Running: true, Listening: true, ClosedReason: null, 7411, Install, "dev", Tunnel, Url,
             [new RemoteDeviceView(_id, "phone", KnownInstants.Epoch, LastSeenAt: null, KnownInstants.Epoch.AddDays(30), RevokedAt: null)]);
 
-        Assert.Contains("unless used  notifications off\n", RemoteVerbs.StatusText(status, fence: false), StringComparison.Ordinal);
+        Assert.Contains("unless used  notifications off\n", RemoteVerbs.StatusText(CliPayload<Contracts.Sessions.Http.RemoteStatusResponse>.Read(status), fence: false), StringComparison.Ordinal);
     }
 
     [Theory]
