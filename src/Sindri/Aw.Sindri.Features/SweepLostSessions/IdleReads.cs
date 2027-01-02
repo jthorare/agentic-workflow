@@ -35,6 +35,11 @@ internal sealed class IdleReads(ILaunchFiles files, ISessionSnapshot snapshot, I
     public async ValueTask<bool> MessageWaits(LaunchId launch, CancellationToken cancellationToken) =>
         messages is not null && await messages.Waiting(launch, cancellationToken).ConfigureAwait(false);
 
+    /// <summary>Whether the launch's session stopped on a usage limit, where no prompt helps.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True until a new prompt starts a turn.</returns>
+    public bool Limited(LaunchId launch) => files.TurnLimitAt(launch) is not null;
+
     /// <summary>Records that the launch's session was sent its re-prompt or reminder.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="now">The time now.</param>
