@@ -112,10 +112,9 @@ internal sealed class IosJudging(IRunFiles files, IImageCodec codec, VisualGate 
     // Approved frames are kept at one pixel per point, a ninth of the simulator's pixels: a run writes its own like that too, to compare and to approve.
     private async ValueTask<Result<string>> ShrinkAsync(Frame frame, RgbaImage image, CancellationToken cancellationToken)
     {
-        var folder = RunPath.Combine(frame.Plan.Request.RunDirectory, "at-1x");
-        var path = RunPath.Combine(folder, frame.Shot.Name + ".png");
+        var path = IosFrameFiles.SmallOf(frame.Plan.Request.RunDirectory, frame.Shot);
         var scale = Math.Max(1, image.Width / IosPoses.SizeOf(frame.Shot.Pose).W);
-        var made = await files.CreateDirectoryAsync(folder, cancellationToken).ConfigureAwait(false);
+        var made = await files.CreateDirectoryAsync(RunPath.Combine(frame.Plan.Request.RunDirectory, "at-1x"), cancellationToken).ConfigureAwait(false);
         var written = made.IsError ? made : await files.WriteAsync(path, codec.Encode(ImageOps.Shrink(image, scale)), cancellationToken).ConfigureAwait(false);
         return written.IsError ? written.Error : path;
     }

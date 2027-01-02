@@ -120,6 +120,20 @@ public sealed class IosRunTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_second_run_into_a_folder_leaves_no_small_picture_of_a_screen_that_did_not_show()
+    {
+        var run = new IosRunHarness();
+        _ = await run.Run();
+        var small = IosFrameFiles.SmallOf(IosRunHarness.RunDirectory, new IosShot(new IosScreen("6-home"), IosPose.Closed));
+        Assert.True(run.Files.Files.ContainsKey(small));
+        _ = run.Commands.When(static c => c.Argv[1] == "show" && c.Argv[2] == "6-home", static _ => new CommandResult(2, string.Empty, "no screen\n"));
+
+        _ = await run.Run();
+
+        Assert.False(run.Files.Files.ContainsKey(small));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_screen_that_does_not_show_fails_its_frame_and_the_others_are_still_judged()
     {
         var harness = new IosRunHarness();

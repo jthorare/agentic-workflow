@@ -38,12 +38,11 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         var seen = Common(node.Box, window);
         if (seen is not null)
         {
-            Keep(Seen(node, seen, window, place), place.InControl, controls, texts);
+            Keep(Seen(node, seen, window, place), controls, texts);
         }
 
-        // only a scrolling part hides what is outside it
         var scrolls = Is(node, "ScrollContentPresenter");
-        var inner = scrolls ? seen ?? new Box(0, 0, 0, 0) : window;
+        var inner = Clips(node) ? seen ?? new Box(0, 0, 0, 0) : window;
         var within = new Place(place.InControl || node.IsTappable, place.InList || scrolls);
         foreach (var child in node.Children)
         {
@@ -63,9 +62,9 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
             InFade = place.InList && seen.Y + seen.H > window.Y + window.H - Fade,
         };
 
-    private static void Keep(PhoneShownNode shown, bool inControl, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
+    private static void Keep(PhoneShownNode shown, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
     {
-        if (shown.Node.IsTappable && !inControl)
+        if (shown.Node.IsTappable && !shown.InControl)
         {
             controls.Add(shown);
         }
@@ -76,6 +75,9 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
             texts.Add(shown);
         }
     }
+
+    // a scrolling part, and the row that puts a state's word past its own end, for a screen reader alone
+    private static bool Clips(PhoneNode node) => Is(node, "ScrollContentPresenter") || Is(node, "DotNameState");
 
     private static bool Is(PhoneNode node, string type) => string.Equals(node.Type, type, StringComparison.Ordinal);
 

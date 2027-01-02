@@ -37,7 +37,7 @@ prepare() {
   echo "$u" >"$S/udid"; echo "$line" | cut -f3 >"$S/bundle"
   xcodebuild build-for-testing -project "$HINGE" -scheme HingeTests -destination "platform=iOS Simulator,id=$u" -derivedDataPath "$BUILT" -quiet >"$S/hinge.log" 2>&1 ||
     die "the folding test did not build: $(grep error "$S/hinge.log" | head -n 1)"
-  # built here and not inside the first shoot, where a failed build would read as the app's fault
+  # built here and not inside the first show, where a failed build would read as the app's fault
   # the words, not the exit: with no verb a built driver exits non-zero too, and under pipefail that hides what grep found
   case "$("$ROOT/scripts/aw-ui-driver.sh" 2>&1)" in *"publishing aw-ui-driver failed"*) die "the UI driver did not build: scripts/aw-ui-driver.sh" ;; esac
   # the same clock, battery, look and text size each time, so that only the app can change a picture
@@ -91,11 +91,13 @@ look() {
   xcrun simctl ui "$u" appearance "${1%-large}" && xcrun simctl ui "$u" content_size "$size" || die "the phone did not take the look $1"
 }
 
+held() { folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"; }
+
 show() {
   local screen=$1 how=${2:-} box=${3:-} u bundle pid data
   u=$(got udid); bundle=$(got bundle)
   # the folding test can end early; then the outer screen is dark and a picture proves nothing
-  folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
+  held
   data=$(xcrun simctl get_app_container "$u" "$bundle" data) || die "the app is not installed"
   echo "$data/tmp/aw-ui-driver" >"$S/driver-dir"; rm -rf "$data/tmp/aw-ui-driver"
   pid=$(SIMCTL_CHILD_TZ=UTC SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen" SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$data/tmp/aw-ui-driver" \
@@ -112,7 +114,7 @@ show() {
 picture() {
   local picture=$1 tree=$2 u i=0 before=""
   u=$(got udid)
-  folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
+  held
   # until two pictures in a row are the same; a screen that always moves (a spinner) is shot as it is after the last try
   while [ $i -lt 8 ]; do
     sleep 0.4

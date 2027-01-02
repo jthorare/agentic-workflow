@@ -32,12 +32,7 @@ public static class IosComment
         _ = text.AppendLine("| Screen | Closed | Open |").AppendLine("|---|---|---|");
         foreach (var screen in summary.Frames.GroupBy(static f => (f.Name, f.Look)))
         {
-            _ = text.Append("| ").Append(screen.Key.Name);
-            if (screen.Key.Look != IosLook.Light)
-            {
-                _ = text.Append(", ").Append(IosLooks.NameOf(screen.Key.Look));
-            }
-
+            _ = text.Append("| ").Append(screen.Key.Name).Append(IosLooks.SuffixOf(screen.Key.Look, ", "));
             foreach (var pose in IosPoses.All)
             {
                 _ = text.Append(" | ").Append(screen.FirstOrDefault(f => f.Pose == pose) is { } frame ? FrameCell(frame, picture) : "not captured");

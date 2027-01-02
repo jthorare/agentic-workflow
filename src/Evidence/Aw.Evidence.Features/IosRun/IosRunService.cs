@@ -127,7 +127,7 @@ internal sealed class IosRunService(
             return Compose(run, DesktopOutcome.Passed, passed, frames);
         }
 
-        var first = $"{failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}{(failed[0].Look == IosLook.Light ? "" : " " + IosLooks.NameOf(failed[0].Look))}: {IosComment.WhyNot(failed[0])}";
+        var first = $"{failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}{IosLooks.SuffixOf(failed[0].Look, " ")}: {IosComment.WhyNot(failed[0])}";
         var headline = string.Create(CultureInfo.InvariantCulture, $"failed: {failed.Count} of {frames.Count} frames; {first}");
         return Compose(run, DesktopOutcome.Failed, headline, frames);
     }

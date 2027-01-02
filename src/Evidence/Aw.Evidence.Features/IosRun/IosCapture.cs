@@ -78,14 +78,10 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
             }
         }
 
-        foreach (var folded in plan.Frames.GroupBy(static f => (f.Screen, f.Look)))
+        foreach (var folded in plan.Frames.Where(static f => f.Screen.Fold is not null).GroupBy(static f => (f.Screen, f.Look)))
         {
             var (screen, look) = folded.Key;
-            if (screen.Fold is not { } fold)
-            {
-                continue;
-            }
-
+            var fold = screen.Fold!;   // why: only frames with a fold are grouped
             IosShot[] shots = [.. folded];
             yield return new(["pose", "closed"]);
             yield return new(["look", IosLooks.NameOf(look)]);
@@ -150,7 +146,7 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
     {
         var paths = IosFrameFiles.For(runDirectory, shot);
         var made = await files.CreateDirectoryAsync(IosFrameFiles.FolderOf(runDirectory, shot), cancellationToken).ConfigureAwait(false);
-        foreach (var path in new[] { paths.Frame, paths.Tree })
+        foreach (var path in new[] { paths.Frame, paths.Tree, IosFrameFiles.SmallOf(runDirectory, shot) })
         {
             made = made.IsError ? made : await files.DeleteAsync(path, cancellationToken).ConfigureAwait(false);
         }

@@ -13,6 +13,12 @@ public sealed record IosFrameFiles(string Frame, string Tree, string? Baseline, 
     /// <returns>The folder.</returns>
     public static string FolderOf(string runDirectory, IosShot shot) => $"{runDirectory.TrimEnd('/')}/{shot.Name}";
 
+    /// <summary>The frame at one pixel per point, the size approved frames are kept at: a run compares this one, and a person approves it.</summary>
+    /// <param name="runDirectory">The run directory (absolute).</param>
+    /// <param name="shot">The frame.</param>
+    /// <returns>The file.</returns>
+    public static string SmallOf(string runDirectory, IosShot shot) => $"{runDirectory.TrimEnd('/')}/at-1x/{shot.Name}.png";
+
     /// <summary>The files a capture writes, before anything is compared.</summary>
     /// <param name="runDirectory">The run directory (absolute).</param>
     /// <param name="shot">The frame.</param>

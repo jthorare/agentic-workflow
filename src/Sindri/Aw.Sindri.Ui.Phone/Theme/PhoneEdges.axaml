@@ -4,4 +4,7 @@
        primary fill and has to lighten this edge (Tokens.Contrast.axaml). -->
   <Color x:Key="Color.SelectedEdge">#5e6ad2</Color>
   <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+  <!-- The link colour on a chip: on that fill the link colour itself is 4.4:1, and text needs 4.5:1. -->
+  <Color x:Key="Color.LinkOnSoft">#7e89f0</Color>
+  <SolidColorBrush x:Key="Brush.LinkOnSoft" Color="{StaticResource Color.LinkOnSoft}" />
 </ResourceDictionary>

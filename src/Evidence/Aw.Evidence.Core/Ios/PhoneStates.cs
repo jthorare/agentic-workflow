@@ -12,7 +12,7 @@ internal static class PhoneStates
 
     internal static IEnumerable<LintFinding> Check(PhoneNode root, IosScreen screen)
     {
-        List<PhoneNode> shown = [.. Visible(root)];
+        List<PhoneNode> shown = [.. PhoneShown.All(root).Where(static n => n.Visible)];
         return [.. screen.Keyboard is { } box ? Keyboard(shown, root, box) : [], .. screen.Fold is { } fold ? Kept(shown, fold) : []];
     }
 
@@ -53,6 +53,4 @@ internal static class PhoneStates
 
     private static bool Says(PhoneNode node, string text) =>
         string.Equals(node.Text, text, StringComparison.Ordinal) || string.Equals(node.Name, text, StringComparison.Ordinal);
-
-    private static IEnumerable<PhoneNode> Visible(PhoneNode node) => node.Visible ? node.Children.SelectMany(Visible).Prepend(node) : [];
 }

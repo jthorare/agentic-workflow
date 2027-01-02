@@ -3,4 +3,6 @@
   <!-- The edge of what is selected, in the light look: the primary colour (PhoneEdges.axaml). -->
   <Color x:Key="Color.SelectedEdge">#525ec7</Color>
   <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+  <Color x:Key="Color.LinkOnSoft">#4652bc</Color>
+  <SolidColorBrush x:Key="Brush.LinkOnSoft" Color="{StaticResource Color.LinkOnSoft}" />
 </ResourceDictionary>

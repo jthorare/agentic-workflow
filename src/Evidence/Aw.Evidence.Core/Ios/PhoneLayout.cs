@@ -43,7 +43,7 @@ public static class PhoneLayout
         List<LintFinding> findings =
         [
             .. Controls(shown, size),
-            .. shown.Controls.Concat(shown.Texts).SelectMany(n => Edges(n, size)),
+            .. shown.Controls.Union(shown.Texts).SelectMany(n => Edges(n, size)),
             .. shown.Texts.SelectMany(t => TextFindings(t, frame, scale)),
             .. PhoneStates.Check(root, screen),
         ];
@@ -103,7 +103,7 @@ public static class PhoneLayout
 
     private static IEnumerable<LintFinding> TextFindings(PhoneShownNode text, RgbaImage frame, int scale)
     {
-        if (PixelsOf(text.Node.Box, frame, scale) is not { } area)
+        if (PixelsOf(text.Seen, frame, scale) is not { } area)
         {
             yield break;
         }
@@ -114,7 +114,7 @@ public static class PhoneLayout
             yield break;   // one flat colour: something opaque is drawn over it
         }
 
-        if (text.Node.Enabled && !text.InFade && ink.Contrast < TextContrast)
+        if (text.Node.Enabled && !text.InFade && text.Seen.H > text.Node.Height / 2 && ink.Contrast < TextContrast)
         {
             yield return new(LintRule.LowContrast, Label(text.Node), Text($"{ink.Contrast:0.0}:1; text needs {TextContrast}:1"));
         }

@@ -166,6 +166,14 @@ public sealed class PhoneLayoutTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_state_s_word_past_the_end_of_its_row_is_not_on_the_screen()
+    {
+        var row = Phone.Node("DotNameState", new Region(0, 0, 140, 44), children: [Phone.Node("TextBlock", new Region(146, 10, 50, 20), "Running")]);
+
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, row, Phone.Node("Button", new Region(150, 0, 44, 44)))));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_tab_that_says_it_is_coming_soon_is_a_placeholder() =>
         Assert.Equal([LintRule.UnresolvedPlaceholder], Rules(Phone.Screen(IosPose.Closed, Phone.Node("TextBlock", _line, "Phone support is coming soon."))));
 

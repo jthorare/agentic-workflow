@@ -27,6 +27,8 @@
   <!-- The filled button's fill gets darker above, so the edge of what is selected has its own colour here. -->
   <Color x:Key="Color.SelectedEdge">#b4bcff</Color>
   <SolidColorBrush x:Key="Brush.SelectedEdge" Color="{StaticResource Color.SelectedEdge}" />
+  <Color x:Key="Color.LinkOnSoft">#b4bcff</Color>
+  <SolidColorBrush x:Key="Brush.LinkOnSoft" Color="{StaticResource Color.LinkOnSoft}" />
   <!-- Fluent draws the edge of the box that is typed in with its accent, which would be fainter than the edges around it. -->
   <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="{StaticResource Color.SelectedEdge}" />
 </ResourceDictionary>

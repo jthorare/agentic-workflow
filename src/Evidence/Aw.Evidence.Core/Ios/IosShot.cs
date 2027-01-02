@@ -7,7 +7,5 @@ namespace Aw.Evidence.Core.Ios;
 public sealed record IosShot(IosScreen Screen, IosPose Pose, IosLook Look = IosLook.Light)
 {
     /// <summary>The name of the frame: its folder, its picture and its approved frame share it. '&lt;screen&gt;-&lt;pose&gt;', and the look when it isn't the plain one.</summary>
-    public string Name { get; } = Look == IosLook.Light
-        ? $"{Screen.Name}-{IosPoses.NameOf(Pose)}"
-        : $"{Screen.Name}-{IosPoses.NameOf(Pose)}-{IosLooks.NameOf(Look)}";
+    public string Name { get; } = $"{Screen.Name}-{IosPoses.NameOf(Pose)}{IosLooks.SuffixOf(Look, "-")}";
 }
