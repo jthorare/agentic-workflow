@@ -495,6 +495,182 @@ JSON
   AW_DIR='' bash "$SCRIPT" start "$PKT" --fresh --round 3 --shared-file "src/Usage.cs" >/dev/null || fail "mission start: --shared-file should pass"
 }
 
+# committee_review <file> <name> <verdict> [finding rows]: a committee review whose header counts its own rows.
+committee_review() {
+  local c h
+  c="$(printf '%s\n' "${4:-}" | grep -c '| CRITICAL |')"; h="$(printf '%s\n' "${4:-}" | grep -c '| HIGH |')"
+  mkdir -p "$(dirname "$1")"
+  {
+    printf -- '---\nlens: committee-%s\nverdict: %s\nfindings: %s (CRITICAL %s, HIGH %s, MEDIUM 0, LOW 0)\ntop: none\n---\n\n## Findings\n' "$2" "$3" "$((c + h))" "$c" "$h"
+    if [ -n "${4:-}" ]; then printf '| id | severity | location | finding | recommended fix |\n|---|---|---|---|---|\n%s\n' "$4"; else echo "None."; fi
+    printf '\n## Why\nRead it.\n\nverdict: %s\n' "$3"
+  } >"$1"
+}
+
+# committee_setup: round 1 of the plan passed all five lenses with the committee on.
+committee_setup() {
+  setup
+  rounds start "$P" --committee >/dev/null || fail "committee setup: start"
+  lenses_for "$R/r1" PASS PASS PASS PASS PASS
+  consolidated "$R/r1/consolidated-review.md" PASS ""
+  rounds finish "$P" 1 >"$T/finish" || fail "committee setup: finish"
+  C="$ROOT/committee"
+}
+
+three_pass() { local n; for n in claude codex agy; do committee_review "$C/$n.md" "$n" PASS; done; }
+
+# stub_clis <dir>: fake claude, codex and agy that record their arguments and answer a passing review.
+stub_clis() {
+  local n
+  mkdir -p "$1"
+  for n in claude codex agy; do committee_review "$1/$n.review" "$n" PASS; done
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s/claude.args"; cat >"%s/claude.prompt"; echo "Here you go:"; cat "%s/claude.review"\n' "$1" "$1" "$1" >"$1/claude"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s/codex.args"; cat >/dev/null\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done\ncat "%s/codex.review" >"$out"\n' "$1" "$1" >"$1/codex"
+  printf '#!/bin/sh\n[ "$1" = models ] && { printf "gemini-pro-orchestrator-neon-high\\tx\\ngemini-9-neon-high\\tNeon\\n"; exit 0; }\nprintf "%%s\\n" "$@" >"%s/agy.args"; cat "%s/agy.review"\n' "$1" "$1" >"$1/agy"
+  chmod +x "$1/claude" "$1/codex" "$1/agy"
+}
+
+test_the_committee_is_on_for_a_packet_and_off_for_a_plan() {
+  setup
+  rounds start "$P" | grep -qx "committee=off" || fail "committee: a plan folder is off by default"
+  rounds start "$P" --round 1 --committee | grep -qx "committee=on" || fail "committee: --committee turns it on"
+  K="$T/pkt"; mkdir -p "$K"; echo '{}' >"$K/packet.json"; echo doc >"$K/doc.md"
+  rounds start "$K" | grep -qx "committee=on" || fail "committee: a packet is on by default"
+  rounds start "$K" --round 1 --no-committee | grep -qx "committee=off" || fail "committee: --no-committee turns it off"
+}
+
+test_the_committee_needs_a_passed_round_and_the_same_plan() {
+  setup
+  rounds committee finish "$P" 2>/dev/null; [ $? = 1 ] || fail "committee: no finished round exits 1"
+  round1
+  rounds committee run "$P" 2>"$T/err"; [ $? = 1 ] || fail "committee: a NEEDS_WORK round exits 1"
+  grep -q "only after a PASS" "$T/err" || fail "committee: says it needs a PASS"
+  committee_setup; three_pass
+  grep -qx "next=committee" "$T/finish" || fail "committee: a passing finish names the next step"
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = committee ] || fail "committee: a plan the committee did not read is not through"
+  echo "One more line." >>"$P/plan.md"
+  rounds committee finish "$P" 2>"$T/err"; [ $? = 1 ] || fail "committee: a changed plan exits 1"
+  grep -q "plan changed since round 1" "$T/err" || fail "committee: names the changed plan"
+}
+
+test_three_passing_reviews_pass_the_committee() {
+  committee_setup; three_pass
+  out="$(rounds committee finish "$P")" || fail "committee: finish failed"
+  echo "$out" | grep -qx "verdict=PASS" || fail "committee: three PASS reviews pass, got: $out"
+  [ "$(tail -1 "$ROOT/committee-review.md")" = "verdict: PASS" ] || fail "committee: the review ends with the verdict"
+  [ "$(jq -r '.rounds[0].committee | "\(.verdict) \(.reviewers.agy)"' "$ROOT/ledger.json")" = "PASS PASS" ] || fail "committee: recorded in the ledger"
+  [ -f "$R/r1/committee/codex.md" ] && [ -f "$R/r1/committee-review.md" ] || fail "committee: the round keeps a copy"
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = "stop pass" ] || fail "committee: PASS stops the loop"
+  rounds start "$P" >/dev/null
+  if [ -e "$ROOT/committee-review.md" ] || [ -e "$C/claude.md" ]; then fail "committee: a new round drops the old committee"; fi
+}
+
+test_a_blocking_committee_finding_fails_the_plan() {
+  committee_setup; three_pass
+  committee_review "$C/codex.md" codex NEEDS_WORK "| F-1 | HIGH | plan.md | no rollback | add one |"
+  out="$(rounds committee finish "$P")"
+  echo "$out" | grep -qx "verdict=NEEDS_WORK" || fail "committee: one HIGH gives NEEDS_WORK, got: $out"
+  grep -q "^| C1-01 | HIGH | codex | plan.md | no rollback | add one |" "$ROOT/committee-review.md" || fail "committee: the finding names its reviewer"
+  grep -qx -- "- claude says PASS" "$ROOT/committee-review.md" || fail "committee: the disagreement lists claude"
+  grep -qx -- "- codex says NEEDS_WORK" "$ROOT/committee-review.md" || fail "committee: the disagreement lists codex"
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = continue ] || fail "committee: a HIGH continues the loop"
+  [ "$(rounds converge "$P" --start 1 --cap 1 | tail -1)" = "stop cap" ] || fail "committee: the cap holds"
+  # a reviewer that says PASS over its own CRITICAL row doesn't get its way
+  committee_review "$C/codex.md" codex PASS "| F-1 | CRITICAL | plan.md | data loss | keep it |"
+  rounds committee finish "$P" | grep -qx "verdict=BLOCKED" || fail "committee: a CRITICAL row gives BLOCKED"
+}
+
+test_a_committee_dropout_fails_closed_and_is_named() {
+  committee_setup
+  rounds committee finish "$P" | grep -qx "dropouts=3" || fail "dropout: no review at all is three dropouts"
+  committee_review "$C/claude.md" claude PASS; committee_review "$C/codex.md" codex PASS
+  printf 'model=gemini-9-neon-high\ndropout=agy exited 1: quota exceeded\n' >"$C/agy.run"
+  out="$(rounds committee finish "$P")"
+  echo "$out" | grep -qx "verdict=NEEDS_WORK" || fail "dropout: two PASS reviews are not enough, got: $out"
+  echo "$out" | grep -qx "reviewer agy MISSING (agy exited 1: quota exceeded)" || fail "dropout: names the reviewer and why, got: $out"
+  grep -q "^- agy gave no valid review (MISSING): agy exited 1: quota exceeded" "$ROOT/committee-review.md" || fail "dropout: in the review"
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = "stop dropout" ] || fail "dropout: editing the plan can't fix it"
+  committee_review "$C/codex.md" codex BLOCKED
+  rounds committee finish "$P" >/dev/null
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = continue ] || fail "dropout: another reviewer's BLOCKED still continues"
+}
+
+test_a_new_reviewer_run_drops_the_old_pass() {
+  committee_setup; three_pass; stub_clis "$T/bin"
+  rounds committee finish "$P" >/dev/null
+  printf '#!/bin/sh\nexit 3\n' >"$T/bin/codex"
+  PATH="$T/bin:$PATH" rounds committee run "$P" --only codex >/dev/null
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = committee ] || fail "rerun: the old PASS must not count after a new run"
+  rounds committee finish "$P" >/dev/null
+  [ -e "$R/r1/committee/codex.md" ] && fail "rerun: the round keeps no review of a reviewer that dropped out"
+  [ -f "$R/r1/committee/claude.md" ] || fail "rerun: the round keeps the other reviews"
+}
+
+test_a_later_round_keeps_the_committee() {
+  committee_setup
+  rounds start "$P" | grep -qx "committee=on" || fail "keep: round 2 without the flag stays on"
+  rounds start "$P" --round 2 --no-committee | grep -qx "committee=off" || fail "keep: the flag still turns it off"
+  rounds start "$P" --round 2 | grep -qx "committee=off" || fail "keep: reopening a round keeps its own choice"
+}
+
+test_a_missing_lens_does_not_send_the_loop_to_the_committee() {
+  setup
+  rounds start "$P" --committee >/dev/null
+  lenses_for "$R/r1" PASS PASS PASS PASS -
+  consolidated "$R/r1/consolidated-review.md" NEEDS_WORK ""
+  rounds finish "$P" 1 >/dev/null || fail "missing lens: finish"
+  [ "$(rounds converge "$P" --start 1 | tail -1)" = continue ] || fail "missing lens: the next round comes first"
+  [ "$(rounds converge "$P" --start 1 --cap 1 | tail -1)" = "stop cap" ] || fail "missing lens: the cap holds"
+}
+
+test_a_malformed_committee_review_is_a_dropout() {
+  committee_setup
+  bad() { rounds committee finish "$P" | grep -qF "reviewer claude INVALID ($1" || fail "invalid: $2"; }
+  three_pass; committee_review "$C/claude.md" codex PASS
+  bad "header lens" "another reviewer's file"
+  three_pass; echo "Hope this helps!" >>"$C/claude.md"
+  bad "the last line" "text after the verdict"
+  three_pass; sed -e 's/HIGH 0/HIGH 2/' -e 's/committee-codex/committee-claude/' "$C/codex.md" >"$C/claude.md"
+  bad "the header does not count" "a HIGH only the header knows"
+  three_pass; committee_review "$C/claude.md" claude PASS "| F-1 | Blocker | plan.md | x | y |"
+  bad "severity" "an unknown severity"
+  three_pass; sed -e '/^## Findings/d' -e 's/committee-codex/committee-claude/' "$C/codex.md" >"$C/claude.md"
+  bad "no '## Findings'" "no findings section"
+}
+
+test_committee_run_starts_three_read_only_reviewers() {
+  committee_setup; stub_clis "$T/bin"
+  out="$(PATH="$T/bin:$PATH" rounds committee run "$P")" || fail "run: failed: $out"
+  [ "$(echo "$out" | grep -c ' output=')" = 3 ] || fail "run: three reviews, got: $out"
+  [ "$(head -1 "$C/claude.md")" = "---" ] || fail "run: a greeting before the header is cut"
+  grep -qx "Read,Grep,Glob" "$T/bin/claude.args" || fail "run: claude gets reading tools only"
+  grep -qx "read-only" "$T/bin/codex.args" || fail "run: codex is read-only"
+  grep -qx "gpt-6.3-astra" "$T/bin/codex.args" || fail "run: codex runs its flagship"
+  grep -qx "plan" "$T/bin/agy.args" || fail "run: agy is in plan mode"
+  grep -qx "gemini-9-neon-high" "$T/bin/agy.args" || fail "run: agy runs the listed Neon"
+  grep -q "Run no shell command" "$T/bin/agy.args" || fail "run: agy is told to run no command (a refused one loses the review)"
+  grep -q "Run no shell command" "$T/bin/claude.prompt" && fail "run: only agy gets that line"
+  grep -q "/r1/plan-snapshot" "$T/bin/claude.prompt" || fail "run: the prompt names the plan snapshot"
+  rounds committee finish "$P" | grep -qx "verdict=PASS" || fail "run: the stub reviews pass"
+}
+
+test_committee_run_names_why_a_reviewer_dropped_out() {
+  committee_setup; stub_clis "$T/bin"
+  printf '#!/bin/sh\necho "usage limit reached" >&2; exit 3\n' >"$T/bin/codex"
+  printf '#!/bin/sh\nexit 0\n' >"$T/bin/agy"
+  printf '#!/bin/sh\nexec sleep 20\n' >"$T/bin/claude"
+  out="$(AUTOPLAN_COMMITTEE_TIMEOUT=1 PATH="$T/bin:$PATH" rounds committee run "$P")"
+  echo "$out" | grep -q "^reviewer claude .*DROPPED OUT: claude ran out of time after 1s" || fail "run: names the timeout, got: $out"
+  echo "$out" | grep -q "^reviewer codex .*DROPPED OUT: codex exited 3: usage limit reached" || fail "run: names the quota error, got: $out"
+  echo "$out" | grep -q "^reviewer agy .*DROPPED OUT: agy lists no flagship model" || fail "run: names the missing model, got: $out"
+  printf '#!/bin/sh\n[ "$1" = models ] && { echo gemini-9-neon-high; exit 0; }\necho "a tool was auto-denied" >&2\n' >"$T/bin/agy"
+  PATH="$T/bin:$PATH" rounds committee run "$P" --only agy | grep -q "DROPPED OUT: agy answered nothing: a tool was auto-denied" || fail "run: an empty answer names the log's reason"
+  stub_clis "$T/bin"
+  PATH="$T/bin:$PATH" rounds committee run "$P" --only codex | grep -q "^reviewer codex .* output=" || fail "run: --only retries one"
+  [ "$(rounds committee finish "$P" | sed -n 's/^dropouts=//p')" = 2 ] || fail "run: the other two stay dropouts"
+  rounds committee run "$P" --only gpt 2>/dev/null; [ $? = 2 ] || fail "run: an unknown reviewer exits 2"
+}
+
 for t in $(declare -F | awk '{print $3}' | grep '^test_'); do
   "$t"
 done

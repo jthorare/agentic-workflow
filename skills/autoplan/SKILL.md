@@ -1,7 +1,7 @@
 ---
 name: autoplan
 description: "Vet a plan across product, architecture, design, devex, and security lenses in parallel, merging verdicts and disagreements. Not for single-lens reviews."
-argument-hint: "[plan-path | plan-dir | system-design packet dir] [--mode mvp|growth|scale|pivot] [--slim] [--revise] [--round N | --fresh]"
+argument-hint: "[plan-path | plan-dir | system-design packet dir] [--mode mvp|growth|scale|pivot] [--slim] [--revise] [--round N | --fresh] [--committee | --no-committee]"
 allowed-tools: Bash(ls *), Bash(SHARED_DIR=*), Bash(bash *), Agent, Read, Write, Edit, Glob, Grep, Skill, AskUserQuestion
 ---
 
@@ -21,8 +21,9 @@ Every run ends with the [Result block](#result-block), whatever the outcome: don
 3. `ledger.json` keeps every finding with its status: `open`, `fixed`, `owner-decision` or `wontfix`.
 4. Round 2 and later diff the plan against the last round. A lens that passed last round and whose surface the diff didn't touch carries its pass and doesn't run. The others check only two things: did the edits close their open findings, and did the edits break something.
 5. `--revise` loops: fix, re-review, stop at 0 open CRITICAL and HIGH, or hand the rest to the owner after 3 rounds.
+6. After a PASS, the flagship committee: Claude, Codex and Antigravity each review the plan alone. One CRITICAL or HIGH finding, or one missing reviewer, and the plan does not pass.
 
-`scripts/rounds.sh` does every deterministic part: the round folder, the plan snapshot and its diff, which lenses run, the ledger, the verdict checks and the round cap. Its tests: `scripts/rounds.test.sh`. Never redo one of those parts by hand.
+`scripts/rounds.sh` does every deterministic part: the round folder, the plan snapshot and its diff, which lenses run, the ledger, the verdict checks, the committee and the round cap. Its tests: `scripts/rounds.test.sh`. Never redo one of those parts by hand.
 
 Autoplan is a thin orchestrator (`_shared/thin-orchestrator.md`): it keeps the round state, the `rounds.sh` output and each subagent's short answer, and nothing else.
 
@@ -36,7 +37,8 @@ Autoplan is a thin orchestrator (`_shared/thin-orchestrator.md`): it keeps the r
 - No plan named: auto-discover per `_shared/plan-discovery.md`. Nothing found: stop and ask the user for the plan path.
 - `--mode mvp|growth|scale|pivot`: forwarded to `productReview` (its default `mvp` under-reviews growth and scale plans).
 - `--slim`: forwarded to every lens (compact reviews). Rounds 2 and later always pass it.
-- `--revise`: after each round, apply the fixes and run the next round, up to 3 rounds (Step 7).
+- `--revise`: after each round, apply the fixes and run the next round, up to 3 rounds (Step 8).
+- `--committee` / `--no-committee`: turn the flagship committee (Step 6) on or off. It is on by default for a `/system-design` packet and off for every other plan. A later round keeps the choice of the round before it.
 - `--fresh`: a full review of every lens, ignoring the last round. `--round N`: reopen round N when it never finished (a crash mid-round).
 
 Where things go (`rounds.sh paths <plan>` prints them):
@@ -55,13 +57,13 @@ Where things go (`rounds.sh paths <plan>` prints them):
    SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
    source "$SHARED_DIR/repo-slug.sh"
    S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
-   bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/rounds.sh || exit 3
-   bash "$S/scripts/rounds.sh" start "<plan>"          # add --fresh or --round N when given
+   bash "$SHARED_DIR/require-scripts.sh" "$S" scripts/rounds.sh scripts/committee.sh || exit 3
+   bash "$S/scripts/rounds.sh" start "<plan>"          # add --fresh, --round N, --committee or --no-committee when given
    ```
 
    If the block ends at the `require-scripts.sh` line (exit 3), the toolkit checkout is older than this skill. Stop: dispatch no lens, quote the lines it printed and go to the [Result block](#result-block) with them as the `summary`.
 
-   It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. When `plan/tasks.json` exists in the packet or plan folder, `rounds.sh start` also runs mission stage-plan lint (`lint_mission.py`) and exits 1 if the stage graph has a cycle, unknown dependency, concurrent write-scope overlap, or any stage missing deterministic `proofOfCompletion.objective` criteria — fix those before dispatching lenses. Exit 1 also means round N already finished: start the next one.
+   It prints `round=`, `round_dir=`, `root=`, `kind=`, `diff=` (round 2 and later), `surfaces=`, `growth=`, `committee=` and one line per lens: `lens <name> run|carry (<reason>) output=<path> [prior=<path>]`. Keep these lines; the next steps use them. When `plan/tasks.json` exists in the packet or plan folder, `rounds.sh start` also runs mission stage-plan lint (`lint_mission.py`) and exits 1 if the stage graph has a cycle, unknown dependency, concurrent write-scope overlap, or any stage missing deterministic `proofOfCompletion.objective` criteria — fix those before dispatching lenses. Exit 1 also means round N already finished: start the next one.
 
 2. **Dispatch in parallel** one subagent per `run` lens, per `_shared/parallel-dispatch.md` (one batch, never one after another; each entry names its tier, rule 6). A `carry` lens gets no subagent. Each agent gets the plan path and the `output=` path from its line, and writes nowhere else.
 
@@ -160,12 +162,26 @@ Where things go (`rounds.sh paths <plan>` prints them):
    ```
 
    - It checks the trailing `verdict:` line and checks that the verdict matches the rule over the open findings and lens statuses. It checks the ids, then writes `ledger.json` and copies the review to `<root>/consolidated-review.md`.
-   - Exit 0 prints `verdict=`, `open_critical=`, `open_high=`, `open_medium=`, `open_low=` and `lens <name> <status>` lines.
+   - Exit 0 prints `verdict=`, `open_critical=`, `open_high=`, `open_medium=`, `open_low=` and `lens <name> <status>` lines. A last line `next=committee` means the plan is not through yet: do Step 6.
    - Exit 1 names each problem and writes nothing. Send the consolidator back with those lines, then run `finish` again. Fix the table or the verdict to what the rule gives. Never edit the verdict to silence the check.
 
-6. **Report.** Print the 5-line lens status (from the `lens` lines of `finish`), the overall verdict, the open counts and the top 3 next actions.
+6. **Committee (only when `finish` printed `next=committee`).** Run the three reviewers, then merge them. A run takes up to 30 minutes, so start the first command with **Watch in the background** and go on when it ends. Details: `references/committee.md`.
 
-7. **Revise (`--revise` only).** Note the round this run started at as `N0`, then loop:
+   ```bash
+   SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+   source "$SHARED_DIR/repo-slug.sh"
+   S="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/autoplan"
+   bash "$S/scripts/rounds.sh" committee run "<plan>"      # one 'reviewer' line each: output=<file> or DROPPED OUT: <why>
+   bash "$S/scripts/rounds.sh" committee finish "<plan>"   # verdict=, critical=, high=, dropouts= and the reviewer lines
+   ```
+
+   - The run's verdict is now the one `committee finish` printed. Until it prints PASS, the plan has not passed.
+   - A dropout: run that reviewer once more with `committee run "<plan>" --only <claude|codex|agy>`, then `finish` again. A second dropout stands. Name the reviewer and the reason in the report.
+   - Never write, repair or replace a review yourself, and give no reviewer a hint about what another one found.
+
+7. **Report.** Print the 5-line lens status (from the `lens` lines of `finish`), the three `reviewer` lines when the committee ran, the overall verdict, the open counts and the top 3 next actions.
+
+8. **Revise (`--revise` only).** Note the round this run started at as `N0`, then loop:
 
    1. Ask the script whether to go on. The last line it prints is the decision.
 
@@ -176,25 +192,29 @@ Where things go (`rounds.sh paths <plan>` prints them):
       bash "$S/scripts/rounds.sh" converge "<plan>" --start <N0>
       ```
 
-   2. `stop pass` (0 open CRITICAL and HIGH): stop. List the open MEDIUM and LOW findings as optional notes for whoever builds the plan.
+   2. `stop pass` (0 open CRITICAL and HIGH, and the committee passed when it is on): stop. List the open MEDIUM and LOW findings as optional notes for whoever builds the plan.
    3. `stop cap` (3 rounds and blockers remain): stop. **Ask the user** once, a numbered list with one item per open CRITICAL and HIGH finding: id, finding, recommended fix. Don't start round 4.
-   4. `continue`: sort each open CRITICAL and HIGH finding into one of two lists.
+      - `committee`: the lenses passed and the committee has not run. Do Step 6, then ask the script again.
+      - `stop dropout`: only a missing reviewer stands in the way, and no edit of the plan fixes that. Stop and name it.
+   4. `continue`: sort each open CRITICAL and HIGH finding, the committee's (`C<N>-<nn>` in `committee-review.md`) too, into one of two lists.
       - Technical fixes: a wrong path, a validator error, a missing lock or fence, a schema or migration mistake. The plan text alone settles them.
       - Owner decisions: scope, product trade-offs and the cross-lens tensions.
    5. Owner decisions: **Ask the user** once, a numbered list, before you change anything. Record each answer with `rounds.sh mark`, in a block opened like the one above.
       - The answer accepts the finding as it stands: run `rounds.sh mark "<plan>" <id> owner-decision "<answer>"`.
       - The answer drops the finding: run `rounds.sh mark "<plan>" <id> wontfix "<answer>"`.
       - The answer changes the plan: add it to the fix list.
+      - A committee finding has no ledger row, so `mark` doesn't take it. Write the answer into the plan as an owner decision: the next committee then reads it as settled.
    6. Apply the fix list.
       - A plan folder or file: **Spawn a subagent** (tier: default) as the reviser. Brief: apply each fix in place; rewrite, don't append. Replace the superseded text and delete text the fix makes dead. Add no "changes in round N" section or changelog to the plan. Touch only the sections the findings name.
       - A packet: **Invoke skill `system-design`** in its Revision mode with the packet folder and the fix list (ids, fixes, owner answers). Never edit `packet.json` or `doc.md` by hand; `write_packet.py` writes them.
    7. Go back to Step 1 without `--fresh`. When `start` prints `warn: the plan grew`, send the reviser back to cut the plan before Step 2.
 
-   Without `--revise`, the run stops after Step 6.
+   Without `--revise`, the run stops after Step 7.
 
 ## Outputs
 
 - Root (see Inputs): `ledger.json` and `consolidated-review.md`, the copy of the latest round's review.
+  After a committee also `committee-review.md` and `committee/{claude,codex,agy}.md`.
 - Round folder `r<N>/`:
   - `plan-snapshot/`: a copy of the plan files; `plan.diff` against the last round (round 2 and later);
   - `surfaces.txt` and `lenses.tsv`: the touched surfaces and the run or carry plan;
@@ -202,7 +222,7 @@ Where things go (`rounds.sh paths <plan>` prints them):
 
 ## Next steps
 
-- If the overall verdict is **not BLOCKED**: `/specToProvenPR <plan>`. It hands the vetted plan to staged implementation; the ledger and the latest review sit in the root.
+- If the overall verdict is **not BLOCKED**, and **PASS** when the committee is on: `/specToProvenPR <plan>`. It hands the vetted plan to staged implementation; the ledger and the latest review sit in the root.
 - If **BLOCKED** and you ran without `--revise`: fix the CRITICAL findings (edit the plan, or re-run `/officeHours`), then re-run `/autoplan`. It opens the next round and re-reviews only the diff.
 - `/design-shotgun` when the design lens recommends visual exploration.
 
@@ -217,12 +237,12 @@ f="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/repo-slug.sh"; 
 `AW_RESULT=0`: write no result file and print no `aw-result` block. `AW_RESULT=1`: write the result file with the Write tool, and every other file the run writes, first; then open your final reply (the message after the last tool call) with the same JSON as a fenced `aw-result` block, before any prose and before `## Next steps`. The file path is `$AW_DIR/results/autoplan-<timestamp>.json` (timestamp `date +%Y%m%d-%H%M%S`, no `mkdir` chain in front), except when the gate printed `AW_RESULT_SKILL=autoplan`: then the path is the `AW_RESULT_FILE` it printed, and the file carries the same keys as the block below, nothing dropped. In that mode a question for the person goes in `"waiting": "<the question, one line>"` (a non-empty string, never `null` or `""`), with the rest of the result as it stands; print it, end the turn, and never call AskUserQuestion. See [Under Sindri](../_shared/output-contract.md#under-sindri-aw_result_skill).
 
 Keys: `skill` (`autoplan`), `artifacts` (absolute paths: the root `consolidated-review.md`, the round's `consolidated-review.md` and each lens review written this round), `summary` (one line),
-plus `feature_dir` (absolute path of the root); `round` (the last finished round, a number); `ledger` (absolute path of `ledger.json`); `verdict` (`PASS | NEEDS_WORK | BLOCKED`, the `verdict=` line `rounds.sh finish` printed for the last round, never retyped from the report); `lenses` (object: lens name to its status from the `lens` lines of `finish`: a verdict, `CARRIED-PASS`, `MISSING` or `INVALID`).
+plus `feature_dir` (absolute path of the root); `round` (the last finished round, a number); `ledger` (absolute path of `ledger.json`); `verdict` (`PASS | NEEDS_WORK | BLOCKED`, the `verdict=` line `rounds.sh finish` printed for the last round, never retyped from the report; with the committee on, the `verdict=` line of `committee finish`, and NEEDS_WORK when the lenses passed but the committee never finished); `lenses` (object: lens name to its status from the `lens` lines of `finish`: a verdict, `CARRIED-PASS`, `MISSING` or `INVALID`); `committee` (object: `claude`, `codex` and `agy` to the status in the `reviewer` lines; `{}` when it did not run).
 
 The block is the result file's JSON copied unchanged, never retyped from memory: the same keys and the same absolute paths (Read the file back if it is no longer in view). Its shape:
 
 ```aw-result
-{ "skill": "autoplan", "artifacts": ["<absolute root consolidated-review.md path>", "<absolute round consolidated-review.md path>", "<absolute path of each lens review written this round>"], "summary": "<one line>", "feature_dir": "<absolute root path>", "round": 2, "ledger": "<absolute ledger.json path>", "verdict": "PASS | NEEDS_WORK | BLOCKED", "lenses": { "<lens>": "<its verdict, CARRIED-PASS, MISSING or INVALID>" } }
+{ "skill": "autoplan", "artifacts": ["<absolute root consolidated-review.md path>", "<absolute round consolidated-review.md path>", "<absolute path of each lens review written this round>"], "summary": "<one line>", "feature_dir": "<absolute root path>", "round": 2, "ledger": "<absolute ledger.json path>", "verdict": "PASS | NEEDS_WORK | BLOCKED", "lenses": { "<lens>": "<its verdict, CARRIED-PASS, MISSING or INVALID>" }, "committee": { "<reviewer>": "<its verdict, MISSING or INVALID>" } }
 ```
 
 Contract: `${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared/output-contract.md`.
