@@ -20,7 +20,7 @@ mkdir -p "$W/$(dirname "$P")"; echo '{"sdk":{"version":"10.0.403"}}' >"$W/global
 git -C "$W" add -A; git -C "$W" commit -qm one; git -C "$W" push -q "$G" main
 echo "url.$G.insteadOf=https://github.com/acme/app.git" >"$F/insteadof"
 mac_run "$MAC_BASH" "$ROOT/scripts/mac/macbox.sh" install; expect "install" 0
-printf '%s\n' REPO=acme/app ALLOWED_AUTHORS=owner SETTLE_SECONDS=0 SCREENS=home >>"$B/config"
+printf '%s\n' REPO=acme/app ALLOWED_AUTHORS=owner TEST_PROJECTS= SETTLE_SECONDS=0 SCREENS=home >>"$B/config"
 
 # the installed copy, as launchd runs it: it has no repo around it
 job() { env HOME="$MAC/home" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/job.sh" 0 >"$T/job.out" 2>&1 </dev/null; }

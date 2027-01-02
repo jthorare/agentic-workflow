@@ -25,7 +25,7 @@ The other commands are in [evidence.md](evidence.md).
 `done`, with a folder for its own state in `AW_IOS_CAPTURE_DIR`. Exit 2 of `shoot` says that the app didn't show the screen: that frame fails and the others go on.
 Any other failure is an errored run. `done` is called after a failure and after Ctrl-C too, and closes the simulator when `prepare` opened it.
 A Mac runs one simulator at a time. `ios-run` holds the lock `~/.agentic-workflow/locks/ios-sim` from before `prepare` until after `done`, and tells the program with
-`AW_IOS_SIM_LOCK_HELD=1`. `scripts/ios-sim.sh` takes the same lock. When a simulator is open that no run holds, `prepare` names it and fails.
+`AW_IOS_SIM_LOCK_HELD=1`. `scripts/ios-sim.sh`, the Mac box and the iOS skills take the same lock. When a simulator is open that no run holds, `prepare` names it and fails.
  `scripts/ios-capture.sh` builds and installs with `scripts/ios-sim.sh --install`.
 `simctl` can't fold the phone, so the one UI test in `scripts/mac/hinge` sets `XCUIHinge.angle` (0 closed, pi open) and keeps running: the outer screen goes dark when the test
 ends. The clock, the battery, the light look and the text size are fixed, so that only the app changes a picture.

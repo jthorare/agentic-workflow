@@ -114,7 +114,7 @@ evidence_path: <absolute path to verification/<run-id>/ or none when SKIPPED>
 - **Never modify code, config, manifests, or mockups** — read-only verification.
 - **Never silently guess a platform** on 0 or 2+ detected platforms — prompt once or require `--platform`.
 - **Every non-SKIPPED run writes `pack.json` + `report.md`** stamped with `evidence-select.sh stamp`.
-- **Always release locks** (`browser` or `ios-sim`), even on partial failure.
+- **Always release the lock**, even on partial failure: `browser`, or the simulator with `sim-session.sh close`.
 
 ## Next steps
 
@@ -127,7 +127,7 @@ evidence_path: <absolute path to verification/<run-id>/ or none when SKIPPED>
 Do every item before sending the final reply, even on `FAIL`, `SKIPPED`, or an early stop:
 
 1. Platform was resolved explicitly (single match, `--platform`, named in request, or user answer on 0/2+ platforms).
-2. Non-SKIPPED runs: `pack.json` and `report.md` exist under `$AW_DIR/verification/<run-id>/`, and any lock (`browser` or `ios-sim`) is released. SKIPPED runs print `verdict: SKIPPED` and the gate's line 1.
+2. Non-SKIPPED runs: `pack.json` and `report.md` exist under `$AW_DIR/verification/<run-id>/`, and any lock (`browser` or the simulator) is released. SKIPPED runs print `verdict: SKIPPED` and the gate's line 1.
 3. Under `AW_RESULT=1`, write the file chosen by the Result block with the pack's verdict (or `FAIL`/`SKIPPED`), and your final reply (after the last tool call) opens with the `aw-result` block before any prose or `## Next steps`.
 
 ## Result block

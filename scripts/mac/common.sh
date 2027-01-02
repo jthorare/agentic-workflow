@@ -199,7 +199,7 @@ aw_ios_missing() {
   [ "$n" = 0 ]
 }
 
-# aw_sim_pick NAME [newest]: "<udid>\t<name>\t<runtime id>\t<device type id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
+# aw_sim_pick NAME|UDID [newest]: "<udid>\t<name>\t<runtime id>\t<device type id>" of the simulator to use: the named one on its newest iOS, else an iPhone that
 # is already open (not with newest), else the newest iOS's iPhone Pro, else any iPhone. Nothing when there is none.
 # An iPhone Duo comes before all of these: it is the one phone the owner has.
 aw_sim_pick() {
@@ -212,7 +212,7 @@ for rt, devs in json.load(sys.stdin).get("devices", {}).items():
     for d in devs:
         n = d.get("name", "")
         if not d.get("isAvailable", True) or n.startswith("aw-macbox"): continue
-        if want and n != want or not want and not n.startswith("iPhone"): continue
+        if want and want not in (n, d["udid"]) or not want and not n.startswith("iPhone"): continue
         pro = bool(re.fullmatch(r"iPhone \d+ Pro", n))
         duo = n == "iPhone Duo"
         found.append((duo, d.get("state") == "Booted" and not newest, (int(m[1]), int(m[2])), pro, n, d["udid"], rt, d.get("deviceTypeIdentifier", "")))
@@ -224,9 +224,10 @@ import json, sys
 print("\n".join(sorted({d["name"] for rt, v in json.load(sys.stdin).get("devices", {}).items() if "iOS-" in rt for d in v if d.get("isAvailable", True)})))' 2>/dev/null
 }
 
-# One simulator at a time on a Mac (#7650): five open ones took 1,095 processes and 15 GB. ios-sim.sh and `ui-evidence ios-run` hold the
-# lock folder aw_sim_lock names (config/lib/locks.sh) for as long as their simulator is open. Call aw_sim_boot and aw_sim_close only with it
-# held. <lock>.booted has the udid of the simulator that the holder opened, so a run that was killed leaves word of what to close.
+# One simulator at a time on a Mac (#7650): five open ones took 1,095 processes and 15 GB. ios-sim.sh, `ui-evidence ios-run`, the Mac box
+# (job.sh) and the iOS skills (skills/_shared/sim-session.sh) hold the lock folder aw_sim_lock names (config/lib/locks.sh) for as long as
+# their simulator is open. Call aw_sim_boot and aw_sim_close only with it held. <lock>.booted has the udid of the simulator that the holder
+# opened, so a run that was killed leaves word of what to close.
 aw_sim_lock() { echo "${AW_STATE_DIR:-$HOME/.agentic-workflow}/locks/ios-sim"; }
 
 # aw_sims_open: "<udid>\t<name>" of each open simulator
