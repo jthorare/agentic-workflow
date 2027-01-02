@@ -58,7 +58,7 @@ questions:
     decoys:
       - path: src/Sindri/Aw.Sindri.Host/ApiProblemBuilding.cs
         why: "the shape of the 'building' payload; the bug is in who decides to send it"
-      - path: src/Sindri/Aw.Sindri.Ui/Api/Context/MapNotReadyView.cs
+      - path: src/Sindri/Aw.Sindri.Contracts/Context/MapNotReadyView.cs
         why: "the client's parse of 'building' / 'noMap'; correct as it is"
       - path: src/Sindri/Aw.Sindri.Ui/ViewModels/Labels.Actions.cs
         why: "holds the 'Build map' label, not the state decision"
