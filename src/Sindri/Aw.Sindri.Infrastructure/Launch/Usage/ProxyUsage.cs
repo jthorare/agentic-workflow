@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using System.Text.Json;
 using Aw.Sindri.Core.Launches;
 
@@ -43,20 +42,21 @@ internal sealed class ProxyUsage(bool events) : IProxyUsage
 
     private void Consume()
     {
-        var line = Encoding.UTF8.GetString(_pending.WrittenSpan);
-        _pending.Clear();
-        if (events && !line.StartsWith("data:", StringComparison.Ordinal))
+        var line = _pending.WrittenMemory;
+        if (!events || line.Span.StartsWith("data:"u8))
         {
-            return;
+            using var document = UsageJson.Parse(events ? line[5..] : line);   // reads the buffer in place, so the buffer is cleared after it
+            if (document is not null)
+            {
+                Read(document.RootElement);
+            }
         }
 
-        using var document = UsageJson.Parse(events ? line[5..] : line);
-        if (document is null)
-        {
-            return;
-        }
+        _pending.ResetWrittenCount();
+    }
 
-        var root = document.RootElement;
+    private void Read(JsonElement root)
+    {
         _ended |= EndsStream(UsageJson.Text(root, "type"));
         var message = UsageJson.Object(root, "response") ?? UsageJson.Object(root, "message") ?? root;
         _model = UsageJson.Text(message, "model") ?? _model;
