@@ -47,6 +47,7 @@ case "$FAKE_NAME" in
   sindri)
     case "${1:-}" in
       help) echo "usage: sindri <verb>" ;;
+      mcp) echo "usage: sindri mcp register" ;;
       agents) if [ -n "${FAKE_OPEN_RUNS:-}" ]; then echo '{"sessions":[{"ref":"claude/abc","state":"running","launch":{"instance":"ITM-1/line/3/scoping.1","state":"challenge","attempt":1}}]}'; else echo '{"sessions":[]}'; fi ;;
       profile) echo "${FAKE_PROFILE_OUT:-}"; exit "${FAKE_PROFILE_RC:-0}" ;;
       env) echo "judge=$AW_SINDRI_JUDGE packets=$AW_PACKETS_BIN evidence=$AW_UI_EVIDENCE_BIN dir=$(cd "$(dirname "$FAKE_SELF")" && pwd -P) droot=$DOTNET_ROOT" ;;
@@ -88,7 +89,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$proj" in
-  *Aw.Sindri.Host*) name=sindri ;; *Ui.Desktop*) name=sindri-ui ;; *Aw.Judge.Host*) name=judge ;;
+  *Aw.Sindri.Cli*) name=sindri ;; *Aw.Sindri.Host*) name=sindri-server ;; *Ui.Desktop*) name=sindri-ui ;; *Aw.Judge.Host*) name=judge ;;
   *Aw.Packets.App*) name=aw-packets ;; *Aw.BugFix.Host*) name=bugfix-state ;; *Aw.Evidence.Host*) name=ui-evidence ;;
   *Aw.Hooks.Host*) name=aw-hook ;; *Aw.Readiness.App*) name=aw-readiness ;; *Aw.Sindri.CodeRunner*) name=sindri-code-runner ;; *) exit 3 ;;
 esac
@@ -148,7 +149,7 @@ printf '#!/bin/sh\necho "aw-run-stub $*"\n' > "$REPO/scripts/aw-run.sh"; chmod +
 printf '{"sdk":{"version":"%s"}}\n' "$FAKE_SDK" > "$REPO/global.json"
 echo a > "$REPO/src/Sindri/Aw.Sindri.Host/a.cs"; echo b > "$REPO/src/Judge/b.cs"
 # A small reference graph that mirrors the real one where it matters (#3041): sindri, judge and aw-packets reference the shared
-# Aw.Kernel project; sindri-ui reaches it only through Aw.Sindri.Core (a transitive reference); the other four reference nothing.
+# Aw.Kernel project; sindri, sindri-server and sindri-ui reach it only through Aw.Sindri.Core (a transitive reference); the other four reference nothing.
 # The Include paths are relative to the csproj and mix / and \, as the real ones do.
 proj() { # proj <dir> [<reference as written>]...
   local d="$1" n r; n="$(basename "$d")"; shift
@@ -160,6 +161,7 @@ proj() { # proj <dir> [<reference as written>]...
 proj src/Aw.Kernel
 proj src/Sindri/Aw.Sindri.Core '..\..\Aw.Kernel\Aw.Kernel.csproj'
 proj src/Sindri/Aw.Sindri.Host '../Aw.Sindri.Core/Aw.Sindri.Core.csproj'
+proj src/Sindri/Aw.Sindri.Cli '../Aw.Sindri.Core/Aw.Sindri.Core.csproj'
 proj src/Sindri/Aw.Sindri.Ui.Desktop '..\Aw.Sindri.Core\Aw.Sindri.Core.csproj'
 proj src/Hooks/Aw.Hooks.Host '../../Aw.Kernel/Aw.Kernel.csproj'
 proj src/Sindri/Aw.Sindri.CodeRunner
@@ -175,7 +177,7 @@ g init -q -b main && g add -A && g commit -q -m base
 INSTALL="$REPO/scripts/install-cs.sh"
 B="$AW_STATE_DIR/bin/cs"
 stamps() { find "$B" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -exec basename {} \; | sort | tr '\n' ' '; }
-# change a root build file (uncommitted: the stamp changes, the tree is "-dirty", and every binary's inputs change, so all eight publish)
+# change a root build file (uncommitted: the stamp changes, the tree is "-dirty", and every binary's inputs change, so all ten publish)
 bump() { echo "$1" >> "$REPO/Directory.Build.props"; }
 # give the named builds distinct old mtimes, oldest first, so "newest two" is deterministic
 age() { local m=1 d; for d in "$@"; do touch -t "20200101$(printf '%02d' "$m")00" "$B/$d"; m=$((m + 1)); done; }
@@ -205,18 +207,21 @@ check "--publish exits 0" "$rc" "0"
 S1="$(stamps | tr -d ' ')"
 if [ "$(uname -s)" = Linux ]; then check "the staged libSkiaSharp.so is sindri-ui's, the one that needs fontconfig" "$(readelf -d "$B/$S1/libSkiaSharp.so" | grep -c fontconfig)" "1"; fi
 check "one stamped build" "$(printf '%s' "$S1" | wc -c | tr -d ' ')" "16"
-for f in aw-hook sindri sindri-code-runner sindri-ui judge aw-packets bugfix-state ui-evidence aw-readiness libe_sqlite3.so libSkiaSharp.so build-info; do
+for f in aw-hook sindri sindri-server sindri-code-runner sindri-ui judge aw-packets bugfix-state ui-evidence aw-readiness libe_sqlite3.so libSkiaSharp.so build-info; do
   check "build has $f" "$([ -e "$B/$S1/$f" ] && echo yes || echo no)" "yes"
 done
 check "the build keeps ui-evidence's Playwright driver (a dot folder)" "$(cat "$B/$S1/.playwright/package/cli.js" 2>/dev/null)" "driver"
-check "nine publishes, each stamped with the commit" "$(grep -c "rev=$(g rev-parse HEAD)$" "$FAKE_LOG")" "9"
-# #3727: sindri is framework-dependent but ReadyToRun-compiled, so the CLI skips most JIT at start. ReadyToRun needs a runtime id:
+check "ten publishes, each stamped with the commit" "$(grep -c "rev=$(g rev-parse HEAD)$" "$FAKE_LOG")" "10"
+# #3727: sindri-server is framework-dependent but ReadyToRun-compiled, so it skips most JIT at start. ReadyToRun needs a runtime id:
 # the same -r the NativeAOT binaries get.
+server_args="$(grep '^sindri-server ' "$FAKE_LOG.args" | tail -1)"
 sindri_args="$(grep '^sindri ' "$FAKE_LOG.args" | tail -1)"
 judge_rid="$(grep '^judge ' "$FAKE_LOG.args" | tail -1 | sed -n 's/.* -r \([^ ]*\).*/\1/p')"
-has "sindri is published ReadyToRun" "$sindri_args" "-p:PublishReadyToRun=true"
-has "sindri is published for this platform's runtime id" "$sindri_args" "-r $judge_rid "
-has "sindri stays framework-dependent" "$sindri_args" "--no-self-contained"
+has "sindri-server is published ReadyToRun" "$server_args" "-p:PublishReadyToRun=true"
+has "sindri-server is published for this platform's runtime id" "$server_args" "-r $judge_rid "
+has "sindri-server stays framework-dependent" "$server_args" "--no-self-contained"
+has "sindri is published for this platform's runtime id (NativeAOT)" "$sindri_args" "-r $judge_rid "
+check "sindri is not published framework-dependent" "$(grep -c -- --no-self-contained <<< "$sindri_args")" "0"
 check "the build carries heavy, executable" "$([ -x "$B/$S1/heavy" ] && echo yes || echo no)" "yes"
 check "the build's heavy is scripts/heavy.sh" "$(cmp -s "$B/$S1/heavy" "$REPO/scripts/heavy.sh" && echo same || echo differs)" "same"
 check "the build carries meta-gate-reserve, executable" "$([ -x "$B/$S1/meta-gate-reserve" ] && echo yes || echo no)" "yes"
@@ -233,8 +238,9 @@ check "--publish leaves the heavy link alone" "$([ -e "$AW_STATE_DIR/bin-r1b/hea
 check "--publish leaves current alone" "$([ -e "$B/current" ] && echo yes || echo no)" "no"
 check "--publish writes no wrapper" "$(ls "$CLAUDE_LOCAL_BIN" | wc -l | tr -d ' ')" "0"
 has "the verify step ran sindri help" "$(cat "$FAKE_CALLS")" "sindri state="
+has "the verify step ran a verb of sindri-server through sindri" "$(cat "$FAKE_CALLS")" "args=mcp register --help"
 has "the verify step ran judge health" "$(cat "$FAKE_CALLS")" "args=health"
-check "every verify call used a scratch AW_STATE_DIR" "$(grep -c "state=$AW_STATE_DIR/cache/install-cs/verify\." "$FAKE_CALLS")" "$(grep -c 'args=\(health\|version\|help\|$\)' "$FAKE_CALLS")"
+check "every verify call used a scratch AW_STATE_DIR" "$(grep -c "state=$AW_STATE_DIR/cache/install-cs/verify\." "$FAKE_CALLS")" "$(grep -c 'args=\(health\|version\|help\|mcp register --help\|$\)' "$FAKE_CALLS")"
 check "the real state dir was never a verify state" "$(grep -c "state=$AW_STATE_DIR " "$FAKE_CALLS")" "0"
 check "no stage or lock left behind" "$(find "$B" -mindepth 1 -maxdepth 1 -name '.*' | wc -l | tr -d ' ')" "0"
 : > "$FAKE_LOG"
@@ -420,17 +426,17 @@ out="$(FAKE_OPEN_RUNS=1 AW_SINDRI_KEEPS_AGENTS_SINCE="$HEADNOW" bash "$INSTALL" 
 check "a running Sindri that keeps agents, open runs, no terminal: the publish goes on" "$rc" "0"
 has "lists the open run again" "$out" "claude/abc  ITM-1/line/3/scoping.1 · challenge  running"
 has "says that the agents keep running" "$out" "agents keep running when Sindri stops"
-check "and publishes the nine binaries" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
+check "and publishes the ten binaries" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "10"
 : > "$FAKE_LOG"
 kill "$serve_pid" 2> /dev/null; serve_pid=""
 sleep 0.3
 bash "$INSTALL" --publish --rebuild > /dev/null 2>&1; check "--rebuild with no serve exits 0" "$?" "0"
-check "and publishes the nine binaries again" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "9"
+check "and publishes the ten binaries again" "$(wc -l < "$FAKE_LOG" | tr -d ' ')" "10"
 
 # --- a live session wrap keeps the build it runs from (issue 6025) ---
 # shellcheck disable=SC2012  # build names are 16 hex digits
 W="$(basename "$(ls -td "$B"/*/ | head -1)")"   # the newest build; no serve runs now
-bash -c 'sleep 60; :' "$B/$W/sindri session wrap --launch LCH-1 -- claude" > /dev/null 2>&1 &
+bash -c 'sleep 300; :' "$B/$W/sindri-server --local session wrap --launch LCH-1 -- claude" > /dev/null 2>&1 &
 serve_pid=$!   # cleanup ends it
 for n in wrap-1 wrap-2 wrap-3; do
   # shellcheck disable=SC2046  # build names are 16 hex digits
@@ -590,14 +596,14 @@ unset AW_SINDRI_SDK_FEED AW_HEAVY_TEST_PATH
 # Expected: each binary's inputs are its project's ProjectReference closure plus the root build files; the build records a hash
 # per binary (inputs/<name>.sha256) and the files it published (inputs/<name>.files). A publish copies a binary whose hash equals
 # the one in `current` instead of publishing it, in the same order as a fresh publish (sindri-ui's libSkiaSharp.so still wins).
-# A root build file or --rebuild publishes all eight; a current build without inputs/ publishes all eight.
+# A root build file or --rebuild publishes all ten; a current build without inputs/ publishes all ten.
 export AW_STATE_DIR="$WORK/state2" AW_SINDRI_HOME="$WORK/sindri-home2" AW_HEAVY_TEST_PATH="$WORK/fakebin"
 B="$AW_STATE_DIR/bin/cs"
-ALL9="aw-hook aw-packets aw-readiness bugfix-state judge sindri sindri-code-runner sindri-ui ui-evidence "
+ALL10="aw-hook aw-packets aw-readiness bugfix-state judge sindri sindri-code-runner sindri-server sindri-ui ui-evidence "
 NB=""
 pubs() { grep -v '^pack ' "$FAKE_LOG" | cut -d' ' -f1 | LC_ALL=C sort | tr '\n' ' '; }
 run_pl() { : > "$FAKE_LOG"; out="$(bash "$INSTALL" --publish "$@" 2>&1)"; rc=$?; bash "$INSTALL" --link > /dev/null 2>&1; NB="$(readlink "$B/current")"; }
-have_all() { local n r=yes; for n in $ALL9; do [ -x "$B/$NB/$n" ] || r=no; done; echo "$r"; }
+have_all() { local n r=yes; for n in $ALL10; do [ -x "$B/$NB/$n" ] || r=no; done; echo "$r"; }
 differs() { if [ "$1" != "$2" ]; then echo yes; else echo no; fi; }
 
 # The rows below publish through a fake heavy, not the real scripts/heavy.sh copied in above (a real one waits for a free slot and
@@ -621,12 +627,12 @@ FH
 chmod +x "$REPO/scripts/heavy.sh"; g add -A; ccommit -m "fake heavy for the per-binary rows"
 
 run_pl; S0="$NB"
-check "per-binary: the first publish builds all nine" "$(pubs)" "$ALL9"
-check "per-binary: the build records a hash per binary" "$(ls "$B/$S0/inputs"/*.sha256 2> /dev/null | wc -l | tr -d ' ')" "9"
-check "per-binary: the build records the file list per binary" "$(ls "$B/$S0/inputs"/*.files 2> /dev/null | wc -l | tr -d ' ')" "9"
-check "per-binary: the build records the input pathspecs per binary (#4249)" "$(ls "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "9"
+check "per-binary: the first publish builds all ten" "$(pubs)" "$ALL10"
+check "per-binary: the build records a hash per binary" "$(ls "$B/$S0/inputs"/*.sha256 2> /dev/null | wc -l | tr -d ' ')" "10"
+check "per-binary: the build records the file list per binary" "$(ls "$B/$S0/inputs"/*.files 2> /dev/null | wc -l | tr -d ' ')" "10"
+check "per-binary: the build records the input pathspecs per binary (#4249)" "$(ls "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "10"
 check "per-binary: judge's pathspecs hold its project dir and its embedded images" "$(grep -cxE 'src/Judge/Aw.Judge.Host|tests/fixtures/judge/images' "$B/$S0/inputs/judge.paths" 2> /dev/null)" "2"
-check "per-binary: every pathspecs file holds the root build files" "$(grep -lx 'global.json' "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "9"
+check "per-binary: every pathspecs file holds the root build files" "$(grep -lx 'global.json' "$B/$S0/inputs"/*.paths 2> /dev/null | wc -l | tr -d ' ')" "10"
 check "per-binary: the judge file list names its libe_sqlite3.so" "$(grep -cx 'libe_sqlite3.so' "$B/$S0/inputs/judge.files" 2> /dev/null)" "1"
 check "per-binary: the ui-evidence file list names its dot folder" "$(grep -cx '.playwright' "$B/$S0/inputs/ui-evidence.files" 2> /dev/null)" "1"
 
@@ -661,7 +667,7 @@ run_pl; S1="$NB"
 check "judge change: the publish exits 0" "$rc" "0"
 check "judge change: a new build" "$(differs "$S1" "$S0")" "yes"
 check "judge change: only judge is published" "$(pubs)" "judge "
-check "judge change: the new build has all eight binaries" "$(have_all)" "yes"
+check "judge change: the new build has all ten binaries" "$(have_all)" "yes"
 has "judge change: says it reused sindri" "$out" "reusing sindri from $S0"
 has "judge change: says it reused sindri-ui" "$out" "reusing sindri-ui from $S0"
 check "judge change: says nothing is reused for judge" "$(printf '%s' "$out" | grep -c 'reusing judge')" "0"
@@ -712,35 +718,35 @@ run_pl; S2="$NB"
 check "heavy change: the publish exits 0" "$rc" "0"
 check "heavy change: a new build" "$(differs "$S2" "$S1")" "yes"
 check "heavy change: nothing is published" "$(pubs)" ""
-check "heavy change: the new build has all eight binaries" "$(have_all)" "yes"
+check "heavy change: the new build has all ten binaries" "$(have_all)" "yes"
 check "heavy change: the new build's heavy is the new scripts/heavy.sh" "$(cmp -s "$B/$S2/heavy" "$REPO/scripts/heavy.sh" && echo same || echo differs)" "same"
 
-# (c) a root build file: all nine
+# (c) a root build file: all ten
 echo "<!-- root -->" >> "$REPO/Directory.Build.props"
 run_pl; S3="$NB"
 check "root build file change: the publish exits 0" "$rc" "0"
-check "root build file change: all nine are published" "$(pubs)" "$ALL9"
-check "root build file change: all nine binaries are there" "$(have_all)" "yes"
+check "root build file change: all ten are published" "$(pubs)" "$ALL10"
+check "root build file change: all ten binaries are there" "$(have_all)" "yes"
 
-# (d) --rebuild: all nine, although nothing changed
+# (d) --rebuild: all ten, although nothing changed
 run_pl --rebuild
 check "--rebuild: the publish exits 0" "$rc" "0"
-check "--rebuild: all nine are published" "$(pubs)" "$ALL9"
+check "--rebuild: all ten are published" "$(pubs)" "$ALL10"
 
 # (e) the shared kernel project: every binary whose closure includes it, none of the others
 echo "kernel change" >> "$REPO/src/Aw.Kernel/K.cs"
 run_pl
 check "kernel change: the publish exits 0" "$rc" "0"
-check "kernel change: sindri, sindri-ui (through Aw.Sindri.Core), judge, aw-hook and aw-packets are published" "$(pubs)" "aw-hook aw-packets judge sindri sindri-ui "
-check "kernel change: all nine binaries are there" "$(have_all)" "yes"
+check "kernel change: sindri, sindri-server, sindri-ui (through Aw.Sindri.Core), judge, aw-hook and aw-packets are published" "$(pubs)" "aw-hook aw-packets judge sindri sindri-server sindri-ui "
+check "kernel change: all ten binaries are there" "$(have_all)" "yes"
 has "kernel change: says it reused bugfix-state" "$out" "reusing bugfix-state from"
 check "kernel change: the staged libSkiaSharp.so is still sindri-ui's" "$(grep -c fontconfig "$B/$NB/libSkiaSharp.so")" "1"
 
 # (e2) the middle project: sindri and sindri-ui, not judge
 echo "core change" >> "$REPO/src/Sindri/Aw.Sindri.Core/C.cs"
 run_pl
-check "core change: only sindri and sindri-ui are published" "$(pubs)" "sindri sindri-ui "
-check "core change: all eight binaries are there" "$(have_all)" "yes"
+check "core change: only sindri, sindri-server and sindri-ui are published" "$(pubs)" "sindri sindri-server sindri-ui "
+check "core change: all ten binaries are there" "$(have_all)" "yes"
 check "core change: the staged libSkiaSharp.so is still sindri-ui's" "$(grep -c fontconfig "$B/$NB/libSkiaSharp.so")" "1"
 
 # (g) a current build without inputs/ (made before this change): everything is published
@@ -748,19 +754,19 @@ find "$B/$(readlink "$B/current")/inputs" -delete
 echo "# another comment" >> "$REPO/scripts/heavy.sh"
 run_pl
 check "no inputs/ in current: the publish exits 0" "$rc" "0"
-check "no inputs/ in current: all nine are published" "$(pubs)" "$ALL9"
-check "no inputs/ in current: the new build records its inputs" "$(ls "$B/$NB/inputs"/*.sha256 2> /dev/null | wc -l | tr -d ' ')" "9"
+check "no inputs/ in current: all ten are published" "$(pubs)" "$ALL10"
+check "no inputs/ in current: the new build records its inputs" "$(ls "$B/$NB/inputs"/*.sha256 2> /dev/null | wc -l | tr -d ' ')" "10"
 
 # (h) #3727: a binary's publish arguments are part of its inputs. Sindri's sources are unchanged, but its publish now takes one more
-# argument: the next install must publish sindri again, not copy the earlier build's (it kept the plain sindri when ReadyToRun came in).
-SH="$(cat "$B/$NB/inputs/sindri.sha256")"
+# argument: the next install must publish sindri-server again, not copy the earlier build's (it kept the plain build when ReadyToRun came in).
+SH="$(cat "$B/$NB/inputs/sindri-server.sha256")"
 sed -i.bak 's|-p:PublishReadyToRun=true$|-p:PublishReadyToRun=true -p:AwTestArg=1|' "$INSTALL" && rm -f "$INSTALL.bak"
-check "args change: the test edited sindri's publish line" "$(grep -c 'PublishReadyToRun=true -p:AwTestArg=1$' "$INSTALL")" "1"
-g commit -qam "sindri publish args"
+check "args change: the test edited sindri-server's publish line" "$(grep -c 'PublishReadyToRun=true -p:AwTestArg=1$' "$INSTALL")" "1"
+g commit -qam "sindri-server publish args"
 run_pl
 check "args change: the publish exits 0" "$rc" "0"
-check "args change: only sindri is published" "$(pubs)" "sindri "
-check "args change: sindri's recorded hash changed" "$(differs "$SH" "$(cat "$B/$NB/inputs/sindri.sha256")")" "yes"
+check "args change: only sindri-server is published" "$(pubs)" "sindri-server "
+check "args change: sindri-server's recorded hash changed" "$(differs "$SH" "$(cat "$B/$NB/inputs/sindri-server.sha256")")" "yes"
 unset AW_HEAVY_TEST_PATH
 
 # A killed publish leaves its tree, sdk tree, verify dir and stage. The next publish removes them, including
@@ -865,7 +871,7 @@ check "two waiters: exactly one publish ran" "$(grep -c '^sindri rev=' "$FAKE_LO
 check "two waiters: the lock is released after" "$([ -e "$B/.lock" ] && echo yes || echo no)" "no"
 
 # #4578: -dirty is per binary. A binary's inputs/<name>.rev ends in -dirty only when a file under its own pathspecs (its .paths) is
-# uncommitted or untracked; build-info keeps the whole build's stamp. Each case publishes into a fresh state dir, so all eight publish.
+# uncommitted or untracked; build-info keeps the whole build's stamp. Each case publishes into a fresh state dir, so all ten publish.
 g add -A; ccommit -m "clean tree for the per-binary -dirty rows"
 HEADC="$(g rev-parse HEAD)"
 dirty_case() { # dirty_case <label>: publish into a fresh state dir; DB is its build dir
@@ -894,8 +900,8 @@ rm -f "$REPO/src/Judge/Aw.Judge.Host/Untracked.cs"
 
 bump "<!-- a root build file every binary reads -->"
 dirty_case root
-check "per-binary -dirty: Directory.Build.props is in every binary's inputs" "$(grep -lx 'Directory.\*' "$DB"/inputs/*.paths | wc -l | tr -d ' ')" "9"
-check "per-binary -dirty: a change to a root build file stamps every binary" "$(dirty_revs)" "$ALL9"
+check "per-binary -dirty: Directory.Build.props is in every binary's inputs" "$(grep -lx 'Directory.\*' "$DB"/inputs/*.paths | wc -l | tr -d ' ')" "10"
+check "per-binary -dirty: a change to a root build file stamps every binary" "$(dirty_revs)" "$ALL10"
 g checkout -q -- Directory.Build.props
 
 [ "$fail" = 0 ] && echo "all install-cs tests passed" || { echo "install-cs tests FAILED"; exit 1; }

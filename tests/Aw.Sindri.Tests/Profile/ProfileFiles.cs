@@ -1,7 +1,8 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using System.Text.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.Profile;
 
@@ -31,7 +32,7 @@ internal sealed class ProfileFiles : IDisposable
     {
         _home = owned;
         Settings = new SindriSettings(home, Path.Combine(home, "profile", "profile.yaml"));
-        Source = new YamlProfileSource(Settings, Options);
+        Source = new YamlProfileSource(Settings.Paths(), Options);
     }
 
     public static JsonSerializerOptions Options { get; } = SindriJson.CreateOptions();

@@ -1,6 +1,6 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Features.StopProcess;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
 

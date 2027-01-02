@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using System.Text;
 using Aw.Context.Testing.Engine;
 using Aw.Kernel.Json;
@@ -8,7 +9,6 @@ using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.RunDoctor;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Testing;

@@ -11,7 +11,8 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Boards.FixProofs;
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Client;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

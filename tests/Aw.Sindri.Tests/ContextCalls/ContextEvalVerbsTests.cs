@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using Aw.Context.Testing.Engine;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Host.Commands;

@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Text.Json;
 using Aw.Sindri.Tests.ApiGoldens;
 using ModelContextProtocol.Client;

@@ -1,10 +1,10 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using System.Net;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Auth;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
@@ -46,11 +46,11 @@ public sealed class ServeCallerTests : IDisposable
             _ = services.Replace(ServiceDescriptor.Singleton<ILoggerFactory>(_logs));
         });
         var url = await Endpoint(ct);
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;
         Assert.NotNull(token);
 
         var second = await ServeCommand.Run(Environment, TimeProvider.System, TextWriter.Null, NoTemporal.Use).WaitAsync(_prompt, ct);   // refused: the lease is held
-        var afterRefusal = (await new FileHumanToken(Settings).Read(ct)).Value;
+        var afterRefusal = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;
         using var http = new HttpClient { BaseAddress = url, Timeout = _prompt };
         var status = await http.Ask(Get("/sindri/status", Human(token.Value)));
         var stop = await http.Ask(Post("/sindri/stop", json: null, Human(token.Value)));
@@ -61,7 +61,7 @@ public sealed class ServeCallerTests : IDisposable
         Assert.True(status.Status == HttpStatusCode.OK && stop.Status == HttpStatusCode.OK,
             $"status {status.Status}: {status.Body}\nstop {stop.Status}: {stop.Body}\nlogged exceptions: {Thrown()}\nserve said: {_said}\nserve logged:\n{string.Join('\n', _logs.Logger.Lines)}");
         Assert.Equal(0, code);
-        Assert.Null((await new FileHumanToken(Settings).Read(ct)).Value);   // removed with control.json
+        Assert.Null((await new FileHumanToken(Settings.Paths()).Read(ct)).Value);   // removed with control.json
     }
 
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
@@ -78,7 +78,7 @@ public sealed class ServeCallerTests : IDisposable
         try
         {
             var url = await Endpoint(ct, limitMs: 60_000);   // serve records it only after the dev server answers (up to 30 s)
-            var token = (await new FileHumanToken(Settings).Read(ct)).Value;
+            var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;
             Assert.NotNull(token);
             using var http = new HttpClient { BaseAddress = url, Timeout = TimeSpan.FromSeconds(30) };
 
@@ -125,7 +125,7 @@ public sealed class ServeCallerTests : IDisposable
     /// <summary>The endpoint serve recorded once it listens.</summary>
     private async Task<Uri> Endpoint(CancellationToken ct, int limitMs = 10_000)
     {
-        var file = new FileEndpoint(Settings, SliceHarness.Json);
+        var file = new FileEndpoint(Settings.Paths(), SliceHarness.Json);
         for (var waited = 0; ; waited += 50)
         {
             if ((await file.Read(ct)).Value is { } recorded)

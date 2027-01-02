@@ -313,6 +313,22 @@
           "SSH.NET": "[2026.0.1, 2026.0.1]"
         }
       },
+      "aw.scrub": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )"
+        }
+      },
+      "aw.sindri.client": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
+          "Aw.Sindri.Core": "[1.0.0, )"
+        }
+      },
       "aw.sindri.contracts": {
         "type": "Project",
         "dependencies": {

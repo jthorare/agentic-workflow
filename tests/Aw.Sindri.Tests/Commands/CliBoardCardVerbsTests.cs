@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +14,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

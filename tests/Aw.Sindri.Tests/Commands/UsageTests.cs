@@ -1,7 +1,8 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Host.Catalog;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -128,7 +129,7 @@ public sealed class UsageTests
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), static _ => ValueTask.FromResult((RepoName?)null)));
         var desk = new WorkflowDesk(client, TextReader.Null, static _ => Task.FromResult<Kernel.Error?>(null));
 
-        var exit = await WorkflowCommandTable.Run([verb, "ITM-1"], new ServiceCollection().BuildServiceProvider(), new Output(stdout, stderr, SliceHarness.Json), desk, TestContext.Current.CancellationToken);
+        var exit = await WorkflowCommandTable.Run([verb, "ITM-1"], TimeProvider.System, new Output(stdout, stderr, SliceHarness.Json), desk, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, exit);
         Assert.Contains("SND-CLI-001", stderr.ToString(), StringComparison.Ordinal);

@@ -1,8 +1,9 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Server;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +33,7 @@ public sealed class CliStatusJsonTests : IDisposable
         var stdout = new StringWriter();
         var stderr = new StringWriter();
 
-        var code = await new Verbs(client, probe, new Output(stdout, stderr, SliceHarness.Json), scope.ServiceProvider).Status(json: true, ct);
+        var code = await new Verbs(client, probe, new Output(stdout, stderr, SliceHarness.Json)).Status(json: true, ct);
         using var http = new HttpClient();
         var served = await http.GetStringAsync(new Uri(url, "/sindri/status"), ct);
 

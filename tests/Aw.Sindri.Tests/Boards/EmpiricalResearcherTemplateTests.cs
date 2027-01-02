@@ -1,6 +1,6 @@
+using Aw.Sindri.Client.Adapters;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Library;
 

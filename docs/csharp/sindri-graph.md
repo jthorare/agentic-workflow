@@ -219,7 +219,7 @@ One node run pushes an agent step's branch and opens the card's draft pull reque
 2. It refuses when `sandbox.repos.<repo>.allowPush` is not `true`.
 3. It looks for the card's pull request with `IPullRequests.Find`, by the head `sindri/<card id>` and the marker `sindri-card:<card id>`.
 4. Without a pull request it refuses a step that made no commit: `IBranchTips.OnRemoteBranch` says that origin's default branch already holds the commit.
-5. Before a push it runs `IPushScan` (Core; `PushedScan` in Features, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process. It counts a commit as sent only when a branch of `origin` holds it, and it reads each commit's message (`IOutgoingCommits.Message`) besides the added lines.
+5. Before a push it runs `IPushScan` (Core; `ScrubPushScan` in Host over `PushedScan` in `Aw.Scrub`, the scan of `sindri scrub --pushed`). `GitPusher` runs no git hook, so the scan runs in process. It counts a commit as sent only when a branch of `origin` holds it, and it reads each commit's message (`GitOutgoingCommits.Message`) besides the added lines.
 6. It pushes with `IPullRequests.PushBranch` and a lease, then opens the draft with `IPullRequests.Open`. The title and the body pass `ITextScrubber` first; the title becomes one line and is cut after that.
 
 `GraphValidator.StepRead` checks `from` like a reference: the step exists, is upstream on every path, is an agent step, and is not in a `for_each` that this node is outside of.

@@ -21,7 +21,7 @@ This file is a map, kept under 10 KB so every host loads all of it. Put detail i
 
 | Layer | Technology |
 |-------|------------|
-| Runtime | .NET 10, SDK pinned in `global.json`; C# with nullable on and warnings as errors; NativeAOT for hook and CLI tools (the Sindri host is framework-dependent) |
+| Runtime | .NET 10, SDK pinned in `global.json`; C# with nullable on and warnings as errors; NativeAOT for hook and CLI tools (Sindri's server is framework-dependent) |
 | App | ASP.NET Core minimal APIs on loopback; Avalonia UI (MVVM, a client of the HTTP API); Temporal runs the workflows |
 | Data | `Microsoft.Data.Sqlite` in WAL mode; System.Text.Json with one source-generated context per package |
 | Tests | xUnit v3 on Microsoft.Testing.Platform, lanes `unit` / `integration` / `heavy` |

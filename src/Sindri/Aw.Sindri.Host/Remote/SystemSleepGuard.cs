@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using Aw.Sindri.Host.Daemon;
 
 namespace Aw.Sindri.Host.Remote;
 

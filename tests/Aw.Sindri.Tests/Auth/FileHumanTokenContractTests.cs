@@ -1,8 +1,9 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using System.Buffers.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 
@@ -19,7 +20,7 @@ public sealed class FileHumanTokenContractTests : HumanTokenStoreContract, IDisp
 
     private SindriSettings Settings => new(_home.Path, Path.Combine(_home.Path, "profile", "profile.yaml"));
 
-    protected override IHumanTokenStore Create() => new FileHumanToken(Settings);
+    protected override IHumanTokenStore Create() => new FileHumanToken(Settings.Paths());
 
     [Fact]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]

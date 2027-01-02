@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
 

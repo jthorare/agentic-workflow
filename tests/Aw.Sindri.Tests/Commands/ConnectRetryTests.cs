@@ -1,8 +1,8 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Workflow;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
 

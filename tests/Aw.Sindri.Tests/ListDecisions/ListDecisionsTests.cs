@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -9,7 +10,6 @@ using Aw.Sindri.Core.Requests;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Items;
 using Aw.Sindri.Features.ListDecisions;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;

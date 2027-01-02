@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>The mate_ask* MCP tools (issue 6109): a card's agent asks the home Mate once and receives its answer, with no right granted.</summary>
 internal static class MateTools
 {
-    internal const string Ask = "mate_ask";
+    internal const string Ask = McpToolNames.MateAsk;
     internal const string AskGet = "mate_ask_get";
     internal const string AskAnswer = "mate_ask_answer";
 

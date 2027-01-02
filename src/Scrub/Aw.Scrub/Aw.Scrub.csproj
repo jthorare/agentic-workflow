@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Scrub: tier 1 (deps.yaml). The git side of 'sindri scrub': the scan of a staged diff and of a push's commits, and the
+       pre-commit hook. The command line calls it in process (NativeAOT, no server) and Aw.Sindri.Host binds it to Sindri's ports,
+       so there is one scan. It starts no process: the caller passes a ScrubGitRunner that runs git its own hardened way. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Aw.Scrub</RootNamespace>
+    <!-- The public surface is a contract: PublicAPI.*.txt lists it (Directory.Build.targets). -->
+    <AwTrackPublicApi>true</AwTrackPublicApi>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <ProjectReference Include="../../Redaction/Aw.Redaction/Aw.Redaction.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
+  </ItemGroup>
+</Project>

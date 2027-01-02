@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.InitProfile;
@@ -30,7 +30,7 @@ public sealed class ProfileInitCommandTests : IDisposable
 
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
-    private Task<int> Run(params string[] args) => CommandTable.Run(args, Environment, TimeProvider.System);
+    private Task<int> Run(params string[] args) => SindriProgram.Run(args, Environment, TimeProvider.System);
 
     [Fact, Trait("Lane", "integration")]
     public async Task The_first_run_writes_the_profile_and_names_the_next_step_and_the_second_is_refused()

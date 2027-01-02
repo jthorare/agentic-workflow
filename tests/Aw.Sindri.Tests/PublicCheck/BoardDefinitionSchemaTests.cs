@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -6,7 +7,6 @@ using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Boards.Definitions;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.PublicCheck;
 

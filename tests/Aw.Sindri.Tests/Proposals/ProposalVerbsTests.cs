@@ -1,8 +1,8 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Evolve;
 using Aw.Sindri.Features.GetProposal;
 using Aw.Sindri.Features.ListProposals;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Proposals;
 

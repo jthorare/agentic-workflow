@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,7 +18,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class WorkflowWaitTool
 {
     /// <summary>The tool's name.</summary>
-    internal const string Name = "workflow_wait";
+    internal const string Name = McpToolNames.WorkflowWait;
 
     /// <summary>The tool.</summary>
     internal static Tool Tool { get; } = new()

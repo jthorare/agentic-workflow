@@ -3,15 +3,15 @@ using Aw.Architecture.Tests.Rules;
 
 namespace Aw.Architecture.Tests;
 
-/// <summary>ARCH-PROC-001 (deployable-context spec A2d): every ProcessStartInfo in Sindri's server assemblies is made by ChildEnvironment.</summary>
+/// <summary>ARCH-PROC-001 (deployable-context spec A2d): every ProcessStartInfo in Sindri's server and command line is made by ChildEnvironment.</summary>
 [Trait("Lane", "integration")]
 public sealed class ChildProcessTests
 {
     // Aw.Sindri.Ui.Desktop is the desktop app head (NativeAOT, never in the pod image); it keeps its one gsettings call.
-    private static readonly string[] _serverAssemblies = ["Aw.Sindri.Core", "Aw.Sindri.Features", "Aw.Sindri.Infrastructure", "Aw.Sindri.Host", "Aw.Sindri.Workflows"];
+    private static readonly string[] _serverAssemblies = ["Aw.Sindri.Core", "Aw.Sindri.Features", "Aw.Sindri.Infrastructure", "Aw.Sindri.Host", "Aw.Sindri.Workflows", "Aw.Sindri.Client", "Aw.Sindri.Cli", "Aw.Scrub"];
 
     private static IEnumerable<Type> ServerTypes() =>
-        Production.Assemblies.Where(static a => _serverAssemblies.Contains(a.GetName().Name, StringComparer.Ordinal) || a.GetName().Name == "sindri")
+        Production.Assemblies.Where(static a => _serverAssemblies.Select(Solution.AssemblyOf).Contains(a.GetName().Name, StringComparer.Ordinal))
             .SelectMany(static a => a.GetTypes());
 
     [Fact]

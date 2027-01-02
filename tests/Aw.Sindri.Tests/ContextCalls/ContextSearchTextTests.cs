@@ -1,6 +1,6 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Search;
-using Aw.Sindri.Host.Commands;
 using Trust = Aw.Context.Core.Results.Trust;
 
 namespace Aw.Sindri.Tests.ContextCalls;

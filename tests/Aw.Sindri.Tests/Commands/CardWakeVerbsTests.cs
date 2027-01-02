@@ -1,8 +1,9 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Testing;
 

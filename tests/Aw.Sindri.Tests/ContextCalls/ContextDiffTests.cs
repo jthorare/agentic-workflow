@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
@@ -7,9 +9,7 @@ using Aw.Context.Core.Results;
 using Aw.Context.Testing.Fixtures;
 using Aw.Context.Testing.Map;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Mcp;
-using Aw.Sindri.Host.Text;
 using Aw.Sindri.Tests.ApiGoldens;
 using ModelContextProtocol.Protocol;
 using static Aw.Sindri.Tests.Callers.CallerRequests;

@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Workflow.Cli;
@@ -35,7 +35,7 @@ public sealed class ShortFormCliTests : IDisposable
     [InlineData("handback")]
     public async Task A_short_form_without_its_target_answers_with_its_own_usage_not_unknown_command(string verb)
     {
-        var exit = await CommandTable.Run([verb], name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System);
+        var exit = await SindriProgram.Run([verb], name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System);
 
         var text = _out.ToString() + _error.ToString();
         Assert.Equal(2, exit);

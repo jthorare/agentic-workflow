@@ -1,7 +1,8 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Context.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.ContextCalls;

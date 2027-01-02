@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Testing;

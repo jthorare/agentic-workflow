@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Profile;
 
-/// <summary>The reader <see cref="YamlProfileSource"/> uses, over text that isn't on disk yet: YAML to JSON, then AwJson and the profile's rules against the box's limits.</summary>
+/// <summary>The reader the live profile's reader uses, over text that isn't on disk yet: YAML to JSON, then AwJson and the profile's rules against the box's limits.</summary>
 internal sealed class YamlProfileTextParser(JsonSerializerOptions options, Func<BoxLimits>? box = null) : IProfileTextParser
 {
     public Result<LoadedProfile> Parse(string yaml, string source)

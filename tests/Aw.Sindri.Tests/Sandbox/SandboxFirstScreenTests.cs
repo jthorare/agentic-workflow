@@ -1,6 +1,6 @@
+using Aw.Sindri.Cli.Commands;
 using System.Text;
 using Aw.Sindri.Core.Sandbox;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Sandbox;
 

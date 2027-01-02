@@ -1,3 +1,4 @@
+using Aw.Sindri.Tests.Commands;
 using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sandbox.Credentials;
@@ -40,7 +41,7 @@ public sealed class SandboxLoginCliTests : IDisposable
     };
 
     private Task<int> Run(Func<string, string?> environment, params string[] args) =>
-        CommandTable.Run(["sandbox", "login", .. args], environment, TimeProvider.System, services => services.AddSingleton<ISandboxLogin>(_login));
+        SindriProgram.Run(["sandbox", "login", .. args], environment, TimeProvider.System, services => services.AddSingleton<ISandboxLogin>(_login));
 
     private void HumanToken()
     {
@@ -91,7 +92,7 @@ public sealed class SandboxLoginCliTests : IDisposable
     {
         HumanToken();
 
-        var exit = await CommandTable.Run(["sandbox", "login", "claude-code"], Environment(), TimeProvider.System, services => services.RemoveAll<ISandboxLogin>());
+        var exit = await SindriProgram.Run(["sandbox", "login", "claude-code"], Environment(), TimeProvider.System, services => services.RemoveAll<ISandboxLogin>());
 
         Assert.Equal(2, exit);
         Assert.Contains("sandbox login needs the sandbox, and this build has none for this machine", _error.ToString(), StringComparison.Ordinal);

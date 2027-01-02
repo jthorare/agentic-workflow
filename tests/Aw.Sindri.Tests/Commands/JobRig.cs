@@ -1,3 +1,7 @@
+using Aw.Sindri.Host;
+using Aw.Sindri.Cli;
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -9,7 +13,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -44,7 +47,7 @@ internal sealed class JobRig : IDisposable
         Error.Dispose();
     }
 
-    public static string Body<T>(T value) => Encoding.UTF8.GetString(AwJson.Serialize(value, SliceHarness.Json));
+    public static string Body<T>(T value) => Encoding.UTF8.GetString(AwJson.Serialize(value, SindriJson.CreateOptions()));
 
     public static string View(JobState state, int rounds, string? summary = null, string? code = null, System.Text.Json.JsonElement? result = null) => Body(new JobView(JobId.From(Id), JobKind.From("RunService"), JobKey.From("heartbeat"),
         Item: null, Repo: null, ServiceName.From("heartbeat"), state, "human:local", KnownInstants.Epoch, state == JobState.Running ? null : KnownInstants.Epoch,
@@ -65,10 +68,10 @@ internal sealed class JobRig : IDisposable
 
     public static string Cancelled() => $$"""{"commandId":"00000000-0000-0000-0000-000000000008","job":"{{Id}}","by":"human:local"}""";
 
-    public static ControlPlaneClient Client(JobApi api) => new(_probe, SliceHarness.Json,
+    public static ControlPlaneClient Client(JobApi api) => new(_probe, CliJson.CreateOptions(),
         CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
 
-    public Output Output() => new(Out, Error, SliceHarness.Json);
+    public Output Output() => new(Out, Error, CliJson.CreateOptions());
 
     public JobFollower Follower(JobApi api) => new(Client(api), Output(), Clock);
 

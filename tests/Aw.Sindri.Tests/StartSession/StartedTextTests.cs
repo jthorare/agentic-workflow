@@ -1,8 +1,8 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.StartSession;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.StartSession;
 

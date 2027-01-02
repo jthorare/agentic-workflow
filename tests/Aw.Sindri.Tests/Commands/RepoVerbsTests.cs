@@ -1,8 +1,9 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;
 using static Aw.Sindri.Tests.Commands.JobRig;
@@ -108,7 +109,7 @@ public sealed class RepoVerbsTests : IDisposable
     {
         var result = JsonDocument.Parse("""{"repo":"demo","hooks":"No secret-check hook yet: add it when the installer ships"}""").RootElement.Clone();
         var api = new JobApi().Ok("POST", "/sindri/setup/repos/onboard", Body(Started)).Ok("GET", "/sindri/jobs/" + Id, View(JobState.Succeeded, rounds: 2, summary: "onboarded demo", result: result));
-        var verbs = new RepoVerbs(Client(api), _rig.Output(), _rig.Follower(api));
+        var verbs = new RepoVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api));
         var run = Task.Run(() => verbs.Run(["onboard", "/work/demo"], _rig.Interrupted, _rig.Again), Token);
         await api.Until(() => api.Streams == 1);
 
@@ -128,7 +129,7 @@ public sealed class RepoVerbsTests : IDisposable
             "{\"repo\":\"demo\",\"hooks\":\"hooked\",\"blockers\":[{\"code\":\"SND-LAUNCH-014\",\"reason\":\"no-bubblewrap\",\"source\":null,\"text\":\"bubblewrap is missing\",\"command\":\"sudo apt install bubblewrap\",\"state\":null}],"
             + "\"offered\":[\"Python (pyproject.toml): hosts pypi.org, files.pythonhosted.org; cache paths .cache/pip\"],\"snippet\":\"sandbox:\\n  repos:\\n    demo:\\n      hosts: [pypi.org, files.pythonhosted.org]\\n\"}").RootElement.Clone();
         var api = new JobApi().Ok("POST", "/sindri/setup/repos/onboard", Body(Started)).Ok("GET", "/sindri/jobs/" + Id, View(JobState.Succeeded, rounds: 2, summary: "onboarded demo", result: result));
-        var verbs = new RepoVerbs(Client(api), _rig.Output(), _rig.Follower(api));
+        var verbs = new RepoVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api));
         var run = Task.Run(() => verbs.Run(["onboard", "/work/demo"], _rig.Interrupted, _rig.Again), Token);
         await api.Until(() => api.Streams == 1);
 
@@ -209,7 +210,7 @@ public sealed class RepoVerbsTests : IDisposable
     {
         var result = JsonDocument.Parse("""{"repo":"demo","created":true}""").RootElement.Clone();
         var api = new JobApi().Ok("POST", "/sindri/setup/repos", Body(Started)).Ok("GET", "/sindri/jobs/" + Id, View(JobState.Succeeded, rounds: 2, summary: "added demo", result: result));
-        var verbs = new RepoVerbs(Client(api), _rig.Output(), _rig.Follower(api));
+        var verbs = new RepoVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api));
         var run = Task.Run(() => verbs.Run(["add", "/work/demo"], _rig.Interrupted, _rig.Again), Token);
         await api.Until(() => api.Streams == 1);
 
@@ -227,7 +228,7 @@ public sealed class RepoVerbsTests : IDisposable
     public async Task A_failed_job_is_exit_1()
     {
         var api = new JobApi().Ok("POST", "/sindri/setup/repos", Body(Started)).Ok("GET", "/sindri/jobs/" + Id, View(JobState.Failed, rounds: 1, summary: "the profile changed", code: "SND-PROFILE-002"));
-        var verbs = new RepoVerbs(Client(api), _rig.Output(), _rig.Follower(api));
+        var verbs = new RepoVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api));
         var run = Task.Run(() => verbs.Run(["add", "/work/demo"], _rig.Interrupted, _rig.Again), Token);
         await api.Until(() => api.Streams == 1);
 

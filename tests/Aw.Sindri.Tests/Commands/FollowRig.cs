@@ -1,10 +1,13 @@
+using Aw.Sindri.Host;
+using Aw.Sindri.Cli;
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
 
@@ -32,13 +35,13 @@ internal sealed class FollowRig : IDisposable
 
     public static string Status(bool withProblem) =>
         Encoding.UTF8.GetString(AwJson.Serialize(new GetStatusResponse(Running: true, 42, 3, LeaseExpiresAt: null,
-            new ProfileStatus(_hash, Problem: withProblem ? "p" : null, "/p.yaml"), []), SliceHarness.Json));
+            new ProfileStatus(_hash, Problem: withProblem ? "p" : null, "/p.yaml"), []), SindriJson.CreateOptions()));
 
     public Task<int> Start(FollowApi api, bool json)
     {
-        var client = new ControlPlaneClient(_probe, SliceHarness.Json,
+        var client = new ControlPlaneClient(_probe, CliJson.CreateOptions(),
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
-        var verbs = new FollowVerbs(client, _probe, new Output(Out, Error, SliceHarness.Json), Clock);
+        var verbs = new FollowVerbs(client, _probe, new Output(Out, Error, CliJson.CreateOptions()), Clock);
         return Task.Run(() => verbs.Run(json, _interrupt.Token));
     }
 

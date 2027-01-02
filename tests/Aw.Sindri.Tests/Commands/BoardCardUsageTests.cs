@@ -1,6 +1,7 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

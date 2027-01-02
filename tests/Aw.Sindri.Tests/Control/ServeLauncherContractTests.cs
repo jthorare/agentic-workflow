@@ -1,10 +1,11 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 
@@ -99,7 +100,7 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "the background class that children inherit is macOS's");
         // 'sleep' stands for serve, and the process it starts for serve's own children (Temporal)
         var path = Stub("sleep 60 &\necho \"grandchild $!\"\nwait");
-        using var child = new ServeLauncher(Settings, path, ["/usr/sbin/taskpolicy", "-b"]).Launch().Value;
+        using var child = new ServeLauncher(Settings.Paths(), path, ["/usr/sbin/taskpolicy", "-b"]).Launch().Value;
         var grandchild = 0;
         try
         {
@@ -144,7 +145,7 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
         Assert.SkipUnless(OperatingSystem.IsMacOS() && File.Exists(Perl), "taskpolicy is only put in front on macOS");
         var missing = Path.Combine(_home.Path, "no-taskpolicy");
 
-        using var child = new ServeLauncher(Settings, Stub("echo started"), taskPolicy: missing).Launch().Value;
+        using var child = new ServeLauncher(Settings.Paths(), Stub("echo started"), taskPolicy: missing).Launch().Value;
         await Exited(child);
 
         Assert.Contains("started", await File.ReadAllTextAsync(child.LogPath, TestContext.Current.CancellationToken), StringComparison.Ordinal);
@@ -178,7 +179,7 @@ public sealed class ServeLauncherContractTests : ControlPlaneLauncherContract, I
 
     private SindriSettings Settings => new(SindriHome, Path.Combine(_home.Path, "profile.yaml"));
 
-    private ServeLauncher Over(string executable) => new(Settings, executable);
+    private ServeLauncher Over(string executable) => new(Settings.Paths(), executable);
 
     private static int Priority(int pid) => int.Parse(Ps("pri", pid), CultureInfo.InvariantCulture);
 

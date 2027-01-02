@@ -2,9 +2,19 @@
 
 Part of the [Sindri C# contract](../sindri.md).
 
-## The binary
+## The two programs
 
-One binary, `sindri`, is both the control plane and its CLI. It publishes framework-dependent, not NativeAOT: the Temporal .NET SDK its worker runs has no trimming support (temporalio/sdk-dotnet#286; `.agents/rules/csharp-aot-di.md` "AOT scope").
+`sindri` (`Aw.Sindri.Cli`, NativeAOT) is the command line. It calls the control plane's HTTP API. `sindri scrub`, `sindri gateway stdio` and `sindri wf switch` run in it too. It builds no container, so a call starts in a few milliseconds.
+
+`sindri-server` (`Aw.Sindri.Host`) is the control plane. People don't run it: `sindri` looks for it in its own folder and replaces itself with it (`execve`), so the process keeps its pid, terminal and signals.
+
+- `sindri`, `sindri --headless` and `sindri serve` become `sindri-server` with the same arguments.
+- A command that needs the server's own code (`doctor`, `profile`, `session wrap`, `launch` and others, `Commands/CliRoutes.cs`) becomes `sindri-server --local <command>`.
+- `sindri setup` asks the running control plane, and hands over only when none answers.
+
+When `sindri-server` is missing or can't start, `sindri` prints `SND-CLI-004` with the fix and exits 2. The app shows that line at once when it starts Sindri.
+
+`sindri-server` publishes framework-dependent, not NativeAOT: the Temporal .NET SDK its worker runs has no trimming support (temporalio/sdk-dotnet#286; `.agents/rules/csharp-aot-di.md` "AOT scope").
 
 | Command | What it does | Exit |
 |---|---|---|

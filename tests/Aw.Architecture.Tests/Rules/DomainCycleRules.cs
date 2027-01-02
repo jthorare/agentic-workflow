@@ -10,6 +10,7 @@ internal static class DomainCycleRules
     // The wire records (ARCH-CONTRACT-001) reference no server project, so nothing that reads them can close a cycle.
     private const string Contracts = "Aw.Sindri.Contracts.";
 
+    private static readonly string[] _programs = ["Aw.Sindri.Host", "Aw.Sindri.Client", "Aw.Sindri.Cli"];
     private static readonly HashSet<string> _launch = new(StringComparer.Ordinal) { "Launch", "Launches" };
     private static readonly HashSet<string> _boardInternals = new(StringComparer.Ordinal) { "SqliteLedger", "IViewReader", "ILedgerStore", "ILauncher", "ILaunchFiles" };
     private static readonly HashSet<string> _cardDependencies = new(StringComparer.Ordinal) { "Launch", "Launches", "Sandbox", "Profile", "Views", "Reviews" };
@@ -38,7 +39,8 @@ internal static class DomainCycleRules
             return true;
         }
 
-        if (from.StartsWith("Aw.Sindri.Host", StringComparison.Ordinal))
+        // The two programs and the client library they share sit above every domain.
+        if (_programs.Any(program => from.StartsWith(program, StringComparison.Ordinal)))
         {
             return false;
         }
@@ -67,7 +69,7 @@ internal static class DomainCycleRules
 
     private static IEnumerable<string> Calls()
     {
-        foreach (var layer in new[] { "Core", "Features", "Infrastructure", "Workflows", "Host" })
+        foreach (var layer in new[] { "Core", "Features", "Infrastructure", "Workflows", "Host", "Client", "Cli" })
         {
             using var module = ModuleDefinition.ReadModule(Path.Combine(AppContext.BaseDirectory, Solution.AssemblyOf(Prefix + layer) + ".dll"));
             foreach (var type in module.GetTypes())

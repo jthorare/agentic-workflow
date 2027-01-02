@@ -1,10 +1,6 @@
 using System.Text;
 using Aw.Redaction;
-using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Features.Scrub;
-using Aw.Sindri.Infrastructure.Setup;
-using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Scrub;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Scrub;
@@ -106,7 +102,7 @@ public sealed class ScrubBinaryFileTests
         var finder = new RedactingSecretFinder(Redactor.Default);
         AddedLine[] lines = [Binary("font.ttf", 1, "\0\0"), new("notes.txt", 1, _urlLikeNoise), new("notes.txt", 2, _passwordAssignment)];
 
-        var found = SecretScan.Findings("X-1", lines, finder);
+        var found = SecretScan.Findings(lines, finder);
 
         Assert.Equal([("notes.txt", 1), ("notes.txt", 2)], found.Select(static f => (f.Path, f.Line)));
     }
@@ -117,7 +113,7 @@ public sealed class ScrubBinaryFileTests
         var finder = new RedactingSecretFinder(Redactor.Default);
         AddedLine[] lines = [Binary("font.ttf", 1, "\0\u0001\0\0"), Binary("font.ttf", 2, $"\u0002{_urlLikeNoise}"), Binary("font.ttf", 3, "\0\0")];
 
-        var found = SecretScan.Findings("X-1", lines, finder);
+        var found = SecretScan.Findings(lines, finder);
 
         Assert.Empty(found);
     }
@@ -146,7 +142,7 @@ public sealed class ScrubBinaryFileTests
         var finder = new RedactingSecretFinder(Redactor.Default);
         AddedLine[] lines = [new("a.sql", 1, _passwordAssignment) { InBinaryFile = gitSaysBinary }, new("a.sql", 2, other) { InBinaryFile = gitSaysBinary }];
 
-        var found = SecretScan.Findings("X-1", lines, finder);
+        var found = SecretScan.Findings(lines, finder);
 
         Assert.Equal([("a.sql", 1)], found.Select(static f => (f.Path, f.Line)));
     }
@@ -157,7 +153,7 @@ public sealed class ScrubBinaryFileTests
     {
         AddedLine[] lines = [new("a b\t\"c\n.bin", 1, "\0"), new("text.sql", 1, "\0"), new("odd\uFFFD.bin", 1, "\0"), new("unlisted.bin", 1, "\0")];
 
-        var marked = GitPreCommit.MarkBinary("repo", lines, new GitRun(0, "-\t-\ta b\t\"c\n.bin\0" + "402\t0\ttext.sql\0" + "-\t-\todd\uFFFD.bin\0", string.Empty));
+        var marked = GitPreCommit.MarkBinary("repo", lines, new ScrubGitRun(0, "-\t-\ta b\t\"c\n.bin\0" + "402\t0\ttext.sql\0" + "-\t-\todd\uFFFD.bin\0", string.Empty));
 
         Assert.Equal([true, false, false, false], marked.Value.Select(static l => l.InBinaryFile));
     }
@@ -168,7 +164,7 @@ public sealed class ScrubBinaryFileTests
     [InlineData(-1)]
     public void Mark_binary_fails_when_git_does(int exit)
     {
-        var marked = GitPreCommit.MarkBinary("repo", [new AddedLine("a.bin", 1, "\0")], new GitRun(exit, string.Empty, "no answer"));
+        var marked = GitPreCommit.MarkBinary("repo", [new AddedLine("a.bin", 1, "\0")], new ScrubGitRun(exit, string.Empty, "no answer"));
 
         Assert.Equal("SND-SCRUB-005", marked.Error.Code);
     }

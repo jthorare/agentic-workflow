@@ -5,6 +5,8 @@ namespace Aw.Sindri.Host.Commands.SessionWrap;
 /// <summary>The variables 'session wrap' sets before it starts the agent (launcher spec §3, L-12): the session is a Sindri child of this launch.</summary>
 internal static class WrapEnvironment
 {
+    private static readonly string[] _programs = ["sindri", "sindri-server"];
+
     private static readonly string[] _passedOn = ["AW_SINDRI_ITEM", "AW_SINDRI_LAUNCH_SECRET", "AW_SINDRI_HOME"];
 
     /// <summary>The variables to set on top of the inherited environment.</summary>
@@ -31,9 +33,9 @@ internal static class WrapEnvironment
         return set;
     }
 
-    /// <summary>The directory of <paramref name="wrapExecutable"/> when wrap runs as the C# 'sindri' (not as the dotnet host), else null.</summary>
+    /// <summary>The directory of <paramref name="wrapExecutable"/> when wrap runs as an installed program, with 'sindri' beside it (not as the dotnet host), else null.</summary>
     private static string? SindriDirectory(string wrapExecutable) =>
-        string.Equals(Path.GetFileName(wrapExecutable), "sindri", StringComparison.Ordinal) ? Path.GetDirectoryName(wrapExecutable) : null;
+        _programs.Contains(Path.GetFileName(wrapExecutable), StringComparer.Ordinal) ? Path.GetDirectoryName(wrapExecutable) : null;
 
     private static string PathFirst(string directory, string? inherited)
     {

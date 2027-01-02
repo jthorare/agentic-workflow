@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.SetProfileKey;
@@ -44,7 +44,7 @@ public sealed class ProfileSetCommandTests : IDisposable
     {
         HumanToken();
 
-        return CommandTable.Run(args, Environment, TimeProvider.System);
+        return SindriProgram.Run(args, Environment, TimeProvider.System);
     }
 
     [Fact, Trait("Lane", "integration")]

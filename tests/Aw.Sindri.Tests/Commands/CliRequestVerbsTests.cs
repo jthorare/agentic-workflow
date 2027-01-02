@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Ids;
@@ -15,7 +18,6 @@ using Aw.Sindri.Features.FileRequest;
 using Aw.Sindri.Features.GetNeedsYou;
 using Aw.Sindri.Features.ListDecisions;
 using Aw.Sindri.Features.ListRequests;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Json;
@@ -5,7 +8,6 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.AgentNodeControl;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

@@ -166,9 +166,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IRunDiff, GitRunDiff>()
             .AddSingleton<IRunBranches, GitRunBranches>()
             .AddSingleton<IWorkspaceRebase, GitWorkspaceRebase>()
-            .AddSingleton<IDiffContent, GitDiffContent>()
-            .AddSingleton<IOutgoingCommits, GitOutgoingCommits>()
-            .AddSingleton<IBranchChanges, GitBranchChanges>()
             .AddSingleton<IAgentSessions, LedgerAgentSessions>()
             .AddSingleton<IRunSuspensions, LedgerRunSuspensions>()
             .AddSingleton<IPrepareSource, GitPrepareSource>()
@@ -298,15 +295,13 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IModelPickHistory, ModelPickHistoryAdapter>()
             .AddSingleton<IJobViews, SqliteJobViews>().AddSingleton<IServicePauses, ViewServicePauses>()
             // the profile, the control plane's endpoint, probe and launcher, the human token and the repo locator: also the CLI's client composition (#3727)
-            .AddClientAdapters(environment)
             // #3113: a profile file the source can't read is not a missing one
             .AddSingleton<IProfileFile>(static sp => new SettingsProfileFile(sp.GetRequiredService<SindriSettings>()))
             .AddSingleton<IOldApprovalsCleanup, ApprovalsDirectoryCleanup>()   // #2258 PR 1: run once at start by serve
             .AddSingleton<IBoxLimitsSource>(sp => new HeavyCapSource(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))
             .AddSingleton(static sp => new ProverLabel(sp.GetRequiredService<SindriSettings>().ProverLabelAllowed))
             .AddDoctorChecks(environment)
-            .AddSingleton<IPreCommitGit, GitPreCommit>()   // cutover §6.2: the scrub verb, the onboarding hook slot and the doctor read the hook through it
-                                                           // #1032: status and doctor compare the running build with bin/cs/current
+            // #1032: status and doctor compare the running build with bin/cs/current
             .AddSingleton<IBuildStamps>(static _ => new InstalledBuildStamps(AppContext.BaseDirectory))
             .AddSingleton<IProcessAncestry, PosixProcessAncestry>()
             // first-run §3.3: the repo scan's file system
@@ -319,7 +314,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IProfileRepoWriter, YamlProfileRepoWriter>()
             .AddSingleton<IProfileIndexWriter>(sp =>
                 new YamlProfileIndexWriter(sp.GetRequiredService<SindriSettings>(), sp.GetRequiredService<JsonSerializerOptions>(),
-                    sp.GetRequiredService<IProfileCache>(), () => HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)))
+                    sp.GetRequiredService<IProfileCache>(),
+                    () => new BoxLimits(HeavySlots.Count(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))))
             .AddSingleton<IProfileSandboxWriter, YamlProfileSandboxWriter>()
             .AddSingleton<IProfileInitializer, FileProfileInitializer>()
             .AddSingleton<ICommandOrigins, LedgerCommandOrigins>()   // engine P4 unit (d): the bridge's causation route
@@ -349,7 +345,6 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IDeskNotices, FileDeskNotices>()           // engine P6 unit (c): notifications.jsonl
             .AddSingleton<IWaitingMarks, FileWaitingMarks>()   // #3026: each waiting row is told once, also after a restart
             .AddSingleton<ITextScrubber>(new RedactingScrubber(Redactor.Default))
-            .AddSingleton<ISecretFinder>(new RedactingSecretFinder(Redactor.Default))
             // Boards PR 9: Tier-2 self-heal drafts
             .AddSingleton<Core.Health.ISelfHealDrafts>(static sp =>
                 new Health.FileSelfHealDrafts(Path.Combine(sp.GetRequiredService<SindriSettings>().StateDirectory, "self-heal", "drafts")));
@@ -396,7 +391,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>().AddSingleton<IProfileListWriter, YamlProfileKeyWriter>()
             .AddSingleton<IProfileTextParser>(sp =>
                 new YamlProfileTextParser(sp.GetRequiredService<JsonSerializerOptions>(), () =>
-                    HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)));
+                    new BoxLimits(HeavySlots.Count(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))));
 
     // Connections (PR 10a): the store, the keychain secrets, the presets, the loopback sign-in and the token client.
     private static IServiceCollection AddConnections(this IServiceCollection services)

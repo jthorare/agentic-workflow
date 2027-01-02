@@ -115,7 +115,6 @@ using Aw.Sindri.Features.ResumeService;
 using Aw.Sindri.Features.ReviveSession;
 using Aw.Sindri.Features.RunDoctor;
 using Aw.Sindri.Features.RunService;
-using Aw.Sindri.Features.Scrub;
 using Aw.Sindri.Features.SendReviewFix;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Features.SessionHeartbeat;
@@ -134,7 +133,7 @@ using SandboxGhReadBody = Aw.Sindri.Contracts.Sandbox.Http.SandboxGhReadBody;
 namespace Aw.Sindri.Host;
 
 /// <summary>The first of the package's source-generated JSON contexts (spec §4b.3), closed for new rows: a new type goes in the context of its area (SindriJson lists them).</summary>
-[JsonSerializable(typeof(SandboxGhReadBody)), JsonSerializable(typeof(Sandbox.SandboxGhReadResponse)), JsonSerializable(typeof(AgentLimits))]
+[JsonSerializable(typeof(SandboxGhReadBody)), JsonSerializable(typeof(AgentLimits))]
 [JsonSerializable(typeof(Error)), JsonSerializable(typeof(SindriProfile)), JsonSerializable(typeof(ControlEndpoint)), JsonSerializable(typeof(Ping))]
 [JsonSerializable(typeof(ApiProblem))]
 [JsonSerializable(typeof(ApiProblemBuilding))]
@@ -345,7 +344,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(ValidateProfileResponse))]
 [JsonSerializable(typeof(InitProfileResponse))]
 [JsonSerializable(typeof(SetProfileKeyResponse))]
-[JsonSerializable(typeof(ScrubResponse))]
 [JsonSerializable(typeof(Features.WriteSelfHealDraft.WriteSelfHealDraftResponse))]
 [JsonSerializable(typeof(RunDoctorResponse))]
 [JsonSerializable(typeof(PublicEvent))]

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +31,7 @@ public sealed class DoctorProbeArgumentTests : IDisposable
     }
 
     private Task<int> Run(params string[] args)
-        => CommandTable.Run(
+        => SindriProgram.Run(
             args,
             static _ => null,
             TimeProvider.System,

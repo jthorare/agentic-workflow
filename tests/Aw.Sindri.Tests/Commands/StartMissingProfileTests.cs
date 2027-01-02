@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -5,7 +6,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Profile;
 using Aw.Sindri.Tests.Server;

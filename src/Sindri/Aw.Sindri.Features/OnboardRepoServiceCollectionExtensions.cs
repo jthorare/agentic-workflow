@@ -1,7 +1,6 @@
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.OnboardRepo;
-using Aw.Sindri.Features.Scrub;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -18,7 +17,6 @@ internal static class OnboardRepoServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         var resolved = new ResolvedOnboardRepos();
         services.TryAddSingleton<IRepoHooks, PreCommitRepoHooks>();
-        services.TryAddSingleton<IPreCommitInstaller, PreCommitInstaller>();
         return services
             .AddScoped<IRepoHookStates, RepoHookStates>()
             .AddSingleton(resolved)

@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Profile;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Profile;

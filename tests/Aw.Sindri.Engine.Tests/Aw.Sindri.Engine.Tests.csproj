@@ -19,6 +19,9 @@
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj" />
+    <ProjectReference Include="../../src/Sindri/Aw.Sindri.Client/Aw.Sindri.Client.csproj" />
+    <ProjectReference Include="../../src/Sindri/Aw.Sindri.Cli/Aw.Sindri.Cli.csproj" />
+    <ProjectReference Include="../../src/Scrub/Aw.Scrub/Aw.Scrub.csproj" />
     <ProjectReference Include="../../src/Sindri/Aw.Sindri.Workflows/Aw.Sindri.Workflows.csproj" />
     <ProjectReference Include="../Aw.Sindri.Testing/Aw.Sindri.Testing.csproj" />
     <ProjectReference Include="../Aw.Context.Testing/Aw.Context.Testing.csproj" />

@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using System.Text.Json;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Validation;

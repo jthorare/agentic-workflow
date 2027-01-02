@@ -1,7 +1,8 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Profile;
@@ -46,7 +47,7 @@ public sealed class ProfileLiveTests : IDisposable
     private LiveApprovedProfile Live() => new(_files.Source);
 
     private Task<int> Run(params string[] args) =>
-        CommandTable.Run(args, name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System);
+        SindriProgram.Run(args, name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System);
 
     private async Task<ProfileHash> FileHash() => (await _files.Source.Load(Token)).Value.Hash;
 

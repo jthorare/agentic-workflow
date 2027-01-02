@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
@@ -8,7 +10,6 @@ using Aw.Sindri.Features.PauseToolkit;
 using Aw.Sindri.Features.ResumeToolkit;
 using Aw.Sindri.Features.StartToolkit;
 using Aw.Sindri.Features.StopToolkit;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

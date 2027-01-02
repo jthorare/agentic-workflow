@@ -1,3 +1,6 @@
+using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Json;
@@ -5,7 +8,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetSetup;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.SetupSources;
 
@@ -35,7 +37,7 @@ public sealed class CliSetupTests : IAsyncDisposable
     private SetupVerbs Verbs(FakeControlPlaneProbe probe, Api api) =>
         new(new ControlPlaneClient(probe, SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((Core.Ids.RepoName?)null)), handler: api),
-            new Output(_out, _error, SliceHarness.Json), new GetSetupOfflineService(_rig.Facts));
+            new Output(_out, _error, SliceHarness.Json), args => new SetupOfflineVerb(new Output(_out, _error, SliceHarness.Json), new GetSetupOfflineService(_rig.Facts)).Run(args, Token));
 
     // first-run spec decision 8: with serve down the CLI decides serve, repo, profile and agent in process and says the other four wait for Sindri to run
     [Fact, Trait("Lane", "unit")]

@@ -1,9 +1,10 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Server;
 using Microsoft.Extensions.Time.Testing;
@@ -56,7 +57,7 @@ public sealed class RestartCommandTests : IDisposable
         using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: api);
         var output = new Output(_stdout, _stderr, SliceHarness.Json);
         var start = new StartCommand(probe, _launcher, client, output, _clock);
-        var run = new RestartCommand(client, probe, _processes, start, output, _clock).Run([], TestContext.Current.CancellationToken);
+        var run = new RestartCommand(client, probe, pid => _processes.Facts(pid).Running, start, output, _clock).Run([], TestContext.Current.CancellationToken);
         while (!run.IsCompleted)
         {
             await _clock.Armed(() => run.IsCompleted);

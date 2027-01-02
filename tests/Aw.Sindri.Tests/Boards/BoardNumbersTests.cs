@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Boards;
@@ -12,7 +13,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;

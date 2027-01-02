@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Sindri.Client: what a command line needs to call the running control plane: the HTTP client and its caller headers, the
+       start of 'serve', the job follower, the output, and the adapters that read the endpoint record, the human token, the profile
+       and the repo. Two programs use it: the NativeAOT 'sindri' (Aw.Sindri.Cli) and 'sindri-server' for the verbs that need the server's own code (its
+       'local' verbs). It references no server project, so the command line stays small. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Aw.Sindri.Client</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <ProjectReference Include="../../Aw.Kernel.Platform/Aw.Kernel.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="sindri" />
+    <InternalsVisibleTo Include="sindri-server" />
+    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+  </ItemGroup>
+</Project>

@@ -17,4 +17,7 @@ public static partial class SindriRoutes
 
     /// <summary>The MCP endpoint.</summary>
     public const string Mcp = "/sindri/mcp";
+
+    /// <summary>GET: says when the MCP tool list changed.</summary>
+    public const string McpCatalogStream = Mcp + "/catalog-stream";
 }

@@ -1,3 +1,4 @@
+using Aw.Scrub;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
@@ -66,11 +67,11 @@ public sealed class DraftPullPublisherTests
     [Fact]
     public async Task A_scan_that_cannot_run_refuses_the_push()
     {
-        _scan.Failure = SindriErrors.ScrubPushUnreadable.With("commit aaaaaaa can't be scanned");
+        _scan.Failure = ScrubErrors.PushUnreadable.With("commit aaaaaaa can't be scanned");
 
         var made = await Publisher().Publish(_ask, Token);
 
-        Assert.Equal(SindriErrors.ScrubPushUnreadable.Code, made.Error.Code);
+        Assert.Equal(ScrubErrors.PushUnreadable.Code, made.Error.Code);
         Assert.Empty(_forge.Pushed);
         Assert.Empty(_forge.Opened);
     }
@@ -78,11 +79,11 @@ public sealed class DraftPullPublisherTests
     [Fact]
     public async Task A_secret_in_an_outgoing_commit_refuses_the_push()
     {
-        _scan.Failure = SindriErrors.ScrubPushedSecrets.With("refused: 1 likely secret(s)");
+        _scan.Failure = ScrubErrors.PushedSecrets.With("refused: 1 likely secret(s)");
 
         var made = await Publisher().Publish(_ask, Token);
 
-        Assert.Equal(SindriErrors.ScrubPushedSecrets.Code, made.Error.Code);
+        Assert.Equal(ScrubErrors.PushedSecrets.Code, made.Error.Code);
         Assert.Empty(_forge.Pushed);
     }
 

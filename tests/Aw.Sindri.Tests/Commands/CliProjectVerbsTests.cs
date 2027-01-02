@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Globalization;
 using System.Net;
 using Aw.Kernel.Ids;
@@ -13,7 +15,6 @@ using Aw.Sindri.Core.Projects.Vocabulary;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetProject;
 using Aw.Sindri.Features.ListProjects;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Projects;
 

@@ -1,7 +1,7 @@
+using Aw.Sindri.Cli.Commands;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Library;
 
 namespace Aw.Sindri.Tests.ErrorCodeChecks;

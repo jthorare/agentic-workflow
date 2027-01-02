@@ -3,8 +3,7 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Features.OnboardRepo;
-using Aw.Sindri.Features.Scrub;
-using Aw.Sindri.Infrastructure.Setup;
+using Aw.Sindri.Tests.Scrub;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Setup;
@@ -51,8 +50,8 @@ public sealed class RepoHookStatesTests
         var slice = new SliceHarness();
         var profile = new SindriProfile(1, "tester", Repos: [new RepoEntry("web", repo.Path)]);
         slice.Profiles.Live = new LoadedProfile(profile, ProfileHashing.Of(AwJson.Serialize(profile, SliceHarness.Json)), "/home/profile.yaml");
-        var git = new GitPreCommit();
+        var git = ScrubRig.HookPorts();
 
-        return await new RepoHookStates(slice.Profiles, new PreCommitInstaller(git), git).Read(Token);
+        return await new RepoHookStates(slice.Profiles, git, git).Read(Token);
     }
 }

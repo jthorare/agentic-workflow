@@ -16,6 +16,7 @@ public sealed class PublicApiTrackingTests
     [
         "src/Aw.Kernel",
         "src/Redaction/Aw.Redaction",
+        "src/Scrub/Aw.Scrub",
         "src/Toolkit/Aw.Sindri.Toolkit",
         "src/UiDriver/Aw.UiDriver.Avalonia",
         "src/UiDriver/Aw.UiDriver.Core",

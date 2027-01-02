@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -7,7 +10,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
 using Aw.Sindri.Tests.ContextCalls;

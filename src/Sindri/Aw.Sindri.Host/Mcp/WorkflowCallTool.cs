@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
@@ -22,13 +23,13 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class WorkflowCallTool
 {
     /// <summary>The tool's name.</summary>
-    internal const string Name = "workflow_call";
+    internal const string Name = McpToolNames.WorkflowCall;
 
     // why: by default Codex gives a tool call 60 seconds (tool_timeout_sec) and Claude Code gives an HTTP server 60 seconds for each request, so the default ends before that
     private const int DefaultWaitSeconds = 45;
 
     // why: under the five minutes Claude Code lets an HTTP tool call stay silent, for a client whose limit was raised
-    internal const int MaxWaitSeconds = 240;
+    internal const int MaxWaitSeconds = McpToolNames.WorkflowCallMaxWaitSeconds;
 
     private const string AnsweredBy = "A person answers, in the Sindri app or with 'sindri answer'. Do not answer it for them. Stop calling: tell them, and call again with the same requestId only after they answered.";
 

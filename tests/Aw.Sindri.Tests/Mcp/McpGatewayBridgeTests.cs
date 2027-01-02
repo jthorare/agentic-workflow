@@ -1,11 +1,12 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Cli.Mcp;
 using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Mcp;

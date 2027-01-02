@@ -118,7 +118,7 @@ come back: `warn` for each of those, with the fix that writes the golden file.
 
 | Golden | State | Source |
 |---|---|---|
-| `claude-code.json` | pinned (2026-10-12 at Claude Code 2.1.296; re-probed 2026-10-14 at 2.1.299, same markers and ancestry; its Bash tool in Warp) | `scripts/sindri-prove.sh doctor --probe` from an agent session, `SINDRI="$HOME/.dotnet/dotnet artifacts/bin/Aw.Sindri.Host/debug/sindri.dll"` |
+| `claude-code.json` | pinned (2026-10-12 at Claude Code 2.1.296; re-probed 2026-10-14 at 2.1.299, same markers and ancestry; its Bash tool in Warp) | `scripts/sindri-prove.sh doctor --probe` from an agent session, `SINDRI="artifacts/bin/Aw.Sindri.Cli/debug/sindri"` |
 | `plain-terminal.json` | pinned (derived) | the variable names Claude Code was launched with (`ps eww` of the `claude` process: the owner's Warp shell's exported environment) and that shell's ancestry (`-zsh`, Warp, launchd). The owner may replace it with a real probe from a plain terminal |
 | `codex-read-only.json`, `codex-workspace-write.json`, `codex-danger-full-access.json` | pending: owner probe | — |
 | `cursor-agent.json`, `cursor-terminal.json` | pending: owner probe | — |
@@ -137,12 +137,12 @@ installed version (`<command> --version`) is compared with the pinned one: `warn
 not installed. A pending owner probe is always `warn` (so `doctor` exits at least 1 until the owner probes Codex and
 Cursor).
 
-**Owner steps.** Build once (`dotnet build src/Sindri/Aw.Sindri.Host`), then in the repo root, inside each harness, ask
+**Owner steps.** Build once (`dotnet build src/Sindri/Aw.Sindri.Host` and `dotnet build src/Sindri/Aw.Sindri.Cli`), then in the repo root, inside each harness, ask
 it to run (Codex, Cursor's agent) or run yourself (Cursor's integrated terminal):
 
 ```bash
 H=$(mktemp -d "${TMPDIR:-/tmp}/probe.XXXX")
-AW_SINDRI_HOME=$H SINDRI="$HOME/.dotnet/dotnet artifacts/bin/Aw.Sindri.Host/debug/sindri.dll" \
+AW_SINDRI_HOME=$H SINDRI="artifacts/bin/Aw.Sindri.Cli/debug/sindri" \
   scripts/sindri-prove.sh doctor --probe --harness <name> | jq . > tests/Aw.Sindri.Tests/Golden/Probe/<file>.json
 ```
 

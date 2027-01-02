@@ -1,4 +1,6 @@
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Scrub;
+using Aw.Sindri.Host.Scrub;
+using Aw.Sindri.Tests.Scrub;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Workflow;
@@ -18,7 +20,7 @@ public sealed class GitDiffArgsTests
         await CommitFile(repo, "f.txt", "a\n++ b/g.txt\nsecret\n");
         _ = await repo.Git("config", key, "true");
 
-        var added = await new GitDiffContent().AddedLines(repo.Path, baseSha, "HEAD", Token);
+        var added = await new GitDiffContent(ScrubRig.Git).AddedLines(repo.Path, baseSha, "HEAD", Token);
 
         Assert.False(added.IsError);
         Assert.Equal([("f.txt", 1, "a"), ("f.txt", 2, "++ b/g.txt"), ("f.txt", 3, "secret")], added.Value);
@@ -35,7 +37,7 @@ public sealed class GitDiffArgsTests
         _ = await repo.Git("config", key, "true");
         var head = await repo.Git("rev-parse", "HEAD");
 
-        var changes = await new GitBranchChanges().Between(repo.Path, baseSha, head, Token);
+        var changes = await new GitBranchChangesAdapter(ScrubRig.Git).Between(repo.Path, baseSha, head, Token);
 
         Assert.False(changes.IsError);
         Assert.Equal(

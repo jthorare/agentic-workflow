@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using Aw.Kernel;
 using Aw.Sindri.Core.Leftovers;
 using Aw.Sindri.Host.Commands;

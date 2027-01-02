@@ -1,7 +1,7 @@
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Sindri.Contracts.Context;
-using Aw.Sindri.Host.Commands.Context;
+using Aw.Sindri.Cli.Commands.Context;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

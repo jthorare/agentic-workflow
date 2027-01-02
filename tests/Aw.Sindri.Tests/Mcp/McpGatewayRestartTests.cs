@@ -1,8 +1,8 @@
+using Aw.Sindri.Cli.Mcp;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Mcp;
 using Aw.Sindri.Core.Toolkits;
-using Aw.Sindri.Host.Mcp;
 using Aw.Sindri.Infrastructure.Toolkits;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Toolkits;

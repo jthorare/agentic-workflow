@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
@@ -15,7 +16,6 @@ using Aw.Sindri.Features.CreateMemory;
 using Aw.Sindri.Features.ForgetMemoryFact;
 using Aw.Sindri.Features.SearchMemory;
 using Aw.Sindri.Features.WriteMemoryFact;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Memory;

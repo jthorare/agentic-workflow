@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Ids;
@@ -7,9 +10,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Host.Catalog;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -68,5 +69,5 @@ public sealed class CliViewsRebuildTests : IDisposable
         new(_probe, SliceHarness.Json, CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), human ? InMemoryHumanTokenStore.WithToken() : new InMemoryHumanTokenStore(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
 
     private Verbs Verbs(ControlPlaneClient client) =>
-        new(client, _probe, new Output(_out, _error, SliceHarness.Json), new ServiceCollection().BuildServiceProvider());
+        new(client, _probe, new Output(_out, _error, SliceHarness.Json));
 }

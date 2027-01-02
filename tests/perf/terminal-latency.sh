@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/perf/terminal-latency.sh idle|flood [keys] — key to paint in the real app, against a scratch Sindri and a private tmux server.
 # Nine panes: 'echo' runs cat and gets the keys; 'f1'..'f8' run cat (idle) or yes (flood). The collector reads a made-up /proc that
-# names those panes, so it never sees the box's real sessions. Needs a built Aw.Sindri.Host, Aw.Sindri.Ui.Desktop and Aw.UiDriver.Cli,
+# names those panes, so it never sees the box's real sessions. Needs a built Aw.Sindri.Cli, Aw.Sindri.Host, Aw.Sindri.Ui.Desktop and Aw.UiDriver.Cli,
 # and xvfb-run when there is no display. Prints p50/p95/p99 in milliseconds; the samples stay in <run>/latency.txt.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

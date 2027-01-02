@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
@@ -5,7 +6,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Jobs;
 using Aw.Sindri.Features.ResumeJob;
 using Aw.Sindri.Host.Catalog;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.ResumeJob;

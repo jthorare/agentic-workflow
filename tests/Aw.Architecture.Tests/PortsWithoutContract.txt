@@ -72,7 +72,6 @@ Aw.Sindri.Core.CardContracts.ICardWakes
 Aw.Sindri.Core.CardContracts.IGitHubIssueBodyReader
 Aw.Sindri.Core.CardContracts.IGitHubIssueStateReader
 Aw.Sindri.Core.CardContracts.IGitHubIssueTitleReader
-Aw.Sindri.Core.Checks.IOutgoingCommits
 Aw.Sindri.Core.Connections.ICommandCredentials
 Aw.Sindri.Core.Connections.IConnectionPresetCatalog
 Aw.Sindri.Core.Connections.IConnectionProbe
@@ -175,10 +174,8 @@ Aw.Sindri.Core.Messages.ILinkRows
 Aw.Sindri.Core.Messages.IMessagesStore
 Aw.Sindri.Core.Messages.ISlackClient
 Aw.Sindri.Core.ModelHistory.IModelHistory
-Aw.Sindri.Core.Profile.IApprovedProfile
 Aw.Sindri.Core.Profile.IBoxLimitsSource
 Aw.Sindri.Core.Profile.IOldApprovalsCleanup
-Aw.Sindri.Core.Profile.IProfileCache
 Aw.Sindri.Core.Profile.IProfileFile
 Aw.Sindri.Core.Profile.IProfileTextParser
 Aw.Sindri.Core.Remote.IRemoteEntropy
@@ -219,7 +216,6 @@ Aw.Sindri.Core.Sessions.ITranscripts
 Aw.Sindri.Core.Setup.IBuildStamps
 Aw.Sindri.Core.Setup.IKnownRepos
 Aw.Sindri.Core.Setup.IMcpAutoSwitch
-Aw.Sindri.Core.Setup.IPreCommitGit
 Aw.Sindri.Core.Setup.IProfileInitializer
 Aw.Sindri.Core.Setup.IProfileKeyWriter
 Aw.Sindri.Core.Setup.IProfileSandboxWriter
@@ -227,7 +223,6 @@ Aw.Sindri.Core.SkillCatalog.IAgentSkills
 Aw.Sindri.Core.Skills.IAgentHome
 Aw.Sindri.Core.Skills.ISkillBlocks
 Aw.Sindri.Core.TerminalDelivery.ICardReplyTerminal
-Aw.Sindri.Core.Text.ISecretFinder
 Aw.Sindri.Core.Todos.Note.ITodoNoteDisk
 Aw.Sindri.Core.Toolkits.IRunningToolkits
 Aw.Sindri.Core.Toolkits.IToolkitCommands
@@ -239,7 +234,6 @@ Aw.Sindri.Core.Tunnel.ISshConfigSource
 Aw.Sindri.Core.Tunnel.ISshResolver
 Aw.Sindri.Core.Tunnel.ITunnelProcesses
 Aw.Sindri.Core.Usage.IUsageLimitReader
-Aw.Sindri.Core.Workflow.Engine.Runtime.IDiffContent
 Aw.Sindri.Core.Workflow.Engine.Runtime.IInstanceReader
 Aw.Sindri.Core.Workflow.Engine.Runtime.IReportOutputChecks
 Aw.Sindri.Core.Workflow.Engine.Runtime.IRunBranches

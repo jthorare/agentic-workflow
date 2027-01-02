@@ -1,6 +1,7 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Workflow.Cli;
@@ -33,7 +34,7 @@ public sealed class CliEndToEndTests : IDisposable
         await using var app = await Started(ct);
         await using var scope = app.Services.CreateAsyncScope();
         using var client = Client(app, human: true);
-        var verbs = Verbs(app, client, scope.ServiceProvider);
+        var verbs = Verbs(app, client);
 
         var code = await verbs.RebuildViews(ct);
 
@@ -50,6 +51,6 @@ public sealed class CliEndToEndTests : IDisposable
         new(app.Services.GetRequiredService<IControlPlaneProbe>(), SliceHarness.Json,
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), human ? app.Services.GetRequiredService<IHumanTokenStore>() : new InMemoryHumanTokenStore(), static _ => ValueTask.FromResult<Core.Ids.RepoName?>(null)));
 
-    private Verbs Verbs(WebApplication app, ControlPlaneClient client, IServiceProvider scope) =>
-        new(client, app.Services.GetRequiredService<IControlPlaneProbe>(), new Output(_out, _error, SliceHarness.Json), scope);
+    private Verbs Verbs(WebApplication app, ControlPlaneClient client) =>
+        new(client, app.Services.GetRequiredService<IControlPlaneProbe>(), new Output(_out, _error, SliceHarness.Json));
 }

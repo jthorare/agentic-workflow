@@ -1,20 +1,25 @@
-using Aw.Redaction;
+using Aw.Kernel.Services;
+using Aw.Scrub;
 using Aw.Sindri.Features.OnboardRepo;
-using Aw.Sindri.Features.Scrub;
-using Aw.Sindri.Infrastructure.Setup;
-using Aw.Sindri.Infrastructure.Text;
-using Aw.Sindri.Infrastructure.Workflow;
+using Aw.Sindri.Host.Scrub;
 
 namespace Aw.Sindri.Tests.Scrub;
 
-/// <summary>The real scrub service and hook slot over the real git adapter and the built-in redaction patterns.</summary>
+/// <summary>The real scan and hook slot over the server's git runner and the built-in redaction patterns.</summary>
 internal static class ScrubRig
 {
-    internal static ScrubService Service() => new(new RedactingScrubber(Redactor.Default), new RedactingSecretFinder(Redactor.Default), new GitPreCommit(), Installer(), Pushed());
+    internal static IService<ScrubRequest, ScrubResponse> Service() => new ScrubEngine(Git).Service;
 
-    internal static PreCommitRepoHooks Hooks() => new(Installer(), new GitPreCommit());
+    internal static ScrubHooks HookPorts() => new(new ScrubEngine(Git));
 
-    internal static PushedScan Pushed() => new(new GitOutgoingCommits(), new GitDiffContent(), new RedactingSecretFinder(Redactor.Default), new RedactingScrubber(Redactor.Default));
+    internal static PreCommitRepoHooks Hooks() => new(HookPorts(), HookPorts());
 
-    private static PreCommitInstaller Installer() => new(new GitPreCommit());
+    internal static ScrubPushScan Pushed() => new(new ScrubEngine(Git));
+
+    /// <summary>Runs git as Composition does for the server.</summary>
+    internal static async Task<ScrubGitRun> Git(string repository, string[] arguments, CancellationToken cancellationToken)
+    {
+        var run = await GitProcess.Run(repository, arguments, cancellationToken);
+        return new ScrubGitRun(run.Exit, run.Output, run.Error);
+    }
 }

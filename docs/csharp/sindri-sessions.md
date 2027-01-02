@@ -214,7 +214,7 @@ snapshot; both are queries and have no catalog row. `Core/Sessions/SessionRows` 
   asking reason, at most 20, oldest first, in memory for this Sindri run.
 - **Status:** `GET /status` has `sessions{live, asking, problems, running}`, box-wide for every caller and deliberately public: a `session` caller sees the numbers (also through the MCP `sindri_status` tool), never the rows. `problems` counts every problem row, `SND-SESSION-003` (a test override) included.
 - **Startup window:** the repo of a directory is looked up off the pass and cached, so for the first seconds after `serve` starts (and right after a profile approval) a row can show no repo (`-` in the CLI); it fills in on a later pass.
-- **CLI:** `sindri agents [--provider P] [--state S] [--repo R] [--json]` and `sindri agents show <provider>/<id> [--json]` (`Host/Commands/AgentsVerbs`) call the routes and never
+- **CLI:** `sindri agents [--provider P] [--state S] [--repo R] [--json]` and `sindri agents show <provider>/<id> [--json]` (`Aw.Sindri.Cli/Commands/AgentsVerbs`) call the routes and never
   start the control plane. Exit 0 (an empty list too), 1 when Sindri isn't running (`SND-API-001`) or a problem row is present, 2 on usage or another error. `--json` is the raw body.
 - **Goldens:** `tests/Aw.Sindri.Tests/Golden/Api/sessions/` (`empty`, `fixture-three-providers`, `session-scoped`, `problems-source-failed`, `recently-ended`, `unsupported-platform`,
   `proc-unreadable`, `disabled`; these three are the `SND-SESSION-002` bodies, 503 problem+json), `sessions-id/` (`claude-tmux`, `codex-hook`, `not-found`, `session-caller-hidden-fields`) and `status/sessions.json`, from

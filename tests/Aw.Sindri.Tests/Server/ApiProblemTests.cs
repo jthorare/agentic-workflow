@@ -1,10 +1,11 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.StartProcess;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,7 +96,7 @@ public sealed class ApiProblemTests : IDisposable
         var probe = app.Services.GetRequiredService<IControlPlaneProbe>();
         var client = new ControlPlaneClient(probe, SliceHarness.Json);
         var stderr = new StringWriter();
-        return (new Verbs(client, probe, new Output(new StringWriter(), stderr, SliceHarness.Json), app.Services), stderr);
+        return (new Verbs(client, probe, new Output(new StringWriter(), stderr, SliceHarness.Json)), stderr);
     }
 
     /// <summary>A status handler with a bug: it throws.</summary>

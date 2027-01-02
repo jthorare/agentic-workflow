@@ -36,6 +36,7 @@ If the workload wants another Xcode than yours, put that Xcode next to the first
 
 ```bash
 ~/.agentic-workflow/bin-r1b/heavy --light dotnet build src/Sindri/Aw.Sindri.Host   # once, and after an update
+~/.agentic-workflow/bin-r1b/heavy --light dotnet build src/Sindri/Aw.Sindri.Cli    # the same
 bash scripts/ios-test-computer.sh start
 bash scripts/ios-test-computer.sh status
 bash scripts/ios-test-computer.sh stop      # ends it and removes its folder, with its cards

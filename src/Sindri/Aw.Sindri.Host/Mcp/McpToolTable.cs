@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Collections.Frozen;
 using System.Diagnostics;
 using Aw.Context.Core;
@@ -36,7 +37,7 @@ internal static class McpToolTable
     private static readonly Lazy<IReadOnlyList<Tool>> _compact = new(static () => [.. _compactNames.Select(name => _tools.Single(t => t.Name == name))]);
 
     /// <summary>The header a loopback Executor sends to index the long tail: 'full' lists every tool whatever the profile's surface says.</summary>
-    internal const string CatalogHeader = "X-Sindri-Catalog";
+    internal const string CatalogHeader = SindriHeaders.Catalog;
 
     /// <summary>tools/list: every tool, unless the profile's 'mcp.surface' is 'compact' (a refused call explains itself; context spec §8.6). A call that carries 'X-Sindri-Catalog: full' always gets every tool.</summary>
     /// <param name="request">The request.</param>

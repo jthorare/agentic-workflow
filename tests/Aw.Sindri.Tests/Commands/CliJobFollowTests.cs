@@ -1,5 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Host.Commands;
 using static Aw.Sindri.Tests.Commands.JobRig;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -62,7 +63,7 @@ public sealed class CliJobFollowTests : IDisposable
     public async Task Ctrl_c_before_the_job_is_accepted_exits_1_with_a_plain_line()
     {
         await _rig.Interrupt();
-        var verbs = new ServiceVerbs(Client(Api()), _rig.Output(), _rig.Follower(Api()), static (_, ct) => throw new OperationCanceledException(ct));   // the launch of the control plane was interrupted
+        var verbs = new ServiceVerbs(JobRig.Client(Api()), _rig.Output(), _rig.Follower(Api()), static (_, ct) => throw new OperationCanceledException(ct));   // the launch of the control plane was interrupted
 
         var code = await verbs.Run(["run", "heartbeat"], _rig.Interrupted, _rig.Again);
 

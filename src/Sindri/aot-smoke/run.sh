@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Publish smoke for sindri (src/Sindri/Aw.Sindri.Host), CI's AOT-job entry for the host (engine spec rev 8 §11, heavy
-# lane: "the framework-dependent publish of the Sindri host"). The host is framework-dependent, not NativeAOT: it hosts
-# the Temporal worker through Aw.Sindri.Workflows and the Temporal .NET SDK has no trimming support
-# (temporalio/sdk-dotnet#286; .agents/rules/csharp-aot-di.md "AOT scope"). So this publishes the host framework-dependent and
-# portable (no runtime identifier, no self-contained runtime) with warnings as errors, checks that the output is
-# framework-dependent and carries the Temporal SDK with its native bridge, then drives the published apphost 'sindri'
-# (DOTNET_ROOT set from the 'dotnet' on PATH when unset) through the S1 and API P1 journeys against a temp home (serve
+# Publish smoke for the two Sindri programs, CI's AOT-job entry for them (engine spec rev 8 §11, heavy lane). 'sindri-server'
+# (src/Sindri/Aw.Sindri.Host) is framework-dependent, not NativeAOT: it hosts the Temporal worker through Aw.Sindri.Workflows and
+# the Temporal .NET SDK has no trimming support (temporalio/sdk-dotnet#286; .agents/rules/csharp-aot-di.md "AOT scope"). So this
+# publishes it framework-dependent and portable (no runtime identifier, no self-contained runtime) with warnings as errors, and
+# checks that the output is framework-dependent and carries the Temporal SDK with its native bridge. 'sindri'
+# (src/Sindri/Aw.Sindri.Cli), the command line, is published beside it with NativeAOT, where any trim or AOT warning fails the
+# publish. cli-checks.sh then checks what only the native build can get wrong (the secret scan, the hand-over to the server).
+# After that this drives 'sindri' (DOTNET_ROOT set from the 'dotnet' on PATH when unset) through the S1 and API P1 journeys against a temp home (serve
 # brings up the pinned Temporal dev server, so the temporal CLI must be installed: scripts/binaries-lock.sh fetch
 # temporal): doctor with nothing running, start headless with a live profile, a second serve refused by the lease,
 # the removed `profile approve` (a human's and a session's both print the removal line, exit 0), status (text and --json's apiVersion), /sindri/mcp's initialize and tools/list as a stateless MCP client, then the 12 tools' calls (sindri_queue, sindri_request filed as session:mcp, sindri_item refused, sindri_decide absent),
@@ -13,7 +14,7 @@
 # context:mcp-scope row never reads the real provider files), and a one-node Code workflow (wf create, activate, run, run-show) whose node returns {"sum":3}, run by sindri-code-runner published into the same folder as the host (the sandbox must be able to confine it: a box that can't prints the failed run's error in the 'code-node:' line and the diff fails);
 # The normalized output (pids, ports, hashes, times, the host name and the temp path
 # masked) must equal expected.txt.
-# The apphost, not 'dotnet sindri.dll': start re-launches its own executable as 'serve' (Environment.ProcessPath), which
+# The apphost, not 'dotnet sindri-server.dll': start re-launches its own executable as 'serve' (Environment.ProcessPath), which
 # under 'dotnet sindri.dll' is the dotnet muxer.
 # Callers (API spec §6): a CLI that reads the per-start token calls as a human, whatever its terminal or environment; the run
 # unsets the agent variables (as sindri-prove.sh human does: CLAUDECODE, CLAUDE_CODE_ENTRYPOINT, CLAUDE_CODE_EXECPATH,
@@ -132,7 +133,7 @@ mkdir -p "$tree" "$work"
 # shellcheck source=../../../scripts/lib/sindri-build-inputs.sh
 source "$root/scripts/lib/sindri-build-inputs.sh"
 git -C "$root" ls-files -z --cached --others --exclude-standard -- "${SINDRI_BUILD_PATHSPECS[@]}" | (cd "$root" && tar --null -T - -cf -) | tar -xf - -C "$tree"
-dotnet publish "$tree/src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj" -c Release --no-self-contained -warnaserror   -o "$out/bin" </dev/null >"$out/publish.log" 2>&1 || { tail -20 "$out/publish.log" >&2; exit 1; }
+dotnet publish "$tree/src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj" -c Release --no-self-contained -warnaserror -o "$out/bin" </dev/null >"$out/publish.log" 2>&1 || { tail -20 "$out/publish.log" >&2; exit 1; }
 
 # The Code node's runner: published framework-dependent into the same folder, as scripts/install-cs.sh stages it, so the host finds
 # 'sindri-code-runner' beside itself (AppContext.BaseDirectory) the way an installed box does. The files both publishes share are the same builds.
@@ -141,8 +142,8 @@ dotnet publish "$tree/src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.cspro
 
 # Framework-dependent: the runtimeconfig names the shared framework and no runtime ships beside the host.
 pub="$out/bin"
-grep -q '"name": "Microsoft.AspNetCore.App"' "$pub/sindri.runtimeconfig.json" || { echo "aot-sindri-smoke: sindri.runtimeconfig.json names no shared framework" >&2; exit 1; }
-jq -e '.runtimeOptions.configProperties | .["System.GC.Server"] == false and .["System.GC.ConserveMemory"] == 5' "$pub/sindri.runtimeconfig.json" >/dev/null || {
+grep -q '"name": "Microsoft.AspNetCore.App"' "$pub/sindri-server.runtimeconfig.json" || { echo "aot-sindri-smoke: sindri-server.runtimeconfig.json names no shared framework" >&2; exit 1; }
+jq -e '.runtimeOptions.configProperties | .["System.GC.Server"] == false and .["System.GC.ConserveMemory"] == 5' "$pub/sindri-server.runtimeconfig.json" >/dev/null || {
   echo "aot-sindri-smoke: the published host lost its workstation GC settings" >&2
   exit 1
 }
@@ -158,7 +159,16 @@ case "$os/$arch" in
   *) bridge="" ;;
 esac
 [ -z "$bridge" ] || [ -f "$pub/$bridge" ] || { echo "aot-sindri-smoke: the Temporal core bridge $bridge is missing from the publish output" >&2; exit 1; }
-[ -x "$bin" ] || { echo "aot-sindri-smoke: the apphost 'sindri' is missing from the publish output" >&2; exit 1; }
+[ -x "$pub/sindri-server" ] || { echo "aot-sindri-smoke: the apphost 'sindri-server' is missing from the publish output" >&2; exit 1; }
+
+# The command line: NativeAOT for this platform (the RID's packs are not in the lock files, so the restore is unlocked, as in install-cs.sh).
+case "$os/$arch" in
+  Darwin/arm64) rid=osx-arm64 ;; Darwin/x86_64) rid=osx-x64 ;; Linux/x86_64) rid=linux-x64 ;; Linux/aarch64) rid=linux-arm64 ;;
+  *) echo "aot-sindri-smoke: no NativeAOT runtime identifier for $os/$arch" >&2; exit 1 ;;
+esac
+dotnet publish "$tree/src/Sindri/Aw.Sindri.Cli/Aw.Sindri.Cli.csproj" -c Release -r "$rid" -p:RestoreLockedMode=false -warnaserror -o "$scratch/cli" </dev/null >"$out/publish-cli.log" 2>&1 || { tail -20 "$out/publish-cli.log" >&2; exit 1; }
+[ ! -e "$scratch/cli/sindri.dll" ] || { echo "aot-sindri-smoke: the command line was published as a managed program, not NativeAOT" >&2; exit 1; }
+cp "$scratch/cli/sindri" "$bin"
 if [ -z "${DOTNET_ROOT:-}" ]; then
   DOTNET_ROOT="$(cd "$(dirname "$(perl -MCwd=abs_path -e 'print abs_path(shift)' "$(command -v dotnet)")")" && pwd)"
   export DOTNET_ROOT
@@ -218,6 +228,7 @@ human() { # the human at a terminal; stdin passed through (the typed confirmatio
   exit_line "$rc"
 }
 source "$here/helpers.sh"
+bash "$here/cli-checks.sh" "$bin" "$work" || exit 1
 doctor() { # doctor reads the providers' user-wide MCP files: point it at an empty scratch home, never the real one
   HOME="$work/fakehome" CLAUDE_CONFIG_DIR="" CODEX_HOME="" run doctor
 }
@@ -251,18 +262,20 @@ code_node_run() { # a one-node Code workflow (manual trigger, then code returnin
   # runner is SND-CODE-005) prints the status and the node's error in that line, so the diff says why. A verb that fails prints its own code-node line, so the diff fails.
   # activate is the owner's (workflows page spec §8): this plain call reads the per-start token, so it calls as the human and is not refused; a session is (SND-AUTH-002)
   echo "## sindri wf create, activate and run a one-node Code workflow (code-smoke), then wf run-show --json | jq (the node's result)"
-  local spec="$work/code-smoke.json" run_id="" status="" shown="" deadline=$((SECONDS + 60))
-  cat >"$spec" <<'JSON'
-  {
-    "version": 1,
-    "name": "Code smoke",
-    "nodes": [
-      { "id": "start", "type": "manual", "config": {} },
-      { "id": "sum", "type": "code", "config": { "code": "return new JsonObject { [\"sum\"] = 1 + 2 };" } }
-    ],
-    "edges": [ { "from": "start", "to": "sum" } ]
-  }
-JSON
+  local spec="$work/code-smoke.yaml" run_id="" status="" shown="" deadline=$((SECONDS + 60))
+  # YAML, so the native build's YAML reader is used too
+  cat >"$spec" <<'YAML'
+version: 1
+name: Code smoke
+nodes:
+  - { id: start, type: manual, config: {} }
+  - id: sum
+    type: code
+    config:
+      code: 'return new JsonObject { ["sum"] = 1 + 2 };'
+edges:
+  - { from: start, to: sum }
+YAML
   bounded "$bin" wf create code-smoke --file "$spec" </dev/null >/dev/null 2>&1 || { echo "code-node: wf create failed"; return 0; }
   bounded "$bin" wf activate code-smoke </dev/null >/dev/null 2>&1 || { echo "code-node: wf activate failed"; return 0; }
   run_id="$(bounded "$bin" wf run code-smoke --json </dev/null 2>/dev/null | jq -r '.run // empty')"

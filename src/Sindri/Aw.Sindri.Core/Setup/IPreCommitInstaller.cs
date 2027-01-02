@@ -2,7 +2,7 @@ using Aw.Kernel;
 
 namespace Aw.Sindri.Core.Setup;
 
-/// <summary>The pre-commit hook of one repo (cutover spec §6.2): write the v3 hook, or say what is there. Implemented once, by the scrub slice; onboarding and the doctor reach it through this port because slices are isolated.</summary>
+/// <summary>The pre-commit hook of one repo (cutover spec §6.2): write the v3 hook, or say what is there. Aw.Scrub does the work and the Host binds it; onboarding and the doctor reach it through this port.</summary>
 public interface IPreCommitInstaller
 {
     /// <summary>Writes the v3 hook where git says, replacing a TS hook and refusing anyone else's.</summary>

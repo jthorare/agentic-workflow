@@ -43,7 +43,7 @@ Every surface resolves those services, MCP included (S-1M). `ContextCalls` is de
 context use case: `ContextScopes` is shared, it can't move to Sindri Core (only Features and Host may reference another
 package's Core, DEPS-PROJ-008), and ARCH-SLICE-001 forbids sharing it across slice folders. Later stages add their
 context services here. The routes are `GET /sindri/context/query` and
-`GET /sindri/context/sources`. The CLI verbs are `Host/Commands/ContextVerbs`, with text output in `ContextText`.
+`GET /sindri/context/sources`. The CLI verbs are `Host/Commands/ContextVerbs`, with text output in `Aw.Sindri.Client/ContextText`.
 `Host/Catalog/ContextRows` holds `SyncSources`, `BuildContextMap` and `RunContextBacktest` as ready `job` rows (`JobRows.Job`, request types `SyncContextSourcesRequest`, `BuildContextMapRequest` and `RunContextBacktestRequest`, routes `POST /sindri/context/sources/sync`, `POST /sindri/context/map/build` and `POST /sindri/context/eval/backtest`); the `context-sync` and `context-rebuild` services below run the same work on a cadence.
 
 ### Query pipeline (Phase 1, text shape)

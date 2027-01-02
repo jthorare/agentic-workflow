@@ -3,8 +3,8 @@
 # Build from the repo root:  docker build -t sindri .   (add --platform linux/arm64 for arm)
 #
 # Every FROM is a digest from deploy/images.lock (scripts/images-lock.sh check fails when one drifts). Three stages:
-#   build    publishes the Sindri host exactly as scripts/install-cs.sh does (framework-dependent),
-#            then judge and aw-packets NativeAOT for the target platform
+#   build    publishes sindri-server as scripts/install-cs.sh does (framework-dependent), then the sindri command line,
+#            judge and aw-packets NativeAOT for the target platform
 #   tools    the temporal CLI from binaries.lock (sha256-checked) and graphify at the code index's pin (context/code-index.lock)
 #   runtime  aspnet + git, bubblewrap, tini; uid 1000; read-only-root friendly (all state under /data)
 # sindri-ui is not built: the image has no desktop.
@@ -23,11 +23,13 @@ COPY . .
 # The RID: the same one scripts/install-cs.sh derives from uname
 RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
       amd64) echo linux-x64 > /rid ;; arm64) echo linux-arm64 > /rid ;; *) echo "unsupported arch ${TARGETARCH}" >&2; exit 1 ;; esac
-# The host: framework-dependent, locked restore
+# sindri-server: framework-dependent, locked restore
 RUN dotnet publish src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj -c Release --no-self-contained -o /out/sindri
-# judge and aw-packets, NativeAOT; the RID's packs are not in the lock files, so the restore is unlocked, as in install-cs.sh
-RUN dotnet publish src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj -c Release -r "$(cat /rid)" -p:RestoreLockedMode=false -o /out/judge \
+# sindri (beside its server, where it looks for it), judge and aw-packets, NativeAOT; the RID's packs are not in the lock files, so the restore is unlocked, as in install-cs.sh
+RUN dotnet publish src/Sindri/Aw.Sindri.Cli/Aw.Sindri.Cli.csproj -c Release -r "$(cat /rid)" -p:RestoreLockedMode=false -o /out/cli \
+ && dotnet publish src/Judge/Aw.Judge.Host/Aw.Judge.Host.csproj -c Release -r "$(cat /rid)" -p:RestoreLockedMode=false -o /out/judge \
  && dotnet publish src/Packets/Aw.Packets.App/Aw.Packets.App.csproj -c Release -r "$(cat /rid)" -p:RestoreLockedMode=false -o /out/packets \
+ && cp /out/cli/sindri /out/sindri/sindri \
  && cp /out/judge/judge /out/sindri/judge && cp /out/packets/aw-packets /out/sindri/aw-packets \
  && cp /out/judge/libe_sqlite3.* /out/packets/libe_sqlite3.* /out/sindri/ \
  && printf 'commit=%s\n' "${SOURCE_COMMIT}" > /out/sindri/build-info
@@ -73,7 +75,7 @@ COPY context/code-index.lock /opt/sindri/context/code-index.lock
 COPY deploy/start.sh /opt/sindri/start.sh
 # /opt/sindri is world-readable, so any uid the pod runs the image as can read what Sindri ships.
 RUN chmod -R a+rX /opt/sindri \
- && chmod 0755 /opt/sindri/start.sh /opt/sindri/sindri /opt/sindri/judge /opt/sindri/aw-packets
+ && chmod 0755 /opt/sindri/start.sh /opt/sindri/sindri /opt/sindri/sindri-server /opt/sindri/judge /opt/sindri/aw-packets
 
 # State is under /data (the volume); the root is read-only, /tmp is the only other writable path. Every variable a `kubectl exec`
 # needs is set here, not in start.sh (an exec doesn't run it); the chart adds the rest (spec §A.1).

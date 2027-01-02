@@ -24,6 +24,7 @@ internal static class Packages
         "Aw.Readiness.Core",
         "Aw.Readiness.App",
         "Aw.Redaction",
+        "Aw.Scrub",
         "Aw.Judge.Core",
         "Aw.Judge.Features",
         "Aw.Judge.Imaging",
@@ -45,6 +46,8 @@ internal static class Packages
         "Aw.Sindri.Core",
         "Aw.Sindri.Features",
         "Aw.Sindri.Infrastructure",
+        "Aw.Sindri.Client",
+        "Aw.Sindri.Cli",
         "Aw.Sindri.Host",
         "Aw.Sindri.Ui",
         "Aw.Sindri.Ui.Desktop",
@@ -82,9 +85,9 @@ internal static class Packages
 
     /// <summary>
     /// The registered projects that are deliberately unshaped (no Core/Features/Infrastructure/Host layers): the Sindri UI
-    /// (spec §4a "UI"), its platform heads, the wire contract and the Code node's runner process. Only the global rules cover them. Declared,
+    /// (spec §4a "UI"), its platform heads, the wire contract, the Code node's runner process, the secret scan, and the command line with the client library it shares with the server. Only the global rules cover them. Declared,
     /// not inferred, so a misnamed project inside a shaped root (Aw.Sindri.Engine) still fails ARCH-PLACE-001; ARCH-REG-003
     /// fails a registered project that is neither tier 0, a layer project nor listed here.
     /// </summary>
-    public static IReadOnlyList<string> Unshaped { get; } = ["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.Sindri.Ui.Phone", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner", "Aw.Sindri.Contracts"];
+    public static IReadOnlyList<string> Unshaped { get; } = ["Aw.Sindri.Ui", "Aw.Sindri.Ui.Desktop", "Aw.Sindri.Ui.Phone", "Aw.UiDriver.Avalonia", "Aw.UiDriver.Cli", "Aw.Sindri.Toolkit", "Aw.Sindri.CodeRunner", "Aw.Sindri.Contracts", "Aw.Scrub", "Aw.Sindri.Client", "Aw.Sindri.Cli"];
 }

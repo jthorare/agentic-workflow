@@ -1,8 +1,8 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.ProfileLive;
 
@@ -17,7 +17,7 @@ public sealed class ProfileApproveVerbTests
         var probe = new FakeControlPlaneProbe();   // nothing is running
         using var client = new ControlPlaneClient(probe, SliceHarness.Json, handler: new CliStubApi(HttpStatusCode.OK, "{}"));
         var stdout = new StringWriter();
-        var verbs = new Verbs(client, probe, new Output(stdout, new StringWriter(), SliceHarness.Json), new ServiceCollection().BuildServiceProvider());
+        var verbs = new Verbs(client, probe, new Output(stdout, new StringWriter(), SliceHarness.Json));
 
         var code = await verbs.Approve(hash, TestContext.Current.CancellationToken);
 

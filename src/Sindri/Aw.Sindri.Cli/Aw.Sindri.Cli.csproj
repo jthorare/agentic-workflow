@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Aw.Sindri.Cli: the 'sindri' command. A verb that only calls the running control plane, 'scrub', 'gateway stdio' and 'wf switch'
+       run here; 'serve' and the verbs that need the server's own code are handed to 'sindri-server' beside it with execve
+       (Delegation/ServerExec). NativeAOT entry point: PublishAot only under a runtime identifier, so a plain restore keeps
+       packages.lock.json RID-free for CI's locked restore on any OS. It never references Features, Infrastructure or the Host. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AwAotEntryPoint>true</AwAotEntryPoint>
+    <PublishAot Condition="'$(RuntimeIdentifier)' != ''">true</PublishAot>
+    <AssemblyName>sindri</AssemblyName>
+    <RootNamespace>Aw.Sindri.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Aw.Sindri.Client/Aw.Sindri.Client.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
+    <ProjectReference Include="../../Scrub/Aw.Scrub/Aw.Scrub.csproj" />
+    <ProjectReference Include="../../Aw.Kernel/Aw.Kernel.csproj" />
+    <ProjectReference Include="../../Aw.Kernel.Platform/Aw.Kernel.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Aw.Sindri.Tests" />
+    <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Aw.Kernel.Platform" />
+    <Using Include="Aw.Sindri.Client" />
+  </ItemGroup>
+</Project>

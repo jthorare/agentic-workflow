@@ -9,7 +9,7 @@ The `Dockerfile` at the repo root has three stages, every `FROM` pinned by diges
 
 | Stage | Does |
 |---|---|
-| build | Publishes the Sindri host the way `scripts/install-cs.sh` does (framework-dependent), then `judge` and `aw-packets` NativeAOT for the target platform. `sindri-ui` is not built: the image has no desktop |
+| build | Publishes `sindri-server` the way `scripts/install-cs.sh` does (framework-dependent), then `sindri`, `judge` and `aw-packets` NativeAOT for the target platform. `sindri-ui` is not built: the image has no desktop |
 | tools | The `temporal` CLI from `binaries.lock` (downloaded and sha256-checked by `scripts/binaries-lock.sh fetch temporal`), and graphify in a hash-pinned venv at `context/code-index.lock`'s pin (`uv`, the same install `scripts/install-deps.sh` does) |
 | runtime | `aspnet` plus `git`, `bubblewrap`, `tini`, `curl` (the chart's exec probes) and `procps` (the Temporal dev server is found and signalled with `ps` and `kill`); uid 1000; everything Sindri ships under `/opt/sindri` |
 

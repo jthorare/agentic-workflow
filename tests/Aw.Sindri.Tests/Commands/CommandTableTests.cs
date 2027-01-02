@@ -1,4 +1,3 @@
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -75,5 +74,5 @@ public sealed class CommandTableTests : IDisposable
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     private Task<int> Run(params string[] args) =>
-        CommandTable.Run(args, Environment, TimeProvider.System);
+        SindriProgram.Run(args, Environment, TimeProvider.System);
 }

@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using Aw.Kernel.Json;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Mcp;

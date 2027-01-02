@@ -18,7 +18,7 @@ public sealed class ContextPinExitTests : IDisposable
     private async Task<int> Run(JobApi api, params string[] args)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var verbs = new ContextPinVerbs(Client(api), _rig.Output(), _rig.Follower(api), services);
+        var verbs = new ContextPinVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api), services);
         return await verbs.Run(args, _rig.Interrupted, _rig.Again);
     }
 

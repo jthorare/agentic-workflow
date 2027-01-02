@@ -9,6 +9,7 @@ using Aw.Context.Infrastructure;
 using Aw.Kernel.Telemetry;
 using Aw.RemoteLink.Features;
 using Aw.RemoteLink.Infrastructure;
+using Aw.Scrub;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
@@ -27,6 +28,7 @@ using Aw.Sindri.Host.Executor;
 using Aw.Sindri.Host.Forge;
 using Aw.Sindri.Host.Models;
 using Aw.Sindri.Host.Registration;
+using Aw.Sindri.Host.Scrub;
 using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
@@ -84,15 +86,14 @@ internal static partial class Composition
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
             .AddSingleton(SindriJson.CreateOptions())
             .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
-            .AddSindriCore()
-            .AddSindriFeatures()
+            .AddSindriCore().AddSindriFeatures()
+            .AddClientAdapters(environment)   // the profile, the endpoint record, the probe, the token and the repo locator, shared with the command line
             .AddSindriInfrastructure(environment, secrets).AddDomainPorts()
             .AddWorkshopServices(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
-            .AddContextCore()
-            .AddContextFeatures()
+            .AddContextCore().AddContextFeatures()
             .AddContextInfrastructure(ContextEnvironment(environment, secrets))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
@@ -114,11 +115,18 @@ internal static partial class Composition
             .AddChoicePort(environment)   // the Jev label pick: IChoicePort over the judge's batch classifier, and the route's prompt budget (model routing spec §6.7)
             .AddScoped<IDoctorChecks>(sp => new ModelPickDoctorChecks(sp.GetRequiredService<IModelPickSettings>(), environment))   // the 'model:pick' row (model-pick spec 8)
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
+            .AddScrub(ScrubGit)   // the secret scan and the pre-commit hook (Aw.Scrub) over Infrastructure's git runner
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
             .AddScoped<IDoctorChecks>(_ => CodexHooks.CodexTrustDoctorChecks.Of(environment))   // the 'codex-hooks-trust' row
             .AddExecutorChecks(environment);
+
+    private static async Task<ScrubGitRun> ScrubGit(string repository, string[] arguments, CancellationToken cancellationToken)
+    {
+        var run = await GitProcess.Run(repository, arguments, cancellationToken).ConfigureAwait(false);
+        return new ScrubGitRun(run.Exit, run.Output, run.Error);
+    }
 
     private static IServiceCollection AddExecutorChecks(this IServiceCollection services, Func<string, string?> environment)
         => services
@@ -153,23 +161,6 @@ internal static partial class Composition
             .AddRemoteLinkAnswers()
             .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
             .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
-
-    /// <summary>
-    /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the
-    /// JSON options, telemetry and Infrastructure's client adapters). <see cref="Compose"/> holds the same adapters, so a
-    /// client verb behaves the same in either; CommandTable picks this one for the verbs in CliCompositions.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="environment">Reads an environment variable.</param>
-    /// <param name="clock">The clock.</param>
-    /// <returns>The same collection.</returns>
-    internal static IServiceCollection ComposeClient(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
-        => services
-            .AddSingleton(clock)
-            .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
-            .AddSingleton(SindriJson.CreateOptions())
-            .AddDeferredKernelTelemetry(Telemetry(environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
-            .AddSindriClientInfrastructure(environment);
 
     /// <summary>
     /// The environment function Composition passes to AddContextInfrastructure (context spec §4 "Secrets"): a name that is a

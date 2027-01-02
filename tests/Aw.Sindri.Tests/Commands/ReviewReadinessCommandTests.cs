@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews.Readiness;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure.Reviews.Readiness;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Forge;
@@ -57,7 +56,7 @@ public sealed class ReviewReadinessCommandTests : IDisposable
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     private Task<int> Run(params string[] args) =>
-        CommandTable.Run(args, Environment, TimeProvider.System, services => services.AddSingleton<IPullRequests>(_pulls));
+        SindriProgram.Run(args, Environment, TimeProvider.System, services => services.AddSingleton<IPullRequests>(_pulls));
 
     private async Task SeedCleanInputs(bool withProof)
     {

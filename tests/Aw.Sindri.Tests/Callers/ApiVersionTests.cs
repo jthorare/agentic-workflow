@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using static Aw.Sindri.Tests.Callers.CallerRequests;
 

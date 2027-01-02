@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,7 +9,6 @@ using Aw.Context.Testing.Engine;
 using Aw.Context.Testing.Linear;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using Aw.Sindri.Tests.Callers;
