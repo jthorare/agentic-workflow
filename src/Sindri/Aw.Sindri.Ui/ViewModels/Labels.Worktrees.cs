@@ -55,7 +55,7 @@ internal static partial class Labels
     internal const string WorktreeSweepKeepName = "Keep every worktree";
 
     /// <summary>A dry run that found nothing.</summary>
-    internal const string WorktreeSweepNothing = "Nothing to sweep. No tracked worktree is clean and merged.";
+    internal const string WorktreeSweepNothing = "Nothing to sweep. No worktree is clean and finished.";
 
     /// <summary>The per-row Remove action.</summary>
     internal const string WorktreeRemove = "Remove";

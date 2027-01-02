@@ -10,8 +10,11 @@ namespace Aw.Sindri.Infrastructure.Worktrees;
 /// doubt keeps a tree. 'Merged' means the branch has commits of its own and its tip came into origin/main, origin/master, main or master through a merge commit: the tip is in that branch and is not on its
 /// first-parent chain. A branch still at its base, reset behind it, or moved onto a newer commit of main (a fast-forward, 'git pull', a rebase with no work), has no work of its own and is not merged, whatever main did since.
 /// </summary>
-internal sealed class GitWorktreeInspector : IWorktreeInspector
+/// <param name="tools">Runs lsof on macOS; null for the real one.</param>
+internal sealed class GitWorktreeInspector(IMacTools? tools = null) : IWorktreeInspector
 {
+    private readonly MacWorktreeHolders _mac = new(tools ?? new MacToolRunner(MacToolRunner.CallBudget));
+
     private static readonly string[] _mains = ["refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master"];
 
     public async ValueTask<bool> IsBranchName(string repoRoot, string branch, CancellationToken cancellationToken)
@@ -158,57 +161,17 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
         }
     }
 
-    public bool SeesHolders => OperatingSystem.IsLinux() && Directory.Exists("/proc");
+    public bool SeesHolders => OperatingSystem.IsMacOS() || (OperatingSystem.IsLinux() && Directory.Exists("/proc"));
 
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsLinux() || !Directory.Exists("/proc"))
+        if (OperatingSystem.IsMacOS())
         {
-            return ValueTask.FromResult<string?>(null);
+            // why: lsof runs to its end on the thread that asks
+            return new ValueTask<string?>(Task.Run(() => _mac.In(path, cancellationToken), cancellationToken));
         }
 
-        var prefix = Path.GetFullPath(path).TrimEnd('/');
-        foreach (var process in Directory.EnumerateDirectories("/proc"))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(process);
-            if (name.Length == 0 || !name.All(char.IsAsciiDigit))
-            {
-                continue;
-            }
-
-            var cwd = Cwd(process);
-            if (cwd is not null && (string.Equals(cwd, prefix, StringComparison.Ordinal) || cwd.StartsWith(prefix + "/", StringComparison.Ordinal)))
-            {
-                return ValueTask.FromResult<string?>($"process {name} ({Comm(process)})");
-            }
-        }
-
-        return ValueTask.FromResult<string?>(null);
-    }
-
-    private static string? Cwd(string process)
-    {
-        try
-        {
-            return new DirectoryInfo(process + "/cwd").LinkTarget;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;   // boundary: another user's process, or one that just ended
-        }
-    }
-
-    private static string Comm(string process)
-    {
-        try
-        {
-            return File.ReadAllText(process + "/comm").Trim();
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return "?";   // boundary: the process ended between the two reads
-        }
+        return ValueTask.FromResult(SeesHolders ? ProcWorktreeHolders.In(path, cancellationToken) : null);
     }
 
     public async ValueTask<IReadOnlyList<UntrackedWorktree>> Untracked(string repoRoot, IReadOnlySet<string> tracked, CancellationToken cancellationToken)
@@ -277,6 +240,13 @@ internal sealed class GitWorktreeInspector : IWorktreeInspector
 
         var head = await GitProcess.Run(path, ["symbolic-ref", "--short", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
         return head.Exit == 0 && head.Output.Trim().Length > 0 ? head.Output.Trim() : null;
+    }
+
+    public async ValueTask<IReadOnlyList<string>?> PublishedAs(string path, CancellationToken cancellationToken)
+    {
+        string[] query = ["for-each-ref", "--points-at=HEAD", "--format=%(refname:lstrip=3)", "refs/remotes/origin"];
+        var refs = await GitProcess.Run(path, query, cancellationToken).ConfigureAwait(false);
+        return refs.Exit == 0 ? refs.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : null;
     }
 
     public async ValueTask<string?> HeadCommit(string path, CancellationToken cancellationToken)
