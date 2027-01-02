@@ -1,6 +1,6 @@
 using System.Globalization;
-using Aw.Sindri.Ui.ViewModels.Board;
 using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Ui.ViewModels.Board;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
