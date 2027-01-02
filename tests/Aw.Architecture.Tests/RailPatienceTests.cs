@@ -13,6 +13,6 @@ public sealed class RailPatienceTests
         var hub = Assembly.Load("Aw.Sindri.Ui").GetType("Aw.Sindri.Ui.ViewModels.Board.BoardHubViewModel", throwOnError: true)!;
         var patience = (TimeSpan)hub.GetField("DefaultRailPatience", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
 
-        Assert.True(patience > LaunchRules.Deadline + LaunchRules.StopGrace, $"the rail gives up after {patience}");
+        Assert.True(patience > LaunchRules.SettledWithin, $"the rail gives up after {patience}");
     }
 }

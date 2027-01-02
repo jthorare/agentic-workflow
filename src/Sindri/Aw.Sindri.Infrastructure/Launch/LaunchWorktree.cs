@@ -57,6 +57,7 @@ internal static class LaunchWorktree
             return BeingMade(worktree);
         }
 
+        request.MakingWorktree?.Invoke(true);
         try
         {
             return await GoneEntry.Freed(request.RepoPath, worktree, cancellationToken).ConfigureAwait(false) is { } locked
@@ -66,6 +67,7 @@ internal static class LaunchWorktree
         finally
         {
             _ = _making.TryRemove(worktree, out _);
+            request.MakingWorktree?.Invoke(false);
         }
     }
 
