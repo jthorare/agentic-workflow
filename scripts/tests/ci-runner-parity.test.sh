@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The bash-tests job runs on macos-15 (bash 3.2, BSD sed/find/touch). Six suites passed on the Linux box and failed there (#2534):
+# The bash-tests-macos job runs on macos-15 (bash 3.2, BSD sed/find/touch). Six suites passed on the Linux box and failed there (#2534):
 # meta-hooks, check-skill-blocks, check-skill-requires, eval-av-fakes, heavy and install-cs. This test reproduces the runner's
 # conditions on any box, in three parts:
 #   1. a static scan of those suites (and the stubs they run) for what bash 3.2 or BSD tools reject;

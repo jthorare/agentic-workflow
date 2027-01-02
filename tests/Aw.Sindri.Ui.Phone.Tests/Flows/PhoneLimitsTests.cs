@@ -92,7 +92,7 @@ public sealed class PhoneLimitsTests : IDisposable
     }
 
     [Fact]
-    public async Task Usage_asks_for_the_limits_and_the_agents_at_once_and_shows_the_figures_first()
+    public async Task Usage_asks_for_the_limits_the_agents_and_the_sessions_at_once_and_shows_the_figures_first()
     {
         _sindri.On(Limits, """{"providers":[{"provider":"codex","state":"ok","observedAt":null,"windows":[{"name":"5h","usedPct":4,"resetsAt":null}]}]}""");
         _sindri.On(Home, """
@@ -104,7 +104,7 @@ public sealed class PhoneLimitsTests : IDisposable
 
         var loading = tab.Load();
 
-        Assert.Equal([Home, Limits], _sindri.Calls.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal([Home, "GET /sindri/sessions", Limits], _sindri.Calls.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         tab.PropertyChanged += (_, _) =>
         {

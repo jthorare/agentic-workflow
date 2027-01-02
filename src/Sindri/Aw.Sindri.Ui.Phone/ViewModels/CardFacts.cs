@@ -14,6 +14,9 @@ internal sealed record CardFacts(string Id, string Title, IReadOnlyList<PhoneChi
     /// <summary>Gets the columns it can move to.</summary>
     internal IReadOnlyList<string> MoveTo { get; init; } = [];
 
+    /// <summary>Gets what it shows beside its labels.</summary>
+    internal CardLook Look { get; init; } = CardLook.None;
+
     /// <summary>Gets where its run stands in words, or null.</summary>
     internal string? Line { get; init; }
 

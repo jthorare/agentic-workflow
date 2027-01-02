@@ -72,7 +72,15 @@ internal static class PhoneTabs
 
     private static BoardsViewModel Boards(PhoneTabContext context)
     {
-        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Sessions(context), context.NeedsYou), context.Clock);
+        var boards = new BoardsViewModel(context.Api, context.Address, new BoardDoors(Sessions(context), context.NeedsYou)
+        {
+            Gate = context.BiometricGate,
+            Review = context.OpenReview,
+            // why: until the Reviews tab takes a pull request, a button that leads there would show an empty tab
+            CanReview = () => context.ReviewRequested is not null,
+            Mate = context.OpenMateWithPrompt,
+            Explain = error => context.FeatureMismatch(status: null, error.Code, "this board action") ?? error.Message,
+        }, context.Clock);
         context.BoardRequested = boards.Request;
         return boards;
     }

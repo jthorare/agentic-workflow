@@ -105,7 +105,7 @@ check "timeout case: exit 75" "$rc" "75"
 check "timeout case: no file left" "$(ls "$LOCKS/heavy-wait" | wc -l | tr -d ' ')" "0"
 free_slot
 
-# --- 6: a wait that ended is kept in heavy-waited.log ("since until cwd", epoch seconds); old and broken lines are dropped ---
+# --- 6: a wait that ended is kept in heavy-waited.log ("since until cwd<TAB>pool<TAB>command", epoch seconds); old and broken lines are dropped ---
 reset; take_slot
 mkdir -p "$LOCKS"; printf '1000 2000 /old\nnot a line\n' > "$LOCKS/heavy-waited.log"
 ( cd "$RUN" && exec bash "$HEAVY" --expensive true ) > /dev/null 2>&1 &
@@ -113,6 +113,26 @@ W=$!; bgpids+=("$W"); WF="$LOCKS/heavy-wait/$W"
 wait_for '[ -s "$WF" ]'; free_slot; wait "$W" 2> /dev/null
 check "waited log: one line is left" "$(wc -l < "$LOCKS/heavy-waited.log" | tr -d ' ')" "1"
 check "waited log: since, until and the folder" "$(awk -v d="$RUN" '$1 ~ /^[0-9]+$/ && $2+0 >= $1+0 && $3 == d {print "ok"}' "$LOCKS/heavy-waited.log")" "ok"
+check "waited log: the pool and the kind of command" "$(cut -f2- "$LOCKS/heavy-waited.log")" "box-wide	other"
+
+# --- 7: the kind of command tells a whole-solution build from a project build; the stub dotnet builds nothing ---
+printf '#!/usr/bin/env bash\nexit 0\n' > "$STUB/dotnet"; chmod +x "$STUB/dotnet"
+waited_kind() { # <heavy args...>: one box-wide wait, then the line's pool and kind
+  reset; take_slot; rm -f "$LOCKS/heavy-waited.log"
+  ( cd "$RUN" && exec bash "$HEAVY" --expensive "$@" ) > /dev/null 2>&1 &
+  W=$!; bgpids+=("$W"); WF="$LOCKS/heavy-wait/$W"
+  wait_for '[ -s "$WF" ]'; free_slot; wait "$W" 2> /dev/null
+  cut -f2- "$LOCKS/heavy-waited.log" | tr '\t' ' '
+}
+check_kind() { local want="$1"; shift; waited_kind "$@" > "$WORK/kind"; check "waited log: $* is $want" "$(cat "$WORK/kind")" "box-wide $want"; }
+check_kind solution-build dotnet build -warnaserror
+check_kind solution-build dotnet build AgenticWorkflow.slnx
+check_kind solution-test dotnet test --solution AgenticWorkflow.slnx
+check_kind project-build dotnet build src/Sindri/Aw.Sindri.Host
+check_kind project-build /opt/dotnet build Aw.Forge.Core.csproj
+check_kind project-test dotnet test --project tests/Aw.Forge.Tests
+check_kind format dotnet format --verify-no-changes
+check_kind publish dotnet publish src/Judge/Aw.Judge.App
 
 [ "$fail" -eq 0 ] && echo "all heavy-wait-file tests passed"
 exit "$fail"
