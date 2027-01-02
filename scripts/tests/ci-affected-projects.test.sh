@@ -88,13 +88,26 @@ is "the filter names each project once" "$(jq -c .solution.projects "$W/f.slnf")
 is "and its solution by its full path" "$(jq -r .solution.path "$W/f.slnf")" "$R/AgenticWorkflow.slnx"
 (cd "$R" && bash "$CI/solution-filter.sh" "$W/f.slnf" tests/Links.Tests) 2> /dev/null; is "a project that isn't in the solution is refused" "$?" 2
 
-# format-pr.sh, with a dotnet that only writes down its call
-mkdir -p "$W/bin"; printf '#!/bin/sh\necho "$*" >> "%s/calls"\n' "$W" > "$W/bin/dotnet"; chmod +x "$W/bin/dotnet"
-formatted() { : > "$W/calls"; (cd "$R" && PATH="$W/bin:$PATH" AW_HEAVY=/nowhere bash "$CI/format-pr.sh" "$base" 2>&1); }
-out="$(formatted)"; is "only the changed file's project is formatted" "$(cat "$W/calls")" "format src/Alone/Alone.csproj --verify-no-changes --include src/Alone/moved.cs"
-file src/Core/b.cs; file tests/ui-checks/loose.cs; git -C "$R" add -A; git -C "$R" commit -qm more
-out="$(FORMAT_PR_PROJECTS=1 formatted)"; is "a change over many projects gets the whole check" "$(cat "$W/calls")" "format AgenticWorkflow.slnx --verify-no-changes -v q"
+# format-pr.sh, with a dotnet that writes down its call and the projects of its solution filter
+mkdir -p "$W/bin"
+cat > "$W/bin/dotnet" <<'STUB'
+#!/bin/sh
+case "$2" in */touched.slnf) projects="$(jq -r '.solution.projects | join(",")' "$2")"; shift 2; echo "format [$projects] $*" ;; *) echo "$*" ;; esac >> "$CALLS"
+STUB
+chmod +x "$W/bin/dotnet"
+formatted() { : > "$W/calls"; (cd "$R" && PATH="$W/bin:$PATH" CALLS="$W/calls" AW_HEAVY=/nowhere bash "$CI/format-pr.sh" "$base" 2>&1); }
+WHOLE="format AgenticWorkflow.slnx --verify-no-changes -v q"
+sed -i.bak 's|</Solution>||' "$R/AgenticWorkflow.slnx"; echo '<Project Path="src/Alone/Alone.csproj" /></Solution>' >> "$R/AgenticWorkflow.slnx"; rm "$R/AgenticWorkflow.slnx.bak"
+out="$(formatted)"; is "only the changed file's project is formatted" "$(cat "$W/calls")" "format [src/Alone/Alone.csproj] --no-restore --verify-no-changes --include src/Alone/moved.cs"
+file src/Core/b.cs; file tests/ui-checks/loose.cs; file src/Outside/Outside.csproj; file src/Outside/o.cs; git -C "$R" add -A; git -C "$R" commit -qm more
+out="$(formatted)"; is "several projects share one run, and one outside the solution has its own" "$(cat "$W/calls")" \
+  "format [src/Alone/Alone.csproj,src/Core/Core.csproj] --no-restore --verify-no-changes --include src/Alone/moved.cs src/Core/b.cs
+format src/Outside/Outside.csproj --verify-no-changes --include src/Outside/o.cs"
 has -F 'not checked: tests/ui-checks/loose.cs' <<<"$out" && ok "a file in no project is named" || fail "$out"
+AW_CI_FULL_SOLUTION=1 formatted > /dev/null; is "AW_CI_FULL_SOLUTION=1 formats the whole solution" "$(cat "$W/calls")" "$WHOLE"
+kept="$base"; base=""; formatted > /dev/null; is "no base formats the whole solution" "$(cat "$W/calls")" "$WHOLE"; base="$kept"
+file src/Core/.editorconfig; git -C "$R" add -A; git -C "$R" commit -qm rules
+formatted > /dev/null; is "a change of the format rules formats the whole solution" "$(cat "$W/calls")" "$WHOLE"
 (cd "$R" && bash "$CI/format-pr.sh" nowhere) > /dev/null 2>&1; is "a base that can't be read is an error" "$?" 2
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }

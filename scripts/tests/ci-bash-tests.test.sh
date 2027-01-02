@@ -168,6 +168,26 @@ test_a_platform_runs_only_its_own_suites() {
   echo "PASS: test_a_platform_runs_only_its_own_suites"
 }
 
+test_the_two_phases_run_every_suite_once() {
+  local d m out rc=0
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  make_fixture "$d"
+  export BASH_TESTS_MACOS=''
+  out="$(run_fixture "$d" "$m" --platform linux --phase pool 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && printf '%s\n' "$out" | has '3 run, 0 failed' || fail "--phase pool: rc $rc: $out"
+  if printf '%s\n' "$out" | has 'START ser'; then fail "the pool phase started a serial suite: $out"; fi
+  out="$(run_fixture "$d" "$m" --platform linux --phase serial 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && printf '%s\n' "$out" | has '2 run, 0 failed' || fail "--phase serial: rc $rc: $out"
+  if printf '%s\n' "$out" | has 'START par'; then fail "the serial phase started a pool suite: $out"; fi
+  unset BASH_TESTS_MACOS
+  out="$(for p in pool serial; do bash "$RUNNER" --platform linux --phase "$p" --list; done | sort)"
+  [ "$out" = "$(bash "$RUNNER" --platform linux --list | sort)" ] || fail "the two phases are not the Linux list"
+  rc=0; bash "$RUNNER" --phase both >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || fail "an unknown phase is a usage error, got $rc"
+  rm -rf "$d" "$m"
+  echo "PASS: test_the_two_phases_run_every_suite_once"
+}
+
 test_ci_runs_both_platforms() {
   local ci="$ROOT/.github/workflows/ci.yml" p job native
   native="$(bash "$ROOT/config/hooks/tests/run-native.sh" --list)"
@@ -175,6 +195,7 @@ test_ci_runs_both_platforms() {
   for p in linux macos; do
     job="$(awk -v id="  bash-tests-$p:" '$0 == id {on=1; next} on && /^  [a-z-]+:$/ {exit} on' "$ci")"
     printf '%s\n' "$job" | has -F "scripts/ci/bash-tests.sh --platform $p" || fail "ci.yml has no job that runs the $p suites"
+    if [ "$p" = linux ]; then printf '%s\n' "$job" | has -F 'phase: [pool, serial]' || fail "the Linux job does not run both phases"; fi
     if printf '%s\n' "$job" | has -F 'actions/setup-dotnet@'; then fail "bash-tests-$p installs .NET; a suite that builds .NET belongs in the dotnet job"; fi
   done
   while IFS= read -r p; do
@@ -700,6 +721,7 @@ test_the_two_platforms_split_the_list
 test_every_macos_entry_matches_a_suite_and_has_a_reason
 test_the_parity_suite_stays_with_the_suites_it_stands_for
 test_a_platform_runs_only_its_own_suites
+test_the_two_phases_run_every_suite_once
 test_ci_runs_both_platforms
 test_pool_runs_in_parallel_and_serial_suites_run_alone
 test_a_failing_suite_fails_the_run_and_shows_its_log
