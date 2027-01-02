@@ -14,7 +14,7 @@ set -euo pipefail
 #
 # Usage:
 #   LOCK_NAME=browser  source skill-lock.sh   # for browser/Playwright sessions
-#   LOCK_NAME=ios-sim  source skill-lock.sh   # for iOS simulator sessions
+#   (the iOS simulator has its own: sim-session.sh, which shares its lock with the repo's scripts)
 #   acquire_lock    # blocks until lock acquired or timeout
 #   # ... use resource ...
 #   release_lock    # release when done

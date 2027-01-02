@@ -198,6 +198,7 @@ agentic-workflow/
 │   ├── _design-preamble-extended.md     # Component inventory, pipeline overview — UI-building design skills, skipped when AW_PREAMBLE=off
 │   └── _shared/                         # Shared fragments, resolved via ~/.agentic-workflow/toolkit/skills/_shared
 │       ├── capabilities.md             # Capability → per-provider tool map
+│       ├── sim-session.sh              # Opens and closes the one iOS simulator, under the lock the repo's scripts share
 │       └── skill-lock.sh               # Shared lock script sourced by platform sub-skills to prevent concurrent runs
 ├── bootstrap/                           # /bootstrap — repo documentation generator
 │   └── SKILL.md                         #   audits 17 Pivot-pattern docs, generates missing

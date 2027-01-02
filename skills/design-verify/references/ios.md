@@ -17,16 +17,18 @@ ls "$AW_DIR/design/mockup-ios.png" 2>/dev/null || true
 - Missing entry/baseline → stop: `"No iOS mockup baseline for <screen>. Run /design-mockup-ios <screen> first."`
 - Warn if `baseline_stale` is non-null.
 
-## Step 2: Acquire Lock & Boot Simulator
+## Step 2: Open the Simulator
+
+Find the project, scheme and simulator per `$SHARED_DIR/sim-bootstrap.md` (`session_show_defaults` → `discover_projs`/`list_schemes` → `list_sims`), then open it:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; acquire_lock
+bash "$SHARED_DIR/sim-session.sh" open "$PPID" "<simulator name or udid>"
 ```
 
-Every failure branch after acquisition must re-source and call `release_lock` (`return`, not `exit`).
+On exit 75 another run has the simulator: report the line it prints and stop. Every failure branch after this step runs the `close` call of Step 5.
 
-Boot & launch per `$SHARED_DIR/sim-bootstrap.md` (`session_show_defaults` → `discover_projs`/`list_schemes` → `list_sims` → `boot_sim` → `build_run_sim`).
+Launch with `build_run_sim` on the udid it printed.
 
 ## Step 3: Navigate via snapshot_ui
 
@@ -55,9 +57,9 @@ Capture via `mcp: xcodebuildmcp/screenshot` into `$AW_DIR/design/verify/$RUN_ID/
 
 Diff cells with baselines via `mcp: design-comparison/compare_design` (`≤2%` PASS · `2–10%` WARN · `>10%` FAIL). Write `comparison-report.json` (`viewport` holds the matrix cell). Region-level findings only — no Theme/token attribution on iOS.
 
-Always release the simulator lock:
+Always close the simulator. This also gives the lock back:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; release_lock
+bash "$SHARED_DIR/sim-session.sh" close "$PPID"
 ```

@@ -2,7 +2,7 @@
 name: design-mockup-ios
 description: "Use when a screen should be drafted as SwiftUI and shown on the iOS simulator: built from the design tokens, saved as a baseline screenshot, then the original entry point restored. Not for HTML or browser drafts (design-mockup-web)."
 argument-hint: <screen-name>
-allowed-tools: Bash(mkdir *), Bash(ls *), Bash(cp *), Bash(git *), Bash(SHARED_DIR=*), Bash(source *), Bash(LOCK_NAME=*), Read, Write, Edit, Glob, Grep, AskUserQuestion, mcp__xcodebuildmcp__session_show_defaults, mcp__xcodebuildmcp__discover_projs, mcp__xcodebuildmcp__list_schemes, mcp__xcodebuildmcp__list_sims, mcp__xcodebuildmcp__boot_sim, mcp__xcodebuildmcp__build_run_sim, mcp__xcodebuildmcp__build_sim, mcp__xcodebuildmcp__get_app_bundle_id, mcp__xcodebuildmcp__install_app_sim, mcp__xcodebuildmcp__launch_app_sim, mcp__xcodebuildmcp__stop_app_sim, mcp__xcodebuildmcp__screenshot, mcp__xcodebuildmcp__snapshot_ui
+allowed-tools: Bash(mkdir *), Bash(ls *), Bash(cp *), Bash(git *), Bash(bash *), Bash(SHARED_DIR=*), Bash(source *), Read, Write, Edit, Glob, Grep, AskUserQuestion, mcp__xcodebuildmcp__session_show_defaults, mcp__xcodebuildmcp__discover_projs, mcp__xcodebuildmcp__list_schemes, mcp__xcodebuildmcp__list_sims, mcp__xcodebuildmcp__build_run_sim, mcp__xcodebuildmcp__build_sim, mcp__xcodebuildmcp__get_app_bundle_id, mcp__xcodebuildmcp__install_app_sim, mcp__xcodebuildmcp__launch_app_sim, mcp__xcodebuildmcp__stop_app_sim, mcp__xcodebuildmcp__screenshot, mcp__xcodebuildmcp__snapshot_ui
 ---
 
 <!-- preamble -->
@@ -17,7 +17,7 @@ allowed-tools: Bash(mkdir *), Bash(ls *), Bash(cp *), Bash(git *), Bash(SHARED_D
 
 Generates a per-screen SwiftUI mockup from design tokens, temporarily makes it the app's entry point, builds and screenshots it on the simulator, **reverts the swap**, and registers the baseline in `screens.json`.
 
-Simulator sequence, capability probe, and lock recipe come from `_shared/sim-bootstrap.md`; artifact names and the `screens.json` schema from `_shared/design-artifact-paths.md`.
+Simulator sequence, capability probe, and simulator session come from `_shared/sim-bootstrap.md`; artifact names and the `screens.json` schema from `_shared/design-artifact-paths.md`.
 
 Every run ends with the [Result block](#result-block), whatever the outcome: done, stopped, failed, refused or a question back to the person. Run its gate now, before the first step, so you know `AW_RESULT` before anything else. Under `AW_RESULT=1` your final reply opens with the `aw-result` block; the result file never stands in for it.
 
@@ -36,23 +36,21 @@ The working tree for the entry-point file must be clean enough to verify the rev
 
 Read `design-tokens.json` and (if present) `.impeccable.md` — palette, typography scale, spacing system, brand personality.
 
-## Step 3: Acquire Simulator Lock
+## Step 3: Open the Simulator
 
-Acquire the lock **before writing any files** (so a lock failure orphans nothing), in a single bash invocation per `_shared/sim-bootstrap.md` — shell state does not persist between Bash calls:
-
-```bash
-SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; acquire_lock
-```
-
-Every failure branch in later steps must re-source and release in that same invocation:
+Open it **before writing any files**, so a busy simulator orphans nothing. Find the project, scheme and simulator per `_shared/sim-bootstrap.md`, then:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; release_lock
+bash "$SHARED_DIR/sim-session.sh" open "$PPID" "<simulator name or udid>"
 ```
 
-Use `return`, not `exit`, in sourced context — `skill-lock.sh` enables `set -euo pipefail` in the caller's shell.
+On exit 75 another run has the simulator: report the line it prints and stop. Every failure branch in later steps closes it again:
+
+```bash
+SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
+bash "$SHARED_DIR/sim-session.sh" close "$PPID"
+```
 
 ## Step 4: Generate Mockup.swift
 
@@ -114,9 +112,9 @@ A `#Preview` block never renders in the built app — to earn "app running with 
 
 ## Step 6: Build, Launch, Screenshot
 
-Follow the canonical sequence from `_shared/sim-bootstrap.md` (`mcp: xcodebuildmcp/session_show_defaults` → discover/schemes if missing → `mcp: xcodebuildmcp/list_sims`/`mcp: xcodebuildmcp/boot_sim` → `mcp: xcodebuildmcp/build_run_sim` or the split build/install/launch path). With the mockup visible: `mcp: xcodebuildmcp/screenshot`.
+Follow the canonical sequence from `_shared/sim-bootstrap.md` on the udid Step 3 printed (`mcp: xcodebuildmcp/build_run_sim` or the split build/install/launch path). With the mockup visible: `mcp: xcodebuildmcp/screenshot`.
 
-If the build fails: report the error, then go **directly to Step 7 (revert) and Step 10 (release lock)** — never write a baseline from a broken build.
+If the build fails: report the error, then go **directly to Step 7 (revert) and Step 10 (close the simulator)** — never write a baseline from a broken build.
 
 Baseline path (overwrite requires an **Ask the user** "Baseline exists for `<screen-name>`. Overwrite? (yes/no)" first):
 
@@ -166,13 +164,13 @@ token coverage: <used>/<total> (<pct>%)
 
 If below 100%, list the unused tokens so the next revision can incorporate them.
 
-## Step 10: Release Simulator Lock
+## Step 10: Close the Simulator
 
-Final step, success or failure — single invocation:
+Final step, success or failure. This also gives the lock back:
 
 ```bash
 SHARED_DIR="${AW_TOOLKIT:-$HOME/.agentic-workflow/toolkit}/skills/_shared"
-LOCK_NAME=ios-sim source "$SHARED_DIR/skill-lock.sh"; release_lock
+bash "$SHARED_DIR/sim-session.sh" close "$PPID"
 ```
 
 ## Step 11: Report
@@ -196,7 +194,7 @@ Entry point:    swap reverted, git diff clean
 - Never write a baseline from a broken build
 - The entry-point revert (Step 7) is mandatory on every path and must be verified with `git diff` before reporting
 - Keep `design/Mockup-<screen-name>.swift` — `/design-implement-ios` reads it as the primary reference; only the temporary in-target `Mockup.swift` is deleted
-- Lock ordering: acquire before any file is written; release as the final step, success or failure
+- Open the simulator before any file is written; close it as the final step, success or failure
 
 ## Next steps
 

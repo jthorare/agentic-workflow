@@ -21,6 +21,7 @@ G="$T/gh.git"; W="$T/work"
 git init -q --bare "$G"; git init -q -b main "$W"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$W/scripts" "$W/$(dirname "$P")" "$W/tests/Phone.Tests"; cp -R "$ROOT/scripts/mac" "$W/scripts/"
+mkdir -p "$W/config"; cp -R "$ROOT/config/lib" "$W/config/"; unset AW_STATE_DIR AW_IOS_SIM_LOCK_TIMEOUT
 echo '{"sdk":{"version":"10.0.403"}}' >"$W/global.json"; echo '<Project/>' >"$W/$P"; echo '<Project/>' >"$W/tests/Phone.Tests/Phone.Tests.csproj"
 git -C "$W" add -A; git -C "$W" commit -qm one; git -C "$W" push -q "$G" main
 MAIN=$(git -C "$W" rev-parse HEAD)
@@ -217,9 +218,10 @@ fresh; issue 1 "[validate] #7 $SHA" owner; conf AGENT_REVIEW 1; box once; conf A
 check "the model review, when on, can only read" called claude "--allowedTools Read"; check_not "and gets no text of the issue" called claude "validate"
 
 echo "== the loop"
-fresh; conf POLL 1; rm -f "$B/now"
+fresh; conf POLL 1; rm -f "$B/now" "$B/bin/locks.sh" "$B/bin/heavy-config.sh"   # a box installed before it had the lock's files
 (cd "$T" && exec env HOME="$H" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$B/bin/macbox.sh" loop >"$T/loop.log" 2>&1) & LOOP=$!
 for _ in $(seq 40); do grep -q idle "$B/now" 2>/dev/null && break; sleep 0.25; done
+check "a box without the lock's files takes them from main" test -s "$B/bin/locks.sh" -a -s "$B/bin/heavy-config.sh"
 box status; expect "status sees it" 0 "pid $LOOP" "idle"
 box loop; expect "only one loop" 1 "already runs"
 echo "# changed" >>"$W/scripts/mac/job.sh"; git -C "$W" commit -qam three; git -C "$W" push -q "$G" main
