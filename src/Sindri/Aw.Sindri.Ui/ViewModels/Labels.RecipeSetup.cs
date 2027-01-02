@@ -15,6 +15,14 @@ internal static partial class Labels
 
     public const string RecipeOpenWork = "Open Work";
 
+    public const string RecipeFix = "Ask the agent to fix it";
+
+    public const string RecipeFixSend = "Send to the agent";
+
+    public const string RecipeFixCancel = "Don't send";
+
+    public const string RecipeFixRead = "The agent gets exactly this:";
+
     internal const string RecipeAskedTitle = "An agent is setting this up";
 
     internal const string RecipeAskedText = "Open its card to see how far it is. When it is done, press Try it on that card.";
@@ -36,6 +44,18 @@ internal static partial class Labels
         IsStartUnanswered(error)
             ? "No answer came from Sindri, so the agent may have started. Press Set it up with an agent: it asks with the same request."
             : "The setup card is on the board, but no agent started on it. " + CardStartFailed(error, resumes: false);
+
+    internal static string RecipeFixAsked(string outcome, string again) => outcome switch
+    {
+        "started" or "resumed" or "answered" or "delivered" => $"The agent has the output. When it says it is done, press {again}. Changed steps are shown before they start.",
+        "queued" => $"The agent gets the output when its turn ends. Press {again} when it says it is done.",
+        _ => "Sindri can't tell if the agent got the output. Open the card and look.",
+    };
+
+    internal static string RecipeFixNotSent(Error error) =>
+        IsStartUnanswered(error)
+            ? "No answer came from Sindri, so the agent may have the output. Press Send to the agent: it asks with the same request."
+            : CardStartFailed(error, resumes: false);
 
     internal static string RecipeCardTitle(string repo) => $"Set up how {repo} starts";
 

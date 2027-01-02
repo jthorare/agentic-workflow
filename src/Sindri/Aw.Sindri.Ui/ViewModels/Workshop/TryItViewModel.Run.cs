@@ -177,6 +177,7 @@ internal sealed partial class TryItViewModel
     {
         (Stage, Heading, Text, Note) = (stage, heading, text, string.Empty);
         (Steps, Changes, Lines) = body ?? new TryBody([], [], string.Empty);
+        FixDraft = string.Empty;
         ShowAll();
     }
 

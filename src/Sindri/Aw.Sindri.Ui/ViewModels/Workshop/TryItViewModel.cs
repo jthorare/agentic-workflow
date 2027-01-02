@@ -15,6 +15,7 @@ namespace Aw.Sindri.Ui.ViewModels.Workshop;
 internal sealed partial class TryItViewModel(ISindriApi api, Func<Uri?> url, TimeProvider clock) : ObservableObject
 {
     private const string NoFileCode = "SND-WORKSHOP-001";
+    private const string BadFileCode = "SND-WORKSHOP-002";
     private const string ChangedCode = "SND-WORKSHOP-003";
     private const string NotApprovedCode = "SND-WORKSHOP-005";
     private const string RunsCode = "SND-WORKSHOP-006";

@@ -112,3 +112,5 @@ Then merge the setup card's pull request. New cards of the repo have the file.
 A setup card that is done or removed is not used again: the next press makes a new one.
 
 Ported from Clawban, `blood/screens/work/trial.blood` and `blood/screens/workshop/setup.blood` at `5abd7ff898fedcd195e856a6b92bd5ffcd26a1a0`. See `NOTICE.md`.
+
+After a failed start, or for a file that isn't valid, `Ask the agent to fix it` shows the exact text for the card's agent: the reason and the last lines of the step, with secrets taken out. Nothing goes until you press `Send to the agent`. Steps that changed need a new approval.

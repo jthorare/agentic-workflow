@@ -42,6 +42,8 @@
       </ItemsControl>
 
       <SelectableTextBlock x:Name="TryLines" Classes="caption mono muted" Text="{Binding Lines}" IsVisible="{Binding HasLines}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Lines}" />
+      <TextBlock Classes="body" Text="{x:Static vm:Labels.RecipeFixRead}" IsVisible="{Binding HasFixDraft}" />
+      <SelectableTextBlock x:Name="TryFixDraft" Classes="caption mono" Text="{Binding FixDraft}" IsVisible="{Binding HasFixDraft}" TextWrapping="Wrap" AutomationProperties.Name="{Binding FixDraft}" />
       <TextBlock x:Name="TryNote" Classes="caption" Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" AutomationProperties.Name="{Binding Note}" AutomationProperties.LiveSetting="Polite" />
 
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.SM}">
@@ -51,9 +53,12 @@
         <Button x:Name="TryApproveButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryApprove}" Click="OnApprove" IsVisible="{Binding CanApprove}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryApprove}" />
         <Button x:Name="TryCancelButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryCancel}" Click="OnStop" IsVisible="{Binding CanCancel}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryCancel}" />
         <Button x:Name="TryStopAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStopAgain}" Click="OnStop" IsVisible="{Binding CanStopAgain}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryStopAgain}" />
-        <Button x:Name="TryStartAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStartAgain}" Click="OnStartAgain" IsVisible="{Binding CanStartAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryStartAgain}" />
-        <Button x:Name="TryLookAgainButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryLookAgain}" Click="OnStartAgain" IsVisible="{Binding CanLookAgain}" AutomationProperties.Name="{x:Static vm:Labels.TryLookAgain}" />
-        <Button x:Name="TryRetryButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.WorkshopTryAgain}" Click="OnStartAgain" IsVisible="{Binding CanRetry}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTryAgain}" />
+        <Button x:Name="TryStartAgainButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.TryStartAgain}" Click="OnStartAgain" IsVisible="{Binding CanStartAgain}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryStartAgain}" />
+        <Button x:Name="TryLookAgainButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.TryLookAgain}" Click="OnStartAgain" IsVisible="{Binding CanLookAgain}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.TryLookAgain}" />
+        <Button x:Name="TryRetryButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.WorkshopTryAgain}" Click="OnStartAgain" IsVisible="{Binding CanRetry}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.WorkshopTryAgain}" />
+        <Button x:Name="TrySendFixButton" Classes="main" Margin="0" Content="{x:Static vm:Labels.RecipeFixSend}" Click="OnSendFix" IsVisible="{Binding HasFixDraft}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeFixSend}" />
+        <Button x:Name="TryCancelFixButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.RecipeFixCancel}" Click="OnCancelFix" IsVisible="{Binding HasFixDraft}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeFixCancel}" />
+        <Button x:Name="TryAskFixButton" Classes="plain" Margin="0" Content="{x:Static vm:Labels.RecipeFix}" Click="OnAskFix" IsVisible="{Binding CanAskFix}" IsEnabled="{Binding !IsBusy}" AutomationProperties.Name="{x:Static vm:Labels.RecipeFix}" />
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
