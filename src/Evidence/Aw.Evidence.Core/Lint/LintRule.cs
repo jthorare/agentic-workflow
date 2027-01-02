@@ -57,4 +57,20 @@ public enum LintRule
     /// <summary>The app isn't drawn at the pose's size (ios-run).</summary>
     [JsonStringEnumMemberName("screen-size")]
     ScreenSize,
+
+    /// <summary>A control or text that no list scrolls is partly outside the screen (ios-run).</summary>
+    [JsonStringEnumMemberName("cut-by-screen")]
+    CutByScreen,
+
+    /// <summary>A control or text lies under the time and the battery (ios-run).</summary>
+    [JsonStringEnumMemberName("status-column")]
+    StatusColumn,
+
+    /// <summary>The keyboard isn't up, or it covers the box being typed in (ios-run).</summary>
+    [JsonStringEnumMemberName("keyboard")]
+    Keyboard,
+
+    /// <summary>The app lost a draft or the chosen item when the phone was folded (ios-run).</summary>
+    [JsonStringEnumMemberName("lost-on-fold")]
+    LostOnFold,
 }

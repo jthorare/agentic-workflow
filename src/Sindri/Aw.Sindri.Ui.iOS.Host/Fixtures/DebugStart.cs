@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.UiDriver.Avalonia;
 
@@ -22,6 +24,8 @@ internal static class DebugStart
             view.Slot.Content = PhoneFixtures.Make(name);
             // ios-capture.sh waits for this id, so a name that no screen has fails there and isn't pictured as the app's first page
             AutomationProperties.SetAutomationId(view, name);
+            // why: a caret that blinks makes two pictures of one screen differ
+            app.Styles.Add(new Style(static s => s.OfType<TextBox>()) { Setters = { new Setter(TextBox.CaretBlinkIntervalProperty, TimeSpan.Zero) } });
             single.MainView = view;
         }
     }

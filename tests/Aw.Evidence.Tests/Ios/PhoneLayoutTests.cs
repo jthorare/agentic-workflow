@@ -112,4 +112,40 @@ public sealed class PhoneLayoutTests
         Assert.Equal([LintRule.Overlap, LintRule.PhoneOverflow], findings.Where(static f => !PhoneLayout.IsAdvice(f)).Select(static f => f.Rule));
         Assert.Equal([LintRule.MisalignedEdge], findings.Where(PhoneLayout.IsAdvice).Select(static f => f.Rule));
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void Nothing_may_reach_under_the_time_and_the_battery()
+    {
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(281, 100, 100, 44)))));
+        Assert.Equal([LintRule.StatusColumn], Rules(Phone.Screen(IosPose.Closed, Phone.Node("Button", new Region(283, 100, 100, 44)))));
+        Assert.Equal([LintRule.StatusColumn], Rules(Phone.Screen(IosPose.Open, Phone.Node("Button", new Region(800, 100, 100, 44))), pose: IosPose.Open));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_control_half_outside_the_screen_is_cut_unless_a_list_scrolls_it()
+    {
+        var low = Phone.Node("Button", new Region(0, 650, 100, 44));
+        var list = Phone.Node("ScrollContentPresenter", new Region(0, 100, 380, 578), children: [low]);
+
+        Assert.Equal([LintRule.CutByScreen], Rules(Phone.Screen(IosPose.Closed, low)));
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, list)));
+        Assert.Equal([LintRule.CutByScreen], Rules(Phone.Screen(IosPose.Closed, low with { X = -5, Y = 100 })));
+    }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_tab_that_says_it_is_coming_soon_is_a_placeholder() =>
+        Assert.Equal([LintRule.UnresolvedPlaceholder], Rules(Phone.Screen(IosPose.Closed, Phone.Node("TextBlock", _line, "Phone support is coming soon."))));
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(400, 300, 0)]   // the keyboard takes 278 points and the box is above it
+    [InlineData(400, 380, 1)]   // the box ends at 424, behind the keyboard
+    [InlineData(678, 300, 1)]   // the page has the whole screen: no keyboard
+    public void With_the_keyboard_up_the_box_being_typed_in_has_to_be_in_sight(int page, int box, int found)
+    {
+        var slot = Phone.Node("ContentControl", new Region(0, 0, 381, page), name: "Slot", children: [Phone.Node("TextBox", new Region(0, box, 200, 44), name: "Host")]);
+
+        var rules = Rules(Phone.Screen(IosPose.Closed, slot), screen: new IosScreen("x", Keyboard: "Host"));
+
+        Assert.Equal(Enumerable.Repeat(LintRule.Keyboard, found), rules);
+    }
 }

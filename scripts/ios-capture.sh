@@ -3,12 +3,14 @@
 #
 #   prepare [--device NAME]        build the app, the UI driver and the folding test, install the app; the last line names the simulator
 #   pose closed|open               fold or unfold the phone and wait until the right screen is lit
-#   shoot SCREEN FILE.png TREE     open the app on SCREEN (made-up data), then save the picture and the app's element tree
+#   look light|light-large|dark|dark-large   the phone's appearance and text size, for the next SCREEN
+#   show SCREEN [--keyboard BOX | --type BOX DRAFT]   open the app on SCREEN (made-up data); then put the keyboard up for the text box BOX, or type DRAFT in it
+#   picture FILE.png TREE          save the picture of what shows now and the app's element tree
 #   done                           let the phone go: end the folding test and the app, give the status bar back, close the simulator if prepare opened it
 #
 # AW_IOS_CAPTURE_DIR is a folder for this run only; what one verb finds out and the next one needs is in it.
 # AW_IOS_SIM_LOCK_HELD=1 comes from ios-run: it holds the lock for one simulator at a time (scripts/mac/common.sh) from before prepare until after done.
-# Exit: 0 done, 2 the app didn't show SCREEN (shoot only), 1 anything else: the reason is the last line of stderr. macOS /bin/bash is 3.2.
+# Exit: 0 done, 2 the app didn't show SCREEN (show and picture only), 1 anything else: the reason is the last line of stderr. macOS /bin/bash is 3.2.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=scripts/mac/common.sh
@@ -40,7 +42,7 @@ prepare() {
   case "$("$ROOT/scripts/aw-ui-driver.sh" 2>&1)" in *"publishing aw-ui-driver failed"*) die "the UI driver did not build: scripts/aw-ui-driver.sh" ;; esac
   # the same clock, battery, look and text size each time, so that only the app can change a picture
   xcrun simctl status_bar "$u" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100 || die "the status bar did not take the fixed clock"
-  xcrun simctl ui "$u" appearance light; xcrun simctl ui "$u" content_size large
+  look light
   echo "$(echo "$line" | cut -f2), Xcode $(aw_xcode_version)"
 }
 
@@ -74,8 +76,16 @@ pose() {
   [ -s "$S/display" ] || die "the simulator lists no screen for the pose $want"
 }
 
-shoot() {
-  local screen=$1 picture=$2 tree=$3 u bundle pid data i before=""
+# iOS has no size of exactly 1.5: accessibility-medium is the first one over it (28 points for 17).
+look() {
+  local u size=large; u=$(got udid)
+  case "$1" in light | light-large | dark | dark-large) ;; *) die "a look is light, light-large, dark or dark-large" ;; esac
+  case "$1" in *-large) size=accessibility-medium ;; esac
+  xcrun simctl ui "$u" appearance "${1%-large}" && xcrun simctl ui "$u" content_size "$size" || die "the phone did not take the look $1"
+}
+
+show() {
+  local screen=$1 how=${2:-} box=${3:-} u bundle pid data
   u=$(got udid); bundle=$(got bundle)
   # the folding test can end early; then the outer screen is dark and a picture proves nothing
   folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
@@ -84,19 +94,28 @@ shoot() {
   pid=$(SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen" SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$data/tmp/aw-ui-driver" \
     xcrun simctl launch --terminate-running-process "$u" "$bundle" 2>"$S/launch.err" | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p')
   [ -n "$pid" ] || die "the app did not open: $(tail -n 1 "$S/launch.err")" 2
+  echo "$pid" >"$S/app.pid"; echo "$screen" >"$S/screen"
   driver ready >/dev/null 2>"$S/driver.err" || die "the app opened and its driver did not answer: $(tail -n 1 "$S/driver.err")" 2
   driver wait-for --automation-id "$screen" --state visible --wait-ms 10000 >/dev/null 2>"$S/driver.err" || die "the app has no screen named $screen" 2
+  [ -n "$how" ] || return 0
+  if [ "$how" = --type ]; then driver type --name "$box" --value "$4" --replace; else driver action --name "$box" --do focus; fi >/dev/null 2>"$S/driver.err" ||
+    die "$screen has no text box $box: $(tail -n 1 "$S/driver.err")" 2
+}
+
+picture() {
+  local picture=$1 tree=$2 u i=0 before=""
+  u=$(got udid)
+  folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
   # until two pictures in a row are the same; a screen that always moves (a spinner) is shot as it is after the last try
-  i=0
   while [ $i -lt 8 ]; do
     sleep 0.4
     xcrun simctl io "$u" screenshot --display="$(got display)" "$picture" >/dev/null 2>"$S/shot.err" || die "no picture: $(tail -n 1 "$S/shot.err")"
     [ "$(md5 -q "$picture")" != "$before" ] || break
     before=$(md5 -q "$picture"); i=$((i + 1))
   done
-  driver tree --depth 64 >"$tree" 2>"$S/driver.err" || die "no element tree: $(tail -n 1 "$S/driver.err")"
   # a simulator app is a process of this Mac
-  ps -p "$pid" >/dev/null 2>&1 || die "the app closed by itself on $screen" 2
+  ps -p "$(got app.pid)" >/dev/null 2>&1 || die "the app closed by itself on $(got screen)" 2
+  driver tree --depth 64 >"$tree" 2>"$S/driver.err" || die "no element tree: $(tail -n 1 "$S/driver.err")"
 }
 
 finish() {
@@ -117,7 +136,11 @@ verb=${1:-}; [ $# = 0 ] || shift
 case "$verb:$#" in
   prepare:0 | prepare:2) prepare "$@" ;;
   pose:1) pose "$@" ;;
-  shoot:3) shoot "$@" ;;
+  look:1) look "$@" ;;
+  show:1) show "$@" ;;
+  show:3) [ "$2" = --keyboard ] || die "show SCREEN --keyboard BOX"; show "$@" ;;
+  show:4) [ "$2" = --type ] || die "show SCREEN --type BOX DRAFT"; show "$@" ;;
+  picture:2) picture "$@" ;;
   done:0) finish ;;
-  *) sed -n '4,7p' "$0" | sed 's/^# *//' >&2; die "usage: scripts/ios-capture.sh prepare|pose|shoot|done" ;;
+  *) sed -n '4,9p' "$0" | sed 's/^# *//' >&2; die "usage: scripts/ios-capture.sh prepare|pose|look|show|picture|done" ;;
 esac

@@ -33,7 +33,7 @@ internal sealed class IosRunHarness
             }
         }
 
-        _ = Commands.When(static c => c.Argv[1] == "prepare", static _ => new CommandResult(0, "Xcode is ready\niPhone Duo, Xcode 27.3\n", string.Empty)).When(static c => c.Argv[1] == "shoot", Shoot);
+        _ = Commands.When(static c => c.Argv[1] == "prepare", static _ => new CommandResult(0, "Xcode is ready\niPhone Duo, Xcode 27.3\n", string.Empty)).When(static c => c.Argv[1] == "picture", Picture);
     }
 
     internal InMemoryRunFiles Files { get; } = new();
@@ -51,10 +51,10 @@ internal sealed class IosRunHarness
     /// <summary>What the phone shows, by screen and pose.</summary>
     internal Func<string, IosPose, (RgbaImage Frame, string Tree)> Shows { get; set; } = static (_, pose) => (Phone.Blank(pose), Phone.Tree(pose));
 
-    internal static string Approved(string screen, IosPose pose) => $"/work/repo/docs/approved/{IosFrameFiles.NameOf(screen, pose)}.png";
+    internal static string Approved(string screen, IosPose pose, IosLook look = IosLook.Light) => $"/work/repo/docs/approved/{new IosShot(new IosScreen(screen), pose, look).Name}.png";
 
-    internal static IosRunRequest Request(IReadOnlyList<IosPose>? poses = null, string? device = null, IReadOnlyList<string>? screens = null) =>
-        new(ManifestPath, RunDirectory, Repo, TimeSpan.Zero, poses ?? IosPoses.All, device, AppBuild: "abc123", screens);
+    internal static IosRunRequest Request(IReadOnlyList<IosPose>? poses = null, string? device = null, IReadOnlyList<string>? screens = null, IReadOnlyList<IosLook>? looks = null) =>
+        new(ManifestPath, RunDirectory, Repo, TimeSpan.Zero, poses ?? IosPoses.All, looks ?? IosLooks.All, device, AppBuild: "abc123", screens);
 
     internal ValueTask<Result<IosRunResponse>> Run(IosRunRequest? request = null)
     {
@@ -69,11 +69,14 @@ internal sealed class IosRunHarness
 
     internal static VisualVerdict Says(VisualDecision decision, params string[] reasons) => new(decision, reasons, Usage: null);
 
-    private CommandResult Shoot(CommandSpec command)
+    private CommandResult Picture(CommandSpec command)
     {
-        var pose = command.Argv[3].Contains("-closed/", StringComparison.Ordinal) ? IosPose.Closed : IosPose.Open;
-        var (frame, tree) = Shows(command.Argv[2], pose);
-        _ = Files.With(command.Argv[3], Codec.Encode(frame)).With(command.Argv[4], Encoding.UTF8.GetBytes(tree));
+        var folder = command.Argv[2].Split('/')[^2];
+        var closed = folder.LastIndexOf("-closed", StringComparison.Ordinal);
+        var pose = closed > 0 ? IosPose.Closed : IosPose.Open;
+        var screen = folder[..(closed > 0 ? closed : folder.LastIndexOf("-open", StringComparison.Ordinal))];
+        var (frame, tree) = Shows(screen, pose);
+        _ = Files.With(command.Argv[2], Codec.Encode(frame)).With(command.Argv[3], Encoding.UTF8.GetBytes(tree));
         return new CommandResult(0, string.Empty, string.Empty);
     }
 }

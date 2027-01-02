@@ -14,14 +14,14 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         List<PhoneShownNode> controls = [];
         List<PhoneShownNode> texts = [];
         const double Wide = 1e6;   // only the height of the screen cuts: what passes its right edge has to be found, not hidden
-        Walk(root, new Box(root.X - Wide, root.Y, 2 * Wide, root.Height), inControl: false, controls, texts);
+        Walk(root, new Box(root.X - Wide, root.Y, 2 * Wide, root.Height), new Place(InControl: false, InList: false), controls, texts);
         return new PhoneShown(controls, texts);
     }
 
     /// <summary>The element and everything in it, in drawing order.</summary>
     internal static IEnumerable<PhoneNode> All(PhoneNode node) => node.Children.SelectMany(All).Prepend(node);
 
-    private static void Walk(PhoneNode node, Box window, bool inControl, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
+    private static void Walk(PhoneNode node, Box window, Place place, List<PhoneShownNode> controls, List<PhoneShownNode> texts)
     {
         if (!node.Visible || Is(node, "ScrollBar"))   // its arrows are for a mouse
         {
@@ -31,14 +31,16 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         var seen = Common(node.Box, window);
         if (seen is not null)
         {
-            Keep(new PhoneShownNode(node, seen, seen.W < node.Width - Slack || seen.H < node.Height - Slack), inControl, controls, texts);
+            Keep(new PhoneShownNode(node, seen, place.InList, seen.W < node.Width - Slack || seen.H < node.Height - Slack), place.InControl, controls, texts);
         }
 
         // only a scrolling part hides what is outside it
-        var inner = Is(node, "ScrollContentPresenter") ? seen ?? new Box(0, 0, 0, 0) : window;
+        var scrolls = Is(node, "ScrollContentPresenter");
+        var inner = scrolls ? seen ?? new Box(0, 0, 0, 0) : window;
+        var within = new Place(place.InControl || node.IsTappable, place.InList || scrolls);
         foreach (var child in node.Children)
         {
-            Walk(child, inner, inControl || node.IsTappable, controls, texts);
+            Walk(child, inner, within, controls, texts);
         }
     }
 
@@ -66,4 +68,6 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         var height = Math.Min(a.Y + a.H, b.Y + b.H) - y;
         return width > 0 && height > 0 ? new Box(x, y, width, height) : null;
     }
+
+    private readonly record struct Place(bool InControl, bool InList);
 }

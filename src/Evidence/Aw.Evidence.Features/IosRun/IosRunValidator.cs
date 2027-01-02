@@ -25,6 +25,11 @@ internal sealed class IosRunValidator : IValidator<IosRunRequest>
             return EvidenceErrors.Invalid.With("name at least one pose");
         }
 
+        if (value.Looks.Count == 0)
+        {
+            return EvidenceErrors.Invalid.With("name at least one look");
+        }
+
         return value.LockTimeout < TimeSpan.Zero ? EvidenceErrors.Invalid.With("the lock timeout must not be negative") : Unit.Value;
     }
 }

@@ -6,7 +6,7 @@ namespace Aw.Evidence.Core.Ios;
 /// <param name="Schema">Always <see cref="SchemaName"/>.</param>
 /// <param name="Capture">The program that drives the simulator, and its arguments; a relative program is the repo's.</param>
 /// <param name="Screens">The screens, in the order they are reported.</param>
-/// <param name="Baselines">The folder of approved frames (&lt;screen&gt;-&lt;pose&gt;.png), relative to the manifest's folder; no frame is compared when null.</param>
+/// <param name="Baselines">The folder of approved frames (&lt;screen&gt;-&lt;pose&gt;[-&lt;look&gt;].png), relative to the manifest's folder; no frame is compared when null.</param>
 /// <param name="TimeoutSeconds">How long one call of the capture program may take; <see cref="DefaultTimeoutSeconds"/> when null.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record IosManifest(

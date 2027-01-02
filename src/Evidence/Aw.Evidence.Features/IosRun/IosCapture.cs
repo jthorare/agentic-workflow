@@ -8,9 +8,10 @@ using Aw.Kernel;
 namespace Aw.Evidence.Features.IosRun;
 
 /// <summary>
-/// Runs the repo's capture program: 'prepare' once (build, start and install; the last line it prints names the simulator), then per pose 'pose closed|open' and
-/// 'shoot &lt;screen&gt; &lt;png&gt; &lt;tree.json&gt;' for each screen, and 'done' at the end, also after a failure. The phone is folded once per pose, not once per screen. Exit 2 of a
-/// shoot says the app didn't show the screen, which is that frame's problem; any other failure is the run's error.
+/// Runs the repo's capture program: 'prepare' once (build, start and install; the last line it prints names the simulator), then per pose 'pose closed|open', per
+/// look 'look &lt;name&gt;', and 'show &lt;screen&gt; [--keyboard &lt;box&gt;]' and 'picture &lt;png&gt; &lt;tree.json&gt;' for each screen. The phone is folded once per pose, not once per screen.
+/// After that come the screens that are folded while they show: 'show &lt;screen&gt; --type &lt;box&gt; &lt;draft&gt;' closed, then a picture open and one closed again. 'done' ends it, also
+/// after a failure. Exit 2 of 'show' or 'picture' says the app didn't show the screen, which is that frame's problem; any other failure is the run's error.
 /// </summary>
 internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories scratch, IRunFiles files)
 {
@@ -46,12 +47,12 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
         }
 
         Dictionary<string, string> problems = new(StringComparer.Ordinal);
-        foreach (var pose in plan.Request.Poses.Where(p => plan.In(p).Any()))
+        foreach (var step in Steps(plan))
         {
-            var shot = await ShootPoseAsync(program, pose, problems, cancellationToken).ConfigureAwait(false);
-            if (shot.IsError)
+            var taken = await TakeAsync(program, step, problems, cancellationToken).ConfigureAwait(false);
+            if (taken.IsError)
             {
-                return shot.Error;
+                return taken.Error;
             }
         }
 
@@ -59,47 +60,96 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
         return new IosCaptured(said.Length > 0 ? said[^1] : string.Empty, problems);
     }
 
-    private async ValueTask<Result<Unit>> ShootPoseAsync(
-        Program program,
-        IosPose pose,
-        Dictionary<string, string> problems,
-        CancellationToken cancellationToken)
+    // What the phone is told, in order. A step with a frame takes it after its lines; a step without one only brings the phone there.
+    private static IEnumerable<Step> Steps(IosPlan plan)
     {
-        var posed = await program.MustAsync(["pose", IosPoses.NameOf(pose)], cancellationToken).ConfigureAwait(false);
-        if (posed.IsError)
+        var resting = plan.Frames.Where(static f => f.Screen.Fold is null);
+        foreach (var pose in resting.GroupBy(static f => f.Pose).OrderBy(static g => g.Key))
         {
-            return posed.Error;
+            yield return new(["pose", IosPoses.NameOf(pose.Key)]);
+            foreach (var look in pose.GroupBy(static f => f.Look).OrderBy(static g => g.Key))
+            {
+                yield return new(["look", IosLooks.NameOf(look.Key)]);
+                foreach (var shot in look)
+                {
+                    string[] keyboard = shot.Screen.Keyboard is { } box ? ["--keyboard", box] : [];
+                    yield return new(["show", shot.Screen.Fixture, .. keyboard], [shot], Pictures: shot);
+                }
+            }
         }
 
-        foreach (var screen in program.Plan.In(pose))
+        foreach (var folded in plan.Frames.GroupBy(static f => (f.Screen, f.Look)))
         {
-            var runDirectory = program.Plan.Request.RunDirectory;
-            var paths = IosFrameFiles.For(runDirectory, screen.Name, pose);
-            var ready = await EmptiedAsync(IosFrameFiles.FolderOf(runDirectory, screen.Name, pose), paths, cancellationToken).ConfigureAwait(false);
+            var (screen, look) = folded.Key;
+            if (screen.Fold is not { } fold)
+            {
+                continue;
+            }
+
+            IosShot[] shots = [.. folded];
+            yield return new(["pose", "closed"]);
+            yield return new(["look", IosLooks.NameOf(look)]);
+            yield return new(["show", screen.Fixture, "--type", fold.Box, fold.Draft], shots);
+            foreach (var pose in new[] { IosPose.Open, IosPose.Closed })
+            {
+                yield return new(["pose", IosPoses.NameOf(pose)], Pictures: Array.Find(shots, s => s.Pose == pose));
+            }
+        }
+    }
+
+    private async ValueTask<Result<Unit>> TakeAsync(Program program, Step step, Dictionary<string, string> problems, CancellationToken cancellationToken)
+    {
+        foreach (var shot in step.For ?? [])
+        {
+            var ready = await EmptiedAsync(program.Plan.Request.RunDirectory, shot, cancellationToken).ConfigureAwait(false);
             if (ready.IsError)
             {
                 return ready.Error;
             }
+        }
 
-            string[] line = ["shoot", screen.Name, paths.Frame, paths.Tree];
-            var shot = await program.CallAsync(line, cancellationToken).ConfigureAwait(false);
-            if (shot.IsSuccess && shot.Value.ExitCode == NotShown)
-            {
-                problems[IosFrameFiles.NameOf(screen.Name, pose)] = LastLine(shot.Value.StandardError);
-            }
-            else if (Program.Failure(line, shot) is { } failure)
-            {
-                return failure;
-            }
+        if (await CallAsync(program, step.Line, step.For ?? [], problems, cancellationToken).ConfigureAwait(false) is { } failure)
+        {
+            return failure;
+        }
+
+        if (step.Pictures is { } taken && !problems.ContainsKey(taken.Name))
+        {
+            var paths = IosFrameFiles.For(program.Plan.Request.RunDirectory, taken);
+            string[] line = ["picture", paths.Frame, paths.Tree];
+            return await CallAsync(program, line, [taken], problems, cancellationToken).ConfigureAwait(false) is { } lost ? lost : Unit.Value;
         }
 
         return Unit.Value;
     }
 
-    // A frame of an earlier run in the same directory must never be judged as this run's.
-    private async ValueTask<Result<Unit>> EmptiedAsync(string folder, IosFrameFiles paths, CancellationToken cancellationToken)
+    // Exit 2 is the problem of the frames the call is for; the error is what ends the run.
+    private static async ValueTask<Error?> CallAsync(
+        Program program,
+        IReadOnlyList<string> line,
+        IReadOnlyList<IosShot> shots,
+        Dictionary<string, string> problems,
+        CancellationToken cancellationToken)
     {
-        var made = await files.CreateDirectoryAsync(folder, cancellationToken).ConfigureAwait(false);
+        var ran = await program.CallAsync(line, cancellationToken).ConfigureAwait(false);
+        if (shots.Count == 0 || !ran.IsSuccess || ran.Value.ExitCode != NotShown)
+        {
+            return Program.Failure(line, ran);
+        }
+
+        foreach (var shot in shots)
+        {
+            problems[shot.Name] = LastLine(ran.Value.StandardError);
+        }
+
+        return null;
+    }
+
+    // A frame of an earlier run in the same directory must never be judged as this run's.
+    private async ValueTask<Result<Unit>> EmptiedAsync(string runDirectory, IosShot shot, CancellationToken cancellationToken)
+    {
+        var paths = IosFrameFiles.For(runDirectory, shot);
+        var made = await files.CreateDirectoryAsync(IosFrameFiles.FolderOf(runDirectory, shot), cancellationToken).ConfigureAwait(false);
         foreach (var path in new[] { paths.Frame, paths.Tree })
         {
             made = made.IsError ? made : await files.DeleteAsync(path, cancellationToken).ConfigureAwait(false);
@@ -113,6 +163,11 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return lines.Length > 0 ? lines[^1] : "the app didn't show the screen";
     }
+
+    /// <param name="Line">The call of the capture program.</param>
+    /// <param name="For">The frames that fail when the app doesn't follow.</param>
+    /// <param name="Pictures">The frame that is taken after it.</param>
+    private sealed record Step(IReadOnlyList<string> Line, IReadOnlyList<IosShot>? For = null, IosShot? Pictures = null);
 
     private sealed class Program(IDesktopCommands commands, IosPlan plan, string state)
     {

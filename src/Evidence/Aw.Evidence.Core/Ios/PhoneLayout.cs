@@ -7,7 +7,8 @@ namespace Aw.Evidence.Core.Ios;
 
 /// <summary>
 /// The layout rules of a phone frame, from the app's element tree and the picture of the same moment: the pose's size, controls of 44 points, text of 4.5:1
-/// contrast whose letters aren't cut, where the first card starts, and the page lint (overlap, past the edge, placeholders). No model takes part.
+/// contrast whose letters aren't cut, nothing outside the screen or under the clock, where the first card starts, the page lint (overlap, past the edge, placeholders), and
+/// what a frame with the keyboard up or after a fold must show. No model takes part.
 /// </summary>
 public static class PhoneLayout
 {
@@ -39,7 +40,13 @@ public static class PhoneLayout
         }
 
         var shown = PhoneShown.Of(root);
-        List<LintFinding> findings = [.. Controls(shown, size), .. shown.Texts.SelectMany(t => TextFindings(t, frame, scale))];
+        List<LintFinding> findings =
+        [
+            .. Controls(shown, size),
+            .. shown.Controls.Concat(shown.Texts).SelectMany(n => Edges(n, size)),
+            .. shown.Texts.SelectMany(t => TextFindings(t, frame, scale)),
+            .. PhoneStates.Check(root, screen),
+        ];
         if (screen.FirstCard is { } card && (card.Poses is null || card.Poses.Contains(pose)))
         {
             findings.AddRange(FirstCard(root, card));
@@ -57,7 +64,7 @@ public static class PhoneLayout
     {
         var controls = shown.Controls;
         List<LintFinding> findings = [.. PageLint.Check(new PageSnapshot([.. controls.Select(Element)], size))];
-        foreach (var (node, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
+        foreach (var (node, _, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
         {
             var found = Text($"{node.Width:0.#}x{node.Height:0.#} points; a finger needs {TouchTarget}x{TouchTarget}");
             findings.Add(new(LintRule.TouchTarget, Label(node), found));
@@ -66,6 +73,26 @@ public static class PhoneLayout
         var texts = PageLint.Check(new PageSnapshot([.. shown.Texts.Select(Element)], size));
         findings.AddRange(texts.Where(static f => f.Rule is LintRule.PhoneOverflow or LintRule.UnresolvedPlaceholder));
         return findings;
+    }
+
+    private static IEnumerable<LintFinding> Edges(PhoneShownNode shown, ViewportSize size)
+    {
+        var (node, seen) = (shown.Node, shown.Seen);
+        if (!shown.InList && (node.X < -Slack || node.Y < -Slack || node.Y + node.Height > size.H + Slack))
+        {
+            yield return new(LintRule.CutByScreen, Label(node), Text($"at {node.X:0.#}, {node.Y:0.#} with {node.Width:0.#}x{node.Height:0.#} points"));
+        }
+
+        var free = size.W - IosPoses.StatusColumn;
+        if (seen.Right > free + Slack && seen.Right <= size.W)   // what passes the screen's edge too is found as that
+        {
+            yield return new(LintRule.StatusColumn, Label(node), Text($"reaches {seen.Right:0.#}; the time and the battery start at {free:0.#}"));
+        }
+
+        if (node.Text?.Contains("coming soon", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            yield return new(LintRule.UnresolvedPlaceholder, Label(node), "this part of the app isn't made yet");
+        }
     }
 
     private static IEnumerable<LintFinding> TextFindings(PhoneShownNode text, RgbaImage frame, int scale)

@@ -45,6 +45,13 @@ public static partial class IosManifestReader
         var at = $"$.screens[{screen.Name}]";
         problems.AddIf(!ScreenName.IsMatch(screen.Name), $"{at}.name: letters, digits, '.', '_' and '-', at most 64");
         problems.AddIf(screen.Poses is { Count: 0 }, $"{at}.poses: must name at least one pose");
+        problems.AddIf(screen.Looks is { Count: 0 }, $"{at}.looks: must name at least one look");
+        problems.AddIf(screen.Shows is { } shows && !ScreenName.IsMatch(shows), $"{at}.shows: must be a screen's name");
+        problems.AddIf(screen.Keyboard is { } box && string.IsNullOrWhiteSpace(box), $"{at}.keyboard: must name a text box");
+        problems.AddIf(screen.Fold is not null && (screen.Poses is not null || screen.Keyboard is not null), $"{at}.fold: goes with neither poses nor keyboard");
+        problems.AddIf(
+            screen.Fold is { } fold && (string.IsNullOrWhiteSpace(fold.Box) || string.IsNullOrWhiteSpace(fold.Draft)),
+            $"{at}.fold: needs a box and a draft");
         problems.AddIf(
             screen.FirstCard is { } card && (string.IsNullOrWhiteSpace(card.Within) || card.MaxTop <= 0),
             $"{at}.firstCard: needs a list's name and a maxTop above 0");

@@ -3,7 +3,7 @@ using Aw.Evidence.Core.Visual;
 
 namespace Aw.Evidence.Core.Ios;
 
-/// <summary>One screen in one pose: what the layout rules found, the visual verdict and where its images are.</summary>
+/// <summary>One screen in one pose and look: what the layout rules found, the visual verdict and where its images are.</summary>
 /// <param name="Name">The screen.</param>
 /// <param name="Pose">The pose.</param>
 /// <param name="Size">The screen's size in points, 'WxH'.</param>
@@ -15,6 +15,7 @@ namespace Aw.Evidence.Core.Ios;
 /// <param name="Reasons">The judge's reasons.</param>
 /// <param name="DiffPercent">The share of pixels that differ from the approved frame, in percent; null when there was none to compare with.</param>
 /// <param name="Files">The images (absolute paths).</param>
+/// <param name="Look">The look.</param>
 public sealed record IosFrameResult(
     string Name,
     IosPose Pose,
@@ -26,4 +27,5 @@ public sealed record IosFrameResult(
     Verdict Verdict,
     IReadOnlyList<string> Reasons,
     double? DiffPercent,
-    IosFrameFiles Files);
+    IosFrameFiles Files,
+    IosLook Look = IosLook.Light);
