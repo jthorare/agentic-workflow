@@ -2,7 +2,9 @@
 """Lint a mission stage plan (plan/tasks.json, and optional plan/mission.json + plan/decisions.json).
 Checks: schema shape, known dependencies (PKT-GRAPH-001), acyclicity with full cycle path (PKT-GRAPH-002),
 write-scope syntax and concurrent overlap across unordered stages/waves (PKT-SCOPE-001/002), and required
-deterministic proofOfCompletion.objective on every stage (MISSION-PROOF-001).
+deterministic proofOfCompletion.objective on every stage (MISSION-PROOF-001), and proofCriteria in plan/mission.json
+with at least one objective criterion (MISSION-PROOF-002)
+and one for each part of the post-ship audit (MISSION-PROOF-003). A criterion's displayCheckHint is display text; nothing runs it.
 
 Usage:
   lint_mission.py <packet-dir-or-tasks.json> [--shared-file <glob>]... [--print-stages]
@@ -31,6 +33,10 @@ TASK_KEYS = frozenset({
     "proofOfCompletion",
 })
 PROOF_KEYS = frozenset({"objective", "subjective"})
+CRITERION_TEXT_KEYS = ("metric", "baseline", "target")
+CRITERION_KEYS = frozenset({*CRITERION_TEXT_KEYS, "kind", "displayCheckHint", "audit"})
+AUDITS = ("liveDelivery", "sprawl", "performance")
+CRITERION_KINDS = ("objective", "subjective")
 MAX_SCOPE_LEN = 1024
 MAX_CARD_BYTES = 64 * 1024
 
@@ -301,6 +307,7 @@ def lint_mission_dict(m, packet_dir, stage_ids):
         for k in cards:
             if not STAGE_ID_RE.match(str(k)):
                 errors.append(f"plan/mission.json: cards.{k} is not a valid stage id (S1, S2, ...)")
+    errors.extend(lint_proof_criteria(m.get("proofCriteria")))
     ms = m.get("mergeSuggest")
     if ms is not None:
         if not isinstance(ms, dict):
@@ -309,6 +316,40 @@ def lint_mission_dict(m, packet_dir, stage_ids):
             for k, v in ms.items():
                 if not STAGE_ID_RE.match(str(k)) or not isinstance(v, str) or v not in VALID_MERGE:
                     errors.append(f"plan/mission.json: mergeSuggest.{k} must map a stage id to 'me' or 'auto'")
+    return errors
+
+
+def lint_proof_criteria(items):
+    """Validate plan/mission.json proofCriteria (the shape in schemas/packets/mission.schema.json)."""
+    where = "MISSION-PROOF-002: plan/mission.json: proofCriteria"
+    if not isinstance(items, list) or not items:
+        return [f"{where} must be a non-empty list"]
+    errors = []
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append(f"{where}[{idx}] must be an object")
+            continue
+        extra = sorted(set(item) - CRITERION_KEYS)
+        if extra:
+            errors.append(f"{where}[{idx}] has unknown key(s): {', '.join(extra)}")
+        for key in CRITERION_TEXT_KEYS:
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                errors.append(f"{where}[{idx}].{key} must be a non-blank string")
+        if item.get("kind") not in CRITERION_KINDS:
+            errors.append(f"{where}[{idx}].kind must be 'objective' or 'subjective'")
+        if "displayCheckHint" in item and not isinstance(item["displayCheckHint"], str):
+            errors.append(f"{where}[{idx}].displayCheckHint must be a string")
+    if not any(isinstance(i, dict) and i.get("kind") == "objective" and "audit" not in i for i in items):
+        errors.append(f"{where} needs at least one objective criterion of its own")
+    for item in items:
+        if isinstance(item, dict) and "audit" in item and item["audit"] not in AUDITS:
+            errors.append(f"{where}: audit must be one of {', '.join(AUDITS)}")
+    found = {i.get("audit") for i in items if isinstance(i, dict) and i.get("kind") == "objective" and isinstance(i.get("audit"), str)}
+    missing = [a for a in AUDITS if a not in found]
+    if missing:
+        errors.append(
+            f"MISSION-PROOF-003: plan/mission.json: proofCriteria has no objective post-ship audit criterion for {', '.join(missing)} "
+            "(run write_packet.py again; it adds all three)")
     return errors
 
 

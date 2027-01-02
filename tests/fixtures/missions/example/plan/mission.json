@@ -8,5 +8,34 @@
   "cards": {
     "S1": "prs/pr-01.md",
     "S2": "prs/pr-02.md"
-  }
+  },
+  "proofCriteria": [
+    {
+      "metric": "Missions shown in the list",
+      "baseline": "0",
+      "target": "every imported one",
+      "kind": "objective"
+    },
+    {
+      "metric": "Live delivery",
+      "baseline": "not proven",
+      "target": "works live",
+      "kind": "objective",
+      "audit": "liveDelivery"
+    },
+    {
+      "metric": "Sprawl",
+      "baseline": "not swept",
+      "target": "0 findings",
+      "kind": "objective",
+      "audit": "sprawl"
+    },
+    {
+      "metric": "Perf",
+      "baseline": "before",
+      "target": "after",
+      "kind": "objective",
+      "audit": "performance"
+    }
+  ]
 }

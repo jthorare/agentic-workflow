@@ -61,7 +61,7 @@ public sealed class StockTemplatesTests
         var result = await new ListWorkflowTemplatesService().Handle(new ListWorkflowTemplatesRequest(), Token);
 
         Assert.Equal(
-            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "deterministic-proof-gate", "board-auto-fill",
+            ["weekday-check", "daily-digest", "manual-notify", "hello-sindri", "pr-review", "pr-failed-logs", "board-project-stage", "board-plan-build", "board-pr-follow-up", "deterministic-proof-gate", "stage-board-close-proof", "board-auto-fill",
                 "steering-miner", "steering-miner-payload", "skill-proposer", "review-learning-v1", "toolkit-maintenance-v1"],
             result.Value.Starters.Select(static t => t.Name), StringComparer.Ordinal);
     }
