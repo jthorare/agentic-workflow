@@ -67,7 +67,7 @@ public sealed class UiClientRoutesTests : IDisposable
             .Select(c =>
             {
                 var route = mapped.Find(m => m.Matches(c.Method, c.Path));
-                return $"{c.Method} {c.Path} ({c.Client}) expects {c.Request} -> {c.Response}, host maps {route?.Request} -> {route?.Response}";
+                return $"{c.Method} {c.Path} ({c.Client}) expects {c.Request} -> {c.Response}, host maps {string.Join(" or ", route?.Contracts ?? [])}";
             })
             .Distinct(StringComparer.Ordinal)
             .ToList();
@@ -291,25 +291,22 @@ public sealed class UiClientRoutesTests : IDisposable
             .Select(e => new MappedRoute(
                 e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [],
                 PathRegex(e.RoutePattern.RawText ?? string.Empty),
-                e.RoutePattern.RawText,
-                ContractType(e, "Request"),
-                ContractType(e, "Response")))];
+                [.. e.Metadata.Where(static m => m.GetType().Name == "ContractEndpointMetadata")
+                    .Select(static m => (ContractType(m, "Request"), ContractType(m, "Response")))]))];
 
-    private static Type? ContractType(RouteEndpoint endpoint, string property)
-    {
-        var metadata = endpoint.Metadata.SingleOrDefault(m => m.GetType().Name == "ContractEndpointMetadata");
-        return metadata?.GetType().GetProperty(property)?.GetValue(metadata) as Type;
-    }
+    private static Type? ContractType(object metadata, string property) =>
+        metadata.GetType().GetProperty(property)?.GetValue(metadata) as Type;
 
     // {param} and {param:constraint} are one path segment; {*rest} and {**rest} are the remainder.
     private static string Template(string raw) =>
         string.Concat(Regex.Split(raw.TrimEnd('/'), @"(?<param>\{[^}]*\})", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
             .Select(part => part.StartsWith('{') ? (part.StartsWith("{*", StringComparison.Ordinal) ? ".+" : "[^/]+") : Regex.Escape(part)));
 
-    private sealed record MappedRoute(IReadOnlyList<string> Methods, Regex Path, string? Template = null, Type? Request = null, Type? Response = null)
+    private sealed record MappedRoute(IReadOnlyList<string> Methods, Regex Path, IReadOnlyList<(Type? Request, Type? Response)>? Contracts = null)
     {
+        // why several: two pages may read different parts of one answer, each with its own record
         public bool MatchesContract(string method, string path, Type? request, Type? response) =>
-            Matches(method, path) && request is not null && response is not null && Request == request && Response == response;
+            Matches(method, path) && request is not null && response is not null && Contracts?.Contains((request, response)) == true;
 
         public bool Matches(string method, string path) =>
             (Methods.Count == 0 || Methods.Contains(method, StringComparer.OrdinalIgnoreCase)) && Path.IsMatch(path);

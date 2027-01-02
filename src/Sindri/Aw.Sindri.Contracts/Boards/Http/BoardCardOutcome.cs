@@ -16,10 +16,12 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 /// <param name="HasPictures">Whether the proof has pictures.</param>
 /// <param name="Provenance">Who collected the proof, or null without one.</param>
 /// <param name="RecordedAt">When it was recorded, or null without one.</param>
+/// <param name="Verdict">What the proof found, or null without one.</param>
 public sealed record BoardCardOutcome(BoardCardId Card, string CardTitle, string Column, bool Finished, BoardProofStatus Status,
     string? PrimaryPr = null,
     string? HeadCommit = null,
     ProofOutcome? Outcome = null,
     int OutcomeCount = 0, bool HasPictures = false,
     string? Provenance = null,
-    DateTimeOffset? RecordedAt = null);
+    DateTimeOffset? RecordedAt = null,
+    ProofVerdict? Verdict = null);

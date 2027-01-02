@@ -52,7 +52,8 @@ internal static class BoardEndpoints
             var read = await service.Handle(new GetBoardCardRequest(card) { BeforeSeq = beforeSeq, Limit = limit ?? 25 }, ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Card(read.Value) : read.ToHttpResult();
         })
-            .WithContract<Contracts.Boards.CardReplyDetailView>();
+            .WithContract<Contracts.Boards.CardReplyDetailView>()
+            .WithContract<Contracts.Boards.StoredCardView>();
         return group;
     }
 
@@ -65,7 +66,7 @@ internal static class BoardEndpoints
             var read = await service.Handle(new GetBoardOutcomesRequest(board), ct).ConfigureAwait(false);
             return !read.IsError && Fenced(callers, fence) ? fencing.Outcomes(read.Value) : read.ToHttpResult();
         })
-            .WithContract<Contracts.Boards.Http.GetBoardOutcomesResponse>();
+            .WithContract<Contracts.Boards.BoardOutcomesView>();
         return group;
     }
 

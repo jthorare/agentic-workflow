@@ -87,7 +87,7 @@ internal sealed partial class BoardCardViewModel : ObservableObject
     public bool IsPinned => IsSessionOnly;
 
     /// <summary>False for a live-session card: read-side session state decides its column. PR-only cards can be dragged or advanced and auto-promote into stored cards.</summary>
-    public bool IsDraggable => !IsPinned;
+    public bool IsDraggable => !IsPinned && !IsReadOnly;
 
     /// <summary>Display label of the live session's provider (e.g. "Claude Code", "Antigravity"), or empty.</summary>
     public string ProviderLabel { get; private set => Set(ref field, value); } = string.Empty;

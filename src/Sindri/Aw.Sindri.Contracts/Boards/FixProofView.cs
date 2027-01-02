@@ -12,6 +12,15 @@ public sealed record FixProofView(string OldCommit, string NewCommit, DateTimeOf
     /// <summary>The check that ran, a line per step.</summary>
     public IReadOnlyList<string> Steps { get; init; } = [];
 
+    /// <summary>At most eight comparisons, the main one first; empty from an older server, whose answer doesn't have them.</summary>
+    public IReadOnlyList<ProofOutcomeView> Outcomes { get; init => field = value ?? []; } = [];
+
+    /// <summary>"subjective" while a person must still look at the result, or null.</summary>
+    public string? PendingSubjectiveKind { get; init; }
+
+    /// <summary>Who signed the result off, or null.</summary>
+    public string? SubjectiveApprovedBy { get; init; }
+
     /// <summary>Who named the old commit by hand, or null.</summary>
     public string? OldNamedBy { get; init; }
 }

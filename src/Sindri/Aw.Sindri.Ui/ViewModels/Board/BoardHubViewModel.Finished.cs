@@ -17,6 +17,9 @@ internal sealed partial class BoardHubViewModel
         {
             column.Finished = ReferenceEquals(column, home) ? Finished : null;
         }
+
+        RefreshBoardFinished(composed.FinishedCount);
+        SwapReopened();
     }
 
     // another board, or none: the fold starts closed

@@ -19,6 +19,9 @@ internal sealed class BoardFinishedViewModel(Func<BoardFinishedCard, Cancellatio
     private List<BoardFinishedCard> _read = [];
     private string _query = string.Empty;
     private int _count;
+    private IReadOnlyList<BoardCardRowView> _served = [];
+    private DateTimeOffset _now;
+    private Func<string, BoardProofBadge?> _badge = static _ => null;
 
     /// <summary>The rows drawn while the fold is open.</summary>
     public ObservableCollection<BoardFinishedCard> Rows { get; } = [];
@@ -75,7 +78,7 @@ internal sealed class BoardFinishedViewModel(Func<BoardFinishedCard, Cancellatio
         if (!IsOpen)
         {
             // why: a closed fold draws nothing, so the board's later reads ask for no more than the usual rows
-            (Take, _read) = (Shown, [.. _read.Take(Shown)]);
+            (Take, _read, _served) = (Shown, [.. _read.Take(Shown)], [.. _served.Take(Shown)]);
             Draw();
         }
 
@@ -144,8 +147,21 @@ internal sealed class BoardFinishedViewModel(Func<BoardFinishedCard, Cancellatio
     /// <param name="now">The time their age is measured against.</param>
     internal void Show(IReadOnlyList<BoardCardRowView> cards, int count, DateTimeOffset now)
     {
-        _count = count;
-        _read = [.. cards.Select(c => Kept(BoardFinishedCard.Of(c, now)))];
+        (_count, _served, _now) = (count, cards, now);
+        Rebuild();
+    }
+
+    /// <summary>Draws what the cards proved; a row whose badge stays the same stays the same row.</summary>
+    /// <param name="badge">The badge of a card's id, or null for none.</param>
+    internal void ShowProofs(Func<string, BoardProofBadge?> badge)
+    {
+        _badge = badge;
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        _read = [.. _served.Select(c => Kept(BoardFinishedCard.Of(c, _now, _badge(c.Id))))];
         Draw();
     }
 
@@ -154,6 +170,7 @@ internal sealed class BoardFinishedViewModel(Func<BoardFinishedCard, Cancellatio
     {
         (IsOpen, Take, FailedText) = (false, Shown, string.Empty);
         OnChanged(nameof(Chevron));
+        _badge = static _ => null;
         Show([], 0, default);
     }
 

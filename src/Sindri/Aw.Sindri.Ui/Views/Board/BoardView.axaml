@@ -113,8 +113,8 @@
 
         <Border x:Name="BoardStrip" Grid.Column="1" Classes="panel board-strip" IsVisible="{Binding HasBoard}"
                 AutomationProperties.Name="{Binding BoardName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
-          <!-- One row at every width: a narrow line drops the facts and the name, then the filter, then Settings and the words of "n more", then trims the title and last the reason (FitTopLine) -->
-          <Grid x:Name="BoardLine" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+          <!-- One row at every width: a narrow line drops the outcome chips, then the facts and the name, then the filter, then Settings and the words of "n more", then trims the title and last the reason (FitTopLine) -->
+          <Grid x:Name="BoardLine" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
             <TextBlock x:Name="BoardName" Classes="body-strong" Text="{Binding BoardName}" MaxWidth="200" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="12" HorizontalAlignment="Left" IsVisible="{Binding NobodyWaits}">
@@ -152,8 +152,44 @@
               <TextBlock Classes="caption subtle" Text="{Binding FactsText}" AutomationProperties.AccessibilityView="Raw" />
             </Border>
 
+            <!-- What the cards proved: the ratio lists every outcome, a chip opens its card -->
+            <StackPanel x:Name="BoardOutcomesStrip" Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock x:Name="BoardOutcomesReading" Classes="caption quiet" Text="{x:Static vm:Labels.OutcomesReading}" IsVisible="False" VerticalAlignment="Center" />
+              <Button x:Name="BoardOutcomesRetry" Classes="board-outcome-chip attention" Click="OnRetryOutcomes" IsVisible="{Binding HasOutcomesError}"
+                      AutomationProperties.Name="{x:Static vm:Labels.OutcomesFailed}" ToolTip.Tip="{x:Static vm:Labels.OutcomesFailed}" AutomationProperties.LiveSetting="Polite">
+                <Panel>
+                  <TextBlock x:Name="BoardOutcomesRetryLong" Text="{x:Static vm:Labels.OutcomesFailed}" />
+                  <TextBlock x:Name="BoardOutcomesRetryShort" Text="{x:Static vm:Labels.OutcomesFailedShort}" IsVisible="False" />
+                </Panel>
+              </Button>
+              <Button x:Name="BoardOutcomesRatio" Classes="board-outcome-chip" Click="OnAllOutcomes" IsVisible="{Binding ShowsOutcomes}"
+                      AutomationProperties.Name="{Binding OutcomesRatioName}" ToolTip.Tip="{x:Static vm:Labels.OutcomesShowAll}">
+                <Panel>
+                  <TextBlock x:Name="BoardOutcomesRatioLong" Text="{Binding OutcomesRatioText}" />
+                  <TextBlock x:Name="BoardOutcomesRatioShort" Text="{Binding OutcomesRatioShortText}" IsVisible="False" />
+                </Panel>
+              </Button>
+              <StackPanel x:Name="BoardOutcomeChips" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                <ItemsControl ItemsSource="{Binding OutcomeChips}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="board:BoardOutcomeItem">
+                      <Button Classes="board-outcome-chip ok" MaxWidth="180" Click="OnOutcome" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="BoardOutcomesMore" Classes="board-outcome-chip" Click="OnMoreOutcomes" IsVisible="{Binding HasMoreOutcomes}" AutomationProperties.Name="{Binding MoreOutcomesText}">
+                  <TextBlock Text="{Binding MoreOutcomesText}" />
+                </Button>
+              </StackPanel>
+            </StackPanel>
+
             <!-- Live Filter Search Box -->
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <TextBox x:Name="BoardFilterBox" Classes="board-filter" Text="{Binding FilterQuery, Mode=TwoWay}"
                        PlaceholderText="{Binding FilterPrompt}" VerticalAlignment="Center" KeyDown="OnFilterKeyDown"
                        AutomationProperties.Name="{Binding FilterName}" />
@@ -162,10 +198,10 @@
                       AutomationProperties.Name="{x:Static vm:Labels.BoardFilterClearName}" />
             </StackPanel>
 
-            <Button x:Name="BoardSettingsButton" Grid.Column="4" Content="{x:Static vm:Labels.BoardTopSettings}" Margin="0" VerticalAlignment="Center"
+            <Button x:Name="BoardSettingsButton" Grid.Column="5" Content="{x:Static vm:Labels.BoardTopSettings}" Margin="0" VerticalAlignment="Center"
                     Click="OnToggleSettings" AutomationProperties.Name="{Binding WorkflowsButtonName}" />
 
-            <Button x:Name="BoardMenuButton" Grid.Column="5" Classes="icon" Content="⋯" Margin="0" VerticalAlignment="Center"
+            <Button x:Name="BoardMenuButton" Grid.Column="6" Classes="icon" Content="⋯" Margin="0" VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Static vm:Labels.BoardTopMenuName}" ToolTip.Tip="{x:Static vm:Labels.BoardTopMenuName}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -192,6 +228,36 @@
 
       <!-- Board States (Reading, Empty, Failed, Stale, Link refusal, Radar empty) -->
       <StackPanel x:Name="BoardStates" Grid.Row="1" Spacing="8">
+        <TextBlock x:Name="BoardOutcomeNotice" Classes="caption subtle" Text="{Binding OutcomeNotice}" IsVisible="{Binding HasOutcomeNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <!-- Every card is done: what they proved, one line each -->
+        <Border x:Name="VerifiedOutcomesBanner" Classes="board-outcomes-banner" IsVisible="{Binding ShowsVerifiedOutcomes}"
+                AutomationProperties.Name="{x:Static vm:Labels.OutcomesTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Classes="body-strong" Text="{x:Static vm:Labels.OutcomesTitle}" />
+              <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding OutcomesRatioText}" VerticalAlignment="Center" />
+            </Grid>
+            <ScrollViewer x:Name="VerifiedOutcomesScroll" MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="VerifiedOutcomesList" ItemsSource="{Binding VerifiedOutcomes}" Margin="0,0,12,0" KeyboardNavigation.TabNavigation="Local"
+                            ContainerPrepared="OnCardPrepared" ContainerIndexChanged="OnCardIndexChanged" GotFocus="OnCardFocused">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><VirtualizingStackPanel CacheLength="0.5" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="board:BoardOutcomeItem">
+                    <Button Classes="board-outcome-row" Click="OnOutcome" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Classes="caption" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Classes="caption mono" Text="{Binding Text}" MaxWidth="320" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <Border Grid.Column="2" Classes="status-chip ok" IsVisible="{Binding HasDelta}"><TextBlock Text="{Binding Delta}" /></Border>
+                      </Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
         <Border x:Name="BoardPrSkippedName" IsVisible="{Binding HasPullsSkipped}" AutomationProperties.Name="{Binding PullsSkipped}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock x:Name="BoardPrSkipped" Classes="board-card-status waiting" Text="{Binding PullsSkipped}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
         </Border>
@@ -480,6 +546,18 @@
                                 <!-- Its parent and its subtasks: one quiet line -->
                                 <TextBlock Classes="board-card-status" Text="{Binding Family.Line}" IsVisible="{Binding Family.HasLine}" TextWrapping="Wrap" />
 
+                                <!-- What a Done card proved -->
+                                <Button x:Name="BoardProofBadge" Classes="board-proof-badge" Click="OnProofBadge" IsVisible="{Binding HasProofBadge}"
+                                        AutomationProperties.Name="{Binding ProofBadgeName}" ToolTip.Tip="{Binding ProofBadge.Headline}">
+                                  <StackPanel Spacing="2">
+                                    <Border Classes="status-chip" Classes.ok="{Binding ProofBadge.IsOk}" Classes.attention="{Binding ProofBadge.IsAttention}"
+                                            Classes.error="{Binding ProofBadge.IsError}" Classes.draft="{Binding ProofBadge.IsDraft}">
+                                      <TextBlock Text="{Binding ProofBadge.Text}" />
+                                    </Border>
+                                    <TextBlock Classes="caption mono" Text="{Binding ProofBadge.Headline}" IsVisible="{Binding ProofBadge.HasHeadline}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                  </StackPanel>
+                                </Button>
+
                                 <!-- Live Status Line -->
                                 <TextBlock Classes="board-card-status" Classes.active="{Binding IsStatusActive}" Classes.waiting="{Binding IsStatusWaiting}"
                                            Classes.failed="{Binding IsStatusFailed}" Classes.ok="{Binding IsStatusOk}" Classes.done="{Binding IsStatusDone}"
@@ -561,6 +639,16 @@
                                             <StackPanel Spacing="2">
                                               <TextBlock Classes="body" Text="{Binding Title}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
                                               <TextBlock Classes="caption subtle" Text="{Binding Line}" />
+                                              <Button x:Name="BoardFinishedBadge" Classes="board-proof-badge" Click="OnProofBadge" IsVisible="{Binding HasBadge}"
+                                                      AutomationProperties.Name="{Binding BadgeName}" ToolTip.Tip="{Binding Badge.Headline}">
+                                                <StackPanel Spacing="2">
+                                                  <Border Classes="status-chip" Classes.ok="{Binding Badge.IsOk}" Classes.attention="{Binding Badge.IsAttention}"
+                                                          Classes.error="{Binding Badge.IsError}" Classes.draft="{Binding Badge.IsDraft}">
+                                                    <TextBlock Text="{Binding Badge.Text}" />
+                                                  </Border>
+                                                  <TextBlock Classes="caption mono" Text="{Binding Badge.Headline}" IsVisible="{Binding Badge.HasHeadline}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                              </Button>
                                               <TextBlock Classes="caption error" Text="{Binding FailedText}" IsVisible="{Binding HasFailed}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                                             </StackPanel>
                                             <Button Grid.Column="1" Content="{Binding ReopenText}" Click="OnReopenFinished" VerticalAlignment="Center" AutomationProperties.Name="{Binding ReopenName}" />

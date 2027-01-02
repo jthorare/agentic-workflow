@@ -76,6 +76,9 @@ internal static class BoardRoutes
 
     internal static string One(string board) => $"{Root}/{Uri.EscapeDataString(board)}";
 
+    /// <summary>GET /sindri/boards/{board}/outcomes: what every card of the board proved.</summary>
+    internal static string Outcomes(string board) => $"{One(board)}/outcomes";
+
     internal static string Wall(string board) => $"{One(board)}/wall";
 
     internal static string WallRestore(string board) => $"{One(board)}/wall/restore";

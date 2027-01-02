@@ -17,7 +17,7 @@ internal sealed partial class BoardHubViewModel
     private string ReplyNote { get; set; } = string.Empty;
 
     // only a stored card has somewhere durable to reply
-    private bool IsStoredCard => SelectedCard is { Id: var id } && id.StartsWith("crd_", StringComparison.Ordinal);
+    private bool IsStoredCard => SelectedCard is { Id: var id, IsReadOnly: false } && id.StartsWith("crd_", StringComparison.Ordinal);
 
     // why: only a decision whose buttons answer the very question asked takes the box away; any other leaves both
     private bool DecisionAnswersTheQuestion => HasReplyQuestion && _replyDetail?.Reply is { } reply && Decision.Answers(reply.Run, reply.Node);

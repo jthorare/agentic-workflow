@@ -8,6 +8,9 @@ namespace Aw.Sindri.Contracts.Home.Http;
 /// <param name="Tally">How often the card was checked; null when never.</param>
 public sealed record GetFixProofResponse(string? CheckHash, IReadOnlyList<string> Check, FixProof? Proof, ProofAge? Age, ProofTally? Tally)
 {
+    /// <summary>Where the file behind each comparison is; empty without comparisons.</summary>
+    public IReadOnlyList<ProofEvidence> Evidence { get; init; } = [];
+
     /// <summary>The status of the proof for the card's current head and check; null without a proof.</summary>
     public ProofStatus? Status { get; init; }
 }

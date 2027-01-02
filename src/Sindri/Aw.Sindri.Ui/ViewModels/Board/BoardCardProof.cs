@@ -15,6 +15,38 @@ internal sealed record BoardCardProof(string Title, string Reason, string Stale,
     /// <summary>A card with no check.</summary>
     internal static readonly BoardCardProof None = new(string.Empty, string.Empty, string.Empty, string.Empty, IsFixed: false);
 
+    /// <summary>A card whose proof is on its way.</summary>
+    internal static readonly BoardCardProof Reading = None with { IsLoading = true };
+
+    /// <summary>A card whose proof could not be read.</summary>
+    /// <param name="why">The sentence of the failure.</param>
+    /// <returns>What the panel shows, with its Try again button.</returns>
+    internal static BoardCardProof Unread(string why) => None with { LoadErrorText = why };
+
+    /// <summary>True until the first answer.</summary>
+    public bool IsLoading { get; init; }
+
+    /// <summary>Why the proof could not be read, or empty.</summary>
+    public string LoadErrorText { get; init; } = string.Empty;
+
+    /// <summary>True when the proof could not be read.</summary>
+    public bool HasLoadError => LoadErrorText.Length > 0;
+
+    /// <summary>The comparisons, the main one first.</summary>
+    public IReadOnlyList<BoardProofOutcome> Outcomes { get; init; } = [];
+
+    /// <summary>True when there are comparisons.</summary>
+    public bool HasOutcomes => Outcomes.Count > 0;
+
+    /// <summary>The main comparison in one sentence, or empty.</summary>
+    public string PrimaryHeadline => HasOutcomes ? Outcomes[0].Headline : string.Empty;
+
+    /// <summary>The name of the old commit's picture, with its commit.</summary>
+    public string BeforeName { get; init; } = Labels.ProofBefore;
+
+    /// <summary>The name of the new commit's picture, with its commit.</summary>
+    public string AfterName { get; init; } = Labels.ProofAfter;
+
     /// <summary>What was checked: a line per step with what it expects.</summary>
     public IReadOnlyList<string> Steps { get; init; } = [];
 
@@ -34,7 +66,10 @@ internal sealed record BoardCardProof(string Title, string Reason, string Stale,
     public bool IsOldNamed => OldNamed.Length > 0;
 
     /// <summary>True when there is something to show.</summary>
-    public bool IsShown => Title.Length > 0;
+    public bool IsShown => Title.Length > 0 || IsLoading || HasLoadError;
+
+    /// <summary>True when an answer is shown.</summary>
+    public bool HasVerdict => Title.Length > 0;
 
     /// <summary>True when the proof has a reason.</summary>
     public bool HasReason => Reason.Length > 0;
@@ -59,13 +94,28 @@ internal sealed record BoardCardProof(string Title, string Reason, string Stale,
         }
 
         var stale = Labels.ProofAge(read.Age);
-        return new BoardCardProof(Labels.ProofVerdict(proof.Verdict), BoardText.Clean(proof.Reason), stale, Labels.ProofCommits(proof.OldCommit, proof.NewCommit, proof.At), string.Equals(read.Status, "proven", StringComparison.Ordinal))
+        var title = Verdict(proof, stale.Length > 0);
+        var holds = string.Equals(read.Status, "proven", StringComparison.Ordinal) && !AwaitsSignOff(proof);
+        return new BoardCardProof(title, BoardText.Clean(proof.Reason), stale, Labels.ProofCommits(proof.OldCommit, proof.NewCommit, proof.At), holds)
         {
             Steps = Cleaned(proof.Steps),
+            Outcomes = BoardProofOutcome.Of(proof, read.Evidence),
+            BeforeName = Labels.ProofPictureName(Labels.ProofBefore, proof.OldCommit),
+            AfterName = Labels.ProofPictureName(Labels.ProofAfter, proof.NewCommit),
             Tally = Labels.ProofTally(read.Tally),
             OldNamed = Labels.ProofOldNamed(proof.OldNamedBy),
         };
     }
+
+    // a pack of outcomes has no repair to call "fixed": it uses the words of the card's badge
+    private static string Verdict(FixProofView proof, bool stale) =>
+        proof.Outcomes.Count == 0 ? Labels.ProofVerdict(proof.Verdict)
+        : !string.Equals(proof.Verdict, "fixed", StringComparison.Ordinal) ? Labels.OutcomeFailed
+        : stale ? Labels.OutcomeStale
+        : AwaitsSignOff(proof) ? Labels.OutcomeSignOff
+        : Labels.OutcomeProven;
+
+    private static bool AwaitsSignOff(FixProofView proof) => proof.PendingSubjectiveKind is not null && proof.SubjectiveApprovedBy is null;
 
     private static List<string> Cleaned(IReadOnlyList<string> steps) => [.. steps.Select(static s => BoardText.Clean(s))];
 }

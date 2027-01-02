@@ -22,4 +22,16 @@ internal sealed partial class FakeSindriApi
         ProofPictureCalls++;
         return Held<ProofPictureView>("proof picture", new ProofPictureView(ProofPictures.GetValueOrDefault(side, string.Empty)));
     }
+
+    /// <summary>What GetBoardOutcomes answers for each board: an empty list until a test sets one.</summary>
+    public Dictionary<string, Result<BoardOutcomesView>> BoardOutcomes { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>What GetStoredCard answers; not found until a test sets one.</summary>
+    public Dictionary<string, BoardCardRowView> StoredCards { get; } = new(StringComparer.Ordinal);
+
+    public Task<Result<BoardOutcomesView>> GetBoardOutcomes(Uri api, string board, CancellationToken cancellationToken) =>
+        Held("outcomes " + board, BoardOutcomes.GetValueOrDefault(board) ?? new BoardOutcomesView(board));
+
+    public Task<Result<StoredCardView>> GetStoredCard(Uri api, string card, CancellationToken cancellationToken) =>
+        Held<StoredCardView>("stored " + card, StoredCards.TryGetValue(card, out var row) ? new StoredCardView(row) : new Error("SND-CARD-404", ErrorKind.NotFound, "No such card"));
 }

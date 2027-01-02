@@ -12,6 +12,9 @@ public sealed record CardProofView(string? CheckHash = null, FixProofView? Proof
     /// <summary>The card's check now, a line per step.</summary>
     public IReadOnlyList<string> Check { get; init; } = [];
 
+    /// <summary>Where the file behind each comparison is; empty from an older server, whose answer doesn't say.</summary>
+    public IReadOnlyList<ProofEvidenceView> Evidence { get; init => field = value ?? []; } = [];
+
     /// <summary>How often the card was checked, or null when never.</summary>
     public ProofTallyView? Tally { get; init; }
 }
