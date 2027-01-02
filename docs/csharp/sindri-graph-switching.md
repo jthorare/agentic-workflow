@@ -14,3 +14,9 @@ A run can switch agents up to four times across its `run_agent` nodes, including
 For providers with a usage reader, the picker checks included quota at launch. At 80% usage it prefers the cheapest eligible model. A risk floor still applies, and a resumed session with at least 50,000 cache-read tokens keeps its model over a cheaper one. An exhausted provider pauses for an owner decision. Retry checks quota again and grants no extra spend. Unreadable quota stops the node with `SND-QUOTA-002`.
 
 The proxy reserves each stream once. The workflow checks history length between sessions. At 40,000 events or when Temporal recommends it, the workflow continues as new with the pending launch, handoff, remaining time, prior usage, graph decisions, timers and switch count.
+
+## The picker in the app
+
+**The session's agent (#5696).** The session sheet's header has the same `ModelPickerButton`, with the session's agent and model. `SessionSheetViewModel.ModelPick.cs` feeds it from `modelPick` of `GET /sindri/sessions/{provider}/{id}`. The button is hidden for a session that Sindri did not launch, and off with the reason in its tip when the agent can't be switched. A pick sends `POST /sindri/sessions/{provider}/{id}/model-pick`. The button keeps the name of the agent that still works, and the line below says "codex · gpt-5 takes over when this turn ends." with a **Keep claude-code · opus** button, which sends the `DELETE`. The line goes away when the next turn starts.
+
+**The New agent form's agent (#5696).** The form's Agent field is a `ModelPickerButton` too. It lists Claude Code, Codex and Antigravity with their models, and the start sends the picked `model`. A change of agent drops the model.
