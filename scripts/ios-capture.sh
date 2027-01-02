@@ -43,6 +43,8 @@ prepare() {
   # the same clock, battery, look and text size each time, so that only the app can change a picture
   xcrun simctl status_bar "$u" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100 || die "the status bar did not take the fixed clock"
   look light
+  # iOS's own lesson about sliding over the letters covers the first keyboard of a new simulator
+  xcrun simctl spawn "$u" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || die "the keyboard's first lesson did not turn off"
   echo "$(echo "$line" | cut -f2), Xcode $(aw_xcode_version)"
 }
 
@@ -91,7 +93,7 @@ show() {
   folding || die "nothing holds the phone $(got pose) any more: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
   data=$(xcrun simctl get_app_container "$u" "$bundle" data) || die "the app is not installed"
   echo "$data/tmp/aw-ui-driver" >"$S/driver-dir"; rm -rf "$data/tmp/aw-ui-driver"
-  pid=$(SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen" SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$data/tmp/aw-ui-driver" \
+  pid=$(SIMCTL_CHILD_TZ=UTC SIMCTL_CHILD_AW_PHONE_FIXTURE="$screen" SIMCTL_CHILD_AW_UI_DRIVER=1 SIMCTL_CHILD_AW_UI_DRIVER_DIR="$data/tmp/aw-ui-driver" \
     xcrun simctl launch --terminate-running-process "$u" "$bundle" 2>"$S/launch.err" | sed -n 's/^.*: \([0-9][0-9]*\)$/\1/p')
   [ -n "$pid" ] || die "the app did not open: $(tail -n 1 "$S/launch.err")" 2
   echo "$pid" >"$S/app.pid"; echo "$screen" >"$S/screen"
