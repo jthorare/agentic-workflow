@@ -1,6 +1,6 @@
 version: 1
 name: Main health watch
-description: Polls GitHub Actions for recent CI runs on main with zero LLM tokens. Deduplicates red alerts with only_new so repeated polls stay silent even when embeddings are off and mid-run failures retry on the next tick. Opens or updates one deduplicated bugfix card on your target board, writes a tagged red-state fact when main turns red, and notifies once per failing run set. Holds green recovery while any workflow on the latest commit is still in progress, cancelled, stale, or without a non-blocking conclusion, or when zero latest workflows succeeded, and never lets a newer skipped or neutral run shadow an earlier failure for the same workflow. On full green recovery, forgets the repo-and-branch-scoped active red-state tag with memory_forget and notifies once only when an active red-state fact was cleared (zero embedder calls); steady-state green polls stay silent. Never alerts on in_progress or queued runs. Before activating, create the memory with "sindri memory create main-health-watch" (avoids SND-MEM-001 on fresh installs), replace REPLACE_OWNER, REPLACE_REPO, and REPLACE_BOARD_ID, and adjust the connection, branch, or cron as needed.
+description: Polls GitHub Actions for recent CI runs on main with zero LLM tokens. Deduplicates red alerts with only_new so repeated polls stay silent even when embeddings are off and mid-run failures retry on the next tick. Opens or updates one deduplicated bugfix card on your target board, writes a tagged red-state fact when main turns red, and notifies once per failing run set. Holds green recovery while any workflow on the latest commit is still in progress, cancelled, stale, or without a non-blocking conclusion, or when zero latest workflows succeeded, and never lets a newer skipped or neutral run shadow an earlier failure for the same workflow. A workflow that a push or a schedule starts stays red, also behind newer commits, until it passes again, so a slow or scheduled test run is not hidden by a quick green build; a re-run of an older failure holds recovery too. It reads the newest 60 runs, so a failure older than those no longer counts. On full green recovery, forgets the repo-and-branch-scoped active red-state tag with memory_forget and notifies once only when an active red-state fact was cleared (zero embedder calls); steady-state green polls stay silent. Never alerts on in_progress or queued runs. Before activating, create the memory with "sindri memory create main-health-watch" (avoids SND-MEM-001 on fresh installs), replace REPLACE_OWNER, REPLACE_REPO, and REPLACE_BOARD_ID, and adjust the connection, branch, or cron as needed.
 concurrency: one-per-workflow
 nodes:
   - id: tick
@@ -19,10 +19,10 @@ nodes:
         owner: "REPLACE_OWNER"
         repo: "REPLACE_REPO"
         branch: "main"
-        per_page: "20"
+        per_page: "60"
   - id: parse
     type: code
-    title: Classify latest main commit
+    title: Classify main's workflows
     config:
       input: "{{poll.result}}"
       timeout: "10s"
@@ -143,13 +143,34 @@ nodes:
             })
             .ToList();
 
+        static string Short(string sha) => sha.Length >= 7 ? sha[..7] : (sha.Length > 0 ? sha : "unknown");
+
+        // A scheduled or slow workflow can fail on a commit that a newer, quickly built push has already passed. By hand
+        // (workflow_dispatch) counts only for a workflow that a push or a schedule also starts, so a re-try can clear it.
+        bool StartedBy(JsonObject r, params string[] events) => events.Contains(Str(r, "event"), StringComparer.OrdinalIgnoreCase);
+        var trunkWorkflows = allRuns
+            .Where(r => StartedBy(r, "push", "schedule", "workflow_dispatch"))
+            .GroupBy(WorkflowKey, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Any(r => StartedBy(r, "push", "schedule")))
+            .Select(g => g.ToList())
+            .ToList();
+        var failingOnOlder = trunkWorkflows
+            .Select(g => g.FirstOrDefault(r => completedRuns.Contains(r)))
+            .OfType<JsonObject>()
+            .Where(r => failingConclusions.Contains(Str(r, "conclusion")) && !onLatestAll.Contains(r));
+        var rerunInProgress = trunkWorkflows
+            .Select(g => g.FirstOrDefault(r => !IsShadowedRun(r)))
+            .OfType<JsonObject>()
+            .Any(r => !string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
+                NumOrStr(r, "run_attempt", "1") != "1");
+
         var failing = latestPerWorkflow
             .Where(r =>
                 string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
                 failingConclusions.Contains(Str(r, "conclusion")))
+            .Concat(failingOnOlder)
             .ToList();
 
-        var shortSha = latestSha.Length >= 7 ? latestSha[..7] : (latestSha.Length > 0 ? latestSha : "unknown");
         var primary = failing.Count > 0
             ? failing[0]
             : latestPerWorkflow.FirstOrDefault(r =>
@@ -157,6 +178,8 @@ nodes:
                 string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase))
               ?? latestPerWorkflow.FirstOrDefault(r => string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase))
               ?? completedRuns[0];
+        var headSha = Str(primary, "head_sha");
+        var shortSha = Short(headSha);
         var repoObj = primary["repository"] as JsonObject;
         var repoSlug = repoObj is not null ? OneLine(Str(repoObj, "full_name")) : string.Empty;
         if (repoSlug.Length == 0) repoSlug = "main";
@@ -171,8 +194,8 @@ nodes:
         if (failing.Count > 0)
         {
             var names = failing
-                .Select(r => OneLine(Str(r, "name")))
-                .Select(n => n.Length > 0 ? n : "CI")
+                .Select(r => (Name: OneLine(Str(r, "name")) is { Length: > 0 } n ? n : "CI", Sha: Str(r, "head_sha")))
+                .Select(f => f.Sha == headSha ? f.Name : $"{f.Name} on {Short(f.Sha)}")
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var shown = names.Count <= 3
@@ -182,18 +205,26 @@ nodes:
                 ? Clip($"Main CI red on {shortSha}: {workflowName} ({conclusion})", 300)
                 : Clip($"Main CI red on {shortSha}: {shown} ({failing.Count} failed)", 300);
             var localKey = Clip($"main-ci-red:{repoSlug}:{shortSha}", 120);
+            string Signature(JsonObject r)
+            {
+                var wf = OneLine(Str(r, "name"));
+                if (wf.Length == 0) wf = "CI";
+                var runId = NumOrStr(r, "id");
+                var attempt = NumOrStr(r, "run_attempt", "1");
+                return $"{wf}={OneLine(Str(r, "conclusion"))}#{runId}:{attempt}";
+            }
             var failedSignature = string.Join(',', failing
-                .Select(r =>
-                {
-                    var wf = OneLine(Str(r, "name"));
-                    if (wf.Length == 0) wf = "CI";
-                    var runId = NumOrStr(r, "id");
-                    var attempt = NumOrStr(r, "run_attempt", "1");
-                    return $"{wf}={OneLine(Str(r, "conclusion"))}#{runId}:{attempt}";
-                })
+                .Select(Signature)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.OrdinalIgnoreCase));
             var alertKey = Clip($"{localKey}|{failedSignature}", 240);
+            // One item per failed run: when one of two failures is fixed, the other doesn't alert again.
+            var alertItems = new JsonArray(failing
+                .Select(r => Clip($"main-ci-red:{repoSlug}:{Short(Str(r, "head_sha"))}|{Signature(r)}", 240))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .Select(k => (JsonNode)new JsonObject { ["key"] = k })
+                .ToArray());
             var redFact = Clip(
                 $"Main CI red on {repoSlug}@{shortSha}: {shown} ({conclusion})" + (runUrl.Length > 0 ? $" {runUrl}" : string.Empty),
                 1800);
@@ -208,7 +239,7 @@ nodes:
                 ["isRed"] = true,
                 ["isGreen"] = false,
                 ["shortSha"] = shortSha,
-                ["headSha"] = latestSha,
+                ["headSha"] = headSha,
                 ["repoSlug"] = repoSlug,
                 ["workflowName"] = workflowName,
                 ["conclusion"] = conclusion,
@@ -216,7 +247,7 @@ nodes:
                 ["runUrl"] = runUrl,
                 ["localKey"] = localKey,
                 ["alertKey"] = alertKey,
-                ["alertItems"] = new JsonArray(new JsonObject { ["key"] = alertKey }),
+                ["alertItems"] = alertItems,
                 ["cardTitle"] = cardTitle,
                 ["redTag"] = redTag,
                 ["redFact"] = redFact,
@@ -228,7 +259,7 @@ nodes:
             string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) &&
             string.Equals(Str(r, "conclusion"), "success", StringComparison.OrdinalIgnoreCase));
 
-        var holdRecovery = !hasPassingRun || latestPerWorkflow.Any(r =>
+        var holdRecovery = !hasPassingRun || rerunInProgress || latestPerWorkflow.Any(r =>
             !string.Equals(Str(r, "status"), "completed", StringComparison.OrdinalIgnoreCase) ||
             !nonBlockingConclusions.Contains(Str(r, "conclusion")));
 
@@ -241,7 +272,7 @@ nodes:
                 ["isRed"] = false,
                 ["isGreen"] = false,
                 ["shortSha"] = shortSha,
-                ["headSha"] = latestSha,
+                ["headSha"] = headSha,
                 ["repoSlug"] = repoSlug,
                 ["workflowName"] = workflowName,
                 ["conclusion"] = conclusion,
@@ -268,7 +299,7 @@ nodes:
             ["isRed"] = false,
             ["isGreen"] = true,
             ["shortSha"] = shortSha,
-            ["headSha"] = latestSha,
+            ["headSha"] = headSha,
             ["repoSlug"] = repoSlug,
             ["workflowName"] = workflowName,
             ["conclusion"] = conclusion,

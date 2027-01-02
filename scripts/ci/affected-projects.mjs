@@ -31,6 +31,8 @@ const READ_AT_RUN_TIME = [
   [/^schemas\/packets\//, "tests/Aw.Packets.Tests"],
   [/^schemas\/evidence\//, "tests/Aw.Evidence.Tests"],
   [/^config\/lib\/(locks|heavy-config)\.sh$/, "tests/Aw.Evidence.Tests"],
+  [/^templates\/workflows\//, "tests/Aw.Sindri.Tests"],
+  [/^templates\/workflows\//, "tests/Aw.Sindri.Engine.Tests"],
 ];
 const ARCHITECTURE = "tests/Aw.Architecture.Tests";
 const SANDBOX_TESTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "sandbox-tests.sh");

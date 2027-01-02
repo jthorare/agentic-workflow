@@ -59,6 +59,11 @@ is "AW_CI_FULL_SOLUTION=1 runs every project" "$(AW_CI_FULL_SOLUTION=1 of docs/a
 is "the sandbox projects are named" "$(echo src/Aw.Kernel/a.cs | node "$CI/affected-projects.mjs" --root "$R" --files - --json | jq -c .sandboxProjects)" '["tests/Aw.Context.Tests"]'
 is "--graph-only leaves a lock file to its project" "$(echo src/Mid/packages.lock.json | node "$CI/affected-projects.mjs" --root "$R" --files - --graph-only | tr '\n' ' ')" "tests/A.Tests $ARCH "
 
+# On the real tree: the tests load these templates at run time, so no project file names them.
+is "a stock workflow template runs the tests that load it" \
+  "$(echo templates/workflows/stock/main-health-watch-v1.yaml | node "$CI/affected-projects.mjs" --files - | tr '\n' ' ')" \
+  "tests/Aw.Sindri.Engine.Tests tests/Aw.Sindri.Tests "
+
 for bad in ../outside /etc/passwd src/../../x; do
   echo "$bad" | node "$CI/affected-projects.mjs" --root "$R" --files - > /dev/null 2>&1; is "the path $bad is refused" "$?" 1
 done
