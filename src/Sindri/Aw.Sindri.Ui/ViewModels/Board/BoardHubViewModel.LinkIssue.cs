@@ -19,7 +19,7 @@ internal sealed partial class BoardHubViewModel
     public bool HasIssueNote => IssueNote.Length > 0;
 
     /// <summary>True for a stored card with no issue yet.</summary>
-    public bool ShowLinkIssue => SelectedCard is { HasIssue: false } card && card.Id.StartsWith("crd_", StringComparison.Ordinal);
+    public bool ShowLinkIssue => IsStoredCard && SelectedCard is { HasIssue: false };
 
     /// <summary>True when there is something to link.</summary>
     public bool CanLinkIssue => !string.IsNullOrWhiteSpace(IssueDraft);

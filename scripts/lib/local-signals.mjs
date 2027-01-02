@@ -226,7 +226,7 @@ export function extractErrorCodes(errorText) {
   return [...new Set(matches)].sort();
 }
 
-export function isAuxiliaryReviewFile(name) {
+function isAuxiliaryReviewFile(name) {
   if (!name.endsWith(".json")) return true;
   for (const suffix of AUX_REVIEW_SUFFIXES) {
     if (name.endsWith(suffix)) return true;

@@ -235,6 +235,8 @@ and three passes after it. A proof holds up to eight comparisons. The card's opt
 `proofSummary` holds one comparison and counts. The [board report](../sindri-board-numbers.md)
 replays these from the ledger. Session responses fence the comparison text.
 
+`GET /sindri/board-cards/{card}/proof` also answers `evidence`: one entry for each file the outcomes name, with the folder (`root`) and the full `path`. `path` is `null` when Sindri doesn't keep the file. It keeps `pack.json` and the two pictures.
+
 Older `proofs.jsonl` rows default to `fixCheck` with no outcomes. The frozen `check.json`
 and the runs still determine the verdict. A `verificationPack` instead names a Sindri run
 as `sindri:<run>`. Sindri checks the SHA-256 digest, card, head, verdict and outcomes
@@ -296,7 +298,7 @@ How to do the audit is in [`closing-sweeps.md`](../../../skills/_shared/closing-
 
 The built-in service `proof-images-expire` runs once a day. It deletes PNG files older than 30 days under `proofs/staging` and `proofs/cards` in Sindri's folder, and under each repo's `verification` folder in `~/.agentic-workflow`. It follows no link. The before and after values in `proofs.jsonl` stay, and the card's newest proof then says `artifactPruned: true`.
 
-The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
+Each card with a proof also has its `verdict`. The outcomes route reads the cards' own rows. It opens no proof file, runs no git and asks no forge. Finished cards are included; removed ones are not.
 `sindri board show <board> --finished <n>` shows up to 200 finished cards instead of 2.
 
 ## Many agents asked for at once

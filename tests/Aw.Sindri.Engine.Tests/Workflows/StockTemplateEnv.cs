@@ -135,13 +135,11 @@ internal sealed class StockTemplateEnv
         return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
     }
 
-    /// <summary>Starts one scheduled run, ends its skill session with <paramref name="ended"/> and waits until the run ends.</summary>
+    /// <summary>Starts one scheduled run whose skill session ends with <paramref name="ended"/> and waits until the run ends.</summary>
     public async Task<WorkflowRun> Audit(GraphRig rig, (WorkflowId Id, WorkflowSlug Slug) workflow, int occurrence, SkillNodeEnded ended)
     {
-        var started = await rig.Trigger(workflow, occurrence, GraphConcurrency.OnePerWorkflow, ScheduleTrigger);
-        await Agents.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
         Agents.EndSkill(ended);
-        return await rig.Final(started.RunId, TimeSpan.FromMinutes(2));
+        return await Tick(rig, workflow, occurrence);
     }
 
     private static string FindRepoRoot()

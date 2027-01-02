@@ -22,6 +22,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     private readonly TaskCompletionSource _launching = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentQueue<string> _order = new();
     private readonly TaskCompletionSource<SkillNodeEnded> _skillEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile SkillNodeEnded? _skillAnswer;
     private readonly ConcurrentQueue<SkillWatch> _skillWatches = new();
     private readonly TaskCompletionSource<AgentSessionState> _continuationEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _continuationWatching = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -173,9 +174,13 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
     /// <summary>The skill watches the workflow started (#4915).</summary>
     public IReadOnlyList<SkillWatch> SkillWatches => [.. _skillWatches];
 
-    /// <summary>Ends a 'run_skill' session's watch as the result read reports it (#4915).</summary>
+    /// <summary>Ends a 'run_skill' session's watch as the result read reports it (#4915). Later sessions end at once with the newest answer.</summary>
     /// <param name="ended">The outcome, outputs or failure.</param>
-    public void EndSkill(SkillNodeEnded ended) => _skillEnded.TrySetResult(ended);
+    public void EndSkill(SkillNodeEnded ended)
+    {
+        _skillAnswer = ended;
+        _ = _skillEnded.TrySetResult(ended);
+    }
 
     /// <summary>Ends the session as the watch reports it.</summary>
     /// <param name="state">How it ended.</param>
@@ -295,6 +300,7 @@ internal sealed class FakeAgentNodeRuntime : IAgentNodeRuntime
             _ = await Task.WhenAny(_skillEnded.Task, Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken)).ConfigureAwait(false);
         }
 
-        return await _skillEnded.Task.ConfigureAwait(false);
+        var first = await _skillEnded.Task.ConfigureAwait(false);
+        return _skillAnswer ?? first;
     }
 }

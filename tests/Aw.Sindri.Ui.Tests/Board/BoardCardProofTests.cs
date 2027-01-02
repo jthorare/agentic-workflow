@@ -1,5 +1,7 @@
 using Aw.Kernel;
+using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -30,6 +32,15 @@ public sealed class BoardCardProofTests
         var card = await Opened();
 
         Assert.Equal((title, "why", stale, green), (card.Proof.Title, card.Proof.Reason, card.Proof.Stale, card.Proof.IsFixed));
+    }
+
+    [Fact]
+    public void An_older_servers_proof_without_outcomes_is_read_as_one_without_any()
+    {
+        var json = """{"checkHash":"d","check":[],"proof":{"oldCommit":"a","newCommit":"b","at":"2026-01-01T00:00:00Z","verdict":"fixed","reason":"why","pictures":[],"steps":[]},"age":"current","status":"proven"}"""u8;
+        var read = AwJson.Deserialize<CardProofView>(json.ToArray(), SindriApiClient.Json).Value;
+
+        Assert.Equal(("Fixed", false), (BoardCardProof.Of(read).Title, BoardCardProof.Of(read).HasOutcomes));
     }
 
     [Fact]

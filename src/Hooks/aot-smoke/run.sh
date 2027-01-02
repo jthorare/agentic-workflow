@@ -6,6 +6,8 @@
 #   4. Benchmarks 20 cold invocations of `aw-hook pre-tool-use --provider claude` and asserts median < 15 ms.
 #   5. Verifies golden parity across Claude, Codex, Cursor, and Antigravity (including failopen.log and hook-costs).
 #   6. Runs `aw-hook install` for the four agents and then the command it registered.
+#   7. Asserts that each of the 33 migrated hooks needs under 25 ms of its own CPU time at p95, and prints the end-to-end wall
+#      time beside it (latency.py).
 set -euo pipefail
 export AW_LOG_LEVEL=none
 
@@ -132,6 +134,10 @@ check "install: exit 0 for four agents" "$rc" "0"
 entry="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(endswith("# aw:native"))' "$HOME/.claude/settings.json")"
 rc=0; printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git reset --hard"}}' | bash -c "$entry" >/dev/null 2>&1 || rc=$?
 check "install: the registered Claude command denies" "$rc" "2"
+
+# --- 4. The time of every migrated hook ---
+rc=0; python3 "$here/latency.py" "$bin" --samples 20 || rc=$?
+check "latency: all 33 hooks do their work, each under 25 ms of its own CPU time at p95" "$rc" "0"
 
 [ "$fail" = 0 ] || exit 1
 echo "aot-hooks-smoke: native binary passed ($(du -h "$bin" | cut -f1) aw-hook, median ${median_ms} ms)"

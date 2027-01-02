@@ -60,4 +60,6 @@ The output holds repo-relative paths, workflow names and worktree folder names. 
 3. The proposal becomes a card on the board of its lens. The file names the report field to read again, its target and the date.
 4. Proposed, duplicate and clean results all write a fact that expires after 14 days. Before the audit, the run writes one that expires after 3 days, so a theme whose run fails doesn't block the others. Only the owner or a workflow can write to that memory.
 
-Without the local embedding model a fact is stored without a vector. If the model comes back within those 14 days, recall can't see that fact and may audit its theme once more. The skill then finds the earlier proposal. Each proposal file has one card, so the same file updates its card, and a new proposal for an old theme gets a new card.
+Without the local embedding model a fact is stored without a vector. If the model comes back within those 14 days, recall can't see that fact and may audit its theme once more. The skill then finds the earlier proposal.
+
+Each proposal file has one card. The same file updates that card. If another card already holds the file, such as one an agent filed by hand, the run uses it unchanged and still starts the cooldown. A new proposal for an old theme gets a new card.

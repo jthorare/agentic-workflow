@@ -54,7 +54,7 @@ The heavy-wait count covers the whole repo. It is the same number on every clust
 - A flaky workflow opens a `ci-flake` cluster (`+2` per flaky run). Cycle time and tokens never open a cluster or count as a regression: they have no limit yet.
 - Two separate runs on one commit with different results aren't a flake, because the pull request's text or base may have changed between them.
 - A launch belongs to the pull request opened from its `LCH-` branch, else to the primary pull request of its card. Work outside Sindri isn't counted: compare `prsWithUsage` with `mergedPrs`.
-- `truncated: true` means GitHub's limit of 1,000 rows cut the list, or more than 20 reruns needed a lookup.
+- Merged pull requests are read in seven searches over equal parts of the window, and the pages of CI runs are read together. `truncated: true` means GitHub's limit of 1,000 rows cut one of these lists, or more than 20 reruns needed a lookup.
 - `status` is `skipped` when there is nothing to read (no `github.com` origin, no `gh`, no `ledger.db`) and `failed` when a read broke. The numbers are then `null` and the collector still exits 0.
 
 ## WAL-safe SQLite snapshots

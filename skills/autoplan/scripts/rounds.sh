@@ -5,7 +5,7 @@
 #
 # Usage:
 #   rounds.sh paths    <plan>                         where this plan's rounds and ledger live, and the last round
-#   rounds.sh start    <plan> [--fresh] [--round N] [--shared-file GLOB]...
+#   rounds.sh start    <plan> [--fresh] [--round N] [--committee|--no-committee] [--shared-file GLOB]...
 #                                                     open round N: snapshot, plan.diff, touched surfaces, lens plan
 #   rounds.sh lint     <plan> [--shared-file GLOB]... run mission stage-plan lint when plan/tasks.json exists
 #   rounds.sh check    <review-file> [--lens NAME] [--no-header]
@@ -14,12 +14,16 @@
 #                                                     the review to the root as the latest one
 #   rounds.sh mark     <plan> <id> <open|fixed|owner-decision|wontfix> [note]
 #                                                     set one finding's status by hand (an owner answer)
-#   rounds.sh converge <plan> --start N0 [--cap 3]    continue | stop pass | stop cap, for --revise
+#   rounds.sh converge <plan> --start N0 [--cap 3]    continue | committee | stop pass | stop cap | stop dropout, for --revise
+#   rounds.sh committee run <plan> [--only claude|codex|agy]
+#                                                     the 3 flagship reviews of a plan that passed, side by side
+#   rounds.sh committee finish <plan>                 merge them into committee-review.md; fails closed on a missing one
 #
 # <plan> is a plan.md, a plan folder, another single plan file, or a /system-design packet folder (it holds packet.json).
 #   plan folder or plan.md: root $AW_DIR/plans/<folder name>, rounds in <root>/rounds/r<N>/
 #   other single file:      root $AW_DIR/plans/<file name without .md>, rounds in <root>/rounds/r<N>/
 #   packet folder:          root <packet>/reviews, rounds in <packet>/reviews/r<N>/
+# The committee (committee.sh) is on by default for a packet and off for the others; a later round keeps the last one's choice.
 # ledger.json and the latest consolidated-review.md sit in the root. AW_DIR must be set for a plan (not for a packet).
 #
 # Exit: 0 ok, 1 a check failed (named on stderr as "rounds: ..."), 2 usage or a missing input.
@@ -34,9 +38,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MISSION_LINT="$SCRIPT_DIR/../../system-design/scripts/lint_mission.py"
 GROWTH_WARN_PCT="${AUTOPLAN_GROWTH_WARN_PCT:-20}"
 
+# shellcheck source=committee.sh
+. "$SCRIPT_DIR/committee.sh" || exit 2
+
 die() { echo "rounds: $*" >&2; exit 2; }
 fail() { echo "rounds: $*" >&2; exit 1; }
-usage() { sed -n '6,24p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '6,28p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 lens_file() {
   case "$1" in
@@ -197,11 +204,13 @@ cmd_paths() {
 }
 
 cmd_start() {
-  local plan="" fresh=0 want=""
+  local plan="" fresh=0 want="" committee=""
   local -a shared_args=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --fresh) fresh=1 ;;
+      --committee) committee=on ;;
+      --no-committee) committee=off ;;
       --round) [ $# -ge 2 ] || usage; want="$2"; shift ;;
       --shared-file) [ $# -ge 2 ] || usage; shared_args+=(--shared-file "$2"); shift ;;
       -*) usage ;;
@@ -222,7 +231,11 @@ cmd_start() {
   if [ "$fresh" = 1 ] || [ ! -d "$ROUNDS_DIR/r$prev/plan-snapshot" ]; then prev=0; fi
   mkdir -p "$rd" || die "cannot make $rd"
   snapshot "$rd/plan-snapshot"
-  printf 'kind=%s\nsource=%s\n' "$KIND" "$SRC" >"$rd/source.txt"
+  # why: a later round without the flag must not drop a committee an earlier one asked for
+  [ -n "$committee" ] || committee="$(cat "$rd/source.txt" "$ROUNDS_DIR/r$((n - 1))/source.txt" 2>/dev/null | sed -n 's/^committee=//p' | head -1)"
+  if [ -z "$committee" ]; then if [ "$KIND" = packet ]; then committee=on; else committee=off; fi; fi
+  printf 'kind=%s\nsource=%s\ncommittee=%s\n' "$KIND" "$SRC" "$committee" >"$rd/source.txt"
+  clear_committee
 
   local surfaces growth="" pb cb
   rm -f "$rd/plan.diff"
@@ -270,7 +283,7 @@ security"
   done
 
   echo "round=$n"; echo "round_dir=$rd"; echo "root=$ROOT"; echo "kind=$KIND"; echo "source=$SRC"
-  echo "prev=$prev"
+  echo "prev=$prev"; echo "committee=$committee"
   [ "$prev" -gt 0 ] && echo "diff=$rd/plan.diff"
   echo "surfaces=$(tr '\n' ' ' <"$rd/surfaces.txt" | sed 's/ $//')"
   if [ -n "$growth" ]; then
@@ -459,6 +472,8 @@ cmd_finish() {
       "open_medium=\($o | map(select(. == "MEDIUM")) | length)",
       "open_low=\($o | map(select(. == "LOW")) | length)"' "$LEDGER"
   while IFS="$(printf '\t')" read -r lens st; do echo "lens $lens $st"; done <"$tmp/lenses.tsv"
+  # why: the plan is not through yet, so the output that says PASS also says what is left
+  if [ "$tv" = PASS ] && [ "$(round_committee "$n")" = on ]; then echo "next=committee"; fi
 }
 
 cmd_mark() {
@@ -492,11 +507,22 @@ cmd_converge() {
   resolve "$plan"
   [ -f "$LEDGER" ] || fail "no ledger at $LEDGER; finish a round first"
   local n blockers
-  n="$(jq -r '[.rounds[].round] | max // 0' "$LEDGER")"
+  n="$(finished_round)"
   [ "$n" -ge "$start" ] || fail "no finished round since r$start (last is r$n)"
   blockers="$(jq -r '[.findings[] | select(.status == "open" and (.severity == "CRITICAL" or .severity == "HIGH"))] | length' "$LEDGER")"
   echo "round=$n"; echo "rounds_run=$((n - start + 1))"; echo "open_blockers=$blockers"
-  if [ "$blockers" -eq 0 ]; then echo "stop pass"
+  # with no open blocker left: the committee's verdict, 'unpassed' when the lenses gave no PASS yet (one is missing), or 'dropout' when a missing reviewer is all that stands in the way
+  local cv=PASS
+  if [ "$blockers" -eq 0 ] && [ "$(round_committee "$n")" = on ]; then
+    cv="$(jq -r --argjson n "$n" '.rounds[] | select(.round == $n) | .verdict as $lenses | .committee
+      | if $lenses != "PASS" then "unpassed" elif . == null then "none"
+        elif .dropouts > 0 and .critical + .high == 0 and ([.reviewers[] | select(. == "NEEDS_WORK" or . == "BLOCKED")] | length) == 0 then "dropout"
+        else .verdict end' "$LEDGER")"
+    echo "committee=$cv"
+  fi
+  if [ "$cv" = none ]; then echo "committee"
+  elif [ "$cv" = dropout ]; then echo "stop dropout"
+  elif [ "$blockers" -eq 0 ] && [ "$cv" = PASS ]; then echo "stop pass"
   elif [ $((n - start + 1)) -ge "$cap" ]; then echo "stop cap"
   else echo "continue"
   fi
@@ -513,6 +539,7 @@ case "$sub" in
   finish) cmd_finish "$@" ;;
   mark) cmd_mark "$@" ;;
   converge) cmd_converge "$@" ;;
+  committee) cmd_committee "$@" ;;
   -h|--help|help) usage ;;
   *) usage ;;
 esac
