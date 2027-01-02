@@ -163,7 +163,7 @@ public sealed class LongListTests : IDisposable
         return Task.CompletedTask;
     });
 
-    public static MatrixTheoryData<string, double> Lists => new(["6-home", "6c-card", "7-needs-you", "7b-needs-you-choices", "10-usage"], [Closed, Open]);
+    public static MatrixTheoryData<string, double> Lists => new(["6-home", "6c-card", "7-needs-you", "7b-needs-you-choices", "10-usage", "P1-projects-needs-me", "P3-project-sheet-detail", "R1-reviews-queue"], [Closed, Open]);
 
     [Theory]
     [MemberData(nameof(Lists))]

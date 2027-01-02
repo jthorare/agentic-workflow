@@ -64,10 +64,16 @@ public static class PhoneLayout
     {
         var controls = shown.Controls;
         List<LintFinding> findings = [.. PageLint.Check(new PageSnapshot([.. controls.Select(Element)], size))];
-        foreach (var (node, _, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
+        foreach (var (node, _, _, _, _) in controls.Where(static c => !c.IsCut && (c.Node.Width < TouchTarget - Slack || c.Node.Height < TouchTarget - Slack)))
         {
             var found = Text($"{node.Width:0.#}x{node.Height:0.#} points; a finger needs {TouchTarget}x{TouchTarget}");
             findings.Add(new(LintRule.TouchTarget, Label(node), found));
+        }
+
+        foreach (var text in shown.Texts.Where(static t => !t.InControl))
+        {
+            findings.AddRange(controls.Where(c => Inset(c.Seen).Overlaps(Inset(text.Seen)))
+                .Select(c => new LintFinding(LintRule.Overlap, $"{Label(text.Node)} / {Label(c.Node)}", "a control lies over a text beside it")));
         }
 
         var texts = PageLint.Check(new PageSnapshot([.. shown.Texts.Select(Element)], size));

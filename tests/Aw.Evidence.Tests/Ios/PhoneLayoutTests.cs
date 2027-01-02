@@ -133,6 +133,16 @@ public sealed class PhoneLayoutTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public void A_button_over_a_text_beside_it_overlaps_and_a_button_s_own_text_does_not()
+    {
+        var title = Phone.Node("TextBlock", new Region(100, 10, 200, 20), "Retry the order export");
+        var button = Phone.Node("Button", new Region(280, 0, 44, 44), children: [Phone.Node("TextBlock", new Region(290, 10, 20, 20), "x")]);
+
+        Assert.Equal([LintRule.Overlap], Rules(Phone.Screen(IosPose.Closed, title, button)));
+        Assert.Empty(Rules(Phone.Screen(IosPose.Closed, title with { Width = 170 }, button)));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public void A_tab_that_says_it_is_coming_soon_is_a_placeholder() =>
         Assert.Equal([LintRule.UnresolvedPlaceholder], Rules(Phone.Screen(IosPose.Closed, Phone.Node("TextBlock", _line, "Phone support is coming soon."))));
 

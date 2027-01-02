@@ -31,7 +31,7 @@ internal sealed record PhoneShown(IReadOnlyList<PhoneShownNode> Controls, IReadO
         var seen = Common(node.Box, window);
         if (seen is not null)
         {
-            Keep(new PhoneShownNode(node, seen, place.InList, seen.W < node.Width - Slack || seen.H < node.Height - Slack), place.InControl, controls, texts);
+            Keep(new PhoneShownNode(node, seen, place.InControl, place.InList, seen.W < node.Width - Slack || seen.H < node.Height - Slack), place.InControl, controls, texts);
         }
 
         // only a scrolling part hides what is outside it

@@ -43,8 +43,9 @@ prepare() {
   # the same clock, battery, look and text size each time, so that only the app can change a picture
   xcrun simctl status_bar "$u" override --time 9:41 --dataNetwork wifi --wifiBars 3 --batteryState charged --batteryLevel 100 || die "the status bar did not take the fixed clock"
   look light
-  # iOS's own lesson about sliding over the letters covers the first keyboard of a new simulator
-  xcrun simctl spawn "$u" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || die "the keyboard's first lesson did not turn off"
+  # iOS's own lesson about sliding over the letters covers the first keyboard of a new simulator, and its guesses of the next word come late
+  xcrun simctl spawn "$u" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true &&
+    xcrun simctl spawn "$u" defaults write com.apple.keyboard.preferences KeyboardPrediction -bool false || die "the keyboard's lesson and guesses did not turn off"
   echo "$(echo "$line" | cut -f2), Xcode $(aw_xcode_version)"
 }
 
