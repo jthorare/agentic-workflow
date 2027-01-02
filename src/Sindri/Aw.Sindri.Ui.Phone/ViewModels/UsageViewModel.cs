@@ -1,12 +1,13 @@
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Home;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
 /// The Usage tab: how much each provider has left, and the agents out of usage, read from Home. It only reads.
-/// What was read stays on the screen while the link is gone. Nothing is kept on disk.
+/// What was read stays on the screen while the link is gone. The figures are kept for the next start, see <see cref="SnapshotCache"/>.
 /// </summary>
 internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 {
@@ -17,13 +18,20 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
 
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
+    private readonly ComputerSnapshots _snapshots;
     private bool _read;
     private UsageLimitsView? _limits;
 
-    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock)
+    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, ComputerSnapshots? snapshots = null)
     {
-        (_api, _address, Clock) = (api, address, clock);
+        (_api, _address, Clock, _snapshots) = (api, address, clock, snapshots ?? ComputerSnapshots.None);
         Reload = new PhoneCommand(Load);
+        if (_snapshots.Read<UsageSnapshot>() is { } kept)
+        {
+            _limits = kept.Limits;
+            Providers = UsageCards.From(_limits, clock);
+            (ShowsProviders, KeptLine) = (AnyKnown, AnyKnown ? $"As of {PhoneTime.Of(clock).Past(kept.At)}." : null);
+        }
     }
 
     /// <summary>Gets the clock whose time zone the times are shown in.</summary>
@@ -56,6 +64,9 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <summary>Gets the line for a read that stopped before the last page of Home, or null.</summary>
     public string? Partial { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets from when the figures are while they are the ones that this phone kept, else null.</summary>
+    public string? KeptLine { get; private set => Set(ref field, value); }
+
     /// <summary>Gets Sindri's own words for the last call that failed, or null.</summary>
     public string? Problem { get; private set => Set(ref field, value); }
 
@@ -72,7 +83,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <returns>The task.</returns>
     internal async Task Load()
     {
-        IsLoading = !_read;
+        IsLoading = !_read && KeptLine is null;
         var limits = ReadLimits();
         var failed = await ReadStops().ConfigureAwait(true);
         var limitsProblem = await limits.ConfigureAwait(true);
@@ -112,6 +123,7 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     // why: the last figures stay on the screen through a failed read, with their age worked out again; a Sindri with no such route knows nothing, which is no error
     private async Task<string?> ReadLimits()
     {
+        var turn = _snapshots.Turn;
         var read = await _api.UsageLimits(_address(), CancellationToken.None).ConfigureAwait(true);
         if (read.IsError && !read.Error.IsNotFound())
         {
@@ -120,6 +132,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
         }
 
         _limits = read.IsError ? new([]) : read.Value;
+        KeptLine = null;
+        _snapshots.Keep(new UsageSnapshot(Clock.GetUtcNow(), _limits), turn);
         Providers = UsageCards.From(_limits, Clock);
         ShowsProviders |= AnyKnown;   // the figures needn't wait for the agents
         return null;
