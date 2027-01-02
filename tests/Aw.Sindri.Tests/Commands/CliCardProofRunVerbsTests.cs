@@ -56,10 +56,14 @@ public sealed class CliCardProofRunVerbsTests : IDisposable
     [Theory]
     [InlineData(BoardProofStatus.Proven, 0)]
     [InlineData(BoardProofStatus.Stale, 1)]
+    [InlineData(BoardProofStatus.Exempt, 0)]
     public async Task Outcomes_end_with_0_only_when_every_card_is_proven(BoardProofStatus status, int exit)
     {
         var read = new GetBoardOutcomesResponse(new AsOf(1, 1, ProjectedAt: null, Rebuilding: false, Stalled: false), BoardId.From("brd-a"), ClosePolicy: null, AutoMergeProven: false,
-            status == BoardProofStatus.Proven ? 1 : 0, 0, status == BoardProofStatus.Stale ? 1 : 0, 0, [new BoardCardOutcome(BoardCardId.From(Card), "Checkout", "Done", Finished: true, status)]);
+            status == BoardProofStatus.Proven ? 1 : 0, 0, status == BoardProofStatus.Stale ? 1 : 0, 0, [new BoardCardOutcome(BoardCardId.From(Card), "Checkout", "Done", Finished: true, status)])
+        {
+            ExemptCount = status == BoardProofStatus.Exempt ? 1 : 0,
+        };
         var api = new RoutedApi().OnRaw("/sindri/boards/brd-a/outcomes", HttpStatusCode.OK, Json(read));
 
         Assert.Equal(exit, await Run(api, "outcomes", "brd-a", "--no-fence"));

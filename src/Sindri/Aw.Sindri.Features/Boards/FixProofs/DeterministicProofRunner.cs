@@ -59,6 +59,13 @@ internal sealed class DeterministicProofRunner(
                 + $"(fix: sindri board settings {target.Value.Board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>)"));
         }
 
+        if (target.Value.Card.ProofPolicy is { Mode: ProofPolicyMode.Exempt })
+        {
+            return new ProofAttempt(SindriErrors.ProofPolicyUnsatisfied.With(
+                "The owner exempted this card from a proof, so nothing ran "
+                + $"(fix: sindri board card proof-policy {target.Value.Card.Id.Value} --mode invariant-only)"));
+        }
+
         var path = await Checkout(target.Value, cancellationToken).ConfigureAwait(false);
         return path.IsError ? new ProofAttempt(path.Error) : await Prove(target.Value, config, path.Value, cancellationToken).ConfigureAwait(false);
     }
@@ -66,7 +73,15 @@ internal sealed class DeterministicProofRunner(
     private async ValueTask<ProofAttempt> Prove(ProofTarget target, ProofRunnerConfig config, string path, CancellationToken cancellationToken)
     {
         var run = ProofSources.RunName + ids.New<CommandId>().Value.ToString("N", CultureInfo.InvariantCulture);
-        var ran = await commands.Run(new ProofCommandAsk(path, target.Pull, target.Head, target.Card.Id, run, config), cancellationToken).ConfigureAwait(false);
+        var policy = target.Card.ProofPolicy?.Mode ?? config.EffectiveDefaultPolicy();
+        var ask = new ProofCommandAsk(path, target.Pull, target.Head, target.Card.Id, run, config)
+        {
+            Policy = policy,
+            Repo = target.Repo,
+            BaseBranch = target.BaseBranch,
+            BaseSha = target.BaseSha,
+        };
+        var ran = await commands.Run(ask, cancellationToken).ConfigureAwait(false);
         if (ran.IsError)
         {
             return new ProofAttempt(ran.Error);
@@ -78,6 +93,11 @@ internal sealed class DeterministicProofRunner(
             return new ProofAttempt(Why(content.Error, ran.Value), ran.Value);
         }
 
+        if (ProofPolicies.Problem(content.Value, policy) is { } lacking)
+        {
+            return new ProofAttempt(lacking, ran.Value);
+        }
+
         // why again: the command may run for minutes, and a proof of a head that was replaced meanwhile proves nothing about the card
         var now = await targets.Find(target.Card.Id.Value, target.Head, cancellationToken).ConfigureAwait(false);
         if (now.IsError)
@@ -85,8 +105,10 @@ internal sealed class DeterministicProofRunner(
             return new ProofAttempt(now.Error, ran.Value);
         }
 
-        var found = content.Value with { NeedsSubjective = content.Value.NeedsSubjective || config.NeedsSubjective };
-        var source = new ProofPackSource(run, "The board's proof command passed on a clean checkout", ran.Value.Pictures);
+        var found = content.Value with { NeedsSubjective = content.Value.NeedsSubjective || config.NeedsSubjective || ran.Value.RunnerChanged };
+        var reason = "The board's proof command passed on a clean checkout"
+            + (ran.Value.RunnerChanged ? ". The pull request changes the benchmark's own file, and the base's version ran" : string.Empty);
+        var source = new ProofPackSource(run, reason, ran.Value.Pictures) { Visuals = ran.Value.Visuals };
         return new ProofAttempt(await recorder.Record(target, pack, found, source, cancellationToken).ConfigureAwait(false), ran.Value);
     }
 
@@ -103,9 +125,11 @@ internal sealed class DeterministicProofRunner(
     // why the exit code first in every mode: a pack that was written before the command failed proves nothing
     private static (Result<ProofPackContent> Content, ReadOnlyMemory<byte> Pack) Read(ProofTarget target, ProofRunnerConfig config, ProofCommandRun ran)
     {
-        if (config.Mode == ProofRunnerMode.CliStdout || ran.ExitCode != 0)
+        if (config.Mode is ProofRunnerMode.CliStdout or ProofRunnerMode.PairedBenchmark || ran.ExitCode != 0)
         {
-            var printed = StdoutOutcomeParser.Parse(ran.ExitCode, ran.Stdout);
+            var printed = ran is { ExitCode: 0, Benchmark: { } samples }
+                ? PairedBenchmarkEvaluator.Evaluate(samples, config.Benchmark ?? new ProofBenchmarkConfig())
+                : StdoutOutcomeParser.Parse(ran.ExitCode, ran.Stdout);
             return (printed, printed.IsError ? default : PackOutcomeExtractor.Write(target.Card.Id, target.Head, printed.Value));
         }
 

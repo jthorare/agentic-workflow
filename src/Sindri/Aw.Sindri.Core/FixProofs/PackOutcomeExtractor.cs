@@ -80,9 +80,24 @@ public static class PackOutcomeExtractor
             return SindriErrors.ProofOutcomeMissing.With("'needs_subjective' is true or false");
         }
 
+        return Content(root, needs == JsonValueKind.True);
+    }
+
+    private static Result<ProofPackContent> Content(JsonElement root, bool needsSubjective)
+    {
         var outcomes = Outcomes(root);
+        var visuals = ProofVisualRules.Read(root);
         return outcomes.IsError ? outcomes.Error
-            : new ProofPackContent(outcomes.Value, needs == JsonValueKind.True || outcomes.Value.Any(static o => o.Kind == ProofOutcomeKind.Subjective));
+            : visuals.IsError ? visuals.Error
+            : ProofVisualRules.Problem(visuals.Value) is { } problem ? problem
+            : new ProofPackContent(
+                outcomes.Value,
+                // why the screens: the pull request's own code may have written the pack, so a program's 'looks right' is not enough
+                needsSubjective || outcomes.Value.Any(static o => o.Kind == ProofOutcomeKind.Subjective)
+                    || visuals.Value.Any(ProofVisualRules.NeedsEyes))
+            {
+                Visuals = visuals.Value,
+            };
     }
 
     // Why the pack is about something else, or null.

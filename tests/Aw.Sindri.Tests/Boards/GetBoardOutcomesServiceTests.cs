@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
@@ -40,6 +41,26 @@ public sealed class GetBoardOutcomesServiceTests
             [BoardProofStatus.Proven, BoardProofStatus.SubjectivePending, BoardProofStatus.Stale, BoardProofStatus.Unproven, BoardProofStatus.Proven],
             Enumerable.Range(1, 5).Select(n => states[Id(n).Value]));
         Assert.Equal((2, 1, 1, 1), (read.ProvenCount, read.UnprovenCount, read.StaleCount, read.SubjectivePendingCount));
+    }
+
+    [Fact]
+    public async Task An_exemption_holds_only_while_the_pull_request_stays_at_the_exempted_commit()
+    {
+        var h = await BoardCardsHarness.Start();
+        foreach (var n in (int[])[1, 2])
+        {
+            await Card(h, n, proof: false);
+            await h.Record(EventTypes.BoardCardProofPolicySet,
+                new BoardCardProofPolicySet(Id(n), ProofPolicyMode.Exempt, PreviousMode: null, "Only docs changed", _head, "human:cli"), "exempt:" + Id(n).Value);
+        }
+
+        await h.Rebuild();
+        _ = _facts.With(new ReviewFactsSnapshot([Pull(1, _head), Pull(2, new string('b', 40))], Github: null, new ReviewLibraryFacts(Reading: false, Docs: 0, WithErrors: 0, UnreadableRoots: [])));
+
+        var read = await Read(h);
+
+        Assert.Equal((1, 1, 0), (read.ExemptCount, read.UnprovenCount, read.ProvenCount));
+        Assert.Equal(BoardProofStatus.Exempt, read.Outcomes.Single(static o => o.Card == Id(1)).Status);
     }
 
     [Fact]

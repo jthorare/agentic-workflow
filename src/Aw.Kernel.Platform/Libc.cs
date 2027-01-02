@@ -24,6 +24,7 @@ public static partial class Libc
     private const int NoSuchFile = 2;       // the same number on macOS and Linux
     private const int NotADirectory = 20;   // the same number on macOS and Linux
     private const int LinuxReadNoWait = 0x800 | 0x80000;     // O_RDONLY | O_NONBLOCK | O_CLOEXEC
+    private const int MacNoFollow = 0x100;                   // O_NOFOLLOW
     private const int MacReadNoWait = 0x4 | 0x1000000;       // the same three on macOS
 
     private const int SigTtou = 22;   // the same number on macOS and Linux
@@ -92,19 +93,31 @@ public static partial class Libc
     public static int Signal(int pid, int signal) =>
         Kill(pid, signal) == 0 ? 0 : Marshal.GetLastPInvokeError();
 
+    /// <summary>Opens a file for reading, without waiting for another process, and fails when the last part of the path is a link.</summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The open file. A pipe opens too, and can't seek.</returns>
+    /// <exception cref="FileNotFoundException">The file is not there.</exception>
+    /// <exception cref="IOException">The path is a link, or the file can't be opened.</exception>
+    public static SafeFileHandle OpenWithoutFollowing(string path) => OpenForReading(path, OperatingSystem.IsMacOS() ? MacNoFollow : LinuxNoFollow());
+
+    // why two: Linux gives the flag another number on ARM
+    private static int LinuxNoFollow() => RuntimeInformation.ProcessArchitecture is Architecture.Arm64 or Architecture.Arm ? 0x8000 : 0x20000;
+
     /// <summary>Opens a file for reading and never waits for another process, as a plain open of a pipe does.</summary>
     /// <param name="path">The file.</param>
     /// <returns>The open file.</returns>
     /// <exception cref="FileNotFoundException">Nothing is there.</exception>
     /// <exception cref="IOException">It can't be opened.</exception>
-    public static SafeFileHandle OpenWithoutWaiting(string path)
+    public static SafeFileHandle OpenWithoutWaiting(string path) => OpenForReading(path, 0);
+
+    private static SafeFileHandle OpenForReading(string path, int more)
     {
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux())
         {
             return File.OpenHandle(path);
         }
 
-        var file = Open(path, OperatingSystem.IsMacOS() ? MacReadNoWait : LinuxReadNoWait);
+        var file = Open(path, (OperatingSystem.IsMacOS() ? MacReadNoWait : LinuxReadNoWait) | more);
         if (file >= 0)
         {
             return new SafeFileHandle(file, ownsHandle: true);

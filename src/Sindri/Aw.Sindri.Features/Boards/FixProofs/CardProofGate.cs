@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -43,35 +44,52 @@ internal sealed class CardProofGate(
             at = target.Value.Head;
         }
 
-        ProofCommandRun? ran = null;
-        if (run)
+        var before = await Card(card, cancellationToken).ConfigureAwait(false);
+        if (before.IsError)
         {
-            using var entered = callers.EnterService("workflow");
-            var made = await runner.Attempt(new RunBoardProofRequest(card.Value, at), cancellationToken).ConfigureAwait(false);
-            if (made.Made.IsError)
-            {
-                return Unproven(at, made.Made.Error, made.Ran);
-            }
-
-            ran = made.Ran;
+            return before.Error;
         }
 
-        var row = await CardAutomationGate.Fresh(views, ledger, progress, card, cancellationToken).ConfigureAwait(false);
-        return row.IsError ? row.Error
-            : row.Value is null ? SindriErrors.CardNotFound.With($"No card {card.Value}")
-            : Read(row.Value.ProofSummary, at) with { ExitCode = ran?.ExitCode ?? -1 };
+        return run && before.Value.ProofPolicy is not { Mode: ProofPolicyMode.Exempt }
+            ? await RunThenRead(card, at, cancellationToken).ConfigureAwait(false)
+            : Read(before.Value, at);
     }
 
-    private static ProofGateReading Read(BoardCardProofSummary? proof, string head)
+    private async ValueTask<Result<ProofGateReading>> RunThenRead(BoardCardId card, string at, CancellationToken cancellationToken)
     {
-        if (proof is null)
+        using var entered = callers.EnterService("workflow");
+        var (made, ran) = await runner.Attempt(new RunBoardProofRequest(card.Value, at), cancellationToken).ConfigureAwait(false);
+        if (made.IsError)
         {
-            return new ProofGateReading(head, Proven: false, NeedsSubjective: false, "The card has no proof yet");
+            return Unproven(at, made.Error, ran);
         }
 
-        return proof.MergeProblem(head, automatic: false) is { } problem
-            ? new ProofGateReading(head, Proven: false, NeedsSubjective: false, $"Not proven: {problem}", proof.PrimaryOutcome, proof.Provenance)
-            : new ProofGateReading(head, Proven: true, proof.NeedsSubjectiveSignoff, "Proven at this commit", proof.PrimaryOutcome, proof.Provenance);
+        var row = await Card(card, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error : Read(row.Value, at) with { ExitCode = ran?.ExitCode ?? -1 };
+    }
+
+    private async ValueTask<Result<BoardCardRow>> Card(BoardCardId card, CancellationToken cancellationToken)
+    {
+        var row = await CardAutomationGate.Fresh(views, ledger, progress, card, cancellationToken).ConfigureAwait(false);
+        return row.IsError ? row.Error
+            : row.Value is { } found ? found
+            : SindriErrors.CardNotFound.With($"No card {card.Value}");
+    }
+
+    private static ProofGateReading Read(BoardCardRow card, string head)
+    {
+        var proof = card.ProofSummary;
+        if (BoardCardExemptions.Holds(card.ProofPolicy, head))
+        {
+            // why it still needs a look: an exemption says that nothing was checked, so a person decides
+            return new ProofGateReading(head, Proven: true, NeedsSubjective: true, $"The owner exempted {head[..8]}: {card.ProofPolicy?.Reason}",
+                Provenance: ProofSources.OwnerExempt);
+        }
+
+        return BoardCardProofSummary.MergeProblem(proof, head, automatic: false, card.ProofPolicy) is { } problem
+            ? new ProofGateReading(head, Proven: false, NeedsSubjective: false, $"Not proven: {problem}", proof?.PrimaryOutcome, proof?.Provenance)
+            : new ProofGateReading(head, Proven: true, proof?.NeedsSubjectiveSignoff == true, "Proven at this commit", proof?.PrimaryOutcome,
+                proof?.Provenance);
     }
 
     // why only the proof's own codes: a forge or a store that did not answer says nothing about the proof, so that stays an error and the step can run again

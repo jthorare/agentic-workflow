@@ -147,6 +147,9 @@ public sealed partial class ProveFixProofTests
             return ValueTask.FromResult<Result<Unit>>(Unit.Value);
         }
 
+        public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, string key, CancellationToken cancellationToken) =>
+            Picture(card, side, cancellationToken);   // a check of a fix has no screens
+
         public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken) =>
             ValueTask.FromResult(Results.Success(_pictures.TryGetValue(side, out var png) ? png : default(ReadOnlyMemory<byte>?)));
     }

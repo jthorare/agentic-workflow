@@ -55,6 +55,8 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/board-cards/proof-check"] = "keeps the check in a file under Sindri's home with the caller's name in it (FreezeProofCheckService): writes no ledger event",
         ["POST /sindri/board-cards/prove"] = "starts the job ProveFix and writes its proof to a file under Sindri's home (ProveFixService): its only events are the job's own",
         ["POST /sindri/board-cards/proof-run"] = "refused for every agent (DeterministicProofRunnerTests); it starts the job RunBoardProof",
+        ["POST /sindri/board-cards/proof-policy"] = "refused for every agent (DeterministicProofRunnerTests.Policy); the event names the owner",
+        ["POST /sindri/board-cards/{card}/proof/accept-baseline"] = "refused for every agent (DeterministicProofRunnerTests.Policy); the event names the person",
         ["POST /sindri/board-cards/proof-ingest"] = "refused for every agent (DeterministicProofRunnerTests); the recorded proof names the owner",
         ["POST /sindri/boards/{board}/proof-gate"] = "refused for every agent (EnableBoardProofGateTests); each of its steps is a command that names the owner itself",
         ["POST /sindri/board-cards/merge"] = "refused for every agent (MergeCardServiceTests); the owner's merge is on GitHub, and only the command.handled audit row names the caller",

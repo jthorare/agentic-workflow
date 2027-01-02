@@ -62,7 +62,7 @@ internal sealed class ProofTargets(IBoardCards cards, IViewReader views, IPullRe
 
         var live = pull.Value.HeadSha.ToLowerInvariant();
         return head is null || string.Equals(head, live, StringComparison.OrdinalIgnoreCase)
-            ? new ProofTarget(card, board, repo, number, live)
+            ? new ProofTarget(card, board, repo, number, live) { BaseBranch = pull.Value.Base, BaseSha = pull.Value.BaseSha }
             : SindriErrors.ProofHeadMismatch.With($"The live head of {primary} is {live}, not {head} (fix: run the proof on the live head)");
     }
 }

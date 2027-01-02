@@ -258,11 +258,13 @@ checks the marker against the ledger before publishing or discarding the staged 
 
 | Command | Route | Who | Exit codes |
 |---|---|---|---|
-| `sindri board card proof-run <card> --head <sha>` | `POST /sindri/board-cards/proof-run` (a job) | you, or a `proof_evaluate` step | 0 proven, 1 refused or failed, 2 error |
+| `sindri board card proof-run <card> --head <sha>` | `POST /sindri/board-cards/proof-run` (a job) | you, or a `proof_evaluate` step | 0 proven, 1 refused or failed, 2 error or a broken command |
+| `sindri board card proof-policy <card> --mode <mode>` | `POST /sindri/board-cards/proof-policy` | you, at this computer | 0 set, 1 refused, 2 error |
+| `sindri board card proof-accept-baseline <card> --head <sha>` | `POST /sindri/board-cards/{card}/proof/accept-baseline` | you, also on a paired phone | 0 accepted, 1 refused, 2 error |
 | `sindri board card proof-ingest <card> --pack <path> --owner-attest` | `POST /sindri/board-cards/proof-ingest` | you | 0 proven, 1 refused, 2 error |
 | `sindri board card merge <card> --head <sha>` | `POST /sindri/board-cards/merge` | you, or a `board_card_merge` step | 0 merged, 1 held, 2 error |
 | `sindri board enable-proof-gate <board>` | `POST /sindri/boards/{board}/proof-gate` | you | 0 on, 1 refused, 2 error |
-| `sindri board outcomes <board>` | `GET /sindri/boards/{board}/outcomes`, MCP `board_outcomes` | anyone (fenced for sessions) | 0 all proven, 1 not all, 2 error |
+| `sindri board outcomes <board>` | `GET /sindri/boards/{board}/outcomes`, MCP `board_outcomes` | anyone (fenced for sessions) | 0 all proven or exempt, 1 not all, 2 error |
 
 An agent session and the home Mate get `SND-AUTH-002` for the first two and for `enable-proof-gate`, and `SND-MERGE-001` for the merge.
 

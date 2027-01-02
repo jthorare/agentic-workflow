@@ -42,12 +42,13 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
         var hash = check?.Hash;
         var words = check is null ? [] : ProofWords.Of(check.Script);
         var tally = history is { Starts: 0, Proofs.Count: 0 } ? null : ProofTally.Of(history);
-        if (history.Newest is not { } proof)
+        if (history.Newest is not { } newest)
         {
             return new GetFixProofResponse(hash, words, Proof: null, Age: null, tally);
         }
 
         var summary = card.ProofSummary;
+        var proof = WithAccepted(newest, summary);
         if (summary is { TerminalProven: true } && proof.Verdict == ProofVerdict.Fixed && summary.Matches(proof))
         {
             return new GetFixProofResponse(hash, words, proof, ProofAge.Current, tally);
@@ -56,6 +57,10 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
         var head = await Head(card, cancellationToken).ConfigureAwait(false);
         return head.IsError ? head.Error : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally);
     }
+
+    // why from the card: what a person accepted is in the ledger, and the file is never changed
+    private static FixProof WithAccepted(FixProof newest, BoardCardProofSummary? summary) =>
+        summary?.VisualBaselines is { } visuals && summary.Matches(newest) ? newest with { VisualBaselines = visuals } : newest;
 
     private static string? CurrentDigest(FixProof proof, BoardCardProofSummary? summary, string? hash) =>
         proof.Kind == ProofKind.VerificationPack ? summary?.Digest : hash;

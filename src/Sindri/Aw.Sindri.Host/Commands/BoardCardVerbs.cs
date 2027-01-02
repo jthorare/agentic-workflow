@@ -278,6 +278,7 @@ internal sealed class BoardCardVerbs(ControlPlaneClient client, Output output, F
     internal static string Words(BoardCardHistoryRow line) => line.Change switch
     {
         BoardCardChange.ProofRecorded => "proof recorded",
+        BoardCardChange.ProofPolicySet or BoardCardChange.ProofBaselineAccepted => CardProofPolicyVerbs.Words(line) + Opt(": ", line.Reason),
         BoardCardChange.Added => $"added in {line.Column}: {line.Title}",
         BoardCardChange.Updated when line.Reason is { } said => said,
         BoardCardChange.Updated => $"title or key changed: {line.Title}{Opt(" ", line.IssueKey)}",

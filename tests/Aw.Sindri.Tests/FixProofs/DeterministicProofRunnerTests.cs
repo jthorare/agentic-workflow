@@ -22,7 +22,7 @@ namespace Aw.Sindri.Tests.FixProofs;
 
 /// <summary>The board's own command proves a card on the live head, for the owner and for a workflow; a pack from elsewhere counts on the owner's word only. The store and its signatures are real.</summary>
 [Lane(TestLane.Integration)]
-public sealed class DeterministicProofRunnerTests : IDisposable
+public sealed partial class DeterministicProofRunnerTests : IDisposable
 {
     private const string Checkout = "/repos/api";
     private const string Printed = """SINDRI_PROOF_OUTCOME_JSON:{"headline":"Size","metric":"KB","before":"65.8","after":"9.4","delta":"-86%","evidenceRef":"stdout","kind":"objective","shape":"metricDelta","improved":true}""";
@@ -66,7 +66,7 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         await _rig.H.Boards.CatchUp();
         var summary = (await _rig.Row(card)).ProofSummary!;
         Assert.Equal(("65.8", "9.4"), (summary.PrimaryOutcome!.Before, summary.PrimaryOutcome.After));
-        Assert.Null(summary.MergeProblem(_head, automatic: true));
+        Assert.Null(BoardCardProofSummary.MergeProblem(summary, _head, automatic: true));
     }
 
     [Theory]
@@ -123,7 +123,7 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         _ = (await Prove(card)).Value;
 
         await _rig.H.Boards.CatchUp();
-        Assert.NotNull((await _rig.Row(card)).ProofSummary!.MergeProblem(_head, automatic: true));
+        Assert.NotNull(BoardCardProofSummary.MergeProblem((await _rig.Row(card)).ProofSummary, _head, automatic: true));
     }
 
     [Theory]
@@ -193,8 +193,8 @@ public sealed class DeterministicProofRunnerTests : IDisposable
         Assert.False(ProofSources.IsBoardRun(proof.Provenance), proof.Provenance);
         await _rig.H.Boards.CatchUp();
         var summary = (await _rig.Row(card)).ProofSummary!;
-        Assert.NotNull(summary.MergeProblem(_head, automatic: true));
-        Assert.Null(summary.MergeProblem(_head, automatic: false));
+        Assert.NotNull(BoardCardProofSummary.MergeProblem(summary, _head, automatic: true));
+        Assert.Null(BoardCardProofSummary.MergeProblem(summary, _head, automatic: false));
     }
 
     private static string Pack(BoardCardId card) =>

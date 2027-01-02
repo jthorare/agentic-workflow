@@ -171,6 +171,9 @@ internal static class Usage
         "       sindri " + CardProofRunVerbs.Usage
             + "   the owner's proof verbs: run the board's own proof command on the card's live head, as a job; record a pack made elsewhere; merge the "
             + "card's PR at that whole commit, which must still be its live head",
+        "       sindri " + CardProofPolicyVerbs.Usage
+            + "   what the card's proof has to show (the owner's only; an exemption is for one commit and needs a reason), and which new pictures of its "
+            + "screens are the ones to compare with from now on",
         "       sindri session links [--json] [--fence | --no-fence] [--no-start]   every session tied to a card, issue or PR, newest first (session wrap and "
             + "the other session verbs are unchanged)",
         "       sindri session focus-rex <block> [--json] [--no-start]   ask the Rex app to focus a block (an agent session may run it; exit 0 focused, 1 not "
@@ -186,9 +189,10 @@ internal static class Usage
         "       sindri " + BoardNumbersVerb.Usage
             + "   one board's numbers for a period (default 7d): finished cards, rescues by hand, waits, steps run again; --public prints no name or title",
         "       sindri " + BoardOutcomesVerb.Usage
-            + "   what each card on the board proved, before -> after (exit 0 only when every card is proven)",
+            + "   what each card on the board proved, before -> after (exit 0 only when every card is proven or exempt)",
         "       sindri " + BoardSettingsVerb.Usage
-            + "   set what the board does by itself; --proof-runner-cmd takes every word after it, so it comes last",
+            + "   set what the board does by itself; --proof-runner-cmd takes every word after it, "
+                + "so it comes last, and without it the board keeps its command",
         "       sindri " + BoardProofGateVerb.Usage
             + "   make the board's proof workflows, add the 'Proof Gate' column and bind the columns that have no rule; "
             + "only you can run it, and it is safe to run again",

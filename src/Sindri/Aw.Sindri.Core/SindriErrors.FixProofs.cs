@@ -40,7 +40,14 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ProofToolError = new("SND-PROOF-011", ErrorKind.Unavailable,
         "The proof command is broken, so the change was not judged (fix: repair the command or this computer, then run the proof again)");
 
+    /// <summary>SND-PROOF-012: the proof passed and is not what the card asks for.</summary>
+    public static readonly ErrorDefinition ProofPolicyUnsatisfied = new("SND-PROOF-012", ErrorKind.Conflict, "The proof is not what this card asks for");
+
+    /// <summary>SND-PROOF-013: the picture can't become the one to compare with.</summary>
+    public static readonly ErrorDefinition ProofBaselineNotEligible = new("SND-PROOF-013", ErrorKind.Conflict, "This picture can't be accepted");
+
     private static ErrorDefinition[] EveryFixProof() =>
         [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed,
-            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing, ProofCommandFailed, ProofCommandMissing, ProofToolError];
+            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing, ProofCommandFailed, ProofCommandMissing, ProofToolError,
+            ProofPolicyUnsatisfied, ProofBaselineNotEligible];
 }

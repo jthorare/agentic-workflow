@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 
@@ -9,9 +11,19 @@ public sealed record BoardCardProofSummary(
     DateTimeOffset RecordedAt, ProofOutcome? PrimaryOutcome, int OutcomeCount, int ObjectiveCount, bool NeedsSubjectiveSignoff,
     string? SubjectiveApprovedBy, bool TerminalProven = false, string? MergedAtCommit = null)
 {
+    /// <summary>The screens of the proof and which of them a person accepted; null for a proof without any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ProofVisualBaselineSummary>? VisualBaselines { get; init; }
+
+    // why the primary one is enough: the recorder puts a measured value before every other outcome
+    private bool HasMetricDelta => ProofPolicies.IsMeasured(PrimaryOutcome);
+
     internal static BoardCardProofSummary From(BoardCardProofRecorded p, DateTimeOffset at) =>
         new(p.Verdict, p.Kind, p.HeadCommit, p.Digest, p.Provenance, p.HasPictures, at, p.PrimaryOutcome,
-            p.OutcomeCount, p.ObjectiveCount, p.NeedsSubjectiveSignoff, p.SubjectiveApprovedBy);
+            p.OutcomeCount, p.ObjectiveCount, p.NeedsSubjectiveSignoff, p.SubjectiveApprovedBy)
+        {
+            VisualBaselines = p.VisualBaselines,
+        };
 
     /// <summary>Whether the board still reports this proof's head, evidence and verdict.</summary>
     /// <param name="proof">The proof to compare.</param>
@@ -24,11 +36,24 @@ public sealed record BoardCardProofSummary(
             && string.Equals(Digest, proof.Digest(), StringComparison.Ordinal);
     }
 
-    /// <summary>Why this proof doesn't let a workflow merge the commit, or null when it does.</summary>
+    /// <summary>Why a card's proof doesn't let a workflow merge the commit, or null when it does.</summary>
+    /// <param name="proof">The card's proof, or null when it has none.</param>
     /// <param name="head">The commit.</param>
     /// <param name="automatic">True when nobody is asked: then Sindri must have run the board's own command, and nobody needs to look.</param>
+    /// <param name="policy">What the owner asks of the card's proof.</param>
     /// <returns>The reason, or null.</returns>
-    public string? MergeProblem(string head, bool automatic)
+    public static string? MergeProblem(BoardCardProofSummary? proof, string head, bool automatic, CardProofPolicy? policy = null)
+    {
+        ArgumentNullException.ThrowIfNull(head);
+        return BoardCardExemptions.Holds(policy, head) ? automatic ? "an exempt card still needs the owner's yes" : null
+            : policy is { Mode: ProofPolicyMode.Exempt } ? $"the owner exempted {policy.ExemptHead}, not {head}"
+            : proof is null ? "the card has no proof"
+            : policy is { Mode: ProofPolicyMode.MetricDelta } && !proof.HasMetricDelta
+                ? "the card asks for a measured value that got better, and its proof has none; run the proof again"
+            : proof.Problem(head, automatic);
+    }
+
+    private string? Problem(string head, bool automatic)
     {
         if (!string.Equals(HeadCommit, head, StringComparison.OrdinalIgnoreCase))
         {
@@ -47,6 +72,20 @@ public sealed record BoardCardProofSummary(
             : NeedsSubjectiveSignoff ? "a person must still look at the result"
             : null;
     }
+
+    // why by digest of the picture: an accepted picture of an older proof says nothing about this one
+    internal BoardCardProofSummary Accepted(BoardCardProofBaselineAccepted accepted, DateTimeOffset at) =>
+        VisualBaselines is null || !string.Equals(HeadCommit, accepted.HeadCommit, StringComparison.OrdinalIgnoreCase)
+            ? this
+            : this with
+            {
+                VisualBaselines =
+                [
+                    .. VisualBaselines.Select(v => v.BaselineKey == accepted.BaselineKey && v.AfterSha256 == accepted.BaselineSha256
+                        ? v with { AcceptedAt = at, AcceptedBy = accepted.Actor, BaselineSha256 = accepted.BaselineSha256 }
+                        : v),
+                ],
+            };
 
     internal BoardCardProofSummary Merged(string? head) =>
         Verdict == ProofVerdict.Fixed && !string.IsNullOrWhiteSpace(head) && string.Equals(HeadCommit, head, StringComparison.OrdinalIgnoreCase)

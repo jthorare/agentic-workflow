@@ -17,4 +17,8 @@ namespace Aw.Sindri.Features.Boards;
 public sealed record GetBoardOutcomesResponse(
     AsOf AsOf, BoardId Board, BoardClosePolicy? ClosePolicy, bool AutoMergeProven,
     int ProvenCount, int UnprovenCount, int StaleCount, int SubjectivePendingCount,
-    IReadOnlyList<BoardCardOutcome> Outcomes);
+    IReadOnlyList<BoardCardOutcome> Outcomes)
+{
+    /// <summary>Cards the owner exempted at the commit they stand at.</summary>
+    public int ExemptCount { get; init; }
+}

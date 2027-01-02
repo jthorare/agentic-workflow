@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 
@@ -15,6 +16,8 @@ public sealed partial class BoardNumbersFold
             c.Proof = BoardCardProofSummary.From(p, e.Envelope.OccurredAt);
             f.Touch(c, e.Envelope.OccurredAt);
         }));
+        folds[EventTypes.BoardCardProofPolicySet] = static (f, e) => f.Read<BoardCardProofPolicySet>(e, p => f.On(p.Card, c =>
+            c.ProofPolicy = new CardProofPolicy(p.Mode, p.Reason, p.ExemptHead, p.Actor, e.Envelope.OccurredAt)));
         folds[EventTypes.BoardCardMerged] = static (f, e) => f.Read<BoardCardMerged>(e, p => f.On(p.Card, c =>
         {
             _ = f._merged.Add(p.Pr);

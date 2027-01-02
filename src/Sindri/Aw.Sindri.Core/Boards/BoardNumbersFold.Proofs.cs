@@ -32,13 +32,23 @@ public sealed partial class BoardNumbersFold
         !proof.TerminalProven && card.PrimaryPr is { } pr && _heads.TryGetValue(pr, out var head)
         && !string.Equals(head, proof.HeadCommit, StringComparison.OrdinalIgnoreCase);
 
+    private bool Exempt(BoardNumbersCard card) =>
+        BoardCardExemptions.Holds(card.ProofPolicy, card.PrimaryPr is { } pr ? _heads.GetValueOrDefault(pr) : null);
+
     private BoardProofNumbers Proofs(List<BoardNumbersCard> cards, bool named)
     {
         var stale = 0;
         var pending = 0;
+        var exempt = 0;
         List<BoardCardProofSummary> proven = [];
         foreach (var card in cards)
         {
+            if (Exempt(card))
+            {
+                exempt++;
+                continue;
+            }
+
             if (card.Proof is not { } proof)
             {
                 continue;
@@ -59,7 +69,11 @@ public sealed partial class BoardNumbersFold
         }
 
         var outcomes = proven.OrderByDescending(static p => p.RecordedAt).Select(static p => p.PrimaryOutcome).OfType<ProofOutcome>();
-        return new BoardProofNumbers(proven.Count, cards.Count - proven.Count - stale, stale,
-            proven.Count(static p => p.PrimaryOutcome?.Shape == ProofOutcomeShape.MetricDelta), pending, named ? [.. outcomes.Take(3)] : null);
+        return new BoardProofNumbers(proven.Count, cards.Count - proven.Count - stale - exempt, stale,
+            proven.Count(static p => p.PrimaryOutcome?.Shape == ProofOutcomeShape.MetricDelta), pending,
+            named ? [.. outcomes.Take(3)] : null)
+        {
+            Exempt = exempt,
+        };
     }
 }

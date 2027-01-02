@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Boards;
@@ -59,6 +60,10 @@ public sealed record BoardCardRow(
     /// <summary>Gets where the card stands in its column's skills, as of the last stay a skill was sent for.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ColumnSequence? ColumnRun { get; init; }
+
+    /// <summary>What the owner asks of this card's proof; null lets the board decide.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CardProofPolicy? ProofPolicy { get; init; }
 
     /// <summary>One comparison and counts. The file store holds the full proof.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

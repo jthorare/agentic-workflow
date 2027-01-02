@@ -7,7 +7,7 @@ public static class ProofFailures
     /// <param name="code">The error's code.</param>
     /// <returns>The kind; a proof code that says neither is a missing proof.</returns>
     public static ProofFailureKind Of(string code) =>
-        Is(code, SindriErrors.ProofCommandFailed.Code) ? ProofFailureKind.AssertionFailed
+        Is(code, SindriErrors.ProofCommandFailed.Code) || Is(code, SindriErrors.ProofPolicyUnsatisfied.Code) ? ProofFailureKind.AssertionFailed
         : Is(code, SindriErrors.ProofToolError.Code) || Is(code, SindriErrors.ProofCommandMissing.Code) ? ProofFailureKind.ToolError
         : ProofFailureKind.MissingProof;
 

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
@@ -43,6 +44,8 @@ internal sealed partial class FileProofStore
         proof.Kind == ProofKind.VerificationPack && proof.Verdict == ProofVerdict.Fixed
         && proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective)
         && FixProof.IsCommit(proof.NewCommit)
+        && (proof.VisualBaselines is null
+            || (proof.VisualBaselines.Count <= ProofVisualRules.MaxVisuals && proof.VisualBaselines.All(static v => ProofVisualRules.IsKey(v.BaselineKey))))
         && ValidSource(proof.PackDigest, proof.Provenance);
 
     private static bool ValidSource(string? packDigest, string? provenance) =>
@@ -72,8 +75,24 @@ internal sealed partial class FileProofStore
         root.TryGetProperty("outcomes", out var outcomes) && outcomes.ValueKind == JsonValueKind.Array
         && outcomes.GetArrayLength() == proof.Outcomes.Count
         && outcomes.EnumerateArray().Zip(proof.Outcomes).All(static pair => MatchesOutcome(pair.First, pair.Second))
+        && MatchesVisuals(root, proof)
         && (!root.TryGetProperty("needs_subjective", out var needs) || needs.ValueKind == JsonValueKind.False
             || (needs.ValueKind == JsonValueKind.True && proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective));
+
+    // why the second half: a screen that only a program looked at never counts as seen by a person
+    private static bool MatchesVisuals(JsonElement root, FixProof proof)
+    {
+        var said = ProofVisualRules.Read(root);
+        return said.IsSuccess
+            && said.Value.SequenceEqual((proof.VisualBaselines ?? []).Select(static v => v.Report()))
+            && (!said.Value.Any(ProofVisualRules.NeedsEyes) || proof.PendingSubjectiveKind == ProofOutcomeKind.Subjective);
+    }
+
+    private static bool HasItsPictures(FixProof proof, IReadOnlyDictionary<(ProofSide Side, string Key), ReadOnlyMemory<byte>>? pictures) =>
+        (proof.VisualBaselines ?? []).All(v => pictures?.TryGetValue((ProofSide.New, v.BaselineKey), out var png) == true
+            ? string.Equals(Convert.ToHexStringLower(SHA256.HashData(png.Span)), v.AfterSha256, StringComparison.Ordinal)
+            : v.AfterSha256 is null)
+        && (pictures?.Keys.All(k => proof.VisualBaselines?.Any(v => v.BaselineKey == k.Key) == true) ?? true);
 
     private static bool MatchesOutcome(JsonElement element, ProofOutcome expected)
     {

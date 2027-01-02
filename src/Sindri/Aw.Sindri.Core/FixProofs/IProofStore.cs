@@ -48,4 +48,12 @@ public interface IProofStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The PNG, or null when there is none.</returns>
     public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, CancellationToken cancellationToken);
+
+    /// <summary>A picture of one screen of the card's newest proof.</summary>
+    /// <param name="card">The card.</param>
+    /// <param name="side">The commit.</param>
+    /// <param name="key">The screen's name.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The PNG, or null when the proof has no such screen or picture.</returns>
+    public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, string key, CancellationToken cancellationToken);
 }

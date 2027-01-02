@@ -1,5 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Boards.Settings;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -21,7 +23,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         EventTypes.BoardCardAdded, EventTypes.BoardCardUpdated, EventTypes.BoardCardMoved, EventTypes.BoardCardPrBound, EventTypes.BoardCardFlagsSet, EventTypes.BoardCardRemoved, EventTypes.BoardCardDetailsSet,
         EventTypes.BoardCardArchiveSet, EventTypes.BoardCardLinked, EventTypes.BoardCardLinkConflicted, EventTypes.BoardCardReopened, EventTypes.BoardCardMerged, EventTypes.BoardCardMergeUnanswered, EventTypes.BoardBindingSettled,
         EventTypes.BoardCardReplied, EventTypes.BoardColumnStarted, EventTypes.BoardColumnReported,
-        EventTypes.BoardPrObserved, EventTypes.BoardCardProofRecorded,
+        EventTypes.BoardPrObserved, EventTypes.BoardCardProofRecorded, EventTypes.BoardCardProofPolicySet, EventTypes.BoardCardProofBaselineAccepted,
     ];
 
     public IReadOnlyList<string> Views => [ViewNames.BoardCards, ViewNames.BoardCardHistory, ViewNames.BoardCardReplies];
@@ -74,8 +76,7 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
         var at = fold.At;
         return fold.Recorded.Envelope.Type switch
         {
-            EventTypes.BoardCardProofRecorded => Change<BoardCardProofRecorded>(fold, static p => p.Card,
-                (c, p) => (c with { ProofSummary = BoardCardProofSummary.From(p, at), UpdatedAt = at }, fold.Line(c, BoardCardChange.ProofRecorded))),
+            EventTypes.BoardCardProofRecorded or EventTypes.BoardCardProofPolicySet or EventTypes.BoardCardProofBaselineAccepted => Proof(fold),
             EventTypes.BoardCardArchiveSet => Change<BoardCardArchiveSet>(fold, static p => p.Card,
                 (c, p) => (c with { Archived = p.Archived, Removed = p.Archived, HandsOff = c.HandsOff || p.Hold is not null, Version = p.Version, UpdatedAt = at, AutoMove = null },
                     fold.Line(c, p.Archived ? BoardCardChange.Removed : BoardCardChange.Restored) with { Reason = p.Hold })),
@@ -111,6 +112,30 @@ internal sealed partial class BoardCardsProjection(EventFactory events) : IProje
             _ => ValueTask.FromResult<Result<Unit>>(Unit.Value),
         };
     }
+
+    // the events of a card's proof: a new one, what the owner asks of it, and an accepted picture
+    private ValueTask<Result<Unit>> Proof(Fold fold)
+    {
+        var at = fold.At;
+        return fold.Recorded.Envelope.Type switch
+        {
+            EventTypes.BoardCardProofPolicySet => Change<BoardCardProofPolicySet>(fold, static p => p.Card,
+                (c, p) => (c with { ProofPolicy = new CardProofPolicy(p.Mode, p.Reason, p.ExemptHead, p.Actor, at), UpdatedAt = at },
+                    fold.Line(c, BoardCardChange.ProofPolicySet) with { Reason = PolicyWords(p) })),
+            EventTypes.BoardCardProofBaselineAccepted => Change<BoardCardProofBaselineAccepted>(fold, static p => p.Card,
+                (c, p) => (c with { ProofSummary = c.ProofSummary?.Accepted(p, at), UpdatedAt = at },
+                    fold.Line(c, BoardCardChange.ProofBaselineAccepted) with { Reason = p.BaselineKey })),
+            _ => Change<BoardCardProofRecorded>(fold, static p => p.Card,
+                (c, p) => (c with { ProofSummary = BoardCardProofSummary.From(p, at), UpdatedAt = at }, fold.Line(c, BoardCardChange.ProofRecorded))),
+        };
+    }
+
+    private static string PolicyWords(BoardCardProofPolicySet set) => (set.Mode switch
+    {
+        ProofPolicyMode.Exempt => "exempt at " + set.ExemptHead,
+        ProofPolicyMode.MetricDelta => "needs a measured value that got better",
+        ProofPolicyMode.InvariantOnly or _ => "an invariant is enough",
+    }) + (set.Reason is null ? string.Empty : ": " + set.Reason);
 
     // null keeps what the card has, an empty text clears it
     private static string? Field(string? sent, string? kept) => sent is null ? kept : sent.Length == 0 ? null : sent;

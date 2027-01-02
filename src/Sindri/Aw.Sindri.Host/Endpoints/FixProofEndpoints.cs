@@ -7,6 +7,7 @@ namespace Aw.Sindri.Host.Endpoints;
 /// <summary>
 /// The proof of a repair (issue 7049): GET /sindri/board-cards/{card}/proof and /proof/old or /proof/new (a picture) read; POST /sindri/board-cards/proof-check hands in a check and
 /// POST /sindri/board-cards/prove runs it as a job. No route takes a verdict.
+/// POST /sindri/board-cards/proof-policy says what the proof has to show, and POST /sindri/board-cards/{card}/proof/accept-baseline accepts new pictures.
 /// </summary>
 internal static class FixProofEndpoints
 {
@@ -19,8 +20,9 @@ internal static class FixProofEndpoints
             var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
             return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();
         });
-        _ = group.MapGet("/board-cards/{card}/proof/{side}", static async (string card, string side, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapGet("/board-cards/{card}/proof/{side}",
+            static async (string card, string side, string? key, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
+            => (await service.Handle(new GetProofPictureRequest(card, side, key), ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }
 
@@ -31,6 +33,19 @@ internal static class FixProofEndpoints
         _ = group.MapPost("/board-cards/proof-ingest", static async (
             IngestProofPackRequest body, IService<IngestProofPackRequest, ProveFixResult> service, CancellationToken ct)
             => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/proof-policy", static async (
+            SetCardProofPolicyRequest body, IService<SetCardProofPolicyRequest, SetCardProofPolicyResponse> service, CancellationToken ct)
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+        _ = group.MapPost("/board-cards/{card}/proof/accept-baseline", static async (
+            string card, AcceptProofBaselineBody body, IService<AcceptProofBaselineRequest, AcceptProofBaselineResponse> service, CancellationToken ct)
+            => (await service.Handle(new AcceptProofBaselineRequest(card, body.Head, body.BaselineKey, body.AcceptAll),
+                ct).ConfigureAwait(false)).ToHttpResult());
         return group.MapJob<ProveFixRequest, ProveFixResult>("/board-cards/prove").MapJob<RunBoardProofRequest, ProveFixResult>("/board-cards/proof-run");
     }
+
+    /// <summary>Which new pictures a person accepts.</summary>
+    /// <param name="Head">The commit the person looked at.</param>
+    /// <param name="BaselineKey">One screen.</param>
+    /// <param name="AcceptAll">Or every screen that waits.</param>
+    internal sealed record AcceptProofBaselineBody(string Head, string? BaselineKey = null, bool AcceptAll = false);
 }

@@ -112,12 +112,27 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         return text.ToString();
     }
 
+    private static string Seen(ProofVisualBaselineSummary visual) =>
+        (visual.DiffScore is { } score ? string.Create(CultureInfo.InvariantCulture, $"{score * 100:0.0}% changed") : "no accepted picture yet")
+        + ", " + visual.JudgeVerdict + (visual.AcceptedBy is { } by ? ", accepted by " + by : string.Empty);
+
     private static string Pack(StringBuilder text, FixProof proof)
     {
         _ = text.AppendLine(CultureInfo.InvariantCulture, $"commit {proof.NewCommit[..12]}  by {proof.Provenance}  {proof.At:u}");
         foreach (var outcome in proof.Outcomes)
         {
             _ = text.Append("  ").AppendLine(Line(outcome));
+        }
+
+        foreach (var visual in proof.VisualBaselines ?? [])
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture, $"  screen {visual.BaselineKey}: {Seen(visual)}");
+        }
+
+        if (proof.VisualBaselines?.Any(static v => v.CanAccept()) == true)
+        {
+            _ = text.AppendLine(CultureInfo.InvariantCulture,
+                $"look at the new pictures, then: sindri board card proof-accept-baseline {proof.Card.Value} --head {proof.NewCommit} --accept-all");
         }
 
         return text.Append(proof.PendingSubjectiveKind is null ? string.Empty : "a person must still look at it\n").ToString();
