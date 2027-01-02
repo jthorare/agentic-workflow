@@ -10,7 +10,6 @@ namespace Aw.Hooks.Infrastructure;
 internal sealed class ProviderConfigFiles(TimeProvider clock) : IProviderConfigFiles
 {
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-    private const UnixFileMode AnyExecute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
 
     public Result<string?> Read(string path)
     {
@@ -48,16 +47,16 @@ internal sealed class ProviderConfigFiles(TimeProvider clock) : IProviderConfigF
             }
 
             _ = Directory.CreateDirectory(Path.GetDirectoryName(file) ?? ".");
-            using (var writer = new StreamWriter(SafeRegularFile.CreateNewOwnerOnly(staged)))
+            if (File.Exists(file))
             {
-                writer.Write(text);
+                File.Copy(file, staged);   // the copy has the file's mode, and keeps it when the text is replaced
+            }
+            else
+            {
+                SafeRegularFile.CreateNewOwnerOnly(staged).Dispose();
             }
 
-            if (!OperatingSystem.IsWindows() && File.Exists(file))
-            {
-                File.SetUnixFileMode(staged, File.GetUnixFileMode(file));
-            }
-
+            File.WriteAllText(staged, text);
             File.Move(staged, file, overwrite: true);
             return file;
         }
@@ -90,8 +89,7 @@ internal sealed class ProviderConfigFiles(TimeProvider clock) : IProviderConfigF
         }
     }
 
-    public bool IsExecutable(string path) =>
-        File.Exists(path) && (OperatingSystem.IsWindows() || (File.GetUnixFileMode(path) & AnyExecute) != UnixFileMode.None);
+    public bool IsExecutable(string path) => HookState.CanExecute(path);
 
     // A dotfiles link stays a link: the write replaces what it points at. A link to nothing is refused, not silently replaced.
     private static Result<string> Target(string path)

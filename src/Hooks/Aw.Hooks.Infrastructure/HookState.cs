@@ -130,7 +130,7 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
     [LibraryImport("libc", EntryPoint = "access", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Access(string path, int mode);
 
-    private static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows() || Access(path, 1) == 0);
+    internal static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows() || Access(path, 1) == 0);
 
     public void Prune() => StateRetentionGc.Run(settings, clock.GetUtcNow());
     public void PruneSessions() => StateRetentionGc.PruneSessions(settings, clock.GetUtcNow());
