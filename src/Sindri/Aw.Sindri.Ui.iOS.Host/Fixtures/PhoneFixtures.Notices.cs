@@ -7,6 +7,14 @@ namespace Aw.Sindri.Ui.iOS.Host.Fixtures;
 /// <content>The Notifications page.</content>
 internal static partial class PhoneFixtures
 {
+    // The screens whose fixtures are in files of their own.
+    private static IEnumerable<KeyValuePair<string, Func<object>>> Others() => StartFixtures
+        .Screens(Over, PhoneCardFixtures.Screens(Opened, Mates()))
+        .Concat(SessionFixtures.Screens(Over))
+        .Concat(States())
+        .Concat(AllBoards())
+        .Concat(NoticeStates());
+
     private static Dictionary<string, Func<object>> NoticeStates() => new(StringComparer.Ordinal)
     {
         ["L4-notifications"] = static () => Notices(refused: false),
