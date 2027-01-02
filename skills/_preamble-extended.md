@@ -47,7 +47,7 @@ Read after `_preamble.md`, only when `${AW_PREAMBLE:-off}` is `on`.
 > | `/harvest-check` | Turn a recurring review finding or CI failure into a local automated check |
 > | `/verify-changed` | Run format, lint and affected tests on the branch diff before a PR |
 > | `/verify-app` | Unified web, iOS, and desktop live app verification with evidence pack (`--platform <web\|ios\|desktop>`) |
-> | `/autoplan` | Plan meta-orchestrator (productReview + archReview + planDesignReview + planDevexReview + cso in parallel) |
+> | `/autoplan` | Plan meta-orchestrator (productReview + archReview + planDesignReview + planDevexReview + cso in parallel, then the 3-model committee for a packet) |
 > | `/planDesignReview` | Design-lens review of plan docs |
 > | `/planDevexReview` | DX-lens review of plan docs |
 > | `/cso` | OWASP Top 10 + STRIDE threat model (plan or PR diff) |

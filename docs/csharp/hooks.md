@@ -124,3 +124,13 @@ Written from `src/Hooks/Aw.Hooks.Features/Install/HookPacks.cs`, the one source.
 ```bash
 bash src/Hooks/aot-smoke/run.sh
 ```
+
+The smoke ends with the time of each of the 33 hooks that used to be bash scripts. To measure with more calls:
+
+```bash
+python3 src/Hooks/aot-smoke/latency.py artifacts/aot-hooks-smoke/bin/aw-hook --samples 100
+```
+
+The budget is 25 ms at p95 for the hook's own work. That is the CPU time of the `aw-hook` process without the programs it starts.
+CPU time leaves out waiting, so the table also shows the end-to-end wall time, which has no budget. Compare it with the
+`/usr/bin/true` line, which shows how busy the computer is. The script exits 3 when a hook is over the budget.
