@@ -54,7 +54,7 @@ public interface IWorktreeInspector
     /// <summary>A process whose working folder is inside the worktree, for the release refusal.</summary>
     /// <param name="path">The worktree.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>
-    /// <returns>A short description of the first one, or null when none is found (and always null where the process table can't be read).</returns>
+    /// <returns>A short description of the first one, or null when none is found (and always null where <see cref="SeesHolders"/> is false). A look that failed on macOS is a holder too: nobody knows who works there.</returns>
     public ValueTask<string?> HeldBy(string path, CancellationToken cancellationToken);
 
     /// <summary>The worktrees git lists for the repo, and the folders under '.claude/worktrees', that are not in <paramref name="tracked"/>. The main checkout is left out.</summary>
@@ -87,6 +87,13 @@ public interface IWorktreeInspector
     /// <param name="cancellationToken">Cancels the git call.</param>
     /// <returns>The short branch name, or null.</returns>
     public ValueTask<string?> CurrentBranch(string path, CancellationToken cancellationToken) => ValueTask.FromResult<string?>(null);
+
+    /// <summary>The branches of 'origin' whose last known tip is the worktree's HEAD: work is often published under another name than the local branch has, and a detached HEAD has none.</summary>
+    /// <param name="path">The worktree's folder.</param>
+    /// <param name="cancellationToken">Cancels the git call.</param>
+    /// <returns>The branch names without 'origin/'; null when git can't say, or this inspector can't tell.</returns>
+    public ValueTask<IReadOnlyList<string>?> PublishedAs(string path, CancellationToken cancellationToken) =>
+        ValueTask.FromResult<IReadOnlyList<string>?>(null);
 
     /// <summary>Whether <see cref="HeldBy"/> can see the processes here. When it can't, its null does not mean that nobody works in a folder.</summary>
     public bool SeesHolders => true;

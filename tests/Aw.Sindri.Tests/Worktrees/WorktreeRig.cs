@@ -113,6 +113,9 @@ internal sealed class WorktreeRig : IDisposable
     /// <summary>Where <see cref="Registry"/> keeps its records.</summary>
     internal string RegistryFile { get; }
 
+    /// <summary>The worktrees launches made, as the sweep goes over them; none until a test puts some here.</summary>
+    internal ILocalWorktrees Local { get; set; } = new FixedLocalWorktrees(new LocalWorktreeSweep([], new Dictionary<string, string>(StringComparer.Ordinal), []));
+
     /// <summary>The time a new record gets.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
@@ -184,7 +187,7 @@ internal sealed class WorktreeRig : IDisposable
         new RemoveWorktreeService(Access(caller), _registry, Removal).Handle(new RemoveWorktreeRequest(id), TestContext.Current.CancellationToken);
 
     internal ValueTask<Result<SweepWorktreesResponse>> Sweep(CallerContext caller, bool apply = false) =>
-        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, PullSource ?? new SetPulls(PrStates, MergedHeads), NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
+        new SweepWorktreesService(Access(caller), Removal, _registry, Inspector, PullSource ?? new SetPulls(PrStates, MergedHeads), Local, NullLogger<SweepWorktreesService>.Instance).Handle(new SweepWorktreesRequest(Repo: null, apply), TestContext.Current.CancellationToken);
 
     /// <summary>Commits an empty commit in a worktree.</summary>
     internal static Task Commit(string worktree) =>

@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
@@ -15,9 +16,12 @@ using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Sessions;
+using Aw.Sindri.Features.SweepWorktrees;
 using Aw.Sindri.Infrastructure.Setup;
+using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
+using Aw.Sindri.Testing.Forge;
 using Aw.Sindri.Tests.Worktrees;
 
 namespace Aw.Sindri.Tests.Boards;
@@ -46,6 +50,15 @@ internal sealed class BoardSettleRig : IDisposable
 
     /// <summary>The stored PR records.</summary>
     internal PullRecords Pulls { get; } = new();
+
+    /// <summary>The repo the checkout's origin names.</summary>
+    internal static PullRepo Api { get; } = new("github.com", "acme", "api");
+
+    /// <summary>The forge, with no open pull request until a test adds one.</summary>
+    internal FakePullRequests Forge { get; } = new(["github.com"]);
+
+    /// <summary>The agents Sindri started.</summary>
+    internal OpenedLaunches Launches { get; } = new();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -84,8 +97,16 @@ internal sealed class BoardSettleRig : IDisposable
         var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
         var inspector = inspect(Trees.Inspector);
         var runTrees = new CardRunWorktrees(views, repos, inspector, Trees.Launch, folders);
-        var checks = new EndedRunChecks(views, inspector, new WorktreeAgents(Sessions, folders, slice.Clock), slice.Clock);
-        return new EndedRunTrees(new EndedRunList(views, repos, runTrees, Trees.Registry, folders), checks, Trees.Removal, Trees.Launch, kept);
+        var checks = new EndedRunChecks(views, inspector, new WorktreeAgents(Sessions, folders, slice.Clock), new OpenedTreeChecks(Launches, slice.Clock), slice.Clock);
+        var reads = new LocalTreeReads(views, Pulls, new BranchPulls(repos, new FakeForgeRepos().Put(Trees.Repo.Path, Api), Forge, slice.Clock), Trees.Launch);
+        return new EndedRunTrees(new EndedRunList(views, repos, runTrees, Trees.Registry, folders, inspector), reads, checks, Trees.Removal, new SdkBuildOutput(), kept);
+    }
+
+    /// <summary>'sindri worktree sweep' of a person.</summary>
+    internal async Task<SweepWorktreesResponse> SweepCommand(bool apply)
+    {
+        Trees.Local = EndedRunTrees(static inner => inner, new EndedRunKept());
+        return (await Trees.Sweep(WorktreeRig.Human(), apply)).Value;
     }
 
     /// <summary>The settler of one process.</summary>
