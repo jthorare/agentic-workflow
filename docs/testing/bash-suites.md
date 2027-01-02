@@ -50,6 +50,7 @@ bash scripts/tests/ios-test-computer.test.sh   # scripts/ios-test-computer.sh wi
 bash scripts/tests/test-grep.test.sh
 bash scripts/tests/bulk-write.test.sh   # Isolated fixture patch, unrelated changes, and references that differ from HEAD
 bash scripts/tests/check-deps.test.sh
+bash scripts/tests/check-review-deps.test.sh   # scripts/check-review-deps.sh on a scratch repo: a checker that passes or fails its rules is an answer; a tracked link out of the tree, an argv without {head} and a missing entry each fail with the reason
 bash scripts/tests/check-rules.test.sh
 bash scripts/tests/check-launcher.test.sh   # launcher.json schema, fixtures, built-ins and argvHash goldens (node scripts/check-launcher.mjs; Ajv is a dev dependency of scripts/)
 bash scripts/tests/check-diagram-specs.test.sh   # scripts/check-diagram-specs.mjs (diagram format registry): the schema, diagram-formats.json and diagram-formats.md agree on the 15 ids; the 15 valid fixtures pass; each malformed fixture (unknown format, missing payload, negative bar, dangling er ref) exits 2; drift in the JSON, the markdown table or the fixture manifest exits 1 (Ajv is a dev dependency of scripts/)

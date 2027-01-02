@@ -8,7 +8,8 @@
 //    schema verdict; a file that does not parse is invalid. A valid fixture sits in the directory named by its own
 //    `provider` (the AgentId, so claude-code/, never claude/).
 // 3. tests/fixtures/sessions/ (the /proc-shaped tree): manifest.json lists each process directory, every listed
-//    directory exists with its stat, cmdline, environ and status files, and no process directory is unlisted.
+//    directory exists with its stat, cmdline, environ and status files, and no process directory is unlisted. proc-links.tsv
+//    holds the tree's symlinks; none is in the tree itself.
 // Exit codes: 0 ok, 1 a check failed, 2 a tool error (missing Ajv: run `npm ci --prefix scripts`). One line per failure.
 
 import fs from "node:fs";
@@ -94,22 +95,28 @@ try {
   }
   if (!sm.processes?.length) fail(`${sdir}/manifest.json`, "lists no processes");
 
+  // The tree's symlinks are in proc-links.tsv, never in git: a tracked link out of the tree makes /review refuse the repo's
+  // dependency check, and tools that glob the repo (actions/setup-dotnet's hash of global.json files, find) follow one into the
+  // real file system. Each target is under a path that exists on no box, or a socket.
   const FIXTURE_ROOT = "/nonexistent-fixture-root";
-  // No symlink in the tree may point at a directory that exists on the box: tools that glob the repo (actions/setup-dotnet's
-  // hash of global.json files, find) follow it into the real file system and fail on the first unreadable directory (CI did, on cwd -> /).
-  const walkLinks = (rel) => {
+  const tracked = (rel) => {
     for (const e of fs.readdirSync(path.join(ROOT, sdir, rel), { withFileTypes: true })) {
-      const r = `${rel}/${e.name}`;
-      if (e.isSymbolicLink()) {
-        const target = fs.readlinkSync(path.join(ROOT, sdir, r));
-        let dir = false;
-        try { dir = fs.statSync(path.resolve(path.dirname(path.join(ROOT, sdir, r)), target)).isDirectory(); } catch { /* dangling is the point */ }
-        if (dir) fail(`${sdir}/${r}`, `symlink target ${target} is a directory that exists here; point it at a path that does not exist (under ${FIXTURE_ROOT})`);
-        else if (!target.startsWith(`${FIXTURE_ROOT}/`) && target !== FIXTURE_ROOT && !/^socket:\[[0-9]+\]$/.test(target)) fail(`${sdir}/${r}`, `symlink target ${target} is outside ${FIXTURE_ROOT}; a path that exists on some box is followed by tools that glob the repo`);
-      } else if (e.isDirectory()) walkLinks(r);
+      if (e.isSymbolicLink()) fail(`${sdir}/${rel}/${e.name}`, "is a symlink; list it in proc-links.tsv instead");
+      else if (e.isDirectory()) tracked(`${rel}/${e.name}`);
     }
   };
-  walkLinks("proc");
+  tracked("proc");
+  const links = new Set();
+  for (const line of fs.readFileSync(path.join(ROOT, sdir, "proc-links.tsv"), "utf8").split("\n").filter(Boolean)) {
+    const [link, target, ...rest] = line.split("\t");
+    const where = `${sdir}/proc-links.tsv: ${link}`;
+    const pid = /^([0-9]+)\/(exe|cwd|fd\/[0-9]+)$/.exec(link)?.[1];
+    if (!pid || !target || rest.length) { fail(where, "each line is <pid>/exe, <pid>/cwd or <pid>/fd/<n>, a tab and the target"); continue; }
+    if (links.has(link)) fail(where, "listed twice");
+    links.add(link);
+    if (!procs.has(Number(pid))) fail(where, `process ${pid} is not listed in manifest.json`);
+    if (!target.startsWith(`${FIXTURE_ROOT}/`) && target !== FIXTURE_ROOT && !/^socket:\[[0-9]+\]$/.test(target)) fail(where, `target ${target} is outside ${FIXTURE_ROOT}`);
+  }
 
   // Claude records: the manifest lists the directory; a .json record's procStart is the start ticks (stat field 22) of its pid's
   // process, except a record the manifest calls stale (no such process, or a recycled pid whose ticks differ).

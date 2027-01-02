@@ -93,6 +93,7 @@ scripts/sync-rules.sh --check           # Exit 1 if links or the Rules Index are
 # Dependency graph (deps.yaml + schemas/deps.schema.json)
 node scripts/check-deps.mjs             # Schema, tiers, cycles, fan-out, compose (DEPS-COMPOSE-001), undeclared cli/db/file edges; exit 1 on drift
 node scripts/check-deps.mjs --mermaid [--base-file F]   # Also print the Mermaid graph and the edge list (added/removed vs F)
+bash scripts/check-review-deps.sh        # /review can run check-deps on a pull request: fails when deps-check.sh refuses it (a tracked link out of the tree, no {head}); exit 1 with the reason
 
 # Pinned external binaries (binaries.lock: the temporal CLI and the time-skipping test server; engine spec rev 8 §0)
 scripts/binaries-lock.sh check          # Shape of binaries.lock: six fields, one version per name, all four platforms
