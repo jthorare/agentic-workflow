@@ -110,18 +110,18 @@ public sealed class HostTests
         {
             var res = HookFlagParser.Parse([slug, "--provider", "claude", "--sandbox", "--exclude", "foo,bar"], sandboxEnvValue: null);
             Assert.True(res.IsSuccess, $"Expected '{slug}' to parse: {(res.IsSuccess ? "" : res.Error.Message)}");
-            Assert.True(res.Value.Options.SandboxMode);
-            Assert.True(res.Value.Options.IsExcluded("external-write-guard"));
-            Assert.True(res.Value.Options.IsExcluded("record-teammate-name"));
-            Assert.True(res.Value.Options.IsExcluded("scope-gate"));
-            Assert.True(res.Value.Options.IsExcluded("send-gate"));
-            Assert.True(res.Value.Options.IsExcluded("foo"));
-            Assert.True(res.Value.Options.IsExcluded("bar"));
+            Assert.True(res.Value.SandboxMode);
+            Assert.True(res.Value.IsExcluded("external-write-guard"));
+            Assert.True(res.Value.IsExcluded("record-teammate-name"));
+            Assert.True(res.Value.IsExcluded("scope-gate"));
+            Assert.True(res.Value.IsExcluded("send-gate"));
+            Assert.True(res.Value.IsExcluded("foo"));
+            Assert.True(res.Value.IsExcluded("bar"));
         }
 
         var envSandbox = HookFlagParser.Parse(["pre-tool-use", "--provider", "claude"], "1");
         Assert.True(envSandbox.IsSuccess);
-        Assert.True(envSandbox.Value.Options.SandboxMode);
+        Assert.True(envSandbox.Value.SandboxMode);
     }
 
     private static IServiceCollection Compose(string? logLevel = null)

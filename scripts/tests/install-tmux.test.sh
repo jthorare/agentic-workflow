@@ -136,7 +136,7 @@ check "setup.sh --with-tmux --dry-run: exit 0" "$rc" "0"
 contains "setup.sh --with-tmux --dry-run: names the target" "$out" "[dry-run] would write $WORK/shome/.tmux.conf"
 check "setup.sh --with-tmux --dry-run: wrote nothing" "$([ -e "$WORK/shome/.tmux.conf" ] && echo yes || echo no)" "no"
 out="$(run_setup --with-tmux-restore)"; rc=$?
-check "setup.sh --with-tmux-restore is refused" "$rc" "1"
+check "setup.sh --with-tmux-restore is refused" "$rc" "2"
 contains "setup.sh --with-tmux-restore: names the option" "$out" "unknown option: --with-tmux-restore"
 out="$(run_setup)"
 lacks "setup.sh without the flag: no tmux step" "$out" "=== tmux config ==="

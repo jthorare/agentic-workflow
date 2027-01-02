@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # config/lib/tests/sindri-cs-hook-surface.test.sh — the frozen hook surface of the C# sindri (spec §4c).
-# Runs the real SessionStart hook config/hooks/sindri-nudge.sh with the C# sindri (src/Sindri/Aw.Sindri.Host)
+# Run it through config/hooks/tests/run-native.sh: aw-hook's sindri-nudge with the C# sindri (src/Sindri/Aw.Sindri.Host)
 # first on PATH, in a scratch AW_SINDRI_HOME and AW_STATE_DIR. The contract is only what the hook reads:
 # `sindri repo status --nudge` prints one line when the session's repo is not in the profile and
 # nothing otherwise, exits 0, finishes inside the hook's budget, and is read-only (it writes nothing under the
 # home and never starts the control plane).
 #
-# AW_SINDRI_CS_BIN  a built C# sindri (the apphost of a framework-dependent build). Unset: the test builds
-#                   src/Sindri/Aw.Sindri.Host in Release into a temp dir first (needs dotnet 10).
+# AW_SINDRI_CS_BIN  a built C# sindri (the apphost of a framework-dependent build).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 HOOK="$ROOT/config/hooks/sindri-nudge.sh"
@@ -20,11 +19,7 @@ check() {
   fi
 }
 
-if [ -z "${AW_SINDRI_CS_BIN:-}" ]; then
-  dotnet build "$ROOT/src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj" -c Release -o "$WORK/cs-build" -warnaserror -nologo -v quiet > "$WORK/build.log" 2>&1 \
-    || { cat "$WORK/build.log"; echo "FAIL: could not build the C# sindri"; exit 1; }
-  AW_SINDRI_CS_BIN="$WORK/cs-build/sindri"
-fi
+: "${AW_SINDRI_CS_BIN:?set AW_SINDRI_CS_BIN to a built C# sindri}"
 [ -x "$AW_SINDRI_CS_BIN" ] || { echo "FAIL: no C# sindri at $AW_SINDRI_CS_BIN"; exit 1; }
 AW_SINDRI_CS_BIN="$(cd "$(dirname "$AW_SINDRI_CS_BIN")" && pwd)/$(basename "$AW_SINDRI_CS_BIN")"
 

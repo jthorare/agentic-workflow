@@ -42,6 +42,7 @@ internal sealed partial class HookCall
         }
 
         var tokens = ContextTokens(Parse(text));
+        FeedContext(tokens >= limit);
         if (tokens < limit)
         {
             return Allow;
@@ -50,6 +51,49 @@ internal sealed partial class HookCall
         var row = new JsonObject { ["ts"] = Timestamp, ["agentId"] = Input["agent_id"]?.DeepClone(), ["sessionId"] = Sid, ["tokens"] = tokens };
         _ = Files.Append(dir + "/fires.jsonl", row.ToJsonString());
         return await ContextNotice(tokens, limit).ConfigureAwait(false);
+    }
+
+    // The problem aw-meta reads (docs/hooks/problem-feed.md). One per session, the lead's: a subagent's hook reads the lead's transcript. A check under the
+    // limit drops it, and never makes the file. A lane writes none: 'aw-meta watch' already covers lanes.
+    private void FeedContext(bool high)
+    {
+        const string Policy = "context-guard/1";
+        const string Kind = "context-high";
+        var file = State + "/problem-feed/context-guard/" + Sid + ".json";
+        if (Env("AW_META_LANE").Length > 0 || (!high && !Files.Exists(file)))
+        {
+            return;
+        }
+
+        using var lease = Files.Acquire(file + ".lock", 2000);
+        if (lease is null)
+        {
+            return;
+        }
+
+        var saved = Parse(Files.Read(file));
+        var row = Number(saved, "version") == 1 && Field(saved, "policy") == Policy && saved is not null ? saved
+            : new JsonObject { ["version"] = 1, ["policy"] = Policy, ["session"] = Sid, ["provider"] = ProviderKindNames.ToWireName(_event.Provider) };
+        var problems = row["problems"] as JsonObject;
+        var old = problems?[Kind];
+        var now = new JsonObject();
+        if (high)
+        {
+            now[Kind] = new JsonObject
+            {
+                ["key"] = $"{Sid}|{Kind}|main|{Policy}",
+                ["kind"] = Kind,
+                ["resource"] = "main",
+                ["tool"] = "",
+                ["failures"] = Number(old, "failures") + 1,
+                ["denies"] = 0,
+                ["advisories"] = Number(old, "advisories") + 1,
+            };
+        }
+
+        row["problems"] = now;
+        row["updatedAt"] = Timestamp;
+        _ = Files.Save(file, row.ToJsonString());
     }
 
     private async Task<HookDecision> ContextNotice(long tokens, long limit)

@@ -52,7 +52,8 @@ internal sealed class IdleSessions(LaunchLiveness liveness, LaunchSessionEvents 
         return ended;
     }
 
-    // why: both texts send a Step's agent to its workflow, which a woken session has none of: it is only counted, and ends StalledAfter later
+    // why: both texts send a Step's agent to its workflow, which a woken session has none of: it is only counted, and ends StalledAfter later.
+    // One that is to report its column's skill never gets here: IdleCardAgents reminds it in its own words
     private async ValueTask Nudge(LaunchId launch, IdleInputs inputs, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // why: only a finished or failed turn shows that the agent reads what is typed; without one a line and its Enter could answer whatever it asks

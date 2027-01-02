@@ -13,7 +13,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["repo", "allowUnattended"],
-      "description": "What a session may do in this repo after it continued without its user (config/hooks/external-write-guard.sh).",
+      "description": "What a session may do in this repo after it continued without its user (aw-hook's external-write-guard).",
       "properties": {
         "repo": {
           "type": "string",

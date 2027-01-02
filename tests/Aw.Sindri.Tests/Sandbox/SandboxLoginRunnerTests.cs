@@ -35,18 +35,22 @@ public sealed class SandboxLoginRunnerTests : IDisposable
 
     private string SindriHome => Path.Combine(_home.Path, "sindri");
 
-    private SandboxLoginRunner Runner() => new(SindriHome, name => name == "TOOLKIT_DIR" ? _toolkit : null, _bin);
+    private string State => Path.Combine(_home.Path, "state");
 
-    private void Installer(string provider, string body)
+    private string? Environment(string name) => name switch { "TOOLKIT_DIR" => _toolkit, "AW_STATE_DIR" => State, _ => null };
+
+    private SandboxLoginRunner Runner() => new(SindriHome, Environment, _bin);
+
+    private void Installer(string body)
     {
-        var directory = Path.Combine(_toolkit, "providers", provider);
+        var directory = Path.Combine(State, "bin", "cs", "current");
         _ = Directory.CreateDirectory(directory);
-        _ = ExecutableScript.Write(Path.Combine(directory, "install-hooks.sh"), body + "\n", "/bin/bash");
+        _ = ExecutableScript.Write(Path.Combine(directory, "aw-hook"), body + "\n", "/bin/bash");
     }
 
-    private void RecordingInstaller(string provider, int exit = 0, int skillsExit = 0)
+    private void RecordingInstaller(int exit = 0, int skillsExit = 0)
     {
-        Installer(provider, $"echo \"installer {provider} $* TOOLKIT_DIR=$TOOLKIT_DIR\" >> '{_log}'\nexit {exit.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        Installer($"echo \"installer $* AW_STATE_DIR=$AW_STATE_DIR\" >> '{_log}'\nexit {exit.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
         SkillsInstaller($"echo \"skills $* TOOLKIT_DIR=$TOOLKIT_DIR\" >> '{_log}'\nexit {skillsExit.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
     }
 
@@ -67,7 +71,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [InlineData("codex", "codex", "CODEX_HOME", "login")]
     public async Task The_home_is_made_the_installer_runs_into_it_and_then_the_sign_in(string target, string provider, string variable, string signInArgs)
     {
-        RecordingInstaller(provider);
+        RecordingInstaller();
         Agent(provider, variable);
         var id = AgentId.From(target);
         var home = AgentHomes.For(SindriHome, id);
@@ -81,18 +85,18 @@ public sealed class SandboxLoginRunnerTests : IDisposable
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(home));
         }
 
-        Assert.Equal([$"installer {provider} --target-dir {home} TOOLKIT_DIR={_toolkit}", $"skills --target-dir {home} TOOLKIT_DIR={_toolkit}", $"{provider} {signInArgs} {variable}={home}"], Calls());
+        Assert.Equal([$"installer install --provider {provider} --target-dir {home} --packs safety,worktree,secrets AW_STATE_DIR={State}", $"skills --target-dir {home} TOOLKIT_DIR={_toolkit}", $"{provider} {signInArgs} {variable}={home}"], Calls());
     }
 
     [Fact]
     public async Task The_config_dir_claude_gets_is_the_path_the_keychain_item_is_named_after_even_with_a_trailing_slash()
     {
-        RecordingInstaller("claude");
+        RecordingInstaller();
         Agent("claude", "CLAUDE_CONFIG_DIR");
         var id = AgentId.From("claude-code");
         var slashed = SindriHome + "/";
 
-        _ = await new SandboxLoginRunner(slashed, name => name == "TOOLKIT_DIR" ? _toolkit : null, _bin).Run(id, CancellationToken.None);
+        _ = await new SandboxLoginRunner(slashed, Environment, _bin).Run(id, CancellationToken.None);
 
         var handed = Calls()[2].Split("CLAUDE_CONFIG_DIR=")[1];
         Assert.Equal(AgentHomes.For(slashed, id), handed);
@@ -105,14 +109,14 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [InlineData(false, true)]
     public async Task On_a_mac_the_stale_claude_login_file_is_removed_before_the_sign_in_and_elsewhere_it_stays(bool mac, bool fileStays)
     {
-        RecordingInstaller("claude");
+        RecordingInstaller();
         Agent("claude", "CLAUDE_CONFIG_DIR");
         var id = AgentId.From("claude-code");
         var file = AgentHomes.For(SindriHome, id) + "/.credentials.json";
         _ = Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllTextAsync(file, "{\"old\":true}", TestContext.Current.CancellationToken);
 
-        var ran = await new SandboxLoginRunner(SindriHome, name => name == "TOOLKIT_DIR" ? _toolkit : null, _bin, mac).Run(id, CancellationToken.None);
+        var ran = await new SandboxLoginRunner(SindriHome, Environment, _bin, mac).Run(id, CancellationToken.None);
 
         Assert.True(ran.IsSuccess);
         Assert.Equal(fileStays, File.Exists(file));
@@ -121,8 +125,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [Fact]
     public async Task Codex_prints_the_hooks_trust_line_and_claude_does_not()
     {
-        RecordingInstaller("claude");
-        RecordingInstaller("codex");
+        RecordingInstaller();
         Agent("claude", "CLAUDE_CONFIG_DIR");
         Agent("codex", "CODEX_HOME");
 
@@ -139,7 +142,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [InlineData("codex", "codex", "CODEX_HOME")]
     public async Task A_failing_skills_installer_stops_before_the_sign_in(string target, string provider, string variable)
     {
-        RecordingInstaller(provider, skillsExit: 4);
+        RecordingInstaller(skillsExit: 4);
         Agent(provider, variable);
 
         var ran = await Runner().Run(AgentId.From(target), CancellationToken.None);
@@ -152,7 +155,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [Fact]
     public async Task A_toolkit_without_the_skills_installer_is_named_and_stops_before_the_sign_in()
     {
-        Installer("claude", $"echo \"installer $*\" >> '{_log}'");
+        Installer($"echo \"installer $*\" >> '{_log}'");
         Agent("claude", "CLAUDE_CONFIG_DIR");
 
         var ran = await Runner().Run(AgentId.From("claude-code"), CancellationToken.None);
@@ -167,7 +170,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
     [InlineData("codex", "codex", "CODEX_HOME")]
     public async Task A_failing_installer_stops_before_the_sign_in(string target, string provider, string variable)
     {
-        RecordingInstaller(provider, exit: 3);
+        RecordingInstaller(exit: 3);
         Agent(provider, variable);
 
         var ran = await Runner().Run(AgentId.From(target), CancellationToken.None);
@@ -185,6 +188,7 @@ public sealed class SandboxLoginRunnerTests : IDisposable
         var ran = await Runner().Run(AgentId.From("claude-code"), CancellationToken.None);
 
         Assert.True(ran.IsError);
+        Assert.Contains("aw-hook", ran.Error.Message, StringComparison.Ordinal);
         Assert.Empty(Calls());
     }
 }

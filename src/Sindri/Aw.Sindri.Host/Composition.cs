@@ -86,8 +86,7 @@ internal static partial class Composition
             .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
-            .AddSindriInfrastructure(environment, secrets)
-            .AddDomainPorts()
+            .AddSindriInfrastructure(environment, secrets).AddDomainPorts()
             .AddWorkshopServices(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
@@ -118,6 +117,7 @@ internal static partial class Composition
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
+            .AddScoped<IDoctorChecks>(_ => CodexHooks.CodexTrustDoctorChecks.Of(environment))   // the 'codex-hooks-trust' row
             .AddExecutorChecks(environment);
 
     private static IServiceCollection AddExecutorChecks(this IServiceCollection services, Func<string, string?> environment)

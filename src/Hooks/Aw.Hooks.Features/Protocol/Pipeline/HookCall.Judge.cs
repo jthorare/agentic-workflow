@@ -48,7 +48,7 @@ internal sealed partial class HookCall
             return;
         }
 
-        Attach(data, Files.Images(Cwd, text));
+        Attach(data, Files.Images(_name, Cwd, text));
     }
 
     private static void Attach(JsonObject data, IReadOnlyList<string> images)
@@ -80,21 +80,6 @@ internal sealed partial class HookCall
             ? Text(string.Create(CultureInfo.InvariantCulture,
                 $"judge: degraded — {Number(row, "failures24h")} failures in the last 24h. Run: judge health"))
             : Allow;
-    }
-
-    internal async Task<HookDecision> Sort()
-    {
-        var prompt = _event.Prompt ?? "";
-        if (string.IsNullOrWhiteSpace(prompt)
-            || Matches(prompt, @"^\s*(/|<teammate-message|<system-|<task-notification|Another Claude session sent a message)"))
-        {
-            return Allow;
-        }
-
-        var data = new JsonObject { ["prompt"] = prompt, ["sessionId"] = Sid };
-        Attach(data, prompt);
-        var result = await Judge(["prompt-sort"], data, Budget("AW_PROMPT_SORT_BUDGET_MS", 4000)).ConfigureAwait(false);
-        return result.ExitCode == 0 ? Text(Field(Parse(result.Stdout), "context")) : Allow;
     }
 
     private static readonly string[] _fileFields = ["file_path", "notebook_path", "path", "target_file"];

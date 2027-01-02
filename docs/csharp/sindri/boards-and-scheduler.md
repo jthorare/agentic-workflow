@@ -193,7 +193,7 @@ The run's finish calls it. `BoardRunOutcomesHost` also does a pass at serve star
 - **A person's move wins.** A card that a person moved or reopened during the run stays where it is, also when they put it back in the same column.
 - **Other reasons to stay.** The card was hands-off during the run, something else moved it (when it was another workflow, the card says so), or the binding changed after it started the run.
 - **The card says why.** A card that stayed for one of these reasons shows one sentence. The sentence goes when the card moves.
-- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`.
+- **A column with skills.** The card's agent ends a skill with MCP `board_card_finish` and one word: `done`, `findings`, `clean`, `ready`, `merged`, `blocked` or `needs-answer`. An agent whose turn ended or failed without that word gets one reminder after 2 minutes. If it stays idle for 10 more minutes, the card waits for you on Needs you (`IdleCardAgents`). Sindri types no reminder into a terminal that you have open or an agent at its usage limit.
   - `done` sends the column's next skill. After the last skill it moves the card to the rule's `outcomeRoutes["done"]` or `outcomeDestination`.
   - `outcomeRoutes` of the rule names a column for each moving word (`done`, `findings`, `clean`, `ready`, `merged`), for example `{"findings": "Address review", "clean": "Ship"}` (`POST /sindri/boards/{board}/bindings`, MCP `board_binding_save`). A non-`done` routed word moves the card right away even when more skills remain. A save that leaves it out keeps the routes, and `{}` takes them away.
   - The move happens also with Auto-move off, and its actor is `service:columns`. It sends the next column's skill and starts no workflow there.
@@ -277,7 +277,8 @@ The outcomes route reads the cards' own rows. It opens no proof file, runs no gi
 The launcher sets up 2 starts at a time (`LaunchTimings.AtOnce`). Each start checks out the whole repo, so eight at once made each one pass its limit.
 
 - The other requests wait in order in `LaunchWork`. `LaunchWork.TakeDue` takes the oldest one out when a place is free.
-- A start's 120 s deadline counts from the moment it leaves the queue. One launch may take 90 s of it.
+- A start's 60 s deadline counts from the moment it leaves the queue. One launch may take 30 s of it.
+- The checkout does not count: it may take 120 s (`LaunchRules.CheckoutLimit`), and the 30 s start over after it. So a request has its result after 530 s at most (`LaunchRules.SettledWithin`).
 - A request that waits 5 minutes (`LaunchRules.QueueLimit`) fails with `SND-LAUNCH-007`.
 - An attach makes no checkout, so it does not wait.
 - A workflow step's launch does not go through this queue.

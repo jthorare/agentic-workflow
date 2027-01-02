@@ -79,7 +79,7 @@ judge="$(line judge-cs-hook-surface.test.sh)" bwrap="$(line 'apt-get install -y 
 # --- what a narrowed pull request still runs ---
 # if_of <step name>: the step's condition
 if_of() { awk -v n="      - name: $1" '$0 == n {on=1; next} on && /^      - / {exit} on && /^        if: / {print; exit}' <<<"$dotnet"; }
-for name in "Hook contract (real hooks against the C# judge)" "Hook contract, sindri" "Install bubblewrap and socat" "Sindri host smoke" "Tests that need a real sandbox" "NativeAOT smoke tests"; do
+for name in "Hook contract" "Hook contract, judge" "Hook contract, sindri" "Install bubblewrap and socat" "Sindri host smoke" "Tests that need a real sandbox" "NativeAOT smoke tests"; do
   cond="$(if_of "$name")"
   has -F "env.JUDGE_HOOKS == 'true'" <<<"$cond" && has -F "env.SANDBOX == 'true'" <<<"$cond" && ok "$name runs for a hook or sandbox change" || fail "$name: $cond"
 done
@@ -105,6 +105,13 @@ grep -qF -- '--workflow main-watch.yml' "$ROOT/.github/workflows/quarantine.yml"
 grep -qF 'run: dotnet format AgenticWorkflow.slnx --verify-no-changes' "$WATCH" && ok "and the whole format check" || fail "main-watch.yml has no format check"
 grep -qF 'cron: "0 3 * * *"' "$NIGHT" && grep -qF 'src/*/aot-smoke/run.sh' "$NIGHT" && grep -qF 'bash scripts/scaffold/e2e.sh' "$NIGHT" && grep -qF 'run: node scripts/ci/lane-budgets.mjs' "$NIGHT" \
   && ok "every night the smokes, the scaffold and the lane times run" || fail "nightly-heavy.yml misses a part"
+
+# The hook steps start what a smoke built, so the smoke is in the same job.
+for file in "$CI" "$WATCH" "$NIGHT"; do
+  grep -qE 'run-native\.sh( |$)' "$file" && grep -qE 'src/(Hooks|\*)/aot-smoke/run\.sh' "$file" && ok "${file##*/} builds aw-hook and runs hook suites on it" || fail "${file##*/} has no hook suite or no aw-hook"
+done
+gone="$(grep -ohE '(bash|sh) [A-Za-z0-9_./-]+\.sh' "$CI" "$WATCH" "$NIGHT" | cut -d' ' -f2 | sort -u | while IFS= read -r f; do [ -e "$ROOT/$f" ] || echo "$f"; done)"
+[ -z "$gone" ] && ok "every script the three workflows run exists" || fail "a workflow runs a script that is gone: $gone"
 
 # --- cutover-prove.yml ---
 grep -qF 'run: bash scripts/cutover-prove.sh' "$CI" && fail "a pull request still runs cutover-prove.sh" || ok "no pull request runs cutover-prove.sh"

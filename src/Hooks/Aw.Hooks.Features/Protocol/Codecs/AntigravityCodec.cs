@@ -5,7 +5,7 @@ using Aw.Hooks.Core.Ports;
 namespace Aw.Hooks.Features.Protocol.Codecs;
 
 /// <summary>
-/// Antigravity CLI ('agy') protocol codec matching 'config/hooks/adapters/antigravity.sh':
+/// Antigravity CLI ('agy') protocol codec:
 /// decodes camelCase 'hookEventName' / 'toolCall', short-circuits 'PreInvocation' when
 /// 'invocationNum &gt; 0', and always emits an explicit 'decision' on 'PreToolUse'.
 /// </summary>

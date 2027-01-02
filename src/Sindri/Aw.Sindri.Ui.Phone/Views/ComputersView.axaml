@@ -4,14 +4,19 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.ComputersView"
              x:DataType="vm:ComputersViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.standing.ok">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+    </Style>
+  </UserControl.Styles>
   <Panel>
     <DockPanel IsVisible="{Binding !IsEmpty}">
-      <Grid DockPanel.Dock="Top" Classes="nav">
-        <Button Classes="phone nav" HorizontalAlignment="Right" Content="{Binding EditLabel}" Command="{Binding ToggleEdit}" />
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="16,6,8,0">
+        <v:TitleText Classes="phone-large" VerticalAlignment="Center" Text="Computers" />
+        <Button Grid.Column="1" Classes="phone nav" Content="{Binding EditLabel}" Command="{Binding ToggleEdit}" />
       </Grid>
       <ScrollViewer>
         <StackPanel Margin="16,8,16,16" Spacing="16">
-          <v:TitleText Classes="phone-large" Text="Computers" />
           <Border Classes="phone-card" IsVisible="{Binding HasSetAside}">
             <StackPanel Spacing="8">
               <TextBlock Classes="phone-text" Text="{Binding SetAsideLine}" />
@@ -22,12 +27,16 @@
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ComputerRow">
-                  <Button Classes="phone row" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+                  <Button Classes="phone row" Classes.live="{Binding IsConnected}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                       <Border Classes="dot" Classes.ok="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Ok}}" Classes.primary="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Primary}}" Classes.warning="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Warning}}" Classes.error="{Binding Tone, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static vm:PhoneTone.Error}}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <v:TitleText Classes="phone-strong fits" Text="{Binding Name}" />
-                        <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
+                        <!-- The status goes under the address as a whole where both don't fit one line, so that none of its words stands alone. -->
+                        <WrapPanel ItemSpacing="8">
+                          <TextBlock Classes="phone-caption" Text="{Binding Address}" TextWrapping="Wrap" />
+                          <TextBlock Classes="phone-caption standing" Classes.ok="{Binding IsConnected}" Text="{Binding Standing}" TextWrapping="Wrap" />
+                        </WrapPanel>
                       </StackPanel>
                       <TextBlock Grid.Column="2" Classes="phone-caption" VerticalAlignment="Center" Text="›" />
                     </Grid>
@@ -36,8 +45,8 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-          <Button Classes="phone primary" Content="Add computer" Command="{Binding Add}" />
-          <TextBlock Classes="phone-caption" Text="Sindri runs on your computer. This phone reaches it over ssh, on your own network or VPN." />
+          <Button x:Name="AddButton" Classes="phone" Classes.primary="{Binding !HasConnected}" Classes.quiet="{Binding HasConnected}" Content="Add computer" Command="{Binding Add}" />
+          <TextBlock Classes="phone-caption" IsVisible="{Binding !HasConnected}" Text="Sindri runs on your computer. This phone reaches it over ssh, on your own network or VPN." />
           <Border Classes="phone-card">
             <Button Classes="phone row" Command="{Binding OpenNotices}" AutomationProperties.Name="{Binding NoticesLine, StringFormat='Notifications, {0}'}">
               <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">

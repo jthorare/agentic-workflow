@@ -48,7 +48,7 @@ public sealed class OpenRequests(TimeProvider clock) : IDisposable
                 return null;
             }
 
-            if (seen.Any(row => row.Id == noted.Launch) || clock.GetUtcNow() - noted.At >= LaunchRules.Deadline + LaunchRules.StopGrace)
+            if (seen.Any(row => row.Id == noted.Launch) || clock.GetUtcNow() - noted.At >= LaunchRules.SettledWithin)
             {
                 _ = _recent.Remove(item);   // the view has it (and judges it itself), or it is past its deadline and the time to stop it
                 return null;

@@ -22,48 +22,50 @@ internal sealed class CardCallerAgent(ICallerContextAccessor callers, IBoardView
         return launches.IsError ? launches.Error : new Caller(launch.Value, launches.Value);
     }
 
+    /// <summary>The launch that answers for a line sent to the launch <paramref name="sent"/>: the newest started one of its conversation.</summary>
+    internal static string Speaker(IReadOnlyList<LaunchRow> launches, string sent)
+    {
+        var chain = ChainFrom(launches, sent);
+        return launches.Where(l => chain.Contains(l.Id.Value) && l.StartedProcess)
+            .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
+            .Select(static l => l.Id.Value).FirstOrDefault() ?? sent;
+    }
+
     internal sealed record Caller(string Launch, IReadOnlyList<LaunchRow> Launches)
     {
         // why: resumes and Sindri-written handovers continue the same skill stay; the newest started launch in that chain speaks for it
-        internal bool SpeaksFor(string sent)
-        {
-            var chain = ChainFrom(sent);
-            var newest = Launches.Where(l => chain.Contains(l.Id.Value) && l.StartedProcess)
-                .OrderByDescending(static l => l.RequestedAt).ThenByDescending(static l => l.Sequence)
-                .Select(static l => l.Id.Value).FirstOrDefault();
-            return string.Equals(newest ?? sent, Launch, StringComparison.Ordinal);
-        }
+        internal bool SpeaksFor(string sent) => string.Equals(Speaker(Launches, sent), Launch, StringComparison.Ordinal);
+    }
 
-        private HashSet<string> ChainFrom(string sent)
+    private static HashSet<string> ChainFrom(IReadOnlyList<LaunchRow> launches, string sent)
+    {
+        var chain = new HashSet<string>(StringComparer.Ordinal) { sent };
+        var conversations = launches.Where(l => string.Equals(l.Id.Value, sent, StringComparison.Ordinal))
+            .Select(static l => l.ResumableId?.Value).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var added = true;
+        while (added)
         {
-            var chain = new HashSet<string>(StringComparer.Ordinal) { sent };
-            var conversations = Launches.Where(l => string.Equals(l.Id.Value, sent, StringComparison.Ordinal))
-                .Select(static l => l.ResumableId?.Value).OfType<string>().ToHashSet(StringComparer.Ordinal);
-            var added = true;
-            while (added)
+            added = false;
+            foreach (var row in launches)
             {
-                added = false;
-                foreach (var row in Launches)
+                if (!chain.Contains(row.Id.Value) && Continues(row, chain, conversations))
                 {
-                    if (!chain.Contains(row.Id.Value) && Continues(row, chain, conversations))
+                    _ = chain.Add(row.Id.Value);
+                    if (row.ResumableId is { } session)
                     {
-                        _ = chain.Add(row.Id.Value);
-                        if (row.ResumableId is { } session)
-                        {
-                            _ = conversations.Add(session.Value);
-                        }
-
-                        added = true;
+                        _ = conversations.Add(session.Value);
                     }
+
+                    added = true;
                 }
             }
-
-            return chain;
         }
 
-        private static bool Continues(LaunchRow row, HashSet<string> chain, HashSet<string> conversations) =>
-            (row.Resumes is { } resumed && chain.Contains(resumed.Value))
-            || (row.TakesOverFrom is { } from && chain.Contains(from.Value))
-            || (row.ResumableId is { } session && conversations.Contains(session.Value));
+        return chain;
     }
+
+    private static bool Continues(LaunchRow row, HashSet<string> chain, HashSet<string> conversations) =>
+        (row.Resumes is { } resumed && chain.Contains(resumed.Value))
+        || (row.TakesOverFrom is { } from && chain.Contains(from.Value))
+        || (row.ResumableId is { } session && conversations.Contains(session.Value));
 }

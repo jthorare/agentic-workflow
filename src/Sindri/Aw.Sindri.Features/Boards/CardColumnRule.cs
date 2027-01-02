@@ -28,7 +28,7 @@ internal sealed class CardColumnRule(IBoardViewReader views, ColumnSkillLine ski
             return listed.Error;
         }
 
-        var rule = Of(listed.Value, card);
+        var rule = Of(listed.Value, card.Card);
         if (rule?.Skills is not [var first, ..] || rule.Paused)
         {
             return Nothing(rule is null ? "The column's skill was removed while it waited." : "The column's skill was paused while it waited.");
@@ -93,9 +93,9 @@ internal sealed class CardColumnRule(IBoardViewReader views, ColumnSkillLine ski
         return recorded.IsError ? recorded.Error : Unit.Value;
     }
 
-    private static BoardBindingRow? Of(IReadOnlyList<BoardBindingRow> rules, BoardCardDetail card) =>
-        rules.FirstOrDefault(b => b.Board == card.Card.Board && b is { Disabled: false, Skills.Count: > 0 }
-            && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Column, card.Card.Column, StringComparison.OrdinalIgnoreCase));
+    internal static BoardBindingRow? Of(IReadOnlyList<BoardBindingRow> rules, BoardCardRow card) =>
+        rules.FirstOrDefault(b => b.Board == card.Board && b is { Disabled: false, Skills.Count: > 0 }
+            && string.Equals(b.Event, "enter", StringComparison.OrdinalIgnoreCase) && string.Equals(b.Column, card.Column, StringComparison.OrdinalIgnoreCase));
 
     // a line that can't be built drops the waiting one; any other failure is the caller's
     private static Result<(string? Line, string Why)> Refused(Error error)

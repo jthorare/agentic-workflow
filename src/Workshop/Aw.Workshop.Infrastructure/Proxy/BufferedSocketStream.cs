@@ -1,17 +1,32 @@
+using System.Buffers;
 using System.Net.Sockets;
 using System.Text;
 
 namespace Aw.Workshop.Infrastructure.Proxy;
 
-internal sealed class BufferedSocketStream(NetworkStream inner)
+internal sealed class BufferedSocketStream(NetworkStream inner) : IDisposable
 {
-    private byte[] _buffer = new byte[16_384];
+    private static readonly byte[] _headerEnd = "\r\n\r\n"u8.ToArray();
+    private static readonly byte[] _lineEnd = "\r\n"u8.ToArray();
+    private byte[] _buffer = ArrayPool<byte>.Shared.Rent(16_384);
     private int _offset;
     private int _count;
 
     internal NetworkStream Inner { get; } = inner;
 
     internal ReadOnlyMemory<byte> BufferedRemaining => _buffer.AsMemory(_offset, _count);
+
+    /// <summary>Returns the read buffer to the pool. The owner of the socket closes <see cref="Inner"/>.</summary>
+    public void Dispose()
+    {
+        var rented = _buffer;
+        _buffer = [];
+        ConsumeBuffered();
+        if (rented.Length > 0)
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
 
     internal void ConsumeBuffered()
     {
@@ -39,11 +54,11 @@ internal sealed class BufferedSocketStream(NetworkStream inner)
     }
 
     internal async ValueTask<byte[]?> ReadUntilHeaderEndAsync(int maxBytes, CancellationToken cancellationToken) =>
-        await ReadUntilDelimiterAsync("\r\n\r\n"u8.ToArray(), maxBytes, cancellationToken).ConfigureAwait(false);
+        await ReadUntilDelimiterAsync(_headerEnd, maxBytes, cancellationToken).ConfigureAwait(false);
 
     internal async ValueTask<string?> ReadLineAsync(int maxBytes, CancellationToken cancellationToken)
     {
-        var bytes = await ReadUntilDelimiterAsync("\r\n"u8.ToArray(), maxBytes, cancellationToken).ConfigureAwait(false);
+        var bytes = await ReadUntilDelimiterAsync(_lineEnd, maxBytes, cancellationToken).ConfigureAwait(false);
         return bytes is null ? null : Encoding.ASCII.GetString(bytes);
     }
 
@@ -102,7 +117,10 @@ internal sealed class BufferedSocketStream(NetworkStream inner)
         if (_count == _buffer.Length)
         {
             var next = Math.Min(_buffer.Length * 2, maxBytes + 4096);
-            Array.Resize(ref _buffer, next);
+            var larger = ArrayPool<byte>.Shared.Rent(next);
+            _buffer.AsSpan(0, _count).CopyTo(larger);
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = larger;
         }
     }
 }

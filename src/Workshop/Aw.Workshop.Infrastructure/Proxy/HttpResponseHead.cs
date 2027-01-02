@@ -27,6 +27,9 @@ internal sealed record HttpResponseHead(
         return null;
     }
 
+    /// <summary>A 1xx answer that comes before the real one. 101 is not one: it ends the HTTP exchange.</summary>
+    internal bool IsInterim => StatusCode is >= 100 and < 200 and not 101;
+
     internal bool HasNoBody(string requestMethod) =>
         string.Equals(requestMethod, "HEAD", StringComparison.OrdinalIgnoreCase)
         || StatusCode is (>= 100 and < 200) or 204 or 304;

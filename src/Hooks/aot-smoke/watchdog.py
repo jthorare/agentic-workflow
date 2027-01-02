@@ -12,7 +12,7 @@ from pathlib import Path
 def dispatch(home, event, hook, payload):
     env = dict(os.environ, HOME=str(home), AW_STATE_DIR=str(home / "state"),
                PATH=f"{home}:{os.environ['PATH']}")
-    for key in ("AW_JUDGE_CHILD", "AW_JUDGE_BIN", "AW_HOOK_LEGACY", "AW_HOOK_COST_DISABLE"):
+    for key in ("AW_JUDGE_CHILD", "AW_JUDGE_BIN", "AW_HOOK_COST_DISABLE"):
         env.pop(key, None)
     subprocess.run([sys.argv[1], event, "--provider", "claude", "--only", hook],
                    input=payload, text=True, env=env, check=True, timeout=8, capture_output=True)

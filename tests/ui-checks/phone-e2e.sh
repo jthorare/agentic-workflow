@@ -230,7 +230,7 @@ name="$1" provider="$2" hook="$3" more="$4"
 : > "$PWD/transcript.jsonl"
 for event in SessionStart UserPromptSubmit; do
   jq -nc --arg s "walk-$name" --arg e "$event" --arg c "$PWD" '{session_id:$s,hook_event_name:$e,cwd:$c,transcript_path:($c + "/transcript.jsonl")}' |
-    AW_HOOK_PROVIDER="$provider" bash "$hook"
+    "$hook" dispatch --provider "$provider" --only fleet-state
 done
 printf '\033[2J\033[H\033[1;32m%s\033[0m is working\n' "$name"
 n=0
@@ -249,7 +249,7 @@ wall_session() { # <name> <hook provider> <process name>
   mkdir -p "$BOX/home/$1" || return 1
   # shellcheck disable=SC2016 # the inner bash expands them
   tmux -f /dev/null -L walk new-session -d -s "$1" -x 60 -y 30 -c "$BOX/home/$1" \
-    bash --noprofile --norc -c 'exec -a "$1" bash --noprofile --norc "${@:2}"' _ "$3" "$E2E_SCRATCH/session.sh" "$1" "$2" "$ROOT/config/hooks/fleet-state.sh" "$E2E_SCRATCH/$1.more"
+    bash --noprofile --norc -c 'exec -a "$1" bash --noprofile --norc "${@:2}"' _ "$3" "$E2E_SCRATCH/session.sh" "$1" "$2" "${AW_HOOK_BIN:-$HOME/.agentic-workflow/bin/cs/current/aw-hook}" "$E2E_SCRATCH/$1.more"
 }
 start_sessions() {
   local socket

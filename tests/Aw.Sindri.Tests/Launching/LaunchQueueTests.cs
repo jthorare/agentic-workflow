@@ -31,6 +31,15 @@ public sealed class LaunchQueueTests
         }
     }
 
+    // the launcher says when a launch's checkout begins and ends: that time has a limit of its own
+    private void Checkouts(int from, bool making)
+    {
+        foreach (var request in _rig.Launcher.Requests.Skip(from))
+        {
+            request.MakingWorktree!(making);   // why: the launcher service always passes one
+        }
+    }
+
     [Fact]
     public async Task Eight_starts_at_once_are_set_up_two_at_a_time_oldest_first()
     {
@@ -65,7 +74,9 @@ public sealed class LaunchQueueTests
             await LauncherRig.Until(() => _rig.Launcher.Requests.Count == asked + 1);
             var two = _rig.Launch(due[1]);
             await LauncherRig.Until(() => _rig.Launcher.Requests.Count == asked + 2);
+            Checkouts(asked, making: true);
             _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(50));
+            Checkouts(asked, making: false);
             Assert.Empty(await _rig.Tick());
             slow.SetResult();
             Assert.True(await one);
@@ -137,7 +148,9 @@ public sealed class LaunchQueueTests
         var running = _rig.Launch(due);
         await LauncherRig.Until(() => _rig.Launcher.Requests.Count == 1);
 
+        Checkouts(from: 0, making: true);
         _rig.Slice.Clock.Advance(TimeSpan.FromSeconds(80));
+        Checkouts(from: 0, making: false);
         slow.SetResult();
 
         Assert.True(await running);

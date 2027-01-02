@@ -13,7 +13,8 @@ internal static partial class PhoneFixtures
         .Concat(SessionFixtures.Screens(Over))
         .Concat(States())
         .Concat(AllBoards())
-        .Concat(NoticeStates());
+        .Concat(NoticeStates())
+        .Concat(Glances());
 
     private static Dictionary<string, Func<object>> NoticeStates() => new(StringComparer.Ordinal)
     {

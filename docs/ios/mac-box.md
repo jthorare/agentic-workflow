@@ -13,8 +13,12 @@ Neither one signs anything or needs an Apple account. The TestFlight release has
 
 ```bash
 bash scripts/ios-sim.sh --check   # prints what is missing, each with the command that installs it
-bash scripts/ios-sim.sh           # builds, opens the app, prints what to try
+bash scripts/ios-sim.sh           # builds, opens the app, prints what to try; Return closes the simulator
+bash scripts/ios-sim.sh --keep    # the same, and leaves the simulator open
 ```
+
+A Mac runs one simulator at a time. A second run waits until the first one closes its simulator. One you left open with `--keep` stops the
+next run with a message, until you close it: `xcrun simctl shutdown <udid>`. Without a terminal, as in an agent's call, the simulator closes at once unless you pass `--keep`.
 
 The first run on a new Mac needs three things:
 
@@ -39,7 +43,7 @@ bash scripts/ios-test-computer.sh stop      # ends it and removes its folder, wi
 
 Connect the app:
 
-1. Run `bash scripts/ios-sim.sh`.
+1. Run `bash scripts/ios-sim.sh --keep`.
 2. In the app, add a computer with the host, port and user that `status` prints. Type any text as the password. Compare the fingerprint with `ssh-keygen -lf <folder>/ssh/host_key.pub`, not with the file the app names. The server takes keys only, so the app offers "Use a key".
 3. Tap "Copy line". Add the line to the file that `status` names: `xcrun simctl pbpaste booted >> <that file>; echo >> <that file>`.
 4. Tap "Connect".
@@ -181,7 +185,7 @@ host=src/Sindri/Aw.Sindri.Ui.iOS.Host
 mkdir -p artifacts
 heavy --light xcrun swiftc -swift-version 6 -parse-as-library "$host/Intents/Swift/SindriBridge.swift" scripts/tests/ios/BridgeTests.swift -o artifacts/bridge-tests
 heavy --light artifacts/bridge-tests
-heavy --light bash scripts/ios-sim.sh --device "iPhone Duo" --screen L4-siri-shortcuts
+heavy --light bash scripts/ios-sim.sh --keep --device "iPhone Duo" --screen L4-siri-shortcuts
 . scripts/mac/common.sh
 app=$(aw_built_app "$PWD" "$IOS_PROJECT_DEFAULT" Debug iossimulator-arm64)
 plutil -p "$app/Metadata.appintents/extract.actionsdata"
@@ -198,7 +202,7 @@ Check the app's `.intents` subsystem and `siri` category in Console for duration
 The widget is Swift only, in `src/Sindri/Aw.Sindri.Ui.iOS.Widget`. The app's project compiles it with `build.sh` and puts it in `PlugIns`. `Shared/` is compiled into the app too: iOS
 opens the app for a button only when the app has the button's action.
 
-This check runs inside an open simulator. It reads a file, follows every button and measures each size at normal and at 1.5x text. With a folder it leaves a picture of each one.
+This check runs inside an open simulator (`bash scripts/ios-sim.sh --keep`). It reads a file, follows every button and measures each size at normal and at 1.5x text. With a folder it leaves a picture of each one.
 
 ```bash
 widget=src/Sindri/Aw.Sindri.Ui.iOS.Widget

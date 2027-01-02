@@ -11,13 +11,11 @@ One file per producer per session: `$AW_STATE_DIR/problem-feed/<producer>/<sessi
 writer writes nothing. The retry guard keeps its own file, `retry-guard/<session>.json`, with its own shape and path.
 
 Two hooks never share a file, so a hot hook on one producer never waits for another producer. The writer is
-`pf_update` in `config/lib/problem-feed.sh`. It takes the mkdir lock `<file>.lock` (lifted from `rg_lock` in
-`config/lib/retry-guard.sh`), reads the file, runs a jq program on it, writes `<file>.tmp.<pid>` and renames it over the file.
-Readers take no lock and never see half a file. A hook sources the lib only when it has something to write.
-`scripts/install-context-guard.sh` copies the lib, `locks.sh` and `heavy-config.sh` into `lib/` beside the installed hook.
+`aw-hook`. It reads the file, writes the new one beside it and renames it over the file.
+Readers take no lock and never see half a file.
 
 turn-origin removes feed files older than 24 h, as it does for the guard files. The `<session>.synced` marker that
-`meta-stop-gate.sh` leaves is the retry-guard folder's marker (`docs/csharp/meta.md` "Retry guard problems").
+`meta-stop-gate` leaves is the retry-guard folder's marker (`docs/csharp/meta.md` "Retry guard problems").
 
 ## Fields
 
@@ -37,7 +35,7 @@ The same fields the retry guard writes, in the same shape. aw-meta reads only th
 
 | Producer | Hook | Kind | Resource | Count |
 |----------|------|------|----------|-------|
-| `context-guard` | `config/hooks/context-guard.sh` | `context-high` | `main` | nudges so far |
+| `context-guard` | `aw-hook`'s `context-guard` | `context-high` | `main` | nudges so far |
 
 `context-guard` writes after the byte-growth gate and the token read, never on the skip path, and takes no lock there. Past the
 threshold, each nudge adds 1 to `failures` and `advisories` of the one problem

@@ -409,15 +409,14 @@ M_REPO="$WORK/meta-repo"
 M_LOG="$WORK/meta-dotnet.log"
 : > "$M_LOG"
 mkdir -p "$M_STATE/bin-r1b" "$M_LOCKS" "$M_HOME/.dotnet" "$M_HOME/.claude" \
-  "$M_REPO/scripts" "$M_REPO/config/hooks/adapters" "$M_REPO/config/lib" "$M_REPO/src/Meta" "$M_REPO/schemas" "$M_REPO/config/launcher"
+  "$M_REPO/scripts" "$M_REPO/config/lib" "$M_REPO/src/Meta" "$M_REPO/schemas" "$M_REPO/config/launcher"
 ln -s "$HEAVY" "$M_STATE/bin-r1b/heavy"
 
 cp "$DIR/install-meta.sh" "$DIR/meta-launch.sh" "$DIR/meta-lane.sh" "$DIR/launcher-lib.sh" \
    "$DIR/meta-team-lib.sh" "$DIR/meta-version-lib.sh" "$DIR/meta-oom-lib.sh" \
    "$DIR/meta-start-lock.sh" "$DIR/meta-build-paths.txt" "$M_REPO/scripts/"
-cp "$ROOT/config/hooks/adapters/"* "$M_REPO/config/hooks/adapters/"
 cp -r "$ROOT/config/lib/." "$M_REPO/config/lib/"
-cp "$ROOT/config/hooks/meta-stop-gate.sh" "$ROOT/config/hooks/meta-outbox.sh" "$ROOT/config/hooks/meta-board-line.sh" "$M_REPO/config/hooks/"
+mkdir -p "$M_REPO/providers"; cp "$ROOT/providers/lib.sh" "$M_REPO/providers/"
 cp "$ROOT/schemas/launcher.schema.json" "$M_REPO/schemas/"
 cp "$ROOT/config/launcher/"*.json "$M_REPO/config/launcher/"
 FAKE_SDK="10.0.100"

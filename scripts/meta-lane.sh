@@ -13,7 +13,7 @@
 # the single new session file the catalog's newestFile glob finds that no other lane has claimed; more than one is
 # refused and leaves lane-sessions/<lane>.ambiguous). An unchanged id is not rewritten, so the file's mtime stays the session's start (#2691). A non-Claude lane also gets lane-sessions/<lane>.agent (the catalog
 # facts aw-meta needs), a kickoff note about ending a turn with REPLY TO META:, and AW_STATE_DIR and AW_META_CONFIG exported
-# for its hooks (config/hooks/session-id-report.sh, meta-lane-gate.sh). Every lane also gets AW_SINDRI_CHILD=1, AW_META_TEAM and
+# for its hooks (aw-hook's session-id-report and meta-lane-gate). Every lane also gets AW_SINDRI_CHILD=1, AW_META_TEAM and
 # AW_META_LANE in its environment, exported here: tmux's global environment stays untouched and the launcher's tmux
 # commands stay as they were.
 #   AW_META_CONFIG       team config (default $AW_STATE_DIR/meta/teams/<team>/team.json, or the legacy $AW_STATE_DIR/meta/team.json): repo, prompts, metaLane
@@ -79,7 +79,7 @@ cd "$repo" || exit 1
 # <lane>.exited marks a pane whose agent has exited and which fell back to its shell; meta-launch.sh restarts only
 # those. (tmux names a pane after this script, not the agent, so the pane's command can't tell.)
 exited="$ids/$lane.exited"
-rm -f "$exited" "$ids/$lane.failed" "$ids/$lane.replied" "$ids/$lane.owed"   # a (re)start begins with no reply marker (config/hooks/meta-lane-gate.sh)
+rm -f "$exited" "$ids/$lane.failed" "$ids/$lane.replied" "$ids/$lane.owed"   # a (re)start begins with no reply marker (aw-hook's meta-lane-gate)
 # <lane>.agent tells aw-meta what runs in a non-Claude lane (agent, processName, hooks, transcripts: the catalog entry's facts;
 # hooks is the entry's reportedId.hook, the CLI having a hook system the lane hooks can use). A Claude Code lane has none, and a
 # stale one from an earlier agent is removed, so the lane map reads the lane as it now runs.

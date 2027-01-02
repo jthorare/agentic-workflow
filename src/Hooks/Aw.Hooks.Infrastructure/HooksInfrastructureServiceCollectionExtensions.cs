@@ -25,6 +25,7 @@ public static class HooksInfrastructureServiceCollectionExtensions
         _ = services.AddSingleton<IHookCostRecorder, HookCostRecorder>();
         _ = services.AddSingleton<IHookBudgetGate, HookBudgetGate>();
         _ = services.AddSingleton<IHookFilesystem, HookFilesystem>();
+        _ = services.AddSingleton<IProviderConfigFiles, ProviderConfigFiles>();
         _ = services.AddSingleton<IProcessRunner, ProcessRunner>();
         _ = services.AddSingleton<ITextScrubber, RedactingTextScrubber>();
         return services;

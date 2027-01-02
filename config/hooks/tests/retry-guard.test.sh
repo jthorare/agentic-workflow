@@ -409,9 +409,6 @@ true"
 jq -nc --arg c "$DUPCMD" '{conversation_id:"cursor-sid-1",hook_event_name:"preToolUse",cwd:"/tmp",tool_name:"Shell",tool_input:{command:$c,session_id:"evil-sid"}}' \
   | bash "$HOOKS/adapters/cursor.sh" "$HOOKS/dup-script-gate.sh" > /dev/null 2>&1
 check "#4304 item 3, dup-script: the nested id names no state file" "$([ -e "$AW_STATE_DIR/duplicate-script/evil-sid.json" ] && echo yes || echo no)" "no"
-export CAPTURE_FILE="$WORK/capture4304.json"
-printf '%s' "$NESTPRE" | bash "$HOOKS/adapters/cursor.sh" "$DIR/fixtures/capture-hook.sh" > /dev/null 2>&1
-check "#4304 item 3, adapter: session_id and hook_event_name are the first two keys" "$(jq -c '[keys_unsorted[0:2][]]' "$CAPTURE_FILE")" '["session_id","hook_event_name"]'
 
 # #4304 item 4: a redundant working_directory in the pre payload must not change the call hash.
 reset

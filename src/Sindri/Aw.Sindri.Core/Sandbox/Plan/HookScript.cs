@@ -1,8 +1,8 @@
 namespace Aw.Sindri.Core.Sandbox.Plan;
 
 /// <summary>One owner hook a session would run, with its treatment inside the sandbox (see <see cref="HookInventory"/>).</summary>
-/// <param name="Name">The hook's tag: the script's file name without '.sh', or the 'aw:' tag of an inline hook or a mod.</param>
-/// <param name="Source">Where it comes from: 'config/hooks/&lt;name&gt;.sh', 'config/settings.json' (inline) or 'mods/&lt;name&gt;'.</param>
+/// <param name="Name">The handler's name, as 'aw-hook --only' takes it.</param>
+/// <param name="Source">The program that holds it: 'aw-hook'.</param>
 /// <param name="Events">The events (and matchers) it is installed on.</param>
 /// <param name="AnswersPermissions">True when it prints a 'permissionDecision' of 'allow' (spike item 6).</param>
 /// <param name="RewritesInput">True when it prints an 'updatedInput', changing the tool call before the rules are matched.</param>

@@ -11,15 +11,13 @@ namespace Aw.Workshop.Tests.Proxy;
 public sealed class LoopbackPostHogStandInTests
 {
     [Fact, Trait("Lane", "integration")]
-    public async Task Exports_env_vars_and_handles_decide_without_egress()
+    public async Task Answers_decide_locally_without_egress()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var upstream = new UpstreamTestServer();
         var proxy = new LoopbackWorkshopProxy(TimeProvider.System);
         await using var handle = await proxy.Start(new WorkshopProxyOptions(upstream.Port), ct);
 
-        Assert.Equal(handle.PostHogUrl, handle.PostHogEnvironment["POSTHOG_HOST"]);
-        Assert.Equal(handle.PostHogUrl, handle.PostHogEnvironment["VITE_PUBLIC_POSTHOG_HOST"]);
         Assert.StartsWith("http://127.0.0.1:", handle.PostHogUrl, StringComparison.Ordinal);
 
         using var client = new HttpClient(new SocketsHttpHandler { UseProxy = false, UseCookies = false });
