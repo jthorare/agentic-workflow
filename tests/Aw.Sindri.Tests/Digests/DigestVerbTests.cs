@@ -36,7 +36,7 @@ public sealed class DigestVerbTests : IDisposable
 
     [Fact]
     public void Off_with_nothing_delivered_says_how_to_turn_it_on() =>
-        Assert.Equal("digest off (turn it on: sindri profile set digest.enabled true)\nnothing delivered yet\n", DigestVerb.Text(new GetDigestResponse(Enabled: false, Timezone: null, NextDue: null, Latest: null)));
+        Assert.Equal("digest off (turn it on: sindri profile set digest.enabled true)\nnothing delivered yet\n", DigestVerb.Text(CliPayload<Contracts.Home.Http.GetDigestResponse>.Read(new GetDigestResponse(Enabled: false, Timezone: null, NextDue: null, Latest: null))));
 
     [Fact]
     public void A_digest_prints_its_lines_by_project_with_their_links() =>
@@ -51,12 +51,12 @@ public sealed class DigestVerbTests : IDisposable
                 "  recovered Workflow nightly works again  (new)  workflow/nightly",
                 "2 more not shown",
                 string.Empty),
-            DigestVerb.Text(Delivered()));
+            DigestVerb.Text(CliPayload<Contracts.Home.Http.GetDigestResponse>.Read(Delivered())));
 
     [Fact]
     public void Control_sequences_in_titles_are_escaped()
     {
-        var text = DigestVerb.Text(Delivered("Ignore this\u001b[31m"));
+        var text = DigestVerb.Text(CliPayload<Contracts.Home.Http.GetDigestResponse>.Read(Delivered("Ignore this\u001b[31m")));
 
         Assert.Contains("Ignore this\\x1B[31m", text, StringComparison.Ordinal);
         Assert.DoesNotContain('\u001b', text);

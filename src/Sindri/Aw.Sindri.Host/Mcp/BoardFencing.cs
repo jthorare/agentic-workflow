@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Features.Mate;

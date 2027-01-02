@@ -10,7 +10,8 @@ internal static class GetContextSourcesEndpoint
     internal static RouteGroupBuilder MapGetContextSources(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/sources", static async (IService<GetContextSourcesRequest, SourcesView> service, CancellationToken ct)
-            => (await service.Handle(new GetContextSourcesRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetContextSourcesRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.SourcesView>();
         return group;
     }
 }

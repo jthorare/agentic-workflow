@@ -16,7 +16,8 @@ internal static class SessionChatEndpoints
             return session.IsError
                 ? session.ToHttpResult()
                 : (await service.Handle(new GetSessionMessagesRequest(session.Value, after, conversation, before), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Sessions.SessionMessagesView>();
         return group;
     }
 
@@ -29,7 +30,8 @@ internal static class SessionChatEndpoints
             return session.IsError
                 ? session.ToHttpResult()
                 : (await service.Handle(new MessageSessionRequest(session.Value, body.Id, body.Text, body.Conversation), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.MateMessageBody, Contracts.Boards.MateMessageResult>();
         return group;
     }
 

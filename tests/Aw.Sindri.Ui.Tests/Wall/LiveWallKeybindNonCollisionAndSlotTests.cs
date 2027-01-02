@@ -1,6 +1,6 @@
 using Avalonia.Input;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Services;

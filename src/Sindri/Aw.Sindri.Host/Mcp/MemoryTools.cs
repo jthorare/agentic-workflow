@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Aw.Context.Core;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.CreateMemory;
 using Aw.Sindri.Features.ForgetMemoryFact;
 using Aw.Sindri.Features.ListMemories;

@@ -13,7 +13,8 @@ internal static class GetContextPagesEndpoint
         {
             var chosen = suggested == true ? PageMarks.Suggested : Enum.TryParse<PageMarks>(marks, ignoreCase: true, out var parsed) ? parsed : PageMarks.All;
             return (await service.Handle(new GetContextPagesRequest(repo, concept, page, chosen, limit, offset, draft ?? false, mapVersion) { Q = q }, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Context.PagesView>();
         return group;
     }
 }

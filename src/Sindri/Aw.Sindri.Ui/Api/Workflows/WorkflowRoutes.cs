@@ -1,9 +1,11 @@
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Workflows;
 
 /// <summary>The paths of the workflow reads (#2258, PR 8a). Each segment is escaped, so a run id's '@' and ':' never become path syntax.</summary>
 internal static class WorkflowRoutes
 {
-    private const string Root = "/sindri/workflows";
+    private const string Root = SindriRoutes.WorkflowRoot;
 
     internal static string List() => Root;
 

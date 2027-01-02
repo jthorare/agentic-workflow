@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Aw.Sindri.Ui.Api.Quota;
+using Aw.Sindri.Contracts.Quota;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 namespace Aw.Sindri.Ui.Views.NeedsYou;

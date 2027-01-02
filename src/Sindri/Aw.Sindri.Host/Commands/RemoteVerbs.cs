@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core.Trust;
 using Aw.Kernel;
+using Aw.Kernel.Text;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.RemoteAccess;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -56,9 +57,12 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
         var fence = !(stdoutIsTerminal?.Invoke() ?? !Console.IsOutputRedirected);
         return line.Verb switch
         {
-            "status" => await Show(await client.Get<RemoteStatusResponse>("/sindri/remote", ct).ConfigureAwait(false), line.Json, s => StatusText(s, fence), static s => s is { Enabled: true, Listening: true } ? 0 : 1).ConfigureAwait(false),
-            "on" => await Show(await client.Post<object?, RemoteStatusResponse>("/sindri/remote/on", body: null, ct).ConfigureAwait(false), line.Json, s => StatusText(s, fence)).ConfigureAwait(false),
-            "off" => await Show(await client.Post<object?, RemoteStatusResponse>("/sindri/remote/off", body: null, ct).ConfigureAwait(false), line.Json, s => StatusText(s, fence)).ConfigureAwait(false),
+            "status" => await Show(await client.Get<RemoteStatusResponse>(SindriRoutes.RemoteStatus, ct).ConfigureAwait(false), line.Json, s =>
+                StatusText(s, fence), static s => s is { Enabled: true, Listening: true } ? 0 : 1).ConfigureAwait(false),
+            "on" => await Show(await client.Post<object?, RemoteStatusResponse>(SindriRoutes.RemoteOn, body: null, ct).ConfigureAwait(false), line.Json, s =>
+                StatusText(s, fence)).ConfigureAwait(false),
+            "off" => await Show(await client.Post<object?, RemoteStatusResponse>(SindriRoutes.RemoteOff, body: null, ct).ConfigureAwait(false), line.Json, s =>
+                StatusText(s, fence)).ConfigureAwait(false),
             "pair" => await Show(await client.Post<object?, MintPairCodeResponse>("/sindri/remote/pair-codes", body: null, ct).ConfigureAwait(false), line.Json, PairText).ConfigureAwait(false),
             _ => await Show(await client.Post<object?, RevokeDeviceResponse>($"/sindri/remote/devices/{Uri.EscapeDataString(line.Device ?? string.Empty)}/revoke", body: null, ct).ConfigureAwait(false),
                 line.Json, r => RevokedText(r, fence)).ConfigureAwait(false),
@@ -110,10 +114,10 @@ internal sealed class RemoteVerbs(ControlPlaneClient client, Output output, Func
 
     private static string SleepLine(string sleep) => sleep switch
     {
-        RemoteStatusResponse.KeptAwake => "sleep: kept from idle sleep while it is on power (closing the lid still puts it to sleep)",
-        RemoteStatusResponse.SwitchedOff => "sleep: it may sleep when idle, because 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)",
-        RemoteStatusResponse.OnBattery => "sleep: it may sleep when idle, because it is on battery (or the power source can't be read)",
-        RemoteStatusResponse.NotHeld => "sleep: it may sleep when idle, because nothing is holding it awake right now (Sindri asks again every 30 seconds)",
+        "kept-awake" => "sleep: kept from idle sleep while it is on power (closing the lid still puts it to sleep)",
+        "switched-off" => "sleep: it may sleep when idle, because 'remote.stayAwake' is false (keep it awake: sindri profile set remote.stayAwake true)",
+        "on-battery" => "sleep: it may sleep when idle, because it is on battery (or the power source can't be read)",
+        "not-held" => "sleep: it may sleep when idle, because nothing is holding it awake right now (Sindri asks again every 30 seconds)",
         _ => "sleep: it may sleep when idle, because this system has no caffeinate or systemd-inhibit",
     };
 

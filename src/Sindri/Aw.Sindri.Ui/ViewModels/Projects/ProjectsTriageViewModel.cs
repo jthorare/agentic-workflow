@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Linear;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 
@@ -236,7 +236,7 @@ internal sealed class ProjectsTriageViewModel(ISindriApi api, TimeProvider clock
         RaiseVisibility();
     }
 
-    private void ApplyQueue(LinearTriageQueue queue)
+    private void ApplyQueue(LinearTriagePage queue)
     {
         Loaded = true;
         Error = string.Empty;

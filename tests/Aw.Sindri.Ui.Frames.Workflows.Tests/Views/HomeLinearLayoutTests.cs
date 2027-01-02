@@ -143,8 +143,8 @@ public sealed class HomeLinearLayoutTests : FrameHost
         since["count"] = changes.Count;
         Server.LinearSinceAnswer = new RouteAnswer(HttpStatusCode.OK, since.ToJsonString());
         Server.LinearIssuesAnswer = RouteAnswer.Problem(HttpStatusCode.InternalServerError, "SND-X-500", "Assignments unavailable");
-        Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
-        var queue = JsonNode.Parse(GoldenFiles.SpecShaped("queue", "fixture"))!;
+        Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
+        var queue = JsonNode.Parse(GoldenFiles.UiScenarios("queue", "fixture"))!;
         var items = queue["groups"]![3]!["items"]!.AsArray();
         while (items.Count > 1)
         {

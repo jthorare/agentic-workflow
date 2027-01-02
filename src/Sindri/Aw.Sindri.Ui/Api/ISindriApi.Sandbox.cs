@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Sandbox;
+using Aw.Sindri.Contracts.Sandbox;
 
 namespace Aw.Sindri.Ui.Api;
 

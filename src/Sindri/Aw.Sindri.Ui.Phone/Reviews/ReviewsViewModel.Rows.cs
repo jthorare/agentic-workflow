@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 

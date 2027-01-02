@@ -9,7 +9,8 @@ internal static class RebuildViewsEndpoint
     internal static RouteGroupBuilder MapRebuildViews(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/views/rebuild", static async (IService<RebuildViewsRequest, CommandAccepted> service, CancellationToken ct)
-            => (await service.Handle(new RebuildViewsRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new RebuildViewsRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.CommandAcceptedView>();
         return group;
     }
 }

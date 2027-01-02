@@ -13,7 +13,8 @@ internal static class FindCodeSymbolsEndpoint
         {
             var answer = await symbols.Handle(new FindCodeSymbolsRequest(query ?? string.Empty, repo, match, concept), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.Http.FindSymbolsAnswer>();
         return group;
     }
 }

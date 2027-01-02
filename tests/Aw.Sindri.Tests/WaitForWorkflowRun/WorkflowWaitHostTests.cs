@@ -5,9 +5,9 @@ using Aw.Kernel.Services;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Remote;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
-using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.Hosting;
 
 namespace Aw.Sindri.Tests.WaitForWorkflowRun;
@@ -53,7 +53,7 @@ public sealed class WorkflowWaitHostTests
             System.Text.Json.Nodes.JsonNode.Parse($"{{\"summary\":\"{attack}\"}}"), attack, TimedOut: false, "question", 0);
         using var body = JsonDocument.Parse(AwJson.Serialize(answer, SliceHarness.Json));
 
-        var fenced = McpFencing.Apply(body.RootElement, FencePlan.WorkflowWait);
+        var fenced = JsonFencing.Apply(body.RootElement, FencePlan.WorkflowWait);
 
         var question = fenced.GetProperty("questions")[0];
         string?[] texts = [fenced.GetProperty("error").GetString(), fenced.GetProperty("outputs").GetProperty("summary").GetString(), question.GetProperty("question").GetString(),

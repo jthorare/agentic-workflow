@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Phone.ViewModels;
 

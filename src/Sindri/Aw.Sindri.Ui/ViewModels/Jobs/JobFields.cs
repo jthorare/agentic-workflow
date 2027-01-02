@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Aw.Sindri.Ui.Api.Jobs;
+using Aw.Sindri.Contracts.Jobs;
 
 namespace Aw.Sindri.Ui.ViewModels.Jobs;
 

@@ -11,7 +11,8 @@ internal static class GetLaunchEndpoint
         {
             var launch = LaunchRoute.Launch(launchId);
             return launch.IsError ? launch.ToHttpResult() : (await service.Handle(new GetLaunchRequest(launch.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.LaunchView>();
         return group;
     }
 }

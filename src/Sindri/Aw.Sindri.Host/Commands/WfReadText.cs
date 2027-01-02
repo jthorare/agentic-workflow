@@ -1,13 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Graph.Runs;
-using Aw.Sindri.Features.GetWorkflow;
-using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Features.ListWorkflowBlocks;
-using Aw.Sindri.Features.ListWorkflowRuns;
-using Aw.Sindri.Features.ListWorkflows;
-using Aw.Sindri.Features.SearchWorkflowDocs;
+using Aw.Sindri.Contracts.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -100,7 +95,7 @@ internal static class WfReadText
         foreach (var node in answer.Nodes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"node {node.Node.Value}{(node.ItemIndex == 0 ? string.Empty : "[" + node.ItemIndex.ToString(CultureInfo.InvariantCulture) + "]")}  {node.Status}{Progress(node)}{(node.Truncated ? "  (cut)" : string.Empty)}{(node.Error is null ? string.Empty : "  " + node.Error)}\n");
-            if (node.Raw is { } raw && raw.Contains(AgentTerminalText.Heading, StringComparison.Ordinal))
+            if (node.Raw is { } raw && raw.Contains(Core.Graph.Runs.AgentTerminalText.Heading, StringComparison.Ordinal))
             {
                 _ = text.Append("  | ").Append(raw.Replace("\n", "\n  | ", StringComparison.Ordinal)).Append('\n');
             }

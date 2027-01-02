@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Jobs;
+using Aw.Sindri.Contracts.Jobs;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.ViewModels.Controls;
 

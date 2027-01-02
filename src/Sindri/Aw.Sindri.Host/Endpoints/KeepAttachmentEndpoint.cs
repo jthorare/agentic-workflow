@@ -9,7 +9,8 @@ internal static class KeepAttachmentEndpoint
     internal static RouteGroupBuilder MapKeepAttachment(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/attachments", static async (KeepAttachmentRequest body, IService<KeepAttachmentRequest, KeepAttachmentResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.KeepCardPictureBody, Contracts.Boards.CardPictureKeptView>();
         return group;
     }
 }

@@ -9,7 +9,8 @@ internal static class RecordReviewReceiptEndpoint
     internal static RouteGroupBuilder MapRecordReviewReceipt(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/reviews/receipts", static async (RecordReviewReceiptRequest body, IService<RecordReviewReceiptRequest, RecordReviewReceiptResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Reviews.Http.RecordReviewReceiptRequest, Contracts.Reviews.Http.RecordReviewReceiptResponse>();
         return group;
     }
 }

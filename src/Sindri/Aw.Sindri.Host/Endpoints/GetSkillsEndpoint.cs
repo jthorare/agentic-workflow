@@ -9,7 +9,8 @@ internal static class GetSkillsEndpoint
     internal static RouteGroupBuilder MapGetSkills(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/skills", static async (IService<GetSkillsRequest, GetSkillsResponse> service, CancellationToken ct) =>
-            (await service.Handle(new GetSkillsRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new GetSkillsRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.SkillsView>();
         return group;
     }
 }

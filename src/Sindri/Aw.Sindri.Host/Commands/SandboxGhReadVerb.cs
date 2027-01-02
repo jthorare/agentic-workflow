@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Endpoints;
+using Aw.Sindri.Contracts.Sandbox.Http;
 using Aw.Sindri.Host.Sandbox;
 
 namespace Aw.Sindri.Host.Commands;

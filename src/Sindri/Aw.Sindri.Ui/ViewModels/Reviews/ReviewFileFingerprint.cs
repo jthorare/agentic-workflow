@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;
 

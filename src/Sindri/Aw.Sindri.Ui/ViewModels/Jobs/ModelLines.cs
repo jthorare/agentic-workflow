@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api.Jobs;
+using Aw.Sindri.Contracts.Jobs;
 
 namespace Aw.Sindri.Ui.ViewModels.Jobs;
 

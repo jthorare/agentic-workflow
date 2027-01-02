@@ -24,7 +24,7 @@ public sealed class ContextOpenForItemUnscopedTests
     public async Task Opening_an_existing_item_shows_it_not_scoped_yet_and_no_failure()
     {
         var item = A.NewItem;
-        var repo = (string)System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("items-id", "new"))!["repo"]!;
+        var repo = (string)System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("items-id", "new"))!["repo"]!;
         var page = Page(new FakeSindriApi());
 
         await page.OpenForItem(item, Token);

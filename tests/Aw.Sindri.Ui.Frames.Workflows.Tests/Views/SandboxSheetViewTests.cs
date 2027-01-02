@@ -50,7 +50,7 @@ public sealed class SandboxSheetViewTests : FrameHost
     {
         Server.SessionOneBody = (_, id) =>
         {
-            var row = JsonNode.Parse(GoldenFiles.SpecShaped("sessions", "sandbox-rows"))!["sessions"]!.AsArray().Single(r => string.Equals(r!["id"]!.GetValue<string>(), id, StringComparison.Ordinal))!.DeepClone();
+            var row = JsonNode.Parse(GoldenFiles.UiScenarios("sessions", "sandbox-rows"))!["sessions"]!.AsArray().Single(r => string.Equals(r!["id"]!.GetValue<string>(), id, StringComparison.Ordinal))!.DeepClone();
             return new RouteAnswer(HttpStatusCode.OK, new JsonObject { ["session"] = row, ["cwd"] = "/w", ["stateHistory"] = new JsonArray(), ["asOf"] = "2026-10-28T09:00:00.0000000Z" }.ToJsonString());
         };
         var sheet = new SessionSheetViewModel(Server);

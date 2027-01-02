@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Infrastructure.Telemetry;
 using Aw.Sindri.Tests.Sandbox.Egress;
 
@@ -25,8 +26,9 @@ public sealed class QuotaLedgerPersistenceTests
             var r1 = await db.ReserveAsync("run-1", 2_000_000, now, ct);
             Assert.True(r1.IsSuccess);
             Assert.True(await db.HeartbeatAsync(r1.Value.Id, now.AddSeconds(30), ct));
-            Assert.True(await db.SettleAsync(r1.Value.Id, 500_000, now.AddSeconds(40), ct));
-            Assert.False(await db.SettleAsync(r1.Value.Id, 500_000, now.AddSeconds(45), ct)); // idempotent
+            var call = new ProxyCallRecord("req-1", "run-1", "openai", "gpt-5", 1, 1, 0, 0, 500_000, r1.Value.Id.Value, ErrorSummary: null, now.AddSeconds(40));
+            Assert.True(await db.SettleCallAsync(r1.Value.Id, call, ct));
+            Assert.False(await db.SettleCallAsync(r1.Value.Id, call, ct)); // idempotent
 
             // Leave r2 Held to simulate crash
             var r2 = await db.ReserveAsync("run-2", 1_000_000, now.AddSeconds(50), ct);
@@ -148,6 +150,41 @@ public sealed class QuotaLedgerPersistenceTests
         Assert.True((await db.ReserveAsync("run", 1, start.AddDays(31), ct)).IsSuccess);
 
         Assert.Equal(["req-kept"], await RequestIds(path, ct));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task Reservations_approvals_and_asks_of_a_past_month_go_with_their_calls()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempDirectory();
+        var start = new DateTimeOffset(2026, 11, 1, 23, 59, 59, TimeSpan.Zero);
+        var path = Path.Combine(temp.Path, TelemetryDatabase.FileName);
+        var launch = LaunchId.From("LCH-000000000000000000000000000000aa");
+        await using var db = new TelemetryDatabase(path, 0.00001m);
+        Assert.True((await db.InitializeAsync(start, ct)).IsSuccess);
+        await Settle(db, "req-old", start, ct);   // spends the cap
+        _ = await db.RefusedAsync(launch, 5, start, ct);
+        _ = await db.DecideAsync(new(launch, ExtraUsageAction.Approve), start, ct);
+        Assert.True((await db.ReserveAsync(launch.Value, 5, start, ct)).IsSuccess);
+        _ = await db.RefusedAsync(launch, 5, start, ct);
+        await Settle(db, "req-kept", start.AddDays(2), ct);
+        Assert.Equal((3L, 1L, 1L), await Counts(path, ct));
+
+        Assert.True((await db.ReserveAsync("run", 1, start.AddDays(32), ct)).IsSuccess);
+
+        Assert.Equal((2L, 0L, 0L), await Counts(path, ct));   // req-kept's and the new one
+        Assert.Equal(["req-kept"], await RequestIds(path, ct));
+    }
+
+    private static async Task<(long Reservations, long Grants, long Asks)> Counts(string path, CancellationToken ct)
+    {
+        await using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=false");
+        await connection.OpenAsync(ct);
+        await using var query = connection.CreateCommand();
+        query.CommandText = "SELECT (SELECT COUNT(*) FROM quota_reservations), (SELECT COUNT(*) FROM quota_grants), (SELECT COUNT(*) FROM quota_asks)";
+        await using var row = await query.ExecuteReaderAsync(ct);
+        Assert.True(await row.ReadAsync(ct));
+        return (row.GetInt64(0), row.GetInt64(1), row.GetInt64(2));
     }
 
     private static async Task Settle(TelemetryDatabase db, string request, DateTimeOffset at, CancellationToken ct)

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Setup;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Setup;
@@ -25,7 +25,7 @@ public sealed class SetupRepoScanFramesTests : FrameHost
 {
     private async Task<(ShellWindow Window, ShellViewModel Shell)> OnSettings(double width)
     {
-        Server.Catalog = RouteAnswer.SpecShaped("commands", "extra-setup-ready");
+        Server.Catalog = RouteAnswer.UiScenarios("commands", "extra-setup-ready");
         Server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, SetupFixture.Golden("first-run").ToJsonString());
         var (window, shell) = await Connected(s => s.Setup.Steps.Count > 0 && s.Health.Catalog.For("AddRepo") is not null, width, 900);
         window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };

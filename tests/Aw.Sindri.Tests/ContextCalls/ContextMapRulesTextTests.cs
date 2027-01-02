@@ -14,9 +14,9 @@ public sealed class ContextMapRulesTextTests
 
     [Fact, Trait("Lane", "unit")]
     public void Older_rules_get_one_plain_line_naming_the_fix() =>
-        Assert.Contains("built under older map rules; a refresh will rebuild it (sindri context map refresh)\n", ContextMapText.Status(View(rulesOlder: true)), StringComparison.Ordinal);
+        Assert.Contains("built under older map rules; a refresh will rebuild it (sindri context map refresh)\n", ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(View(rulesOlder: true))), StringComparison.Ordinal);
 
     [Fact, Trait("Lane", "unit")]
     public void Current_rules_add_no_line() =>
-        Assert.DoesNotContain("older map rules", ContextMapText.Status(View(rulesOlder: false)), StringComparison.Ordinal);
+        Assert.DoesNotContain("older map rules", ContextMapText.Status(CliPayload<Contracts.Context.Http.MapStatusView>.Read(View(rulesOlder: false))), StringComparison.Ordinal);
 }

@@ -113,7 +113,8 @@ The proxy renews the lease every minute and writes usage and settlement together
 `telemetry.db`. It uses the local `Budgets` price table. OpenAI input excludes its cached portion before pricing.
 A response settles at its reported cost, also when that is above its reservation. The proxy doesn't cut such a response: both
 providers report the final count after the text, when the call is already billed.
-Rows of `proxy_calls` older than 30 days are deleted with the first reservation after a start and of each UTC day.
+Calls, asks and approvals older than 30 days are deleted with the first reservation after a start and of each UTC day.
+Reservations go one day later, because a call and an approval name theirs.
 A Claude subscription token (`sk-ant-oat…`) goes to Anthropic as a bearer token with the `oauth-2025-04-20` beta flag. Any other
 Anthropic credential goes in `x-api-key`.
 An interrupted call or a successful response without a usable price or usage report counts against the budget at the reservation
@@ -133,7 +134,7 @@ The ledger gets one `quota.alert`, however often the agent retries. The app show
 | None for 5 minutes | The launch stays inside the cap. An automatic switch to another agent still runs |
 
 Each answer writes `quota.decision` and undoes the one before it. An agent that stopped retrying needs a new prompt after an approval.
-An open ask ends when a request as big as the refused one fits. Every ask and every unused approval ends at midnight UTC.
+An open ask ends when a request as big as the refused one fits, and its unused approval ends with it. Every ask and every unused approval ends at midnight UTC.
 
 ## Host lease
 

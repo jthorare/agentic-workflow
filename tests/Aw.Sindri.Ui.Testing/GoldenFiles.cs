@@ -2,8 +2,7 @@ namespace Aw.Sindri.Ui.Testing;
 
 /// <summary>
 /// The API's golden JSON (UI spec E-17, §18.1): what the fake serves, so a wire change fails the app's unit lane. P1's
-/// goldens are Sindri's own (tests/Aw.Sindri.Tests/Golden/Api, linked into this test output as Golden/Api); routes whose
-/// API phase isn't built yet are spec-shaped (Golden/SpecShaped), each to be replaced by its phase's golden.
+/// goldens are Sindri's own (tests/Aw.Sindri.Tests/Golden/Api, linked into this test output as Golden/Api); additional UI examples live in Golden/UiScenarios.
 /// </summary>
 internal static class GoldenFiles
 {
@@ -43,11 +42,11 @@ internal static class GoldenFiles
         return instance;
     }
 
-    /// <summary>A body written from the API spec's documented shape, standing in until its phase writes the golden.</summary>
+    /// <summary>An additional client example.</summary>
     /// <param name="slug">The route slug.</param>
     /// <param name="scenario">The scenario.</param>
     /// <returns>The body.</returns>
-    internal static string SpecShaped(string slug, string scenario) => File.ReadAllText(Path.Combine(Root, "SpecShaped", slug, scenario + ".json"));
+    internal static string UiScenarios(string slug, string scenario) => File.ReadAllText(Path.Combine(Root, "UiScenarios", slug, scenario + ".json"));
 
     /// <summary>A ledger row golden recorded by Sindri's tests (a workflow transition row, as the audit read serves it).</summary>
     /// <param name="name">The file name without the extension ('workflow.transition-nothing-open').</param>
@@ -55,10 +54,10 @@ internal static class GoldenFiles
     internal static System.Text.Json.Nodes.JsonNode Ledger(string name) =>
         System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Root, "Ledger", name + ".json")))!;
 
-    /// <summary>Every golden in the output: its kind ('Api' or 'SpecShaped'), slug, scenario and body.</summary>
+    /// <summary>Every golden in the output: its kind ('Api' or 'UiScenarios'), slug, scenario and body.</summary>
     /// <returns>The goldens.</returns>
     internal static IEnumerable<(string Kind, string Slug, string Scenario, string Body)> All() =>
-        from kind in (string[])["Api", "SpecShaped"]
+        from kind in (string[])["Api", "UiScenarios"]
         let dir = Path.Combine(Root, kind)
         where Directory.Exists(dir)
         from file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories).Order(StringComparer.Ordinal)

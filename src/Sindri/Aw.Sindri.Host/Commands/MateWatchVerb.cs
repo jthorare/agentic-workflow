@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.Mate;
 
 namespace Aw.Sindri.Host.Commands;
 

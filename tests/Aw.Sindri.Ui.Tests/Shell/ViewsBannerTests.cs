@@ -1,6 +1,7 @@
 using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Controls;
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Ui.Tests.Shell;
 public sealed class ViewsBannerTests
 {
     private static ServiceList View(string scenario) =>
-        AwJson.Deserialize<ServiceList>(Encoding.UTF8.GetBytes(RouteAnswer.SpecShaped("services", scenario).Body), SindriApiClient.Json).Value;
+        AwJson.Deserialize<ServiceList>(Encoding.UTF8.GetBytes(RouteAnswer.UiScenarios("services", scenario).Body), SindriApiClient.Json).Value;
 
     [Fact]
     public void A_stalled_view_announces_its_sentence_after_the_flag_rises()

@@ -1,8 +1,9 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
+using ContextErrors = Aw.Context.Core.ContextErrors;
+using IndexConceptsView = Aw.Sindri.Contracts.Sources.IndexConceptsView;
 
 namespace Aw.Sindri.Host.Text;
 

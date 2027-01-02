@@ -1,10 +1,11 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 using Aw.Sindri.Core.Workflow.Ids;
-using Aw.Sindri.Features.CompleteStep;
+using CommandNonce = Aw.Sindri.Contracts.Ids.CommandNonce;
+using OutcomeName = Aw.Sindri.Contracts.Ids.OutcomeName;
+using RunToken = Aw.Sindri.Contracts.Ids.RunToken;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -108,7 +109,7 @@ internal static class CompleteCommand
             return (null, json, fields.Error);
         }
 
-        var outputs = new Dictionary<FactKey, ReadOnlyMemory<byte>>();
+        var outputs = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         foreach (var value in flags.Where(static o => o.Flag == "--output").Select(static o => o.Value))
         {
             var read = await Output(value, ct).ConfigureAwait(false);
@@ -117,7 +118,7 @@ internal static class CompleteCommand
                 return (null, json, read.Error);
             }
 
-            outputs[read.Value.Key] = read.Value.Content;
+            outputs[read.Value.Key.Value] = read.Value.Content;
         }
 
         var (run, outcome, nonce) = fields.Value;
@@ -147,23 +148,23 @@ internal static class CompleteCommand
     private static Result<(RunToken Run, OutcomeName Outcome, CommandNonce? Nonce)> Fields(List<(string Flag, string Value)> flags)
     {
         string? Single(string flag) => flags.LastOrDefault(o => o.Flag == flag).Value;
-        if (Single("--run") is not { } run || !RunToken.TryFrom(run, out var token))
+        if (Single("--run") is not { } run || !Core.Launch.RunToken.TryFrom(run, out var token))
         {
             return SindriErrors.InvalidInput.With($"--run <token> is required, as status shows it ('{{entry}}.{{n}}') ({Usage})");
         }
 
-        if (Single("--outcome") is not { } outcome || !OutcomeName.TryFrom(outcome, out var name))
+        if (Single("--outcome") is not { } outcome || !Core.Workflow.Ids.OutcomeName.TryFrom(outcome, out var name))
         {
             return SindriErrors.InvalidInput.With($"--outcome <o> is required: one of the Step's declared outcomes ({Usage})");
         }
 
         if (Single("--nonce") is not { } given)
         {
-            return (token, name, null);
+            return (RunToken.From(token.Value), OutcomeName.From(name.Value), null);
         }
 
-        return CommandNonce.TryFrom(given, out var nonce)
-            ? (token, name, nonce)
+        return Core.Workflow.Engine.CommandNonce.TryFrom(given, out var nonce)
+            ? (RunToken.From(token.Value), OutcomeName.From(name.Value), CommandNonce.From(nonce.Value))
             : SindriErrors.InvalidInput.With($"'{given}' isn't a nonce: 32 lower-case hex digits ({Usage})");
     }
 

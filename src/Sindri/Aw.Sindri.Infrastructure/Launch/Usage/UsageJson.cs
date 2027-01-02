@@ -10,11 +10,18 @@ internal static class UsageJson
     /// <summary>Parses <paramref name="line"/> as a JSON object.</summary>
     /// <param name="line">One transcript line.</param>
     /// <returns>The document, or null when the line is not a JSON object.</returns>
-    public static JsonDocument? Parse(string line)
+    public static JsonDocument? Parse(string line) => Parsed(line, static text => JsonDocument.Parse(text));
+
+    /// <summary>Parses UTF-8 text as a JSON object, in place.</summary>
+    /// <param name="line">The text; it must not change while the document is open.</param>
+    /// <returns>The document, or null when the text is not a JSON object.</returns>
+    public static JsonDocument? Parse(ReadOnlyMemory<byte> line) => Parsed(line, static text => JsonDocument.Parse(text));
+
+    private static JsonDocument? Parsed<T>(T line, Func<T, JsonDocument> parse)
     {
         try
         {
-            var document = JsonDocument.Parse(line);
+            var document = parse(line);
             if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
                 return document;

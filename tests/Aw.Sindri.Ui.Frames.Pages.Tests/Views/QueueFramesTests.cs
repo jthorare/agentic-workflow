@@ -190,7 +190,7 @@ public sealed class QueueFramesTests : IDisposable
     [Fact]
     public Task An_empty_queue_shows_the_views_sentence() => OnUi(async () =>
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
@@ -209,7 +209,7 @@ public sealed class QueueFramesTests : IDisposable
     [Fact]
     public Task The_empty_queue_Create_item_link_rests_in_the_link_colour_and_underlines_under_the_pointer() => OnUi(async () =>
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
@@ -267,7 +267,7 @@ public sealed class QueueFramesTests : IDisposable
     [Fact]
     public Task Homes_queue_panels_cap_their_rows() => OnUi(async () =>
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var (window, _) = await Connected(s => !s.Queue.IsLoading);
 
         var running = Named<Control>(window, "RunningRows").GetVisualDescendants().OfType<Ui.Views.Queue.CompactItemRow>().ToList();
@@ -411,7 +411,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
 
         var close = Named<Control>(window, "ItemActionList").GetVisualDescendants().OfType<Button>().First(b => b.Name == "RunButton");
         PressAndConfirm(window, close);
@@ -442,7 +442,7 @@ public sealed class QueueFramesTests : IDisposable
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
         _server.Close = RouteAnswer.Problem("items-id-close", "stale-version");
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var close = FirstRunButton(window);
         Assert.True(close.Focus(NavigationMethod.Tab));
 
@@ -457,7 +457,7 @@ public sealed class QueueFramesTests : IDisposable
     public Task An_accepted_control_keeps_focus_until_it_settles_then_focus_moves_to_the_sheet_title() => OnUi(async () =>
     {
         var (window, shell) = await OpenItem(Connected(s => !s.Queue.IsLoading), A.NewItem);
-        _server.OnClosed = (_, _) => _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.OnClosed = (_, _) => _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         var close = FirstRunButton(window);
         Assert.True(close.Focus(NavigationMethod.Tab));
 
@@ -509,7 +509,7 @@ public sealed class QueueFramesTests : IDisposable
     [Fact]
     public Task A_parked_item_shows_its_badge_in_waiting_on_you() => OnUi(async () =>
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-parked");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-parked");
         var (window, shell) = await Connected(s => !s.Queue.IsLoading);
         shell.GoTo(PageId.Work);
         Settle(window);
@@ -543,7 +543,7 @@ public sealed class QueueFramesTests : IDisposable
         Assert.DoesNotContain("SND-API-011", Named<TextBlock>(window, "QueueProblemText").Text, StringComparison.Ordinal);
         Assert.False(Visible(window, "QueueSkeleton"));
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         await shell.Queue.Refresh(new Uri("http://127.0.0.1:7410/"), Token);
         _server.QueueView = RouteAnswer.Problem(System.Net.HttpStatusCode.ServiceUnavailable, "SND-API-011", "behind");
         await shell.Queue.Refresh(new Uri("http://127.0.0.1:7410/"), Token);

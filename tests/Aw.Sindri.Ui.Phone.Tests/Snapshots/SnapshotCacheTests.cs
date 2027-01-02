@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 

@@ -18,19 +18,23 @@ internal static class FixProofEndpoints
         {
             var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
             return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.CardProofView>();
         _ = group.MapGet("/board-cards/{card}/proof/{side}", static async (string card, string side, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetProofPictureRequest(card, side), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.ProofPictureView>();
         return group;
     }
 
     internal static RouteGroupBuilder MapFixProofWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/board-cards/proof-check", static async (FreezeProofCheckRequest body, IService<FreezeProofCheckRequest, FreezeProofCheckResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.FreezeProofCheckRequest, Contracts.Home.Http.FreezeProofCheckResponse>();
         _ = group.MapPost("/board-cards/proof-ingest", static async (
             IngestProofPackRequest body, IService<IngestProofPackRequest, ProveFixResult> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.IngestProofPackRequest, Contracts.Home.Http.ProveFixResult>();
         return group.MapJob<ProveFixRequest, ProveFixResult>("/board-cards/prove").MapJob<RunBoardProofRequest, ProveFixResult>("/board-cards/proof-run");
     }
 }

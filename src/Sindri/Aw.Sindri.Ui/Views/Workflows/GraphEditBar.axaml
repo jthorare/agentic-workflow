@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:wf="using:Aw.Sindri.Ui.ViewModels.Workflows"
-             xmlns:wa="using:Aw.Sindri.Ui.Api.Workflows"
+             xmlns:wa="using:Aw.Sindri.Contracts.Workflows"
              xmlns:icons="using:Aw.Sindri.Ui.Views.Icons"
              x:Class="Aw.Sindri.Ui.Views.Workflows.GraphEditBar"
              x:DataType="wf:GraphEditViewModel">

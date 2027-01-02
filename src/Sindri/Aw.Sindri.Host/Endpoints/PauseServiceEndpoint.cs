@@ -12,7 +12,8 @@ internal static class PauseServiceEndpoint
         {
             var named = JobRoute.Service(name);
             return named.IsError ? named.ToHttpResult() : (await service.Handle(new PauseServiceRequest(named.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.CommandAcceptedView>();
         return group;
     }
 }

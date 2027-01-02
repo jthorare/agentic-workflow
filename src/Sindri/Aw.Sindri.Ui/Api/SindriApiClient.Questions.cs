@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -12,5 +12,5 @@ internal sealed partial class SindriApiClient
             HttpMethod.Post,
             $"/sindri/workflow-runs/{Uri.EscapeDataString(run)}/nodes/{Uri.EscapeDataString(node)}/answer",
             cancellationToken,
-            new CallOptions(Content: AwJson.Serialize(body, Json)));
+            new CallOptions(Content: Payload.From(body, Json)));
 }

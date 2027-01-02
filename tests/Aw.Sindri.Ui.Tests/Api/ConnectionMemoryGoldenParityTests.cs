@@ -1,9 +1,9 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Connections;
+using Aw.Sindri.Contracts.Memory;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Connections;
-using Aw.Sindri.Ui.Api.Memory;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

@@ -12,7 +12,7 @@ internal sealed record RouteAnswer(HttpStatusCode Status, string Body)
     internal static RouteAnswer Api(string slug, string scenario) => new(HttpStatusCode.OK, GoldenFiles.Api(slug, scenario));
 
     /// <summary>A 200 with a spec-shaped body.</summary>
-    internal static RouteAnswer SpecShaped(string slug, string scenario) => new(HttpStatusCode.OK, GoldenFiles.SpecShaped(slug, scenario));
+    internal static RouteAnswer UiScenarios(string slug, string scenario) => new(HttpStatusCode.OK, GoldenFiles.UiScenarios(slug, scenario));
 
     /// <summary>A refusal as the API writes one (title = the SND code, detail = the message with its fix).</summary>
     internal static RouteAnswer Problem(HttpStatusCode status, string code, string detail) =>
@@ -26,7 +26,7 @@ internal sealed record RouteAnswer(HttpStatusCode Status, string Body)
     // A ProblemDetails golden (a spec-shaped stand-in where one is kept, else the API's own), served with the status it names.
     internal static RouteAnswer Problem(string slug, string scenario)
     {
-        var body = File.Exists(Path.Combine(GoldenFiles.Root, "SpecShaped", slug, scenario + ".json")) ? GoldenFiles.SpecShaped(slug, scenario) : GoldenFiles.Api(slug, scenario);
+        var body = File.Exists(Path.Combine(GoldenFiles.Root, "UiScenarios", slug, scenario + ".json")) ? GoldenFiles.UiScenarios(slug, scenario) : GoldenFiles.Api(slug, scenario);
         var status = JsonDocument.Parse(body).RootElement.GetProperty("status").GetInt32();
         return new((HttpStatusCode)status, body);
     }

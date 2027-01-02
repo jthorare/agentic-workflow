@@ -15,7 +15,7 @@ public sealed class StartedTextTests
     {
         var started = new StartedSession(SessionId.From("sindri-k3j9x0a1"), ActId.From("k3j9x0a1"), "starting", new StartedHost("sindri-launch", "sindri-k3j9x0a1", "%3"));
 
-        var text = AgentStartVerbs.StartedText(started);
+        var text = AgentStartVerbs.StartedText(CliPayload<Contracts.Sessions.Http.StartedSession>.Read(started));
 
         Assert.Equal("started sindri-k3j9x0a1 (act id k3j9x0a1, pane %3)\nattach: tmux -L sindri-launch attach -t '=sindri-k3j9x0a1'\n", text);
     }

@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api.Linear;
+using Aw.Sindri.Contracts.Linear;
 
 namespace Aw.Sindri.Ui.ViewModels.Linear;
 

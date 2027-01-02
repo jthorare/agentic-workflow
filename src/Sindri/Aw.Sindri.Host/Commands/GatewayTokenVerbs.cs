@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.MintGatewayToken;
 
 namespace Aw.Sindri.Host.Commands;
 

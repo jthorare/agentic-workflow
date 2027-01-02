@@ -1,0 +1,38 @@
+using System.Text.Json.Serialization;
+
+namespace Aw.Sindri.Contracts.Json;
+
+/// <summary>Wire types for Context.</summary>
+[JsonSerializable(typeof(Context.CodeQuery))]
+[JsonSerializable(typeof(Context.CodeView))]
+[JsonSerializable(typeof(Context.ConceptGlossaryView))]
+[JsonSerializable(typeof(Context.ContextConceptsView))]
+[JsonSerializable(typeof(Context.FileMapView))]
+[JsonSerializable(typeof(Context.LensCitation))]
+[JsonSerializable(typeof(Context.LensesQuery))]
+[JsonSerializable(typeof(Context.LensesView))]
+[JsonSerializable(typeof(Context.MapBuildingView))]
+[JsonSerializable(typeof(Context.MapNotBuiltView))]
+[JsonSerializable(typeof(Context.MapNotReadyView))]
+[JsonSerializable(typeof(Context.MapPublishView))]
+[JsonSerializable(typeof(Context.MapStatusView))]
+[JsonSerializable(typeof(Context.NodeView))]
+[JsonSerializable(typeof(Context.PagesPreview))]
+[JsonSerializable(typeof(Context.PagesPreviewBody))]
+[JsonSerializable(typeof(Context.PagesSetBody))]
+[JsonSerializable(typeof(Context.PagesView))]
+[JsonSerializable(typeof(Context.PinConceptsBody))]
+[JsonSerializable(typeof(Context.PinSetBody))]
+[JsonSerializable(typeof(Context.PinSuggestView))]
+[JsonSerializable(typeof(Context.PinsView))]
+[JsonSerializable(typeof(Context.PromotePreview))]
+[JsonSerializable(typeof(Context.QueryAnchorsView))]
+[JsonSerializable(typeof(Context.QueryItemView))]
+[JsonSerializable(typeof(Context.QuerySectionView))]
+[JsonSerializable(typeof(Context.ReviewDecisionRequest))]
+[JsonSerializable(typeof(Context.ReviewDecisionResponse))]
+[JsonSerializable(typeof(Context.ReviewHistoryView))]
+[JsonSerializable(typeof(Context.ReviewQueueView))]
+[JsonSerializable(typeof(Context.SourcesView))]
+[JsonSerializable(typeof(Context.WholeMapView))]
+public sealed partial class ContextJsonContext : JsonSerializerContext;

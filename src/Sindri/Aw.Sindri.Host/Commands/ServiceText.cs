@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Aw.Sindri.Core.Events;
-using Aw.Sindri.Features.ListServices;
+using Aw.Sindri.Contracts.Setup.Http;
+using ServiceOutcome = Aw.Sindri.Contracts.Http.ServiceOutcome;
 
 namespace Aw.Sindri.Host.Commands;
 

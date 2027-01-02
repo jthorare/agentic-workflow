@@ -11,7 +11,9 @@ A run can switch agents up to four times across its `run_agent` nodes, including
 
 ## Quota and history
 
-For providers with a usage reader, the picker checks included quota at launch. At 80% usage it prefers the cheapest eligible model. A risk floor still applies, and a resumed session with at least 50,000 cache-read tokens keeps its model over a cheaper one. An exhausted provider pauses for an owner decision. Retry checks quota again and grants no extra spend. Unreadable quota stops the node with `SND-QUOTA-002`.
+For providers with a usage reader, the picker checks included quota at launch. At 80% usage it prefers the cheapest eligible model. A risk floor still applies, and a resumed session with at least 50,000 cache-read tokens keeps its model over a cheaper one. An exhausted provider pauses for an owner decision. Retry checks quota again and grants no extra spend.
+
+A usage window that has started over counts as unused. Unreadable quota stops the node with `SND-QUOTA-002`, and so does a provider with a usage reader that has written no figure on this computer yet.
 
 The proxy reserves each stream once. The workflow checks history length between sessions. At 40,000 events or when Temporal recommends it, the workflow continues as new with the pending launch, handoff, remaining time, prior usage, graph decisions, timers and switch count.
 

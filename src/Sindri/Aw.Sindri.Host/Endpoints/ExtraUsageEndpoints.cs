@@ -9,7 +9,8 @@ internal static class ExtraUsageEndpoints
     internal static RouteGroupBuilder MapExtraUsageRead(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/quota/extra-usage", static async (IService<ListExtraUsageRequest, ExtraUsageList> service, CancellationToken ct)
-            => (await service.Handle(new ListExtraUsageRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new ListExtraUsageRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Quota.ExtraUsageListView>();
         return group;
     }
 
@@ -17,7 +18,8 @@ internal static class ExtraUsageEndpoints
     {
         _ = group.MapPost("/quota/extra-usage-decision", static async (DecideExtraUsageRequest request,
             IService<DecideExtraUsageRequest, ExtraUsageRow> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Quota.ExtraUsageDecisionBody, Contracts.Quota.ExtraUsageView>();
         return group;
     }
 }

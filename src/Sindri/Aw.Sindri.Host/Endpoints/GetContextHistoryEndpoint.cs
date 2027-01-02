@@ -13,12 +13,14 @@ internal static class GetContextHistoryEndpoint
         {
             var answer = await history.Handle(new GetContextHistoryRequest(anchor ?? [], since, before, draft ?? false, mapVersion), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.Http.HistoryView>();
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/history", [HttpMethods.Query], static async (GetContextHistoryRequest request, IService<GetContextHistoryRequest, HistoryView> history, CancellationToken ct) =>
         {
             var answer = await history.Handle(request with { Anchors = request.Anchors ?? [] }, ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.Http.GetContextHistoryRequest, Contracts.Context.Http.HistoryView>();
         return group;
     }
 }

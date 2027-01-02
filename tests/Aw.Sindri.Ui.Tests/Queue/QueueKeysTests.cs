@@ -17,7 +17,7 @@ public sealed class QueueKeysTests
     private static readonly Uri _api = new("http://127.0.0.1:7410/");
     private readonly FakeTimeProvider _clock = new(A.Noon);
     // P3 serves no waitingOnYou rows; the P4 extra adds the needs-decision row (a pending Decide) these behaviours need.
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting") };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -37,7 +37,7 @@ public sealed class QueueKeysTests
         var queue = await Queue();
         queue.Hold(holding: true);
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         await queue.Refresh(_api, Token);
 
         Assert.Equal((5, true, "7 new"), (queue.Total, queue.HasHeld, queue.HeldText));
@@ -52,13 +52,13 @@ public sealed class QueueKeysTests
     {
         var queue = await Queue();
         queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         await queue.Refresh(_api, Token);
 
         queue.ShowHeld(QueueScope.Page);
 
         Assert.Equal((12, false), (queue.Total, queue.HasHeld));
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "fixture");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "fixture");
         await queue.Refresh(_api, Token);
         Assert.Equal((4, false), (queue.Total, queue.HasHeld));   // L4: removals are not held
     }
@@ -69,7 +69,7 @@ public sealed class QueueKeysTests
     {
         var queue = await Queue();
         queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         await queue.Refresh(_api, Token);
         var asked = new List<FocusRequestedEventArgs>();
         var known = queue.Groups.SelectMany(g => g.Rows).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
@@ -88,7 +88,7 @@ public sealed class QueueKeysTests
         var queue = await Queue();
         queue.Select(A.NewItem, QueueScope.Page);
         queue.Hold(holding: true);
-        var view = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("queue", "extra-p11-running"))!;
+        var view = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("queue", "extra-p11-running"))!;
         foreach (var group in view["groups"]!.AsArray())
         {
             var items = group!["items"]!.AsArray();
@@ -122,7 +122,7 @@ public sealed class QueueKeysTests
     {
         var queue = await Queue();
         queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         await queue.Refresh(_api, Token);
         var asked = 0;
         queue.FocusRequested += (_, _) => asked++;
@@ -138,7 +138,7 @@ public sealed class QueueKeysTests
     {
         var queue = await Queue();
         queue.Hold(holding: true);
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         await queue.Refresh(_api, Token);
 
         Assert.Equal((0, false), (queue.Total, queue.HasHeld));
@@ -154,14 +154,14 @@ public sealed class QueueKeysTests
         queue.Hold(holding: true);
         var row = queue.Groups[3].Rows[3];
 
-        var added = GoldenFiles.SpecShaped("queue", "extra-p11-running").Replace("Try the queue", "Renamed item", StringComparison.Ordinal);
+        var added = GoldenFiles.UiScenarios("queue", "extra-p11-running").Replace("Try the queue", "Renamed item", StringComparison.Ordinal);
         _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, added);
         await queue.Refresh(_api, Token);
 
         Assert.Equal(("Renamed item", 5, true, "7 new"), (row.Title, queue.Total, queue.HasHeld, queue.HeldText));
         Assert.Equal((true, "7 new"), (queue.IsAnnouncing, queue.Announcement));
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting");
         await queue.Refresh(_api, Token);
         Assert.Equal((false, 5), (queue.HasHeld, queue.Total));
     }
@@ -174,7 +174,7 @@ public sealed class QueueKeysTests
         queue.Select(A.NewItem, QueueScope.Page);
         Assert.False(queue.IsGuarded);
 
-        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace(A.NewItem, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace(A.NewItem, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         await queue.Refresh(_api, Token);
 
         Assert.True(queue.IsGuarded);
@@ -222,7 +222,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task J_walks_homes_rows_as_drawn_and_the_pages_expanded_groups()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         var home = queue.RunningRows.Concat(queue.QueuedRows).Select(r => r.Id).ToList();
 
@@ -293,7 +293,7 @@ public sealed class QueueKeysTests
     // The golden queue with the item removed (the projector cleared it), or its primary action set.
     private static RouteAnswer Edited(string view, Action<System.Text.Json.Nodes.JsonArray> edit)
     {
-        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("queue", view))!;
+        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("queue", view))!;
         foreach (var group in root["groups"]!.AsArray())
         {
             edit(group!["items"]!.AsArray());
@@ -369,7 +369,7 @@ public sealed class QueueKeysTests
     // The view with an item taken out of its group and put in another (the projector re-grouped it).
     internal static RouteAnswer Regrouped(string view, string itemId, string toGroup, int clones = 0)
     {
-        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.SpecShaped("queue", view))!;
+        var root = System.Text.Json.Nodes.JsonNode.Parse(GoldenFiles.UiScenarios("queue", view))!;
         var groups = root["groups"]!.AsArray();
         System.Text.Json.Nodes.JsonNode? moved = null;
         var template = System.Text.Json.Nodes.JsonNode.Parse(groups.Single(g => g!["group"]!.GetValue<string>() == "withYou")!["items"]!.AsArray()[0]!.ToJsonString())!;
@@ -405,7 +405,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_focused_home_row_served_in_a_group_home_does_not_draw_passes_to_the_next_row_and_is_spoken_once()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Move(1, QueueScope.Home);
         queue.Move(1, QueueScope.Home);
@@ -430,7 +430,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_focused_home_row_pushed_past_the_cap_passes_to_a_row_that_is_drawn()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         for (var i = 0; i < 5; i++)
         {
@@ -458,7 +458,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_focused_page_row_served_in_a_group_the_filter_hides_passes_to_the_next_running_row()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Filter(QueueFilter.Running);
         queue.Move(1, QueueScope.Page);
@@ -483,7 +483,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_selection_made_under_a_filter_follows_the_page_the_shell_shows_when_it_goes_home()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Filter(QueueFilter.Running);
         queue.Move(1, QueueScope.Page);
@@ -504,7 +504,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_row_pushed_past_homes_cap_while_the_queue_page_is_shown_keeps_its_selection_silently()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         for (var i = 0; i < 5; i++)
         {
@@ -527,7 +527,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_served_row_keeps_its_selection_silently_while_another_page_is_shown()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Move(1, QueueScope.Home);
         queue.Move(1, QueueScope.Home);
@@ -547,7 +547,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_selected_row_that_leaves_the_queue_while_another_page_is_shown_settles_silently()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Move(1, QueueScope.Home);
         queue.Move(1, QueueScope.Home);
@@ -617,7 +617,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_focused_page_row_served_into_a_collapsed_group_passes_to_the_next_running_row_and_is_spoken_once()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.Groups.Single(g => g.Group == "queued").IsExpanded = false;
         queue.Select(Running(2), QueueScope.Page);
@@ -639,7 +639,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task A_new_row_in_an_empty_collapsed_group_is_held()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         queue.PageShown(QueueScope.Page);
         var withYou = queue.Groups.Single(g => g.Group == "withYou");
@@ -660,7 +660,7 @@ public sealed class QueueKeysTests
     [Fact]
     public async Task The_pill_press_moves_focus_once_to_the_first_new_row_even_when_it_pushes_the_selection_past_the_cap()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var queue = await Queue();
         for (var i = 0; i < 5; i++)
         {
