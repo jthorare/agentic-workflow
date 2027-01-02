@@ -62,56 +62,6 @@ internal sealed partial class BoardBindings(
             : await WriteSaved(request, resolved.Value, grant, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Pauses, resumes or disables an existing binding; disabling preserves all cards, decisions and history.</summary>
-    internal async ValueTask<Result<BoardBindingResponse>> SetState(SetBoardBindingStateRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (Held.Current is not { } grant)
-        {
-            return NotRunning();
-        }
-
-        var ready = await ViewsReady.Wait(progress, Ledger, "board binding wasn't changed", cancellationToken).ConfigureAwait(false);
-        if (ready.IsError)
-        {
-            return ready.Error;
-        }
-
-        var existing = await Views.Get<BoardBindingRow>(ViewNames.BoardBindings, request.BindingId, cancellationToken).ConfigureAwait(false);
-        if (existing.IsError)
-        {
-            return existing.Error;
-        }
-
-        if (existing.Value is not { } current || !string.Equals(current.Board.Value, request.Board, StringComparison.Ordinal))
-        {
-            return SindriErrors.BoardBindingNotFound.With($"No binding '{request.BindingId}' on board '{request.Board}'");
-        }
-
-        if (await ClosedBySwitchingOn(request, current, cancellationToken).ConfigureAwait(false) is { } circle)
-        {
-            return circle;
-        }
-
-        return await WriteState(request, current, grant, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async ValueTask<Result<BoardBindingResponse>> WriteState(SetBoardBindingStateRequest request, BoardBindingRow current, LeaseGrant grant, CancellationToken cancellationToken)
-    {
-        var nextRev = current.Revision + 1;
-        var payload = new BoardBindingStateSet(current.Id, current.Board, request.Paused, request.Disabled, nextRev);
-        var entry = Events.Entry(EventTypes.BoardBindingStateSet, payload, RevisionKey(current.Id, nextRev));
-        var appended = await Ledger.Append(entry, grant, cancellationToken).ConfigureAwait(false);
-        if (appended.IsError)
-        {
-            return appended.Error;
-        }
-
-        return appended.Value.AlreadyRecorded
-            ? Conflict(current.Id, nextRev)
-            : new BoardBindingResponse(current with { Paused = request.Paused, Disabled = request.Disabled, Revision = nextRev, UpdatedAt = entry.Envelope.OccurredAt }, appended.Value.Sequence);
-    }
-
     /// <summary>Updates a board's `auto_move` setting and its own agent limit.</summary>
     internal async ValueTask<Result<BoardSettingsResponse>> SetAutoMove(SetBoardSettingsRequest request, CancellationToken cancellationToken)
     {
@@ -177,7 +127,7 @@ internal sealed partial class BoardBindings(
         var actionName = NormalizedAction(r.Event, request.Binding.ActionName);
         var candidate = new BoardBindingRow(
             previewId, r.Board.Id, r.Column, r.Event, actionName, r.Filter ?? request.Binding.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo,
-            request.Binding.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
+            r.InputMap, r.OutcomeDestination, Paused: false, Disabled: false, Revision: 1, clock.GetUtcNow())
         {
             Skills = r.Skills,
             OutcomeRoutes = r.OutcomeRoutes,
@@ -186,6 +136,7 @@ internal sealed partial class BoardBindings(
             Workflows = r.Workflows,
             MemoryNames = r.MemoryNames,
             MemoryLimit = r.MemoryLimit,
+            WorkflowOrder = r.WorkflowOrder,
         };
         var transition = new BoardBindingTransition(request.SampleCard.Id, request.SampleCard.Version, r.Event, request.FromColumn, request.ToColumn ?? request.SampleCard.Column, request.ActionName ?? actionName);
         var decision = BoardBindingRules.Evaluate(candidate, request.SampleCard, r.Board, transition, new BoardBindingWorkflowState(r.ActiveRevision, r.SpecHash));
@@ -214,6 +165,12 @@ internal sealed partial class BoardBindings(
             return clash;
         }
 
+        var rule = (r.Column, r.Event, r.Slug is not null, r.Skills is not null);
+        if (await SecondWorkflow(id, r.Board.Id, rule, cancellationToken).ConfigureAwait(false) is { } second)
+        {
+            return second;
+        }
+
         var nextRev = (existing.Value?.Revision ?? 0) + 1;
         var saved = Saved(request, r, id, nextRev);
         var entry = Events.Entry(SavedType(saved), saved, RevisionKey(id, nextRev));
@@ -230,7 +187,7 @@ internal sealed partial class BoardBindings(
 
     private static BoardBindingSaved Saved(SaveBoardBindingRequest request, ResolvedBinding r, BoardBindingId id, long nextRev) => new(
         id, r.Board.Id, r.Column, r.Event, NormalizedAction(r.Event, request.ActionName),
-        r.Filter ?? request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, request.InputMap, r.OutcomeDestination, nextRev)
+        r.Filter ?? request.Filter, r.Slug, r.ActiveRevision, r.SpecHash, r.Board.Repo, r.InputMap, r.OutcomeDestination, nextRev)
     {
         Skills = r.Skills,
         OutcomeRoutes = r.OutcomeRoutes,
@@ -239,6 +196,7 @@ internal sealed partial class BoardBindings(
         Workflows = r.Workflows,
         MemoryNames = r.MemoryNames,
         MemoryLimit = r.MemoryLimit,
+        WorkflowOrder = r.WorkflowOrder,
     };
 
     private static Error? Clash(BoardBindingRow? existing, BoardBindingId id, ResolvedBinding r)
@@ -265,6 +223,7 @@ internal sealed partial class BoardBindings(
         Workflows = saved.Workflows,
         MemoryNames = saved.MemoryNames,
         MemoryLimit = saved.MemoryLimit,
+        WorkflowOrder = saved.WorkflowOrder,
     };
 
     private static string SavedType(BoardBindingSaved saved) => saved.Skills is null ? EventTypes.BoardBindingSaved : EventTypes.BoardColumnRuleSaved;
@@ -275,7 +234,8 @@ internal sealed partial class BoardBindings(
     private static string RevisionKey(BoardBindingId id, long revision) => string.Create(CultureInfo.InvariantCulture, $"board.binding:{id.Value}:r{revision}");
     private static BoardBindingId ParseOrDeriveId(SaveBoardBindingRequest request, ResolvedBinding r) =>
         !string.IsNullOrWhiteSpace(request.Id) && BoardBindingId.TryFrom(request.Id.Trim(), out var parsed)
-            ? parsed : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, r.Slug?.Value ?? string.Empty, request.ActionName);
+            ? parsed
+            : BoardBindingRules.IdFor(r.Board.Id, r.Column, r.Event, (r.Skills is null ? r.Slug?.Value : null) ?? string.Empty, request.ActionName);
     private static string? NormalizedAction(string eventKind, string? actionName) => string.Equals(eventKind, BoardBindingRules.EventAction, StringComparison.Ordinal) ? actionName?.Trim() : null;
     private sealed record ResolvedBinding(BoardRow Board, WorkflowSlug? Slug, int ActiveRevision, string? SpecHash, string Column, string Event, string? OutcomeDestination, IReadOnlyList<BoardColumnSkill>? Skills, int? MaxAutoEntries)
     {
@@ -284,8 +244,13 @@ internal sealed partial class BoardBindings(
         public IReadOnlyList<WorkflowSlug>? Workflows { get; init; }
         public IReadOnlyList<string>? MemoryNames { get; init; }
         public int? MemoryLimit { get; init; }
+        public IReadOnlyDictionary<string, string>? InputMap { get; init; }
+        public EnterWorkflowOrder? WorkflowOrder => Skills is not null && Slug is not null ? EnterWorkflowOrder.BeforeSkills : null;
         public BoardBindingFilter? Filter { get; init; }
         public long? Read { get; init; }
+
+        internal ResolvedBinding Running(Pin? pin) =>
+            pin is null ? this : this with { Slug = pin.Slug, ActiveRevision = pin.Revision, SpecHash = pin.SpecHash, InputMap = pin.InputMap };
 
         internal BoardBindingDraft Draft => new(Column, Event, ActionName: null, OutcomeDestination, SpecHash) { MaxAutoEntries = MaxAutoEntries };
 
@@ -293,6 +258,6 @@ internal sealed partial class BoardBindings(
         internal ResolvedBinding Over(BoardBindingRow? before) =>
             this with { OutcomeRoutes = Skills is { Count: > 0 } && (OutcomeRoutes ?? InUse(before)?.OutcomeRoutes) is { Count: > 0 } routes ? routes : null };
 
-        internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes);
+        internal IReadOnlyList<string> Destinations => ColumnOutcomes.Destinations(OutcomeDestination, OutcomeRoutes, Slug is not null);
     }
 }

@@ -43,6 +43,32 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
         return Noted(wake, await starts.TellWaiting(card, wake, Message(card, wake), cancellationToken).ConfigureAwait(false));
     }
 
+    /// <summary>
+    /// Asks for the card's first agent again when the start that held the message ran out of time. After <see cref="MostStarts"/> such starts the card says why, and
+    /// the message waits for a person's press.
+    /// </summary>
+    internal async ValueTask<Result<Unit>> Again(BoardCardDetail card, CardWake wake, CancellationToken cancellationToken)
+    {
+        var late = turns.MayAsk(wake.Request)
+            ? await starts.Late(wake, MostStarts, cancellationToken).ConfigureAwait(false)
+            : Results.Success<ItemOpenRequested?>(value: null);
+        if (late.IsError || late.Value is not { } failed)
+        {
+            return late.IsError ? late.Error : Unit.Value;
+        }
+
+        // why: the card keeps a chosen agent, and only the failed request knows the chosen model and effort
+        var told = await starts.Start(card, Message(card, wake) with { MayStart = true, Model = failed.Model, Effort = failed.Effort }, lost: false,
+            SindriErrors.WakeAgentUnreachable.With("The card has another agent now, so nothing was started again"), cancellationToken).ConfigureAwait(false);
+        if (told.IsError)
+        {
+            turns.Failed(wake.Request);
+            return told.Error;
+        }
+
+        return Unit.Value;
+    }
+
     private Result<string> Noted(CardWake wake, Result<CardAgentTold?> told)
     {
         if (told.IsError)
@@ -78,7 +104,9 @@ internal sealed class CardColumnStarts(CardReplyTargets targets, CardAgentStarts
     // stays ended. The launch the press was for did exit when its terminal closed, and one that Sindri lost was ended by nobody
     private async ValueTask<Result<bool>> StaysEnded(CardWake wake, CancellationToken cancellationToken)
     {
-        if (!TogetherPace.Holds(wake.Source) || wake.Launch is not { } launch || string.Equals(EndedAgentCards.Request(LaunchId.From(launch)), wake.Request, StringComparison.Ordinal))
+        if (!TogetherPace.Holds(wake.Source)
+            || wake.Launch is not { } launch
+            || string.Equals(EndedAgentCards.Request(LaunchId.From(launch)), wake.Request, StringComparison.Ordinal))
         {
             return false;
         }

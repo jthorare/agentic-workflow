@@ -164,7 +164,12 @@ internal sealed partial class OwnerCopyCredentialSource
     {
         try
         {
-            var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false };
+            var everything = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = false,
+            };
             return Directory.EnumerateFiles(login, "*", everything).All(file => _ownFiles.Contains(Path.GetFileName(file), StringComparer.Ordinal));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -180,7 +185,8 @@ internal sealed partial class OwnerCopyCredentialSource
         try
         {
             var emptied = true;
-            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = false }))
+            var listing = new EnumerationOptions { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = false };
+            foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos("*", listing))
             {
                 if (entry is DirectoryInfo { LinkTarget: null })
                 {

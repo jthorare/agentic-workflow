@@ -23,7 +23,8 @@ internal sealed record AgentsEndedTogether(DateTimeOffset At, bool Closed, IRead
     public static IReadOnlyList<AgentsEndedTogether> Of(IEnumerable<LaunchRow> launches, DateTimeOffset now)
     {
         var groups = new List<List<LaunchRow>>();
-        foreach (var launch in launches.Where(l => WentAway(l.Ended) && now - l.Ended!.At < _week).OrderBy(static l => l.Ended!.At))   // why: WentAway is false for a launch with no end
+        // why: WentAway is false for a launch with no end
+        foreach (var launch in launches.Where(l => WentAway(l.Ended) && now - l.Ended!.At < _week).OrderBy(static l => l.Ended!.At))
         {
             if (groups.Count > 0 && launch.Ended!.At - groups[^1][^1].Ended!.At <= _apart)   // why: only ended launches are in the loop
             {
@@ -35,7 +36,10 @@ internal sealed record AgentsEndedTogether(DateTimeOffset At, bool Closed, IRead
             }
         }
 
-        return [.. groups.Where(static g => g.Count > 1).Select(static g => new AgentsEndedTogether(g[0].Ended!.At, g.Exists(static l => l.Ended!.TerminalClosed), g)).Reverse()];   // why: only ended launches are in a group
+        // why: only ended launches are in a group
+        return [.. groups.Where(static g => g.Count > 1)
+            .Select(static g => new AgentsEndedTogether(g[0].Ended!.At, g.Exists(static l => l.Ended!.TerminalClosed), g))
+            .Reverse()];
     }
 
     private static bool WentAway(LaunchEnd? end) => end is { Reason: SessionEndReason.Lost } or { Reason: SessionEndReason.Exit, TerminalClosed: true };

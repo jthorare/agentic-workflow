@@ -31,11 +31,17 @@ internal sealed record EndedAgentGroup(AgentsEndedTogether Ended, IReadOnlyList<
 
     /// <summary>What to say of each agent that was asked and did not come back: its card, and why.</summary>
     internal IReadOnlyList<string> Failed =>
-        [.. Agents.Where(static a => a.State == EndedAgentState.Failed).Select(static a => (a.Card is { } card ? $"\u201c{card.Title}\u201d" : "An agent without a card") + " did not come back. " + a.Why)];
+        [
+            .. Agents.Where(static a => a.State == EndedAgentState.Failed)
+                .Select(static a => (a.Card is { } card ? $"\u201c{card.Title}\u201d" : "An agent without a card") + " did not come back. " + a.Why),
+        ];
 
     /// <summary>Why the others are not brought back, each with its number, such as "1 was on a finished card".</summary>
     internal IReadOnlyList<string> Staying =>
-        [.. _left.Select(l => (l.One, l.Many, Count: Count(l.State))).Where(static l => l.Count > 0).Select(static l => string.Create(CultureInfo.InvariantCulture, $"{l.Count} {(l.Count == 1 ? l.One : l.Many)}"))];
+        [
+            .. _left.Select(l => (l.One, l.Many, Count: Count(l.State))).Where(static l => l.Count > 0)
+                .Select(static l => string.Create(CultureInfo.InvariantCulture, $"{l.Count} {(l.Count == 1 ? l.One : l.Many)}")),
+        ];
 
     /// <summary>True while the button can do something, or what it did is not over.</summary>
     internal bool IsOpen => Has(EndedAgentState.Can) || Has(EndedAgentState.Coming) || Has(EndedAgentState.Failed);

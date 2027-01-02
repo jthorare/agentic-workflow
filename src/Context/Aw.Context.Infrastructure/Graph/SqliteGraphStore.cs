@@ -108,7 +108,10 @@ internal sealed class SqliteGraphStore(ContextDatabase database, ContextStoreSet
         }
 
         var open = await database.Writable(cancellationToken).ConfigureAwait(false);
-        return open.IsError ? open.Error : await new GraphWrites(open.Value, BatchSize).Delete(versions, new DeletionPace(DeleteBatch, DeletePause, () => DeletionPace.Full(database, settings.DatabasePath + "-wal", DeleteLogLimit)), cancellationToken).ConfigureAwait(false);
+        return open.IsError ? open.Error : await new GraphWrites(open.Value, BatchSize).Delete(
+            versions,
+            new DeletionPace(DeleteBatch, DeletePause, () => DeletionPace.Full(database, settings.DatabasePath + "-wal", DeleteLogLimit)),
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async ValueTask<bool> HasGraph(CancellationToken cancellationToken)

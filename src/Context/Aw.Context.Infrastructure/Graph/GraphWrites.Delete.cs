@@ -78,7 +78,10 @@ internal sealed partial class GraphWrites
 
         while (true)
         {
-            var batch = await Run([new SqlStatement(sql, c => c.Bind("$v", (long)version).Bind("$n", (long)pace.Batch))], returnsId: false, cancellationToken).ConfigureAwait(false);
+            var batch = await Run(
+                [new SqlStatement(sql, c => c.Bind("$v", (long)version).Bind("$n", (long)pace.Batch))],
+                returnsId: false,
+                cancellationToken).ConfigureAwait(false);
             if (batch.IsError || batch.Value < pace.Batch)
             {
                 return batch.IsError ? batch.Error : true;

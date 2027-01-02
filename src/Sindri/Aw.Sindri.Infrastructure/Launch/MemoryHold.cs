@@ -75,7 +75,8 @@ internal sealed class MemoryHold(Func<CancellationToken, ValueTask<long?>> avail
     }
 
     /// <summary>What a start waits for.</summary>
-    internal static string Sentence(long free, long least) => $"{MemoryWaits.Sentence}{Gigabytes(free)} available, {Gigabytes(least)} needed. It starts by itself.";
+    internal static string Sentence(long free, long least) =>
+        $"{MemoryWaits.Sentence}{Gigabytes(free)} available, {Gigabytes(least)} needed. It starts by itself.";
 
     private static string Gigabytes(long bytes) => (bytes / (1024d * 1024 * 1024)).ToString("0.#", CultureInfo.InvariantCulture) + " GB";
 }

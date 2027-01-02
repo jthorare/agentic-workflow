@@ -33,7 +33,8 @@ internal sealed partial class LostSessionsHost(IServiceScopeFactory scopes, Time
                         LogLost(log, ended);
                     }
 
-                    _ = await scope.ServiceProvider.GetRequiredService<ILoginCopySweep>().Sweep(stoppingToken).ConfigureAwait(false);   // every pass: a copy of a session found lost is due only later
+                    // every pass: a copy of a session found lost is due only later
+                    _ = await scope.ServiceProvider.GetRequiredService<ILoginCopySweep>().Sweep(stoppingToken).ConfigureAwait(false);
                     await SweepTurns(scope.ServiceProvider, stoppingToken).ConfigureAwait(false);
                 }
             }

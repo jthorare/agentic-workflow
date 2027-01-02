@@ -251,4 +251,19 @@ public sealed class CardStatusRulesTests
             Merged = merged,
             Shipped = shipped,
         }));
+
+    // why: a card that is finished, or whose agent or run works, has moved on from that start
+    [Fact, Trait("Lane", "unit")]
+    public void A_failed_start_is_said_where_the_card_would_else_be_idle()
+    {
+        var failed = _quiet with { StartFailedAt = _ended };
+
+        var status = CardStatusRules.Of(failed);
+
+        Assert.Equal(("Stopped|Failed|Stopped · the agent didn't start|False", _ended), (Told(failed), status.Since));
+        Assert.Equal(CardStatusWord.Running, CardStatusRules.Of(failed with { AtWork = true }).Word);
+        Assert.Equal(CardStatusWord.Running, CardStatusRules.Of(failed with { Run = Run("running") }).Word);
+        Assert.Equal(CardStatusWord.Done, CardStatusRules.Of(failed with { Finished = true }).Word);
+        Assert.Equal(CardStatusWord.Idle, CardStatusRules.Of(failed with { Run = Run("succeeded"), StartFailedAt = _changed }).Word);   // the run came after it
+    }
 }

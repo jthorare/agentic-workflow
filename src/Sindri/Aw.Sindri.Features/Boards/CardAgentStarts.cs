@@ -255,7 +255,12 @@ internal sealed partial class CardAgentStarts(CardAgentResume resume, ICardWakes
     private async ValueTask<Result<CardResumeHold?>> Hold(LaunchRow last, NewCardWake message, CancellationToken cancellationToken)
     {
         var hold = await CardResumeGate.Holds(gate, last, CardWakeSentences.IsPress(message), cancellationToken).ConfigureAwait(false);
-        return hold.IsError || hold.Value is not null || places?.Pace is not { } pace || !TogetherPace.Holds(message.Source) ? hold : Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
+        if (hold.IsError || hold.Value is not null || places?.Pace is not { } pace || !TogetherPace.Holds(message.Source))
+        {
+            return hold;
+        }
+
+        return Results.Success(await pace.Take(cancellationToken).ConfigureAwait(false));
     }
 
     private async ValueTask<Result<Unit>> Ask(BoardCardDetail card, LaunchRow last, (LaunchId Launch, bool Asked) next, NewCardWake message, CancellationToken cancellationToken)

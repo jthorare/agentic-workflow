@@ -12,7 +12,11 @@ namespace Aw.Sindri.Features.SweepLostSessions;
 /// <param name="views">Which launches have a live session.</param>
 /// <param name="status">How fresh the views are.</param>
 /// <param name="clock">The time.</param>
-internal sealed class LoginCopySweep(IEnumerable<IModelCredentialSource> logins, ILaunchViews views, IProjectorStatus status, TimeProvider clock) : ILoginCopySweep
+internal sealed class LoginCopySweep(
+    IEnumerable<IModelCredentialSource> logins,
+    ILaunchViews views,
+    IProjectorStatus status,
+    TimeProvider clock) : ILoginCopySweep
 {
     public async ValueTask<int> Sweep(CancellationToken cancellationToken)
     {
@@ -42,7 +46,8 @@ internal sealed class LoginCopySweep(IEnumerable<IModelCredentialSource> logins,
     }
 
     // why: only a launch Sindri knows as over loses its copy; one still being prepared, one it doesn't know and a failed read keep it
-    private bool Keeps(Result<LaunchRow?> row) => row.IsError || row.Value is not { } known || known.Live || known.State == LaunchState.Requested || MayComeBack(known);
+    private bool Keeps(Result<LaunchRow?> row) =>
+        row.IsError || row.Value is not { } known || known.Live || known.State == LaunchState.Requested || MayComeBack(known);
 
     // why: a lost agent still runs, and LaunchRevival takes it back within the lease (issue 6385)
     private bool MayComeBack(LaunchRow row) =>

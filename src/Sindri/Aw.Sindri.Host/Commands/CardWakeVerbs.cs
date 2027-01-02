@@ -16,7 +16,12 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="ensureRunning">Starts the control plane (true: this verb may launch it) or names why not; null: never start it.</param>
 /// <param name="stdin">Where '--stdin' reads the text from; the default is the console.</param>
 /// <param name="stdoutIsTerminal">Whether stdout is a terminal; the default asks the console. Piped, 'board card agent' asks for the fenced seat.</param>
-internal sealed partial class CardWakeVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null, Func<TextReader>? stdin = null, Func<bool>? stdoutIsTerminal = null)
+internal sealed partial class CardWakeVerbs(
+    ControlPlaneClient client,
+    Output output,
+    Func<bool, CancellationToken, Task<Kernel.Error?>>? ensureRunning = null,
+    Func<TextReader>? stdin = null,
+    Func<bool>? stdoutIsTerminal = null)
 {
     internal const string Usage = "board card wake (<card> | --pr <owner/name#n>) (--text <text> | --stdin) [--repo <repo>] [--agent <claude-code|codex|antigravity> [--seat <n>]] [--request-id <uuid>] [--json] [--no-start]"
         + " | board card wake --cancel <uuid> [--json] [--no-start]"

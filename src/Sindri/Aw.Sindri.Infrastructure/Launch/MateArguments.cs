@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Aw.Kernel;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launch.Argv;
@@ -11,6 +12,7 @@ internal static class MateArguments
 {
     private const string Antigravity = "antigravity";
     private const string Codex = "codex";
+    private const string Claude = "claude-code";
     private static readonly StepRef _mate = new("mate", "mate");
 
     /// <summary>The command line.</summary>
@@ -39,18 +41,22 @@ internal static class MateArguments
 
     internal sealed record MateStartArgs(IReadOnlyList<string> Own, IReadOnlyList<string> Report, string? Task);
 
+    /// <summary>Whether the agent can be the Mate: Sindri knows how to give it the Mate's tools and instructions. Cursor and an agent the owner added can't.</summary>
+    internal static bool CanRun(AgentEntry agent) => Is(agent, Claude) || Is(agent, Codex) || Is(agent, Antigravity);
+
     /// <summary>The arguments that name the Mate's tools, and its instructions where the agent takes them on the command line.</summary>
     internal static string[] Own(AgentEntry agent, string mcpConfig, int forwarderPort, string instructions) => agent.Id.Value switch
     {
         Antigravity => [],
         Codex => ["-c", $"mcp_servers.{McpScope.ServerName}.url={McpLaunchConfig.Toml(MateFolder.ForwarderUrl(forwarderPort))}"],
-        _ => ["--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", instructions],
+        Claude => ["--mcp-config", mcpConfig, "--strict-mcp-config", "--append-system-prompt", instructions],
+        _ => throw new UnreachableException($"the Mate has no command line for '{agent.Id.Value}'"),   // MateStarter asked CanRun first
     };
 
     // an Antigravity model has its strength in its id
     private static string[] Effort(AgentEntry agent, string? effort) => (effort, agent.Id.Value) switch
     {
-        ({ } hard, "claude-code") => ["--effort", hard],
+        ({ } hard, Claude) => ["--effort", hard],
         ({ } hard, Codex) => ["-c", $"model_reasoning_effort={McpLaunchConfig.Toml(hard)}"],
         _ => [],
     };

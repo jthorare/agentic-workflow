@@ -268,7 +268,16 @@ internal sealed class LaunchesProjection(EventFactory events) : IProjection
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(ended);
         ArgumentNullException.ThrowIfNull(recorded);
-        return row.Ended is null ? row with { Ended = new LaunchEnd(ended.Reason, ended.ExitCode, recorded.Envelope.OccurredAt, ended.Kind, ended.Limit, ended.Peak) { TerminalClosed = ended.TerminalClosed }, Sequence = recorded.Sequence } : row;
+        if (row.Ended is not null)
+        {
+            return row;
+        }
+
+        var end = new LaunchEnd(ended.Reason, ended.ExitCode, recorded.Envelope.OccurredAt, ended.Kind, ended.Limit, ended.Peak)
+        {
+            TerminalClosed = ended.TerminalClosed,
+        };
+        return row with { Ended = end, Sequence = recorded.Sequence };
     }
 
     /// <summary>The row after a 'launch.revived': a launch that ended as lost is live again.</summary>

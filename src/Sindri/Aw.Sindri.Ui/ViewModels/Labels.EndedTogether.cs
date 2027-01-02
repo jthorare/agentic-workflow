@@ -31,7 +31,9 @@ internal static partial class Labels
     internal static string BringBackAgents(int count) => string.Create(CultureInfo.InvariantCulture, $"Bring {count} back");
 
     private static string EndedTogetherCan(EndedAgentsView view) =>
-        view.Cards is { Count: > 0 } cards && cards.Count < view.Ended ? string.Create(CultureInfo.InvariantCulture, $"{cards.Count} can come back.") : string.Empty;
+        view.Cards is { Count: > 0 } cards && cards.Count < view.Ended
+            ? string.Create(CultureInfo.InvariantCulture, $"{cards.Count} can come back.")
+            : string.Empty;
 
     private static string EndedTogetherAsked(EndedAgentsView view)
     {

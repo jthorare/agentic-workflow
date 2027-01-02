@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -8,10 +9,23 @@ internal sealed partial class OpenedFolder : SafeHandleMinusOneIsInvalid
 {
     private const string Library = "libc";
 
-    // why: Libc's static constructor sets the assembly's resolver for "libc"
+    // why: the resolver is per assembly, and Aw.Kernel.Platform's Libc sets only its own, so this assembly sets its own
     static OpenedFolder()
     {
-        Locks.Libc.EnsureResolver();
+        if (Supported)
+        {
+            NativeLibrary.SetDllImportResolver(typeof(OpenedFolder).Assembly, Resolve);
+        }
+    }
+
+    private static IntPtr Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath)
+    {
+        if (!string.Equals(name, Library, StringComparison.Ordinal))
+        {
+            return IntPtr.Zero;
+        }
+
+        return OperatingSystem.IsMacOS() ? NativeLibrary.Load("/usr/lib/libSystem.dylib") : NativeLibrary.Load("libc.so.6");
     }
 
     public OpenedFolder()

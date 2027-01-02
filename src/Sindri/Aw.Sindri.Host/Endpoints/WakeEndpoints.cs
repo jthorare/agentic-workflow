@@ -25,7 +25,9 @@ internal static class WakeEndpoints
     {
         _ = group.MapPost("/agents/wake", static async (WakeCardAgentRequest request, IService<WakeCardAgentRequest, WakeCardAgentResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
-        _ = group.MapPost("/agents/bring-back", static async (BringAgentsBackRequest request, IService<BringAgentsBackRequest, BringAgentsBackResponse> service, CancellationToken ct)
+        _ = group.MapPost(
+            "/agents/bring-back",
+            static async (BringAgentsBackRequest request, IService<BringAgentsBackRequest, BringAgentsBackResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/agents/wake/cancel", static async (CancelCardWakeRequest request, IService<CancelCardWakeRequest, CancelCardWakeResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());

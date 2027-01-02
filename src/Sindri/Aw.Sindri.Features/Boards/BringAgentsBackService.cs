@@ -15,7 +15,10 @@ namespace Aw.Sindri.Features.Boards;
 /// The message's id comes from the launch that ended, so a second press sends nothing.
 /// </summary>
 [AwCommand]
-internal sealed class BringAgentsBackService(EndedAgentCards cards, ICardWakes wakes, ICallerContextAccessor callers) : IService<BringAgentsBackRequest, BringAgentsBackResponse>
+internal sealed class BringAgentsBackService(
+    EndedAgentCards cards,
+    ICardWakes wakes,
+    ICallerContextAccessor callers) : IService<BringAgentsBackRequest, BringAgentsBackResponse>
 {
     public async ValueTask<Result<BringAgentsBackResponse>> Handle(BringAgentsBackRequest request, CancellationToken cancellationToken)
     {
@@ -42,7 +45,13 @@ internal sealed class BringAgentsBackService(EndedAgentCards cards, ICardWakes w
         foreach (var agent in group.Can)
         {
             // why: only an agent with a card can come back
-            var kept = await wakes.Add(new NewCardWake(agent.Card!.Id, EndedAgentCards.Request(agent.Launch.Id), hash, text, TogetherPace.Source) { Actor = caller.Actor, Launch = agent.Launch.Id.Value }, cancellationToken).ConfigureAwait(false);
+            var kept = await wakes.Add(
+                new NewCardWake(agent.Card!.Id, EndedAgentCards.Request(agent.Launch.Id), hash, text, TogetherPace.Source)
+                {
+                    Actor = caller.Actor,
+                    Launch = agent.Launch.Id.Value,
+                },
+                cancellationToken).ConfigureAwait(false);
             if (kept.IsError)
             {
                 return kept.Error;
@@ -52,7 +61,14 @@ internal sealed class BringAgentsBackService(EndedAgentCards cards, ICardWakes w
         return new BringAgentsBackResponse(group.Cards);
     }
 
-    private static string Text(AgentsEndedTogether ended) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"You and {ended.Launches.Count - 1} other {(ended.Launches.Count == 2 ? "agent" : "agents")} ended at {ended.At.UtcDateTime:yyyy-MM-dd HH:mm} UTC {(ended.Closed ? "because your terminals were closed" : "because your terminals were gone")}, so look at the state of your work before you go on with it.");
+    private static string Text(AgentsEndedTogether ended)
+    {
+        var others = ended.Launches.Count - 1;
+        var noun = ended.Launches.Count == 2 ? "agent" : "agents";
+        var why = ended.Closed ? "because your terminals were closed" : "because your terminals were gone";
+        var advice = "so look at the state of your work before you go on with it.";
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"You and {others} other {noun} ended at {ended.At.UtcDateTime:yyyy-MM-dd HH:mm} UTC {why}, {advice}");
+    }
 }

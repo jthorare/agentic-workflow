@@ -12,7 +12,8 @@ namespace Aw.Sindri.Infrastructure.Boards;
 
 internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
 {
-    private const int Since = 40;   // migrations card_wake_delivery, card_wake_at, card_wake_typed and card_wake_dropped; an older file lacks the columns read here
+    // migrations card_wake_delivery, card_wake_at, card_wake_typed and card_wake_dropped; an older file lacks the columns read here
+    private const int Since = 40;
     private const int MaxMessages = 32;
     private const int MaxBytes = 1_048_576;
     private const string Columns = "SELECT card_id,request_id,request_hash,payload,state,tries,actor,launch,source,at,event_key,typed,dropped FROM card_wake ";
@@ -173,8 +174,11 @@ internal sealed class SqliteCardWakes(LedgerDatabase database) : ICardWakes
                 case { State: not CardWakeState.Waiting }:
                     return SindriErrors.WakeAlreadySent.With("That message is sent already");
                 default:
-                    var cancelled = await RecipeSessions.Execute(session, new SqlStatement("UPDATE card_wake SET state='cancelled',dropped=$why WHERE request_id=$request",
-                        c => c.Bind("$why", why).Bind("$request", request)), ct).ConfigureAwait(false);
+                    var cancelled = await RecipeSessions.Execute(
+                        session,
+                        new SqlStatement("UPDATE card_wake SET state='cancelled',dropped=$why WHERE request_id=$request",
+                            c => c.Bind("$why", why).Bind("$request", request)),
+                        ct).ConfigureAwait(false);
                     return cancelled.IsError ? cancelled.Error : found.Value with { State = CardWakeState.Cancelled, Dropped = why };
             }
         }, cancellationToken);
