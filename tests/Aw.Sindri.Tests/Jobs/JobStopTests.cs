@@ -75,7 +75,9 @@ public sealed class JobStopTests
         _ = await runtime.Start(new EchoJobRequest(Lines: 100, DelayMs: 100), A.Caller().Human().Build());
         _ = await runtime.H.Store.Release(grant, Token);   // the row no longer names this holder: renewing is SND-LEASE-002
         var clock = new SteppedClock(runtime.H.Clock);
-        using var renewer = new LeaseRenewer(new ScriptedLease(runtime.H.Store), runtime.H.Held, runtime.Shutdown, new FakeExitCode(), new EndpointRecord(new InMemoryEndpointFile()), clock, new ListLogger<LeaseRenewer>());
+        using var renewer = new LeaseRenewer(
+            new ScriptedLease(runtime.H.Store), runtime.H.Held, runtime.Shutdown, new FakeExitCode(),
+            new EndpointRecord(new InMemoryEndpointFile()), clock, new ListLogger<LeaseRenewer>());
         await renewer.StartAsync(Token);
 
         await clock.Step(LeaseTiming.RenewEvery);

@@ -12,7 +12,8 @@ namespace Aw.Sindri.Host.Server;
 /// when another host did, the process stops. It stops renewing once a stop is requested, and a renewal that finishes
 /// after a stop cleared the grant, or that the stop cancels in flight, ends quietly: it doesn't bring the grant back, and a release it lost to isn't a loss.
 /// </summary>
-internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, EndpointRecord record, TimeProvider clock, ILogger<LeaseRenewer> log)
+internal sealed partial class LeaseRenewer(
+    ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, EndpointRecord record, TimeProvider clock, ILogger<LeaseRenewer> log)
     : BackgroundService
 {
     private bool _failing;          // the last renewal failed: the next one comes no later than the grant's end

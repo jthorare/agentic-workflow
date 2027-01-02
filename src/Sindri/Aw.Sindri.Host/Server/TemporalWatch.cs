@@ -4,14 +4,16 @@ using Aw.Sindri.Core.Lease;
 namespace Aw.Sindri.Host.Server;
 
 /// <summary>
-/// Keeps the Temporal dev server and the worker up while serve runs (issue 7652). The server is a process of its own, so serve gets no signal when it dies: the
-/// watch looks every second. When the server is gone, it cancels the worker, because the SDK polls a refused port without an end, takes the server out of
-/// control.json at once, which makes every other Temporal client of this process refuse, and brings the server back without waiting for the worker to drain: a step
-/// that waits for a live server would otherwise block the start for good. A new worker starts only once the old one has stopped. A worker that ended by itself runs
-/// again on the same server, which isn't touched. Both wait 1 s, then 2 s, 4 s and so on up to 60 s between two tries, for as long as serve runs. Only a server
-/// that stayed up for 60 s starts the count again, so one that dies right after each start waits the longest time too.
+/// Keeps the Temporal dev server and the worker up while serve runs (issue 7652). The server is a process of its own, so serve gets no signal when it
+/// dies: the watch looks every second. When the server is gone, it cancels the worker, because the SDK polls a refused port without an end, takes the
+/// server out of control.json at once, which makes every other Temporal client of this process refuse, and brings the server back without waiting for
+/// the worker to drain: a step that waits for a live server would otherwise block the start for good. A new worker starts only once the old one has
+/// stopped. A worker that ended by itself runs again on the same server, which isn't touched. Both wait 1 s, then 2 s, 4 s and so on up to 60 s
+/// between two tries, for as long as serve runs. Only a server that stayed up for 60 s starts the count again, so one that dies right after each
+/// start waits the longest time too.
 /// </summary>
-internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWorker worker, EndpointRecord record, HeldLease held, TimeProvider clock, ILogger<TemporalWatch> log)
+internal sealed partial class TemporalWatch(
+    ITemporalServer server, ITemporalWorker worker, EndpointRecord record, HeldLease held, TimeProvider clock, ILogger<TemporalWatch> log)
 {
     /// <summary>How often the watch looks at the server.</summary>
     internal static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
@@ -136,7 +138,10 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
         }
     }
 
-    /// <summary>Waits for a cancelled worker to stop, however long it takes: a new worker beside one whose steps still run would take their command receipts for lost ones.</summary>
+    /// <summary>
+    /// Waits for a cancelled worker to stop, however long it takes: a new worker beside one whose steps still run would take their command receipts
+    /// for lost ones.
+    /// </summary>
     private async Task Drained(Task polling, Task cancelling, CancellationTokenSource working)
     {
         using var waiting = new CancellationTokenSource();
@@ -228,10 +233,12 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Temporal server (pid {Pid}, port {Port}) stopped while serve runs; starting it again, and no workflow moves until then")]
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The Temporal server (pid {Pid}, port {Port}) stopped while serve runs; starting it again, and no workflow moves until then")]
     private static partial void LogServerDown(ILogger logger, int pid, int port);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Temporal worker stopped while its server (pid {Pid}, port {Port}) still answers; running it again, and no workflow moves until then")]
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The Temporal worker stopped while its server (pid {Pid}, port {Port}) still answers; running it again, and no workflow moves until then")]
     private static partial void LogWorkerDown(ILogger logger, int pid, int port);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Code} {Detail}; trying again, at most {Seconds} s apart")]

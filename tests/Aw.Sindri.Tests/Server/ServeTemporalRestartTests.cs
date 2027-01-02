@@ -27,12 +27,14 @@ public sealed class ServeTemporalRestartTests : IDisposable
 
     private SindriSettings Settings => new(_home.Path, Path.Combine(_home.Path, "profile", "profile.yaml"));
 
+    private Func<string, string?> Environment => n => n switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_PORT" => "0", _ => null };
+
     [Fact(Timeout = 120_000), Trait("Lane", "integration")]
     public async Task A_dev_server_that_dies_under_serve_is_started_again_and_the_worker_polls_the_new_one()
     {
         var ct = TestContext.Current.CancellationToken;
         var temporal = new DevServerTemporal(new TemporalSettings(_home.Path, PinnedTemporal.Path()), new TemporalDevServer(ChildEnvironment.Start));
-        var serve = ServeCommand.Run(n => n switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_PORT" => "0", _ => null }, TimeProvider.System, TextWriter.Null, services =>
+        var serve = ServeCommand.Run(Environment, TimeProvider.System, TextWriter.Null, services =>
         {
             _ = services.Replace(ServiceDescriptor.Singleton<ITemporalServer>(temporal));
             _ = services.Replace(ServiceDescriptor.Singleton<ILoggerFactory>(_logs));
@@ -46,7 +48,8 @@ public sealed class ServeTemporalRestartTests : IDisposable
             var second = (await Recorded(e => e.Temporal is { } now && now.Pid != first.Pid, ct)).Temporal!;   // why: as above
             await Polls(second, ct);
 
-            _ = Assert.Single(_logs.Logger.Lines, static l => l.Contains("starting it again", StringComparison.Ordinal));   // why: one warning per outage, not one per refused poll
+            // why: one warning per outage, not one per refused poll
+            _ = Assert.Single(_logs.Logger.Lines, static l => l.Contains("starting it again", StringComparison.Ordinal));
         }
         finally
         {
@@ -68,7 +71,8 @@ public sealed class ServeTemporalRestartTests : IDisposable
     private async Task Polls(TemporalEndpoint endpoint, CancellationToken ct)
     {
         var line = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"on 127.0.0.1:{endpoint.Port}");
-        await Until(() => Task.FromResult(_logs.Logger.Lines.Any(l => l.Contains("worker polls", StringComparison.Ordinal) && l.Contains(line, StringComparison.Ordinal))), "no worker polls " + line, ct);
+        bool Logged() => _logs.Logger.Lines.Any(l => l.Contains("worker polls", StringComparison.Ordinal) && l.Contains(line, StringComparison.Ordinal));
+        await Until(() => Task.FromResult(Logged()), "no worker polls " + line, ct);
     }
 
     private async Task<ControlEndpoint> Recorded(Func<ControlEndpoint, bool> wanted, CancellationToken ct)
