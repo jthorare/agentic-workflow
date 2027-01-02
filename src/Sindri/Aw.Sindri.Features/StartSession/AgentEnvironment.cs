@@ -44,11 +44,17 @@ internal static class AgentEnvironment
     /// The argv: the agent's executable, then the interactive prompt for agy or the prompt after '--' as one element, so a prompt that starts with '-' arrives as typed. No prompt starts the agent at its own prompt.
     /// agy also gets <paramref name="folder"/> as a trusted workspace for this session ('--settings' is never saved), because in a folder it doesn't know it asks and waits (issue 6551).
     /// </summary>
-    internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt, string folder)
+    internal static IReadOnlyList<string> Argv(AgentEntry agent, string? prompt, string folder, string? model = null)
     {
-        var argv = WithPrompt(agent, prompt);
+        var argv = WithModel(WithPrompt(agent, prompt), agent, model);
         return BypassFlags.AfterBin(IsAntigravity(agent) ? Trusting(argv, folder) : argv, agent);
     }
+
+    // why: before '--' and agy's prompt flag, where the agents stop reading flags. The preflight has checked that the agent takes this model.
+    private static IReadOnlyList<string> WithModel(IReadOnlyList<string> argv, AgentEntry agent, string? model) =>
+        model is not null && ListedModels.Arguments(agent, model) is { IsSuccess: true } form
+            ? [argv[0], .. form.Value, .. argv.Skip(1)]
+            : argv;
 
     private static bool IsAntigravity(AgentEntry agent) => agent.Id.Value == "antigravity";
 

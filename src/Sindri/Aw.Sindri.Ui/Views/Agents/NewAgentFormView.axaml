@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              x:Class="Aw.Sindri.Ui.Views.Agents.NewAgentFormView"
              x:DataType="ag:NewAgentFormViewModel">
   <!-- The New agent form (agents spec §15.4, DG2 frames f1 to f10): Prompt, Repo, Agent and the New worktree switch, then Start. An error sits under the field it belongs to,
@@ -52,13 +53,7 @@
 
         <StackPanel Spacing="4">
           <TextBlock Classes="caption muted" Text="{Binding AgentLabel}" AutomationProperties.AccessibilityView="Raw" />
-          <ComboBox x:Name="NewAgentAgent" ItemsSource="{Binding Agents}" SelectedItem="{Binding Agent, Mode=TwoWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding AgentLabel}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="ag:AgentChoice">
-                <TextBlock Classes="body" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+          <controls:ModelPickerButton x:Name="NewAgentAgent" DataContext="{Binding Picker}" TextMaxWidth="260" FlyoutPlacement="BottomEdgeAlignedLeft" HorizontalAlignment="Left" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasAgentError}">
             <Border x:Name="NewAgentAgentError" Classes="error-panel" AutomationProperties.Name="{Binding AgentError}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
               <TextBlock Classes="caption" Text="{Binding AgentError}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

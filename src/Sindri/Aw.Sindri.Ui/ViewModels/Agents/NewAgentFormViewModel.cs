@@ -1,5 +1,7 @@
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Platform;
+using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
@@ -27,11 +29,14 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
     private bool _serverPromptRefusal;
     private AgentStartedViewRef? _lastStarted;
 
-    internal NewAgentFormViewModel(Func<Uri?> url, INewAgentRoute route, IClipboard clipboard, IReadOnlyList<RepoChoice> repos, NewAgentDefaults defaults, Func<string> newActId)
+    internal NewAgentFormViewModel(
+        Func<Uri?> url, INewAgentRoute route, IClipboard clipboard, IReadOnlyList<RepoChoice> repos, NewAgentDefaults defaults,
+        Func<string> newActId, ISindriApi api)
     {
         ArgumentNullException.ThrowIfNull(repos);
         ArgumentNullException.ThrowIfNull(defaults);
         (_url, _route, _clipboard, _newActId) = (url, route, clipboard, newActId);
+        Picker = new ModelPickerViewModel(api, url, PickAgent, new ModelPickerOptions(PickModel: true, Only: [.. AgentChoice.All.Select(static a => a.Id)]));
         Repos = repos;
         _applyingDefault = true;   // the defaults below are not the person's pick
         Repo = repos.FirstOrDefault(r => string.Equals(r.Name, defaults.Repo, StringComparison.Ordinal)) ?? (repos.Count > 0 ? repos[0] : null);
@@ -130,10 +135,36 @@ internal sealed partial class NewAgentFormViewModel : ObservableObject
             {
                 (AgentError, SignInCommand) = (string.Empty, string.Empty);
                 _agentPicked |= !_applyingDefault;
+                Model = null;   // a model belongs to one agent
             }
 
+            ShowAgent();
             Changed();
         }
+    }
+
+    /// <summary>The chosen model; null for the agent's default.</summary>
+    public string? Model { get; private set => Set(ref field, value); }
+
+    /// <summary>The button that names the agent and model, and the list to pick others from (issue 5696).</summary>
+    public ModelPickerViewModel Picker { get; }
+
+    private void ShowAgent() => Picker.Show(new ModelPickerPlace("new-agent", Agent.Id, Model));
+
+    private Task<bool> PickAgent(ModelPickerSelection selection, CancellationToken cancellationToken)
+    {
+        if (AgentChoice.All.FirstOrDefault(a => string.Equals(a.Id, selection.Agent, StringComparison.Ordinal)) is not { } agent)
+        {
+            return Task.FromResult(false);
+        }
+
+        Agent = agent;
+        Model = selection.Model;
+        _agentPicked = true;   // also when only the model changed: the last start's agent must not replace it
+        AgentError = string.Empty;
+        ShowAgent();
+        Changed();
+        return Task.FromResult(true);
     }
 
     /// <summary>True to make a one-off worktree first.</summary>

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Aw.Sindri.Ui.ViewModels.Agents;
+using Aw.Sindri.Ui.Views.Controls;
 
 namespace Aw.Sindri.Ui.Views.Agents;
 
@@ -32,9 +33,9 @@ internal sealed partial class NewAgentFormView : UserControl
     private void FocusField(NewAgentField field) =>
         (field switch
         {
-            NewAgentField.Prompt => (Control?)this.FindControl<TextBox>("NewAgentPrompt"),
+            NewAgentField.Prompt => this.FindControl<TextBox>("NewAgentPrompt"),
             NewAgentField.Repo => this.FindControl<ComboBox>("NewAgentRepo"),
-            NewAgentField.Agent => this.FindControl<ComboBox>("NewAgentAgent"),
+            NewAgentField.Agent => this.FindControl<ModelPickerButton>("NewAgentAgent")?.Face,
             NewAgentField.Worktree => this.FindControl<ToggleSwitch>("NewAgentWorktree"),
             NewAgentField.Start => this.FindControl<Button>("NewAgentStart"),
             _ => null,
@@ -43,6 +44,12 @@ internal sealed partial class NewAgentFormView : UserControl
     private void OnKey(object? sender, KeyEventArgs e)
     {
         if (DataContext is not NewAgentFormViewModel form)
+        {
+            return;
+        }
+
+        // why: the open list is a child of the form, so its keys pass here first; Esc there closes the list, not the form
+        if (this.FindControl<ModelPickerButton>("NewAgentAgent")?.IsOpen == true)
         {
             return;
         }

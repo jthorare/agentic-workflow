@@ -25,7 +25,11 @@ internal sealed partial class ModelPicker
         var config = await NodeSettings(request.Agent, state, cancellationToken).ConfigureAwait(false);
         var context = NodeContext(request, node, step, state);
         var floor = request.OriginalFloor == ModelTier.Strong ? ModelTier.Strong : RiskFloors.FloorOf(context.Brief);
-        return await PickNodeModel(request, context, config, floor, cancellationToken).ConfigureAwait(false);
+        var outcome = await PickNodeModel(request, context, config, floor, cancellationToken).ConfigureAwait(false);
+        // why: the first session of a person's pick is closed by now, so a limit picks the model instead of failing the step
+        return request.ModelPreferred && string.Equals(outcome.Refusal?.Code, SindriErrors.ModelNoneAllowed.Code, StringComparison.Ordinal)
+            ? await PickNodeModel(request with { Step = step with { Model = null } }, context, config, floor, cancellationToken).ConfigureAwait(false)
+            : outcome;
     }
 
     private async Task<ModelPickOutcome> PickNodeModel(LaunchRequest request, PickContext context, ModelPickSettings config,

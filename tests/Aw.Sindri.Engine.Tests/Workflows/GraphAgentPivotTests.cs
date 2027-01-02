@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Runs;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Workflow.Engine.Runtime;
 
 namespace Aw.Sindri.Tests.Workflows;
@@ -50,6 +51,22 @@ public sealed class GraphAgentPivotTests
 
         Assert.Equal([null, "claude-code"], runtime.Launches.Select(static l => l.From), StringComparer.Ordinal);
         Assert.Equal(["launch-returned", "close", "launch-returned", "close"], runtime.Order);
+    }
+
+    [Fact]
+    public async Task A_picked_agent_and_model_reach_only_the_next_launch()
+    {
+        var runtime = new FakeAgentNodeRuntime();
+        await using var rig = await GraphRig.StartAsync(runtime);
+        var run = await AgentNodeRig.Start(rig);
+        await runtime.Watching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        runtime.End(new(AgentSessionEnd.SwitchRequested) { Pick = new SwitchPick("claude-code", "haiku") });
+        await runtime.ContinuationWatching.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        runtime.EndContinuation(Limit);
+        _ = await rig.Final(run);
+
+        Assert.Equal([(null, null), ("claude-code", "haiku"), (null, null)], runtime.Launches.Take(3).Select(static l => (l.To, l.ToModel)));
     }
 
     [Fact]
