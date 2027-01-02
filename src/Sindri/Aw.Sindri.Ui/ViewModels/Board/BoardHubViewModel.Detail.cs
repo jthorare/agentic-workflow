@@ -188,15 +188,10 @@ internal sealed partial class BoardHubViewModel
         SelectedCard?.IsSelected = true;
         MarkSelectedAgent();
         SyncDetailChat(card);
-        ClearIssueDraft();
-        ClearPrDraft();
-        ClearBranchDraft();
+        ClearDrafts();
         _ = LoadReplies(CancellationToken.None);
         _ = LoadProof(CancellationToken.None);
     }
-
-    /// <summary>Closes the right Card Detail Panel and stops any active side-rail chat stream.</summary>
-    internal void CloseDetail() => SelectCard(card: null);
 
     /// <summary>Opens the inline EmbeddedTerminalPane preview for a card's Rex block or session.</summary>
     /// <param name="card">The card to peek.</param>

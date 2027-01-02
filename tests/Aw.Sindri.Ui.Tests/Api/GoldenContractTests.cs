@@ -49,6 +49,7 @@ public sealed partial class GoldenContractTests
         ["items-id-close"] = As<CommandAcceptedView>,
         ["board-cards-card"] = As<CardReplyStateView>,
         ["board-cards-card-proof"] = As<CardProofView>,
+        ["boards-id-outcomes"] = As<BoardOutcomesView>,   // GET /sindri/boards/{board}/outcomes: the top line's ratio, the chips and the badges
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
@@ -200,7 +201,6 @@ public sealed partial class GoldenContractTests
     {
         "stop",
         "remote-pair-codes",   // issue 5561: 'sindri remote pair --json' prints this; Settings' Remote access card makes no code
-        "boards-id-outcomes",   // no screen yet: 'sindri board outcomes' and the board_outcomes MCP tool call it
         "workshop-draft", "workshop-draft-write",   // issue 6114: no screen yet; `sindri workshop draft` calls these
         "toolkits", "toolkits-build", "toolkits-name-start", "toolkits-name-stop", "toolkits-name-pause", "toolkits-name-resume", "toolkits-name-calls",   // agent-first PR 16c: the app has no Toolkits page; the CLI's `toolkit` verbs and the toolkit_* MCP tools call these
         "workflow-runs-run-rerun",   // #3204: POST /workflow-runs/{run}/rerun, 'sindri wf rerun' and the workflow_rerun MCP tool; its goldens are refusals (ProblemDetails) until the run page's Re-run button reads it

@@ -37,13 +37,13 @@
           <Button Grid.Column="3" Classes="phone pill choice short" Command="{Binding ToggleKanban}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="{Binding KanbanLabel}">
             <TextBlock Text="{Binding KanbanLabel}" />
           </Button>
-          <Button Grid.Column="4" Classes="phone pill choice icon" Classes.on="{Binding IsSearching}" Command="{Binding ToggleSearch}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Search">
+          <Button Grid.Column="4" Classes="phone pill choice icon" Classes.on="{Binding IsSearching}" Command="{Binding ToggleSearch}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Search" ToolTip.Tip="Search">
             <Path Classes="mark" Width="17" Height="17" Data="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 M11.5,11.5 L16,16" />
           </Button>
-          <Button Grid.Column="5" Classes="phone pill choice icon" Command="{Binding AddCard}" IsEnabled="{Binding CanChange}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Add card">
+          <Button Grid.Column="5" Classes="phone pill choice icon" Command="{Binding AddCard}" IsEnabled="{Binding CanChange}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Add card" ToolTip.Tip="Add card">
             <Path Classes="mark" Width="15" Height="15" Stretch="Uniform" Data="{StaticResource Icon.Kind.Plus}" />
           </Button>
-          <Button Grid.Column="6" Classes="phone pill choice icon" Command="{Binding More}" IsEnabled="{Binding CanChange}" IsVisible="{Binding HasBoard}" AutomationProperties.Name="More for this board">
+          <Button Grid.Column="6" Classes="phone pill choice icon" Command="{Binding More}" IsEnabled="{Binding CanChange}" IsVisible="{Binding HasBoard}" AutomationProperties.Name="More for this board" ToolTip.Tip="More for this board">
             <Path Classes="mark dots" Width="18" Height="4" Data="M2,2 H2.1 M9,2 H9.1 M16,2 H16.1" />
           </Button>
         </Grid>

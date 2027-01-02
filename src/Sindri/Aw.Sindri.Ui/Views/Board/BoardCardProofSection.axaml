@@ -6,10 +6,46 @@
              x:Class="Aw.Sindri.Ui.Views.Board.BoardCardProofSection"
              x:DataType="board:BoardCardViewModel">
   <!-- What Sindri found when it ran the card's check on both commits (issue 7049). Green only for a "fixed" that still belongs to the card's commit. -->
-  <Border Classes="board-detail-section">
+  <!-- An outcome opens the card here, so the section takes the focus; Tab does not stop on it. -->
+  <Border x:Name="ProofRoot" Classes="board-detail-section board-proof" Focusable="True" IsTabStop="False"
+          AutomationProperties.Name="{Binding Proof.Title}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
     <StackPanel Spacing="6">
-      <TextBlock x:Name="ProofVerdict" Classes="board-card-status" Classes.ok="{Binding Proof.IsFixed}" FontWeight="SemiBold" Text="{Binding Proof.Title}" TextWrapping="Wrap" />
+      <TextBlock x:Name="ProofReading" Classes="caption quiet" Text="{x:Static vm:Labels.ProofReading}" IsVisible="{Binding Proof.IsLoading}" AutomationProperties.LiveSetting="Polite" />
+      <StackPanel x:Name="ProofLoadError" Spacing="6" IsVisible="{Binding Proof.HasLoadError}">
+        <TextBlock x:Name="ProofLoadErrorText" Classes="caption error" Text="{Binding Proof.LoadErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="ProofRetry" Content="{x:Static vm:Labels.ProofTryAgain}" Click="OnRetryProof" HorizontalAlignment="Left" AutomationProperties.Name="{x:Static vm:Labels.ProofTryAgain}" />
+      </StackPanel>
+      <TextBlock x:Name="ProofVerdict" Classes="board-card-status" Classes.ok="{Binding Proof.IsFixed}" FontWeight="SemiBold" Text="{Binding Proof.Title}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasVerdict}" />
+      <TextBlock x:Name="ProofHeadline" Classes="body" Text="{Binding Proof.PrimaryHeadline}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasOutcomes}" />
       <TextBlock x:Name="ProofStale" Classes="board-card-status waiting" Text="{Binding Proof.Stale}" TextWrapping="Wrap" IsVisible="{Binding Proof.IsStale}" />
+      <!-- Two lines each: the metric and its kind, then the values, the difference and Open -->
+      <ItemsControl x:Name="ProofOutcomes" ItemsSource="{Binding Proof.Outcomes}" IsVisible="{Binding Proof.HasOutcomes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="board:BoardProofOutcome">
+            <Border Classes="board-outcome-card" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                    AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+              <StackPanel Spacing="4">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBlock Classes="caption" Text="{Binding Metric}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                  <TextBlock Grid.Column="1" Classes="caption subtle" Text="{Binding KindText}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                  <TextBlock Classes="caption mono" Text="{Binding Values}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                  <Border Grid.Column="1" Classes="status-chip" Classes.ok="{Binding IsImproved}" Classes.attention="{Binding !IsImproved}" IsVisible="{Binding HasDelta}">
+                    <TextBlock Text="{Binding Delta}" MaxWidth="90" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                  </Border>
+                  <Button Grid.Column="2" Classes="board-outcome-open" Content="{x:Static vm:Labels.OutcomeOpen}" Click="OnOpenEvidence" IsVisible="{Binding CanOpen}"
+                          AutomationProperties.Name="{Binding OpenName}" />
+                </Grid>
+                <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.OutcomePruned}" IsVisible="{Binding IsPruned}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <SelectableTextBlock x:Name="ProofEvidenceFailed" Classes="caption error" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           Text="{Binding $parent[boardViews:BoardCardDetailPanel].((board:BoardHubViewModel)DataContext).EvidenceLaunch.FailedText, FallbackValue=''}"
+                           IsVisible="{Binding $parent[boardViews:BoardCardDetailPanel].((board:BoardHubViewModel)DataContext).EvidenceLaunch.Failed, FallbackValue=False}" />
       <TextBlock x:Name="ProofReason" Classes="caption" Text="{Binding Proof.Reason}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasReason}" />
       <TextBlock x:Name="ProofTally" Classes="caption" Text="{Binding Proof.Tally}" TextWrapping="Wrap" IsVisible="{Binding Proof.HasTally}" />
       <StackPanel Spacing="4" IsVisible="{Binding Proof.HasSteps}">
@@ -25,11 +61,11 @@
       <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
         <StackPanel Spacing="4" IsVisible="{Binding Proof.HasBefore}">
           <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.ProofBefore}" />
-          <Image x:Name="ProofBefore" Source="{Binding Proof.Before, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{x:Static vm:Labels.ProofBefore}" />
+          <Image x:Name="ProofBefore" Source="{Binding Proof.Before, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{Binding Proof.BeforeName}" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding Proof.HasAfter}">
           <TextBlock Classes="caption subtle" Text="{x:Static vm:Labels.ProofAfter}" />
-          <Image x:Name="ProofAfter" Source="{Binding Proof.After, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{x:Static vm:Labels.ProofAfter}" />
+          <Image x:Name="ProofAfter" Source="{Binding Proof.After, Converter={x:Static boardViews:PngConverter.Instance}}" MaxHeight="220" AutomationProperties.Name="{Binding Proof.AfterName}" />
         </StackPanel>
       </Grid>
       <TextBlock x:Name="ProofOldNamed" Classes="board-card-status waiting" Text="{Binding Proof.OldNamed}" TextWrapping="Wrap" IsVisible="{Binding Proof.IsOldNamed}" />
