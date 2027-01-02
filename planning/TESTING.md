@@ -8,6 +8,8 @@ The C# tests (xUnit v3 on Microsoft.Testing.Platform) follow `.agents/rules/csha
 
 ## Running Tests
 
+Run `bash scripts/verify-changed.sh` before each push. It builds and tests only what your diff affects. CI runs the whole solution for each pull request with a .NET change. A local `--solution` run is only for a held change or a repair of main.
+
 ```bash
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8          # unit lane
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --ignore-exit-code 8   # integration lane

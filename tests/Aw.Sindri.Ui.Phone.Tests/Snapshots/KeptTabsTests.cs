@@ -90,6 +90,31 @@ public sealed class KeptTabsTests : IDisposable
         Assert.Contains(Move, _rig.Sindri.Calls, StringComparer.Ordinal);
     });
 
+    // Edit, link, proof, merge, remove, add, settings: each is a sheet, and no sheet opens.
+    [Fact]
+    public void No_sheet_opens_and_nothing_is_taken_out_of_automation_on_a_kept_board() => Run(async () =>
+    {
+        var held = _rig.Sindri.Hold(Board);
+        await Unlock();
+        var boards = Tab<BoardsViewModel>(_rig.On<HomeViewModel>());
+        await _rig.Until(() => _rig.Sindri.Calls.Contains(Board, StringComparer.Ordinal));
+        var card = Assert.Single(boards.Cards);
+
+        foreach (var tap in (PhoneCommand[])[card.Edit, card.AddLink, card.Proof, card.Merge, card.Remove, card.HandsOff, boards.AddCard, boards.Settings, boards.Past, boards.More, boards.NewBoard])
+        {
+            await tap.Run();
+            Assert.Null(boards.Sheet);
+        }
+
+        Assert.False(boards.CanChange);
+        Assert.DoesNotContain(_rig.Sindri.Calls, static c => c.StartsWith("POST", StringComparison.Ordinal));
+
+        held.SetResult();
+        await _rig.Until(() => boards.CanChange);
+        await card.Edit.Run();
+        Assert.NotNull(boards.Sheet);
+    });
+
     [Fact]
     public void A_kept_reply_box_sends_nothing() => Run(async () =>
     {

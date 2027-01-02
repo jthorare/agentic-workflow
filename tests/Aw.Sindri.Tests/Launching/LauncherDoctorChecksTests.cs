@@ -103,15 +103,15 @@ public sealed class LauncherDoctorChecksTests
             new TerminalFacts("print", "Print", Present: true, "detected", ConfigPath: null, Problem: null, Detail: null),
             new HostFacts(HostKind.Tmux, Present: true, "3.4", Problem: null), [], []);
         _ = await _v.Slice.Store.Append(_v.Slice.Events.Entry(EventTypes.LaunchProbed, probed, "launch.probed:0"), grant, Token);
-        await _v.Request(A.FirstLaunchId);   // no outcome, and about to be 31 s old
+        await _v.Request(A.FirstLaunchId);   // no outcome, and about to be older than the queue and the start may take
         var failed = LaunchId.From("LCH-" + new string('0', 31) + "7");
         await _v.Request(failed);
         await _v.Fail("SND-LAUNCH-009", launch: failed);
-        _v.Slice.Clock.Advance(TimeSpan.FromMinutes(3));
+        _v.Slice.Clock.Advance(TimeSpan.FromMinutes(8));
 
         var line = await Line();
 
-        Assert.Contains("probed 3 min ago", line, StringComparison.Ordinal);
+        Assert.Contains("probed 8 min ago", line, StringComparison.Ordinal);
         Assert.Contains("1 request(s) past their deadline", line, StringComparison.Ordinal);
         Assert.Contains("last failure SND-LAUNCH-009", line, StringComparison.Ordinal);
     }

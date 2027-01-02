@@ -17,7 +17,6 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 {
     private readonly ISindriApi _api;
     private readonly Func<Uri> _address;
-    private readonly ComputerSnapshots _snapshots;
     private readonly ObservableCollection<PhoneBoardCard> _cards = [];
     private IReadOnlyList<BoardRowView> _all = [];
     private ComposedBoardView? _board;
@@ -38,23 +37,26 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     {
         _snapshots = snapshots ?? ComputerSnapshots.None;
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
-        _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open);
+        _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open)
+        {
+            Sheet = OpenCardSheet,
+            HandsOff = TurnHandsOff,
+            Review = pull => _doors.Review(pull.Repo, pull.Number),
+            CanReview = _doors.CanReview,
+            Mate = AskMate,
+        };
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
+        Panes.PropertyChanged += (_, e) =>
+        {
+            if (string.Equals(e.PropertyName, nameof(ListDetail.ListSpan), StringComparison.Ordinal))
+            {
+                OnPanes();
+            }
+        };
         Reload = new PhoneCommand(Load);
         _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
-        if (_snapshots.Read<BoardsSnapshot>() is { } kept)
-        {
-            (_all, _board, _boardId) = (kept.Boards, kept.Board, kept.Board.Board.Id);
-            Kept = PhoneLabels.Kept(PhoneTime.Of(_clock).Past(kept.At));
-            Show();
-        }
+        ShowKept();
     }
-
-    /// <inheritdoc />
-    public bool Follows(string type) => EventReach.Boards(type);
-
-    /// <inheritdoc />
-    public TimeSpan GoodFor => ReadPace.GoodFor;
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
     public ListDetail Panes { get; }
@@ -72,7 +74,15 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     public IReadOnlyList<PhoneBoardCard> Cards => _cards;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
-    public bool IsLoading { get; private set => Set(ref field, value); }
+    public bool IsLoading
+    {
+        get;
+        private set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(HasNoBoard));
+        }
+    }
 
     /// <summary>Gets the line for a screen with no card, or null.</summary>
     public string? Empty { get; private set => Set(ref field, value); }
@@ -90,9 +100,6 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             Place();
         }
     }
-
-    /// <summary>Gets from when the cards are while they are the ones that this phone kept, else null. Nothing can be changed from those.</summary>
-    public string? Kept { get; private set => Set(ref field, value); }
 
     /// <summary>Gets <see cref="Problem"/> while no card shows: it stands where the board would.</summary>
     public string? ProblemOver => ProblemUnder is null ? Problem : null;
@@ -174,12 +181,9 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
             return;
         }
 
+        _looks.Clear();
         (_board, Problem, Kept) = (read.Value.Board, null, null);
-        if (_board is not null)
-        {
-            _snapshots.Keep(BoardsSnapshot.Of(_clock.GetUtcNow(), _all, _board), turn);
-        }
-
+        KeepBoard(turn);
         var before = Shown;
         Show();
         if (before is not null && ReferenceEquals(before, Shown))
@@ -195,6 +199,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         {
             _cards.Clear();
             Panes.Update();
+            ShowGlance(board: null);
+            ShowKanban();
             (Columns, Pills, LeftBehind, SourceText, Empty, EmptyHint) = ([], [], null, null, "No board yet. Make one in Sindri on the computer.", null);
             return;
         }
@@ -203,34 +209,40 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowPill(_board);
         _column = columns.Contains(_column, StringComparer.Ordinal) ? _column : FirstOf(columns);
         Columns = [.. columns.Select(c => new PhoneChoice(
-            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"), !_radar && string.Equals(c, _column, StringComparison.Ordinal), new PhoneCommand(() => Turn(c))))];
+            string.Create(CultureInfo.InvariantCulture, $"{c} {In(c).Count}"),
+                !_radar && !IsFiltered && string.Equals(c, _column, StringComparison.Ordinal),
+                new PhoneCommand(() => Turn(c))))];
+        ShowGlance(_board);
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
-        foreach (var card in _known.Values)
-        {
-            card.ShowKept(Kept is not null);
-        }
-
+        TellCards();
         Panes.Update();
         ShowWords();
+        ShowKanban();
     }
 
     // What the page and an empty list say. They follow the list that shows now.
     private void ShowWords()
     {
-        BackLabel = _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
+        BackLabel = IsFiltered ? "Back to results" : _radar ? CardLabels.BackToLeftBehind : $"Back to {_column}";
         Gone = Panes.IsGone ? Gone : GoneNow;
-        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null) : _radar ? (Labels.BoardRadarEmpty, null) : ($"{_column} is empty", "Cards show here when they move to this column.");
+        IsNoMatch = IsFiltered && Cards.Count == 0;
+        (Empty, EmptyHint) = Cards.Count > 0 ? (null, null)
+            : IsNoMatch ? ($"No card matches \u201c{Query.Trim()}\u201d", "The search looks at titles, issues, pull requests and labels in every column.")
+            : _radar ? (Labels.BoardRadarEmpty, null)
+            : ($"{_column} is empty", "Cards show here when they move to this column.");
         Place();
     }
 
     private void Place()
     {
+        OnChanged(nameof(HasBoard));
+        OnChanged(nameof(HasNoBoard));
         OnChanged(nameof(ProblemOver));
         OnChanged(nameof(ProblemUnder));
     }
 
-    private List<CardFacts> Listed() => _radar ? Left() : _column is null ? [] : In(_column);
+    private List<CardFacts> Listed() => IsFiltered ? Found() : _radar ? Left() : _column is null ? [] : In(_column);
 
     // The column a board opens at.
     private static string? FirstOf(IReadOnlyList<string> columns) =>
@@ -247,18 +259,11 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowWaiting();
     }
 
-    private void ShowWaiting()
-    {
-        foreach (var card in _cards)
-        {
-            card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
-        }
-    }
-
     internal Task Pick(string board)
     {
         _requestedCard = null;
         (_boardId, _radar, Gone) = (board, false, CardLabels.Gone);
+        EndSearch();
         Panes.Forget();
         return Load();
     }
@@ -266,6 +271,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private void Turn(string column)
     {
         (_column, _radar, Gone) = (column, false, CardLabels.Gone);
+        EndSearch();
         Panes.Forget();
         Show();
     }
