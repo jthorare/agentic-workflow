@@ -14,6 +14,13 @@ internal sealed record AgentNodeRef(WorkflowRunId Run, NodeId Node, int ItemInde
 {
     public int TurnIndex { get; init; }
     public ColdSwitchBrief? Brief { get; init; }
+
+    /// <summary>For a continuation, the agent a person picked for this session; null takes the other agent.</summary>
+    public string? To { get; init; }
+
+    /// <summary>With <see cref="To"/>, the picked model; null for the agent's default.</summary>
+    public string? ToModel { get; init; }
+
     public int PivotNumber => Math.Max(1, TurnIndex);
 
     // The five lines a session needs to pick the work up cold. The work itself is in the worktree both sessions use, so the lines point there instead of copying it.

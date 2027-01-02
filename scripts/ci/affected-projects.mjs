@@ -25,12 +25,14 @@ const BUILD_WIDE = [/^Directory\./, /^global\.json$/, /^nuget\.config$/, /^\.edi
 // CI also runs everything for these: what each package references, what each build restores or fetches, and the gate itself.
 const CI_WIDE = [/(^|\/)packages\.lock\.json$/, /^deps\.yaml$/, /^scripts\/deps\//, /^binaries\.lock$/, /^scripts\/binaries-lock\.sh$/,
   /^scripts\/dotnet-verify-packages\.sh$/, /^CodeMetricsConfig\.txt$/, /^\.config\/dotnet-tools\.json$/, /^src\/Aw\.Kernel/,
-  /^src\/Aw\.Generators\//, /^src\/Redaction\//, /^\.github\//, /^scripts\/ci\//, /^\.nvmrc$/];
+  /^src\/Aw\.Generators\//, /^src\/Redaction\//, /^\.github\/(workflows\/ci\.yml$|actions\/)/, /^scripts\/ci\//, /^\.nvmrc$/];
 // Files outside src/ and tests/ that a test reads at run time, so no project file names them.
 const READ_AT_RUN_TIME = [
   [/^schemas\/packets\//, "tests/Aw.Packets.Tests"],
   [/^schemas\/evidence\//, "tests/Aw.Evidence.Tests"],
   [/^config\/lib\/(locks|heavy-config)\.sh$/, "tests/Aw.Evidence.Tests"],
+  [/^templates\/workflows\//, "tests/Aw.Sindri.Tests"],
+  [/^templates\/workflows\//, "tests/Aw.Sindri.Engine.Tests"],
 ];
 const ARCHITECTURE = "tests/Aw.Architecture.Tests";
 const SANDBOX_TESTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "sandbox-tests.sh");

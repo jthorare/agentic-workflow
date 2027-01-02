@@ -44,6 +44,17 @@ public sealed class LockInteropTests : IDisposable
     }
 
     [Fact]
+    public async Task The_simulator_lock_is_the_one_the_mac_scripts_name()
+    {
+        var path = LockTestEnvironment.Settings(_root).IosSimulator;
+        Assert.Equal(0, await Bash($". '{RepoFile("scripts/mac/common.sh")}'; [ \"$(AW_STATE_DIR='{_root.Path}' aw_sim_lock)\" = \"$1\" ] && {LiveHolder}", path));
+
+        var busy = await LockTestEnvironment.Locks(_root).AcquireAsync(LockKind.IosSimulator, TimeSpan.Zero, TestContext.Current.CancellationToken);
+
+        Assert.Equal(EvidenceErrors.LockBusy.Code, busy.Error.Code);
+    }
+
+    [Fact]
     public async Task With_bash_holding_the_heavy_lock_path_csharp_takes_slot_two()
     {
         var heavy = LockTestEnvironment.HeavySlot(_root, 1);

@@ -12,6 +12,7 @@ mac_stubs "$T/mac"; F=$MAC/fake
 R="$T/re po"; P=$IOS_PROJECT_DEFAULT; export AW_IOS_CAPTURE_DIR="$T/run"
 mkdir -p "$R/scripts" "$R/$(dirname "$P")" "$AW_IOS_CAPTURE_DIR" "$R/artifacts/ios-hinge/Build/Products"
 cp "$ROOT/scripts/ios-sim.sh" "$ROOT/scripts/ios-capture.sh" "$R/scripts/"; cp -R "$ROOT/scripts/mac" "$R/scripts/"
+mkdir -p "$R/config"; cp -R "$ROOT/config/lib" "$R/config/"; unset AW_STATE_DIR; export AW_IOS_SIM_LOCK_HELD=1   # as ios-run calls it
 echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"; : >"$R/artifacts/ios-hinge/Build/Products/H.xctestrun"
 # the driver: records its arguments, and fails the verb named in $F/driver-fails
 cat >"$R/scripts/aw-ui-driver.sh" <<S
@@ -43,6 +44,7 @@ cap() { mac_run "$MAC_BASH" "$R/scripts/ios-capture.sh" "$@"; }
 
 echo "== prepare"
 cap; expect "no verb is usage" 1 "usage"
+AW_IOS_SIM_LOCK_HELD="" cap prepare; expect "without the simulator lock it opens nothing" 1 "ui-evidence ios-run"; check_not "not even a build" called dotnet "build"
 cap prepare; expect "names the simulator last" 0 "iPhone Duo, Xcode 27.0"
 check "installs, and opens no window" called xcrun "simctl install DUO"; check_not "no app is opened" called xcrun "simctl launch"; check_not "no simulator window" test -s "$MAC/calls/open"
 check "the clock stands still" called xcrun "simctl status_bar DUO override --time 9:41"
@@ -52,6 +54,8 @@ echo 1 >"$F/build.exit"; echo "/x/A.cs(3,4): error CS1002: ; expected" >"$F/buil
 echo 1 >"$F/hinge.exit"; cap prepare; expect "a folding test that does not build" 1 "folding test did not build"; rm "$F/hinge.exit"
 touch "$F/publish-fails"; cap prepare; expect "a UI driver that does not build" 1 "the UI driver did not build"; rm "$F/publish-fails"
 cap prepare
+
+check "the simulator stays open for the next verb" grep -q '"DUO"[^}]*Booted' "$F/devices.json"
 
 echo "== pose and shoot"
 cap shoot 6-home "$T/a.png" "$T/a.json"; expect "no picture while nothing holds the phone" 1 "nothing holds the phone"
@@ -74,5 +78,9 @@ echo c.png >"$F/shot-fails"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "no
 echo "== done"
 cap done; expect "lets the phone go" 0
 check_not "no folding test is left" kill -0 "$p"; check "the real clock is back" called xcrun "simctl status_bar DUO clear"
+check "the simulator it opened is closed" called xcrun "simctl shutdown DUO"; check_not "none is open" grep -q Booted "$F/devices.json"
 cap done; expect "a second time too" 0
+echo 1 >"$F/hinge.exit"; calls_reset; cap prepare; cap done; check "a prepare that fails after the start is closed by done" called xcrun "simctl shutdown DUO"; rm "$F/hinge.exit"
+sed -i.bak 's/"udid":"DUO",\([^}]*\)Shutdown/"udid":"DUO",\1Booted/' "$F/devices.json"
+calls_reset; cap prepare; cap done; check_not "a simulator that was open before stays open" called xcrun "simctl shutdown"
 finish

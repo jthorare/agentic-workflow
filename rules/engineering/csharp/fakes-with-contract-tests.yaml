@@ -24,12 +24,17 @@ checks:
     id: "IdGeneratorContract"
     ref: tests/Aw.Kernel.Testing/IdGeneratorContract.cs
     status: active
+  - type: test
+    id: "ARCH-PORT-003"
+    ref: tests/Aw.Architecture.Tests/Rules/ContractSuiteRules.cs
+    status: active
+    note: "A Core port that an Infrastructure class implements has a contract class under tests/; PortsWithoutContract.txt lists the older ports without one and only gets shorter."
   - type: review
     id: "no mocking library pins"
     status: active
     note: "Directory.Packages.props is reviewed"
 gap: partial
-gapNote: "The Kernel ports' contract bases (read repository, unit of work, outbox, id generator) run against their fakes and real adapters (SQL, and the judge's RandomIdGenerator); that every new port gets one (/new-slice writes it) and that no mocking library is pinned are reviewed."
+gapNote: "The Kernel ports' contract bases (read repository, unit of work, outbox, id generator) run against their fakes and real adapters (SQL, and the judge's RandomIdGenerator). ARCH-PORT-003 finds a new port without a contract class. That the class runs against the fake and every adapter, the ports in PortsWithoutContract.txt, and that no mocking library is pinned are reviewed."
 source:
   type: adr
   ref: "docs/superpowers/specs/2026-10-09-agent-readiness-design.md#4b5"

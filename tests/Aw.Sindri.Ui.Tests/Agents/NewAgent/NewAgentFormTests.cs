@@ -16,7 +16,7 @@ public sealed class NewAgentFormTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private NewAgentFormViewModel Form(NewAgentDefaults? defaults = null, RepoChoice[]? repos = null)
+    private NewAgentFormViewModel Form(NewAgentDefaults? defaults = null, RepoChoice[]? repos = null, FakeSindriApi? api = null)
     {
         var form = new NewAgentFormViewModel(
             () => _api,
@@ -24,7 +24,7 @@ public sealed class NewAgentFormTests
             _clipboard,
             repos ?? [new RepoChoice("sindri", Onboarded: true), new RepoChoice("ledgerly", Onboarded: false)],
             defaults ?? new NewAgentDefaults(Repo: null, Agent: null),
-            () => "act" + (++_ids).ToString("D6", System.Globalization.CultureInfo.InvariantCulture));
+            () => "act" + (++_ids).ToString("D6", System.Globalization.CultureInfo.InvariantCulture), api ?? new FakeSindriApi());
         form.Open();
         return form;
     }
@@ -426,11 +426,14 @@ public sealed class NewAgentFormTests
     }
 
     [Fact]
-    public void The_form_offers_Claude_Code_Codex_and_Antigravity()
+    public async Task The_form_offers_Claude_Code_Codex_and_Antigravity_and_no_other_agent()
     {
-        var form = Form();
+        var api = new FakeSindriApi();
+        api.Choices = new([.. api.Choices.Agents!, new("cursor", "Cursor", CanStart: true)]);
+        var form = Form(api: api);
+        await form.Picker.Load(Token);
 
-        Assert.Equal(["claude-code", "codex", "antigravity"], form.Agents.Select(a => a.Id), StringComparer.Ordinal);
+        Assert.Equal(["Antigravity", "Claude Code", "Codex"], form.Picker.Groups.Select(static g => g.Name), StringComparer.Ordinal);
     }
 
     [Fact]
@@ -467,5 +470,22 @@ public sealed class NewAgentFormTests
         form.Agent = null!;
 
         Assert.Equal("codex", form.Agent.Id);
+    }
+
+    [Fact]
+    public async Task A_picked_model_starts_with_its_agent_and_another_agent_drops_it()
+    {
+        var form = Form();
+        await form.Picker.Load(Token);
+        Assert.Equal(("claude-code", 3), (form.Picker.Text, form.Picker.Groups.Count));
+
+        await form.Picker.Choose("claude-code", "haiku", Token);
+        form.SetRepos(form.Repos, new NewAgentDefaults("sindri", "codex"));   // the last start's agent comes late
+        await form.Start(background: true, Token);
+        await form.Picker.Choose("codex", model: null, Token);
+        await form.Start(background: true, Token);
+
+        Assert.Equal([("claude-code", "haiku"), ("codex", null)], _route.Sent.Select(static r => (r.Agent, r.Model)));
+        Assert.Equal("codex", form.Picker.Text);
     }
 }

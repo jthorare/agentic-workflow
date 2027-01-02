@@ -32,11 +32,15 @@ internal sealed class ComputersViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(IsEmpty));
+            OnChanged(nameof(HasConnected));
         }
     } = [];
 
     /// <summary>Gets a value indicating whether no computer is saved.</summary>
     public bool IsEmpty => Rows.Count == 0;
+
+    /// <summary>Gets a value indicating whether a computer is connected: adding another one is then no main thing here.</summary>
+    public bool HasConnected => Rows.Any(static r => r.IsConnected);
 
     /// <summary>Gets a value indicating whether a row's tap edits it.</summary>
     public bool IsEditing

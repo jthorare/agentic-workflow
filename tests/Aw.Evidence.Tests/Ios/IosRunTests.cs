@@ -41,7 +41,8 @@ public sealed class IosRunTests
         Assert.All(summary.Frames, static f => Assert.Equal(Verdict.Unchanged, f.Verdict));
         Assert.Empty(harness.Judge.CritiqueRequests);
         Assert.Empty(harness.Scratch.Live);
-        Assert.Equal(["acquire QaStack", "acquire HeavyJob", "release HeavyJob", "release QaStack"], harness.Locks.Events);
+        Assert.Equal(["acquire IosSimulator", "acquire QaStack", "acquire HeavyJob", "release HeavyJob", "release QaStack", "release IosSimulator"], harness.Locks.Events);
+        Assert.All(harness.Commands.Calls, static c => Assert.Equal("1", c.Environment["AW_IOS_SIM_LOCK_HELD"]));
     }
 
     [Theory, Trait("Lane", "unit")]
@@ -173,13 +174,36 @@ public sealed class IosRunTests
     }
 
     [Fact, Trait("Lane", "unit")]
-    public async Task A_busy_lock_leaves_no_summary()
+    public async Task The_simulator_lock_is_held_until_the_phone_is_let_go_also_when_the_run_is_interrupted()
     {
         var harness = new IosRunHarness();
-        await using var held = (await harness.Locks.AcquireAsync(LockKind.QaStack, TimeSpan.Zero, TestContext.Current.CancellationToken)).Value;
+        var held = new List<(string Verb, bool Held)>();
+        _ = harness.Commands.When(
+            c =>
+            {
+                held.Add((c.Argv[1], harness.Locks.IsHeld(LockKind.IosSimulator)));
+                return c.Argv[1] == "pose";
+            },
+            static _ => throw new OperationCanceledException());
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(async () => await harness.Run());
+
+        Assert.Equal([("prepare", true), ("pose", true), ("done", true)], held);
+        Assert.False(harness.Locks.IsHeld(LockKind.IosSimulator));
+    }
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(LockKind.IosSimulator)]
+    [InlineData(LockKind.QaStack)]
+    public async Task A_busy_lock_leaves_no_summary_and_opens_no_simulator(LockKind kind)
+    {
+        var harness = new IosRunHarness();
+        await using var held = (await harness.Locks.AcquireAsync(kind, TimeSpan.Zero, TestContext.Current.CancellationToken)).Value;
 
         Assert.Equal(EvidenceErrors.LockBusy.Code, (await harness.Run()).Error.Code);
         Assert.False(harness.Files.Files.ContainsKey("/runs/ios-1/summary.json"));
+        Assert.Empty(harness.Commands.Calls);
+        Assert.Equal(kind == LockKind.IosSimulator, harness.Locks.IsHeld(LockKind.IosSimulator));
     }
 
     [Theory, Trait("Lane", "unit")]

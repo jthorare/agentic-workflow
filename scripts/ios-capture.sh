@@ -4,9 +4,10 @@
 #   prepare [--device NAME]        build the app, the UI driver and the folding test, install the app; the last line names the simulator
 #   pose closed|open               fold or unfold the phone and wait until the right screen is lit
 #   shoot SCREEN FILE.png TREE     open the app on SCREEN (made-up data), then save the picture and the app's element tree
-#   done                           let the phone go: end the folding test and the app, give the status bar back
+#   done                           let the phone go: end the folding test and the app, give the status bar back, close the simulator if prepare opened it
 #
 # AW_IOS_CAPTURE_DIR is a folder for this run only; what one verb finds out and the next one needs is in it.
+# AW_IOS_SIM_LOCK_HELD=1 comes from ios-run: it holds the lock for one simulator at a time (scripts/mac/common.sh) from before prepare until after done.
 # Exit: 0 done, 2 the app didn't show SCREEN (shoot only), 1 anything else: the reason is the last line of stderr. macOS /bin/bash is 3.2.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,6 +22,7 @@ driver() { AW_UI_DRIVER_DIR="$(got driver-dir)" "$ROOT/scripts/aw-ui-driver.sh" 
 
 prepare() {
   local device="" picked line u log=$S/prepare.log
+  [ "${AW_IOS_SIM_LOCK_HELD:-}" = 1 ] || die "the simulator lock is not held: run this through \`ui-evidence ios-run\`. If you did, that ui-evidence is too old: scripts/install-cs.sh"
   if [ "${1:-}" = --device ]; then device=${2:?a name}; fi
   # before the build; with no simulator at all, ios-sim.sh says which ones are here
   picked=$(aw_sim_pick "$device")
@@ -105,8 +107,9 @@ finish() {
     i=$((i + 1)); [ $i -lt 50 ] || { kill "$pid" 2>/dev/null; break; }
     sleep 0.2
   done
-  [ -n "$u" ] || return 0
-  xcrun simctl terminate "$u" "$(got bundle)" >/dev/null 2>&1; xcrun simctl status_bar "$u" clear >/dev/null 2>&1
+  [ -z "$u" ] || { xcrun simctl terminate "$u" "$(got bundle)" >/dev/null 2>&1; xcrun simctl status_bar "$u" clear >/dev/null 2>&1; }
+  # also when prepare stopped before it wrote the udid
+  [ "${AW_IOS_SIM_LOCK_HELD:-}" != 1 ] || aw_sim_close
   return 0
 }
 

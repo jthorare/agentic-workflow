@@ -326,7 +326,8 @@ internal static class Usage
             + "agent session gets SND-AUTH-002; exit 0 live again, 1 not running, 2 refused",
         "       sindri agents show <provider>/<id> [--json]   one session in full: host, lane, launch and, at a terminal, directory and state history "
             + "(SND-SESSION-404 when none)",
-        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
+        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy "
+        + "[--model <id>] [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
             + "one-off agent in tmux on Sindri's own tmux server (a person or an agent session; the control plane must be running); prints the id and the "
             + "attach command; exit 0 started, 1 refused or not running, 2 usage",
         "       sindri agents worktree remove <actId> [--json]   remove the worktree a start made (git worktree remove, never --force; SND-AGENT-018 when it "
@@ -341,7 +342,8 @@ internal static class Usage
         "       sindri worktree remove <worktreeId> [--json]   remove a tracked worktree by id, never a path and never forced (exit 0 removed, 1 SND-WT-004 "
             + "when it has uncommitted, untracked or unpushed work or is a folder without .git that a cut-off remove left, 2 refused)",
         "       sindri worktree sweep [--repo <r>] [--dry-run | --apply] [--json]   list (default) or remove the tracked worktrees that are clean and merged "
-            + "into main; never by age, never forced; one with ignored files worth keeping stays, and an agent session sweeps only the trees it made",
+            + "into main, and the finished ones launches made in .claude/worktrees; a finished one that stays loses its .NET build output; never forced; one "
+            + "with a live session, an open pull request, changes or ignored files worth keeping stays, and an agent session sweeps only the trees it made",
         "       sindri skills [--json]   the skill blocks the control plane loaded: id, version, outcomes and the block.yaml each came from, then a 'not "
             + "loaded' line per block it skipped; reads the running control plane and never starts it (exit 1 when it isn't running)",
         "       sindri setup [--json]   where setting Sindri up stands: one line per step (serve, sources, repo, profile, agent, mcp, map, first-workflow) "

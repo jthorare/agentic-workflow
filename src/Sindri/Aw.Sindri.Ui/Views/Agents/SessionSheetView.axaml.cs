@@ -21,6 +21,14 @@ internal sealed partial class SessionSheetView : UserControl
         }
     }
 
+    private void OnCancelPick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SessionSheetViewModel sheet)
+        {
+            _ = sheet.CancelPick(CancellationToken.None);
+        }
+    }
+
     private void OnFocusTerminal(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SessionSheetViewModel sheet)

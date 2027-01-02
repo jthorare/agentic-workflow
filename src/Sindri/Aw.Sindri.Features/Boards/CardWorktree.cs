@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 
@@ -13,4 +14,10 @@ internal sealed record CardWorktree(ManagedWorktree Tree, WorkflowRunRow? Run)
 
     /// <summary>Whether more than one run fits the folder's name, so <see cref="Run"/> is only a guess.</summary>
     internal bool Unsure { get; init; }
+
+    /// <summary>The launch the tree was opened for ('sindri-open-&lt;launch&gt;', issue 7651), or null for a tree a run made.</summary>
+    internal LaunchId? Launch { get; init; }
+
+    /// <summary>The 'owner/name' of the tree's repo, or null when its checkout has no usable origin.</summary>
+    internal string? Slug { get; init; }
 }

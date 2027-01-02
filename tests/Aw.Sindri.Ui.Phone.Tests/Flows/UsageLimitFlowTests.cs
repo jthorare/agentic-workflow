@@ -28,7 +28,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         var secrets = new InMemoryLinkSecrets(new FakeStepGate());
         var computer = ComputerId.Create("studio").Value;
         _http = new HttpClient(_sindri);
-        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()));
+        _tab = new UsageViewModel(RemoteSindri.Client(_http, secrets, computer, new FakeTimeProvider(KnownInstants.Epoch)), static () => RemoteSindri.Address(5000), new PhoneClock(_clock, new FakePhoneSystem()), static (_, _) => { }, static () => { });
         _sindri.On("GET /sindri/home", """{"asOf":{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[]}""");
     }
 
@@ -59,7 +59,60 @@ public sealed class UsageLimitFlowTests : IDisposable
         Assert.Equal(2, _tab.Providers.Count);
         var codex = _tab.Providers[0];
         Assert.Equal(("Codex", null, "as of 2:05\u00a0PM", false), (codex.Name, codex.Unknown, codex.AsOf, codex.IsOld));
-        Assert.Equal([new UsageBar("5 hours", 41, "41% used, resets today 4:00\u00a0PM"), new UsageBar("Week", 12, "12% used, resets Thu 9:00\u00a0AM")], codex.Bars);
+        Assert.Equal([new UsageBar("5 hours", 41, "Resets today 4:00\u00a0PM"), new UsageBar("Week", 12, "Resets Thu 9:00\u00a0AM")], codex.Bars);
+    }
+
+    [Theory]
+    [InlineData(74.4, "74%", nameof(PhoneTone.Primary))]
+    [InlineData(74.5, "75%", nameof(PhoneTone.Warning))]
+    [InlineData(89.4, "89%", nameof(PhoneTone.Warning))]
+    [InlineData(89.5, "90%", nameof(PhoneTone.Error))]
+    [InlineData(100, "100%", nameof(PhoneTone.Error))]
+    public async Task A_share_changes_colour_at_the_percent_it_shows(double used, string share, string tone)
+    {
+        Codex("2026-10-19T21:05:00Z", string.Create(System.Globalization.CultureInfo.InvariantCulture, $$"""{"name":"5h","usedPct":{{used}},"resetsAt":null}"""));
+
+        await _tab.Load();
+
+        var bar = Assert.Single(_tab.Providers[0].Bars);
+        Assert.Equal((share, tone), (bar.Share, bar.Tone.ToString()));
+    }
+
+    [Fact]
+    public async Task A_provider_with_no_figure_says_what_its_sessions_do()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+        _sindri.On("GET /sindri/sessions", SessionsJson.Of(SessionsJson.Row("s1", "running"), SessionsJson.Row("s2", "asking"), SessionsJson.Row("s3", "running"), SessionsJson.Row("x1", "running", provider: "codex")));
+
+        await _tab.Load();
+
+        Assert.Equal((null, "3 live sessions: 2 running, 1 waiting on you"), (_tab.Providers[0].Sessions, _tab.Providers[1].Sessions));
+    }
+
+    [Fact]
+    public async Task A_provider_with_no_figure_and_no_session_says_that()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+        _sindri.On("GET /sindri/sessions", SessionsJson.Of());
+
+        await _tab.Load();
+
+        Assert.Equal("No Claude sessions running.", _tab.Providers[1].Sessions);
+    }
+
+    [Fact]
+    public async Task The_tab_says_when_it_was_last_read_and_a_failed_read_does_not_move_that()
+    {
+        Codex("2026-10-19T21:05:00Z", Window("5h", 41, "2026-10-19T23:00:00Z"));
+        Assert.Null(_tab.Updated);
+        await _tab.Load();
+        Assert.Equal("Updated 2:10\u00a0PM", _tab.Updated);
+
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        _sindri.Drop(Route);
+        await _tab.Load();
+
+        Assert.Equal("Updated 2:10\u00a0PM", _tab.Updated);
     }
 
     [Fact]
@@ -71,7 +124,7 @@ public sealed class UsageLimitFlowTests : IDisposable
 
         Assert.Equal(2, _tab.Providers.Count);
         var claude = _tab.Providers[1];
-        Assert.Equal(("Claude", "Sindri doesn't know how much is left.", null), (claude.Name, claude.Unknown, claude.AsOf));
+        Assert.Equal(("Claude", "No limit figure for Claude yet.", null), (claude.Name, claude.Unknown, claude.AsOf));
         Assert.Empty(claude.Bars);
     }
 
@@ -137,10 +190,10 @@ public sealed class UsageLimitFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData("null", "41% used, reset time not known")]
-    [InlineData("\"2026-10-20T16:00:00Z\"", "41% used, resets tomorrow 9:00\u00a0AM")]
-    [InlineData("\"2026-10-25T16:00:00Z\"", "41% used, resets Sun 9:00\u00a0AM")]
-    [InlineData("\"2026-10-26T16:00:00Z\"", "41% used, resets Oct 26 9:00\u00a0AM")]
+    [InlineData("null", "Reset time not known")]
+    [InlineData("\"2026-10-20T16:00:00Z\"", "Resets tomorrow 9:00\u00a0AM")]
+    [InlineData("\"2026-10-25T16:00:00Z\"", "Resets Sun 9:00\u00a0AM")]
+    [InlineData("\"2026-10-26T16:00:00Z\"", "Resets Oct 26 9:00\u00a0AM")]
     public async Task A_reset_reads_by_how_far_away_it_is(string resets, string said)
     {
         Codex("2026-10-19T21:05:00Z", $$$"""{"name":"weekly","usedPct":41,"resetsAt":{{{resets}}}}""");
@@ -181,7 +234,7 @@ public sealed class UsageLimitFlowTests : IDisposable
         await _tab.Load();
 
         Assert.Equal(2, _tab.Providers.Count);
-        Assert.All(_tab.Providers, static p => Assert.Equal("Sindri doesn't know how much is left.", p.Unknown));
+        Assert.Equal(["No limit figure for Codex yet.", "No limit figure for Claude yet."], _tab.Providers.Select(static p => p.Unknown), StringComparer.Ordinal);
     }
 
     [Fact]

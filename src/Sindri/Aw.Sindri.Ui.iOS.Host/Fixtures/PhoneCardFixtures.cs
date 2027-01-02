@@ -108,6 +108,11 @@ internal static class PhoneCardFixtures
     }
 
     // why: times are taken from now, so the frame shows a fresh figure with a reset still to come
-    internal static string Limits(DateTimeOffset now) =>
-        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":41,"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":12,"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
+    internal static string Limits(DateTimeOffset now, string hours = "41", string week = "12") =>
+        $$$"""{"providers":[{"provider":"codex","state":"ok","observedAt":"{{{now.AddMinutes(-5):O}}}","windows":[{"name":"5h","usedPct":{{{hours}}},"resetsAt":"{{{now.AddHours(2):O}}}"},{"name":"weekly","usedPct":{{{week}}},"resetsAt":"{{{now.AddDays(3):O}}}"}]}]}""";
+
+    // The stopped agent and one that runs.
+    internal const string Sessions = """{"sessions":[{"ref":"claude-code/api","provider":"claude-code","providerLabel":"Claude Code","id":"api","idKnown":true,"state":"idle","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":"sindri","attachedClients":0,"terminal":null,"session":"api","pane":null,"socket":null},"lane":{"team":"shop","lane":"api"},"launchId":null,"startedAt":"2026-01-01T08:00:00Z","since":"2026-01-01T08:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null},{"ref":"claude-code/ui","provider":"claude-code","providerLabel":"Claude Code","id":"ui","idKnown":true,"state":"running","asking":null,"stateSource":"hook","estimated":false,"repo":null,"worktree":null,"host":{"kind":"tmux","label":"tmux","socketKind":"sindri","attachedClients":0,"terminal":null,"session":"ui","pane":null,"socket":null},"lane":{"team":"shop","lane":"ui"},"launchId":null,"startedAt":"2026-01-01T08:00:00Z","since":"2026-01-01T08:00:00Z","focus":{"method":"none","possible":false,"why":null},"title":null,"pid":null}],"recentlyEnded":[],"problems":[],"counts":{"live":2,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T09:30:00Z"}""";
+
+    internal const string NoSessions = """{"sessions":[],"recentlyEnded":[],"problems":[],"counts":{"live":0,"asking":0,"outsideWorkflow":0},"empty":null,"asOf":"2026-01-01T09:30:00Z"}""";
 }

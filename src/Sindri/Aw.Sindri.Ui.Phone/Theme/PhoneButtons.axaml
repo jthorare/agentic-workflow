@@ -112,6 +112,31 @@
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
   </Style>
+  <!-- The card's own edge ends the last row: a line of the row's own over it would draw that edge twice. -->
+  <Style Selector="Border.phone-card > ItemsControl > ContentPresenter:nth-last-child(1) > Button.phone.row, Border.phone-card > Button.phone.row">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <!-- The computer the phone is connected to. -->
+  <Style Selector="Button.phone.row.live"><Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" /></Style>
+  <!-- One half of a choice between two: they stand in a Border.segments, and the chosen one is filled. -->
+  <Style Selector="Border.segments">
+    <Setter Property="Padding" Value="2" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface3}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.MD}" />
+  </Style>
+  <Style Selector="Button.phone.segment">
+    <Setter Property="MinHeight" Value="44" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Text}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.phone.segment.on">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Surface1}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.SelectedEdge}" />
+  </Style>
   <!-- A row holds more than one text: they start at the left, unlike a button's own words. -->
   <Style Selector="Button.phone.row TextBlock"><Setter Property="TextAlignment" Value="Left" /></Style>
   <Style Selector="Button.phone.pill">

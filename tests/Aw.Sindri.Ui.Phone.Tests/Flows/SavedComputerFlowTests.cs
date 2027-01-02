@@ -14,11 +14,11 @@ public sealed class SavedComputerFlowTests
     [Fact]
     public void Edit_saves_the_new_address_and_keeps_the_computer() => _rig.Run(async () =>
     {
-        Assert.Equal("joi@studio-mac.local · last connected yesterday", _rig.On<ComputersViewModel>().Rows[0].Line);
+        Assert.Equal("joi@studio-mac.local, last connected yesterday", _rig.On<ComputersViewModel>().Rows[0].Spoken.Split(", ", 2)[1]);
         var form = await Edit();
         form.Host = "10.0.0.12";
         await form.Submit.Run();
-        Assert.Equal("joi@10.0.0.12 · last connected yesterday", _rig.On<ComputersViewModel>().Rows[0].Line);
+        Assert.Equal("joi@10.0.0.12, last connected yesterday", _rig.On<ComputersViewModel>().Rows[0].Spoken.Split(", ", 2)[1]);
         Assert.Equal(PhoneRig.Studio.Id, Assert.Single(_rig.Store.Data.Computers).Computer.Id);
         Assert.Equal(0, _rig.Transport.Opens);
     });

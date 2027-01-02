@@ -17,9 +17,10 @@
 # fails by name: it left a process that still writes there (#5600). One the runner could not delete fails with the delete's own error.
 #
 # CI runs the list in two jobs: `--platform macos` runs the MACOS suites below, `--platform linux` every other one. Without
-# --platform it runs them all, on any computer.
+# --platform it runs them all, on any computer. The Linux job is two runners: `--phase pool` runs phase 1 alone and
+# `--phase serial` phase 2.
 #
-# Usage: scripts/ci/bash-tests.sh [--platform linux|macos]              run the suites
+# Usage: scripts/ci/bash-tests.sh [--platform linux|macos] [--phase pool|serial]   run the suites
 #        scripts/ci/bash-tests.sh --only S...  run only these suites (an excluded one is left out with a line)
 #        scripts/ci/bash-tests.sh [--platform linux|macos] --list       print the suites it would run
 #        scripts/ci/bash-tests.sh [--platform linux|macos] --serial     print "path<TAB>reason" per serial suite
@@ -137,17 +138,17 @@ fi
 
 # path<TAB>reason. Keep this short: every entry is a suite CI does not run.
 EXCLUDED=(
-  "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet job (step: Hook contract, judge), which changed-areas.sh also selects for a hook test, statusline or hook-library change"
-  "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook test change"
-  "scripts/tests/forge-fixture.test.sh	needs the .NET SDK to build src/Forge; CI runs it in the dotnet job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
-  "scripts/tests/cutover-clean-ts.test.sh	needs the .NET SDK to build src/BugFix; CI runs it in the dotnet job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
-  "scripts/tests/lane-cap-sindri.test.sh	runs dotnet test on three heavy Sindri test classes (40 shards and ConnectionRefresh) and checks their per-test lane cap; the dotnet job's lane-cap check covers it on CI; run it by hand under heavy (#2534)"
+  "config/lib/tests/judge-cs-hook-surface.test.sh	needs the .NET SDK to build the C# judge; CI runs it in the dotnet-hooks job (step: Hook contract, judge), which changed-areas.sh also selects for a hook test, statusline or hook-library change"
+  "config/lib/tests/sindri-cs-hook-surface.test.sh	needs the .NET SDK to build the C# sindri; CI runs it in the dotnet-sandbox job (step: Hook contract, sindri), which changed-areas.sh also selects for a hook test change"
+  "scripts/tests/forge-fixture.test.sh	needs the .NET SDK to build src/Forge; CI runs it in the dotnet-hooks job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
+  "scripts/tests/cutover-clean-ts.test.sh	needs the .NET SDK to build src/BugFix; CI runs it in the dotnet-hooks job (step: Bash suites that build a .NET tool), which changed-areas.sh also selects for the scripts it tests"
+  "scripts/tests/lane-cap-sindri.test.sh	runs dotnet test on three heavy Sindri test classes (40 shards and ConnectionRefresh) and checks their per-test lane cap; the lane-cap check of dotnet-tests covers it on CI; run it by hand under heavy (#2534)"
 )
 
 # The hook contract suites run against a built aw-hook only. Their own runner holds the list.
 if [ -f config/hooks/tests/run-native.sh ]; then
   while IFS= read -r path; do
-    EXCLUDED+=("$path	needs a built aw-hook, which this job has no .NET SDK for; CI runs it in the dotnet job (step: Hook contract) through config/hooks/tests/run-native.sh")
+    EXCLUDED+=("$path	needs a built aw-hook, which this job has no .NET SDK for; CI runs it in the dotnet-hooks job (step: Hook contract) through config/hooks/tests/run-native.sh")
   done < <(bash config/hooks/tests/run-native.sh --list)
 fi
 
@@ -213,12 +214,18 @@ if [ "${BASH_TESTS_MACOS+set}" = set ]; then
   while IFS= read -r line; do [ -n "$line" ] && MACOS+=("$line"); done <<<"$BASH_TESTS_MACOS"
 fi
 
-usage() { echo "usage: $0 [--platform linux|macos] [--list|--serial] | --only <suite>... | --excluded | --macos" >&2; exit 2; }
+usage() { echo "usage: $0 [--platform linux|macos] [--phase pool|serial] [--list|--serial] | --only <suite>... | --excluded | --macos" >&2; exit 2; }
 
 platform=""
 if [ "${1:-}" = --platform ]; then
   platform="${2:-}"
   case "$platform" in linux|macos) shift 2 ;; *) usage ;; esac
+fi
+
+phase=""
+if [ "${1:-}" = --phase ]; then
+  phase="${2:-}"
+  case "$phase" in pool|serial) shift 2 ;; *) usage ;; esac
 fi
 
 # Reads lines that start with a path and prints those of the chosen platform.
@@ -249,7 +256,13 @@ case "${1:-}" in
     shift
     [ "$#" -gt 0 ] || usage
     only="$(printf '%s\n' "$@")" ;;
-  --list) suites; exit 0 ;;
+  --list)
+    case "$phase" in
+      "") suites ;;
+      serial) serial | cut -f1 ;;
+      pool) suites | { grep -vxF -f <(serial | cut -f1; echo '//none//') || true; } ;;
+    esac
+    exit 0 ;;
   --excluded) [ "${#EXCLUDED[@]}" -eq 0 ] || printf '%s\n' "${EXCLUDED[@]}"; exit 0 ;;
   --serial) serial; exit 0 ;;
   --macos) [ "${#MACOS[@]}" -eq 0 ] || printf '%s\n' "${MACOS[@]}"; exit 0 ;;
@@ -281,6 +294,9 @@ if [ -n "$only" ]; then
   serial_paths="$(grep -xF -f <(printf '%s\n' "$only") <<<"$serial_paths" || true)"
 fi
 pool="$(printf '%s\n' "$all" | { grep -vxF -f <(printf '%s\n' "$serial_paths" '//none//') || true; } | sed '/^$/d')"
+
+[ "$phase" != pool ] || serial_paths=""
+[ "$phase" != serial ] || pool=""
 
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT

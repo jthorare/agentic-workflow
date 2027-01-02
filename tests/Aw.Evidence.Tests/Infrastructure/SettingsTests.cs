@@ -11,6 +11,7 @@ public sealed class SettingsTests
 
         Assert.Equal("/state/locks/qa-stack.lock", settings.Locks.QaStack);
         Assert.Equal("/state/locks/heavy-job.lock", settings.Locks.HeavyJob);
+        Assert.Equal("/state/locks/ios-sim", settings.Locks.IosSimulator);
         Assert.False(settings.Locks.HeavyJobHeld);
         Assert.Equal(2, settings.Locks.HeavyJobSlots);
         Assert.Null(settings.Locks.IgnoredHeavyJobSlots);

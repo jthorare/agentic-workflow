@@ -10,7 +10,7 @@ namespace Aw.Sindri.Tests.Boards;
 public sealed partial class CardReplyServiceTests
 {
     [Theory]
-    [InlineData("SND-LAUNCH-007", "The launch did not start within 120 s")]
+    [InlineData("SND-LAUNCH-007", "The launch did not start within 60 s")]
     [InlineData("SND-LAUNCH-009", "the launcher did not answer within its limit")]
     public async Task A_message_whose_start_ran_out_of_time_starts_the_agent_again(string code, string message)
     {
@@ -80,7 +80,7 @@ public sealed partial class CardReplyServiceTests
     }
 
     [Theory]
-    [InlineData("The launch did not start within 120 s (fix: open the item again)", "The agent didn't start in time.")]
+    [InlineData("The launch did not start within 60 s (fix: open the item again)", "The agent didn't start in time.")]
     [InlineData("The launch waited 5 min while other agents started (fix: open the item again)", "Too many other agents were starting.")]
     public async Task A_start_that_ran_out_of_time_is_not_called_a_stop_of_Sindri(string message, string detail)
     {
