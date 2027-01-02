@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
 
@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="pulls">The forge's list of open pull requests.</param>
 /// <param name="worktrees">The profile's wait.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class LocalTreeReads(IViewReader views, IOpenPrIndex index, BranchPulls pulls, ILaunchWorktrees worktrees)
+internal sealed class LocalTreeReads(IBoardViewReader views, IOpenPrIndex index, BranchPulls pulls, ILaunchWorktrees worktrees)
 {
     private const int Batch = 200;   // pull requests a read of the records is asked about
 

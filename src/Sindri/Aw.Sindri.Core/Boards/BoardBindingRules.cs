@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 
@@ -15,13 +16,13 @@ namespace Aw.Sindri.Core.Boards;
 public static class BoardBindingRules
 {
     /// <summary>Triggers when a card enters the bound column.</summary>
-    public const string EventEnter = "enter";
+    public const string EventEnter = BoardTrigger.EventEnter;
 
     /// <summary>Triggers when a card exits the bound column.</summary>
-    public const string EventExit = "exit";
+    public const string EventExit = BoardTrigger.EventExit;
 
     /// <summary>Triggers on an explicit owner/board action while the card sits in the bound column.</summary>
-    public const string EventAction = "action";
+    public const string EventAction = BoardTrigger.EventAction;
 
     private static readonly string[] _events = [EventEnter, EventExit, EventAction];
 

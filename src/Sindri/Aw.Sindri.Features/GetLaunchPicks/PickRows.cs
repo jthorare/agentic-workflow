@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Features.GetLaunchPicks;

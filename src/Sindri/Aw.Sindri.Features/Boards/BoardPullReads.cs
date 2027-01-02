@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Reviews;
 
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="closed">Which PRs a stored record says closed; null knows of none.</param>
 /// <param name="ledger">The ledger, which holds the merges the board's sweep found.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardPullReads(IReviewFacts open, IOpenPrIndex? closed, ILedgerStore? ledger = null)
+internal sealed class BoardPullReads(IReviewFacts open, IOpenPrIndex? closed, IBoardLedger? ledger = null)
 {
     private static readonly Dictionary<string, ClosedPull> _none = new(StringComparer.Ordinal);
 

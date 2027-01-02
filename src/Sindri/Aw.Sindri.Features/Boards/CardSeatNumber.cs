@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Views;
 
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 internal static class CardSeatNumber
 {
-    internal static async ValueTask<Result<long>> Of(IViewReader views, BoardCardDetail card, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<long>> Of(IBoardViewReader views, BoardCardDetail card, CancellationToken cancellationToken)
     {
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (launches.IsError)

@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
@@ -227,7 +228,7 @@ internal sealed partial class BoardCards
 
     // the card that holds what these lines name, when it is other work
     internal static async ValueTask<Result<BoardCardId?>> Holder(
-        IViewReader views, BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines, CancellationToken cancellationToken)
+        IBoardViewReader views, BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines, CancellationToken cancellationToken)
     {
         var cards = new Dictionary<string, BoardCardRow>(StringComparer.Ordinal);
         foreach (var id in lines.Where(l => l.Card != card.Id).Select(static l => l.Card).Distinct())

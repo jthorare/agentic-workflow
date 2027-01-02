@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
@@ -10,7 +10,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A column's waiting line belongs to one stay of its card in one column (issue 6782): it is dropped when that stay is over or the card is hands-off.</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, CardWakePorts ports, IViewReader views, CardColumnRule rule, IApprovedProfile profiles, CardColumnStarts? starts = null)
+internal sealed class CardColumnLines(ICardAutomationGate gate, ICardColumnEntry entries, CardWakePorts ports,
+    IBoardViewReader views, CardColumnRule rule, IApprovedProfile profiles, CardColumnStarts? starts = null)
 {
     /// <summary>The source of a column's message in the card's queue.</summary>
     internal const string Source = "column";

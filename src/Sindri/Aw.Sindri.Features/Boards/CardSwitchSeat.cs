@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -9,7 +9,8 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Reads who holds a card before a switch of its agent, and who is on the way after it (issue 5696).</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardSwitchSeat(IViewReader views, ILedgerStore ledger, IProjectorStatus status, CardOwnAgents own, CardAgentProof proof, CardFirstLook look, ICardWakes wakes)
+internal sealed class CardSwitchSeat(IBoardViewReader views, IBoardLedger ledger, IProjectorStatus status,
+    CardOwnAgents own, CardAgentProof proof, CardFirstLook look, ICardWakes wakes)
 {
     private static readonly TimeSpan _shown = TimeSpan.FromSeconds(2);
 

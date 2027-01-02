@@ -5,6 +5,7 @@ using Aw.Judge.Core.Ports;
 using Aw.Judge.Core.Providers;
 using Aw.Kernel;
 using Aw.Kernel.Ids;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launch;
 

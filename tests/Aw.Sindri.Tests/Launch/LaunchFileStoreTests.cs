@@ -1,4 +1,5 @@
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Infrastructure.Launch;
@@ -24,7 +25,11 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
 
     protected override ILaunchFiles Create() => new LaunchFileStore(Options);
 
-    protected override void Open(ILaunchFiles files, LaunchId launch, string proof) => LaunchSecrets.Write(Options.SecretsDirectory, launch, proof);
+    protected override void Open(ILaunchFiles files, LaunchId launch, string proof)
+    {
+        _ = Directory.CreateDirectory(Launches);   // the launcher makes it before a launch runs
+        LaunchSecrets.Write(Options.SecretsDirectory, launch, proof);
+    }
 
     private string Seed(string name, DateTimeOffset modified)
     {

@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Views;
 
@@ -9,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 internal static class CardRunPlaces
 {
     // says of each failed run on a done card whether it is old news, and of each run that did not do the work whether the card moved since
-    internal static async ValueTask<Result<List<BoardCardView>>> Mark(List<BoardCardView> cards, IViewReader views, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<List<BoardCardView>>> Mark(List<BoardCardView> cards, IBoardViewReader views, CancellationToken cancellationToken)
     {
         var marked = new List<BoardCardView>(cards.Count);
         foreach (var card in cards)
@@ -26,7 +27,7 @@ internal static class CardRunPlaces
         return marked;
     }
 
-    private static async ValueTask<Result<BoardCardView>> Place(BoardCardView card, IViewReader views, CancellationToken cancellationToken)
+    private static async ValueTask<Result<BoardCardView>> Place(BoardCardView card, IBoardViewReader views, CancellationToken cancellationToken)
     {
         if (card.LatestRun is not { } run)
         {

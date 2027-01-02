@@ -1,6 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.WakeCardAgent;
 

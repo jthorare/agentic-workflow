@@ -11,7 +11,7 @@ namespace Aw.Sindri.Testing;
 
 /// <summary>
 /// The contract every <see cref="ILedgerStore"/> honours (factory addendum §17.20–17.21): appends are fenced by the
-/// lease epoch, idempotent by key, and read back in order with the whole envelope.
+/// lease epoch, idempotent by key, and read back in order with the whole envelope. <see cref="IBoardLedger"/> is a view of the same store.
 /// </summary>
 public abstract class LedgerStoreContract
 {

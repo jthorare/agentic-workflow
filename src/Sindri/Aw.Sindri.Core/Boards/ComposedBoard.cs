@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Projects.Facts;
 
 namespace Aw.Sindri.Core.Boards;

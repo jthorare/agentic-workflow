@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.SkillCatalog;
 
 namespace Aw.Sindri.Features.Boards;
 

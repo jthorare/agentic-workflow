@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="opened">What holds the tree of an agent a person opened.</param>
 /// <param name="clock">The time.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class EndedRunChecks(IViewReader views, IWorktreeInspector inspector, WorktreeAgents agents, OpenedTreeChecks opened, TimeProvider clock)
+internal sealed class EndedRunChecks(IBoardViewReader views, IWorktreeInspector inspector, WorktreeAgents agents, OpenedTreeChecks opened, TimeProvider clock)
 {
     private const string Succeeded = "succeeded";
 

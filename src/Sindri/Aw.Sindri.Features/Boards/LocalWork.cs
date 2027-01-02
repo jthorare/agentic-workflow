@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
 
@@ -37,7 +37,7 @@ internal sealed class LocalWork
     /// <param name="views">The views.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The local work, or the error of a read.</returns>
-    public static async ValueTask<Result<LocalWork>> Read(IViewReader views, CancellationToken cancellationToken)
+    public static async ValueTask<Result<LocalWork>> Read(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var cards = await views.List<BoardCardRow>(ViewNames.BoardCards, cancellationToken).ConfigureAwait(false);
         if (cards.IsError)

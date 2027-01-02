@@ -2,7 +2,6 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;

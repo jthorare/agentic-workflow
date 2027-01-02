@@ -10,7 +10,7 @@ namespace Aw.Sindri.Core.Events;
 /// </summary>
 /// <param name="Card">The card.</param>
 /// <param name="Moved">Whether the card was moved to the binding's outcome column.</param>
-/// <param name="Reason">'moved', or why the card was left where it is (<see cref="Boards.BoardAutoMoveReasons"/>).</param>
+/// <param name="Reason">'moved', or why the card was left where it is (<see cref="CardContracts.BoardAutoMoveReasons"/>).</param>
 /// <param name="Column">The column the card moved to, would have moved to, or entered; null when there is none.</param>
 /// <param name="Run">The run that succeeded; null when an automated move was looked at.</param>
 /// <param name="Binding">The binding that started the run; null with no run.</param>

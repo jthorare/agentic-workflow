@@ -3,6 +3,7 @@ using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -21,7 +22,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="callers">The caller; a read needs one.</param>
 [AwQuery]
 internal sealed class GetBoardsService(
-    IViewReader views,
+    IBoardViewReader views,
     BoardReading reading,
     DefaultBoards defaults,
     IProjectorStatus status,

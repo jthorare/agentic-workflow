@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Ids;
 namespace Aw.Sindri.Core.Launch;
 
 /// <summary>What the idle sweep asks about the messages of a launch's session, so it never ends an agent that was just given one or is about to get one.</summary>

@@ -2,7 +2,7 @@ using Aw.Context.Core.Trust;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Asks the launcher for a card's first agent (issue 6086): the work item when it is new, and the open of it.</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardFirstRequest(ILedgerStore ledger, EventFactory events, HeldLease held, OpenRequests opening, CardBriefing? briefing = null)
+internal sealed class CardFirstRequest(IBoardLedger ledger, EventFactory events, HeldLease held, OpenRequests opening, CardBriefing? briefing = null)
 {
     /// <summary>Appends the request.</summary>
     /// <param name="card">The card.</param>

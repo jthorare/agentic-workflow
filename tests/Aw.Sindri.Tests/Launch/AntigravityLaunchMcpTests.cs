@@ -30,7 +30,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
 
     private static string After(IReadOnlyList<string> argv, string flag) => argv[argv.ToList().IndexOf(flag) + 1];
 
-    private Launcher Make(ISandboxLaunch? sandbox)
+    private Launcher Make(ISandboxExecPort? sandbox)
     {
         var agent = AgentEntries.Antigravity with { McpForm = McpForm.AntigravityPlugin, Open = ["{bin}", "--prompt-interactive", "{seed}"] };   // the built-in entry's template
         return new(new LauncherParts(new AgentCatalog([agent]), _ => _host, new FakeTerminalViewer(), new LauncherOptions(Path.Combine(_dir, "home")) { SindriHome = Path.Combine(_dir, "sindri") }, new FakeTimeProvider(KnownInstants.Epoch))
@@ -42,7 +42,7 @@ public sealed class AntigravityLaunchMcpTests : IDisposable
         });
     }
 
-    private async Task<(LaunchRequest Request, IReadOnlyList<string> Argv)> Launch(ISandboxLaunch? sandbox)
+    private async Task<(LaunchRequest Request, IReadOnlyList<string> Argv)> Launch(ISandboxExecPort? sandbox)
     {
         _repo = await TempGitRepo.Create();   // a card's open works in a worktree of its own
         _ = await _repo.Git("config", "core.hooksPath", Path.Combine(_repo.Path, ".git", "hooks"));

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Ids;

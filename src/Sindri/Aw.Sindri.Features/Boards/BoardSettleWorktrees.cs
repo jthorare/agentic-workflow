@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -20,7 +20,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">Reads the commit a tree sits on and its ignored files.</param>
 /// <param name="agents">Whether an agent works in a tree.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardSettleWorktrees(IViewReader views, IWorktreeRegistry registry, TrackedWorktreeRemoval removal, CardRunWorktrees runTrees, IWorktreeInspector inspector, WorktreeAgents agents)
+internal sealed class BoardSettleWorktrees(IBoardViewReader views, IWorktreeRegistry registry, TrackedWorktreeRemoval removal,
+    CardRunWorktrees runTrees, IWorktreeInspector inspector, WorktreeAgents agents)
 {
     // the refusals that are about the tree itself: it stays and the card moves on
     private static readonly string[] _stays = [SindriErrors.WorktreeDirty.Code, SindriErrors.WorktreeInUse.Code, SindriErrors.WorktreeGitFailed.Code];

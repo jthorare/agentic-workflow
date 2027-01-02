@@ -1,6 +1,6 @@
 using Aw.Context.Core.Trust;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Launches;

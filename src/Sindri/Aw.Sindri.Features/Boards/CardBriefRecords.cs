@@ -3,7 +3,6 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Ledger;
 using Microsoft.Extensions.Logging;
@@ -12,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Remembers, also across a restart, that the brief of a column without a skill went to the card's agent.</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed partial class CardBriefRecords(ILedgerStore ledger, EventFactory events, HeldLease held, ILogger<CardBriefRecords> logger)
+internal sealed partial class CardBriefRecords(IBoardLedger ledger, EventFactory events, HeldLease held, ILogger<CardBriefRecords> logger)
 {
     /// <summary>Whether the brief of this stay went already.</summary>
     internal async ValueTask<Result<bool>> Has(BoardCardId card, long entry, CancellationToken cancellationToken)

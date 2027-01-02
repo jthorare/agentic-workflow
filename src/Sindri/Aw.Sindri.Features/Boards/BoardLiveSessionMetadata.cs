@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sessions;
 

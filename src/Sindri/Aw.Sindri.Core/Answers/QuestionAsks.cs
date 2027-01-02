@@ -16,7 +16,7 @@ namespace Aw.Sindri.Core.Answers;
 /// <param name="views">The needs-you rows.</param>
 /// <param name="ledger">The 'workflow.question' and 'workflow.answered' events.</param>
 /// <param name="events">Reads a payload.</param>
-public sealed class QuestionAsks(IViewReader views, ILedgerReader ledger, EventFactory events)
+public sealed class QuestionAsks(IViewLookup views, ILedgerReader ledger, EventFactory events)
 {
     /// <summary>The ledger key of one question's event: '&lt;type&gt;:&lt;run&gt;:&lt;node&gt;' and ':&lt;item&gt;' inside a loop.</summary>
     /// <param name="type">'workflow.question' or 'workflow.answered'.</param>

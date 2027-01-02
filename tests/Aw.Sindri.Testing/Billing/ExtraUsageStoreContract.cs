@@ -1,6 +1,6 @@
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Xunit;
 
 namespace Aw.Sindri.Testing.Billing;

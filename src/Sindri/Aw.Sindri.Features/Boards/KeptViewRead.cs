@@ -7,7 +7,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <typeparam name="T">What is made of the rows.</typeparam>
 /// <param name="view">The view.</param>
 /// <param name="fresh">Reads the view now.</param>
-internal sealed class KeptViewRead<T>(string view, Func<IViewReader, CancellationToken, ValueTask<Result<T>>> fresh)
+internal sealed class KeptViewRead<T>(string view, Func<IBoardViewReader, CancellationToken, ValueTask<Result<T>>> fresh)
     where T : class
 {
     private Kept? _kept;
@@ -16,7 +16,7 @@ internal sealed class KeptViewRead<T>(string view, Func<IViewReader, Cancellatio
     /// <param name="views">The views.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The value, or the error of a read.</returns>
-    internal async ValueTask<Result<T>> Read(IViewReader views, CancellationToken cancellationToken)
+    internal async ValueTask<Result<T>> Read(IBoardViewReader views, CancellationToken cancellationToken)
     {
         var mark = await views.Mark(view, cancellationToken).ConfigureAwait(false);
         if (mark.IsError)

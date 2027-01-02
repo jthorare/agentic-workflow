@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 
 namespace Aw.Sindri.Core.Launches;
@@ -26,7 +26,7 @@ public static class LaunchEfforts
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The effort level, or null.</returns>
-    public static ValueTask<Result<string?>> Read(ILedgerStore ledger, EventFactory events, LaunchId launch, CancellationToken cancellationToken)
+    public static ValueTask<Result<string?>> Read(IBoardLedger ledger, EventFactory events, LaunchId launch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ledger);
         return Read(ledger.ByKey, events, launch, cancellationToken);

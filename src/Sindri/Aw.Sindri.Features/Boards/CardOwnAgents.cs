@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
@@ -13,7 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// session a person opened and linked. Read from the ledger, so a launch that is asked for and not in the view yet is there too.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardOwnAgents(IViewReader views, ILedgerStore ledger)
+internal sealed class CardOwnAgents(IBoardViewReader views, IBoardLedger ledger)
 {
     /// <summary>The launches, each with its row; a null row is asked for and not shown yet.</summary>
     /// <param name="card">The card with its links.</param>

@@ -6,9 +6,9 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Host;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Sandbox;
@@ -31,18 +31,18 @@ public sealed class SandboxWrapLimitsTests : IDisposable
         var sindriHome = Path.Combine(_dir, "sindri-home");
         var runArea = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "areas", "run-1")).FullName;   // the plan refuses a run area outside the Sindri home
         var runDirectory = Directory.CreateDirectory(Path.Combine(sindriHome, "workflow", "runs", "1")).FullName;
-        var secrets = Directory.CreateDirectory(Path.Combine(_dir, "secrets")).FullName;
+        var secrets = new LauncherOptions(_dir).SecretsDirectory;
         var request = SandboxRequests.WriteScope with
         {
             Host = SandboxRequests.WriteScope.Host with { SindriHome = sindriHome },
             Paths = SandboxRequests.WriteScope.Paths with { RunDirectory = runDirectory, RunArea = runArea },
             Settings = new SandboxSettings(Limits: new SandboxLimits(Memory: "512MiB")),
         };
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
         var control = new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0);
         var launch = new SandboxLaunch(
             new PassThroughSandbox(), new FixedStages(request),
-            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, () => control), new LaunchSecretRegistry());
+            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, () => control), new LaunchSecretRegistry(), new Host.Sandbox.LaunchSandboxContext(new LaunchFileStore(new LauncherOptions(_dir))));
 
         var prepared = await launch.Prepare(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
 
@@ -73,11 +73,11 @@ public sealed class SandboxWrapLimitsTests : IDisposable
             ByPerson = byPerson,
             KeepsStepTime = forMessage,
         };
-        var secrets = Directory.CreateDirectory(Path.Combine(_dir, "secrets")).FullName;
-        await File.WriteAllTextAsync(LaunchSecrets.SecretPathFor(secrets, request.Launch), "secret", TestContext.Current.CancellationToken);
+        var secrets = new LauncherOptions(_dir).SecretsDirectory;
+        LaunchSecrets.Write(secrets, request.Launch, "secret");
         var launch = new SandboxLaunch(
             new PassThroughSandbox(), new FixedStages(request),
-            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, static () => new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0)), new LaunchSecretRegistry());
+            new SandboxLaunchOptions("systemd-run", new BoxFacts(32L * 1024 * 1024 * 1024, 8), sindriHome, secrets, static () => new ControlEndpoint(new Uri("http://127.0.0.1:7480"), Environment.ProcessId, Epoch: 0)), new LaunchSecretRegistry(), new Host.Sandbox.LaunchSandboxContext(new LaunchFileStore(new LauncherOptions(_dir))));
 
         var prepared = await launch.Prepare(A.LaunchRequest().Unattended(new StepArgs(Model: null, Policy: null, new StepRef("build", "agent"))).Build(), ["claude"], chosenSession: null, TestContext.Current.CancellationToken);
 

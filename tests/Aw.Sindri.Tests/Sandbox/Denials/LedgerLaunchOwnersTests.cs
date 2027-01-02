@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Host.Sandbox;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Sandbox.Denials;
@@ -31,7 +31,7 @@ public sealed class LedgerLaunchOwnersTests
         var onWeb = await Launch(1, _web);
         var onBare = await Launch(2, _bare);
 
-        var owners = await new LedgerLaunchOwners(_slice.Store, _slice.Events).Read(Token);
+        var owners = await new LedgerLaunchOwnersAdapter(_slice.Store, _slice.Events).Read(Token);
 
         Expect.Equal(2, owners.Count);
         Expect.Equal((_web, "web"), (owners[onWeb].Item, owners[onWeb].Repo?.Value));
@@ -44,7 +44,7 @@ public sealed class LedgerLaunchOwnersTests
     {
         _grant = await _slice.HoldLease();
 
-        var owners = await new LedgerLaunchOwners(_slice.Store, _slice.Events).Read(Token);
+        var owners = await new LedgerLaunchOwnersAdapter(_slice.Store, _slice.Events).Read(Token);
 
         Assert.Empty(owners);
     }

@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Features.Sessions;
 using static Aw.Sindri.Tests.Sessions.SessionData;
@@ -102,7 +102,7 @@ public sealed class CollectLaunchSessionTests
         Process(10);
         Process(11);
         File();
-        _ = _c.Records.With(Record("busy", _c.Now, pid: 11) with { Session = Core.Ids.SessionId.From(Chosen), Kind = "interactive" });
+        _ = _c.Records.With(Record("busy", _c.Now, pid: 11) with { Session = SessionId.From(Chosen), Kind = "interactive" });
 
         var other = Assert.Single(await Sessions(), static s => s.Pid == 10);
 
@@ -129,9 +129,9 @@ public sealed class CollectLaunchSessionTests
     {
         _c.Launches.Started(LaunchId.From(Launch), Chosen);
         var environment = Env(("AW_SINDRI_LAUNCH", Launch));
-        var unnamed = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Claude, Core.Ids.SessionId.OfProcess(10, 100), IdKnown: false, environment);
-        var other = new Candidate(Agent(11), Claude, Core.Ids.SessionId.From("s1"), IdKnown: true, environment);   // its own file was not read again either
-        var file = Hook(HookState.Asking, _c.Now) with { Session = Core.Ids.SessionId.From(Chosen) };
+        var unnamed = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Claude, SessionId.OfProcess(10, 100), IdKnown: false, environment);
+        var other = new Candidate(Agent(11), Claude, SessionId.From("s1"), IdKnown: true, environment);   // its own file was not read again either
+        var file = Hook(HookState.Asking, _c.Now) with { Session = SessionId.From(Chosen) };
 
         var joined = await _c.LaunchSessions.Join(new Discovered([unnamed, other], [], Good: true) { Pidless = [file], OldHooks = true }, TestContext.Current.CancellationToken);
 
@@ -160,8 +160,8 @@ public sealed class CollectLaunchSessionTests
     private async Task<(Candidate Joined, string Rollout)> JoinCodex(string row, string rollout, bool oldHooks)
     {
         _c.Launches.Started(LaunchId.From(Launch), row, agent: "codex");
-        var named = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Codex, Core.Ids.SessionId.From(rollout), IdKnown: true, Env(("AW_SINDRI_LAUNCH", Launch)));
-        var file = Hook(HookState.Asking, _c.Now) with { Provider = Codex.Id, Session = Core.Ids.SessionId.From(row) };
+        var named = new Candidate(Agent(10) with { StartedAt = _c.Now.AddMinutes(-5) }, Codex, SessionId.From(rollout), IdKnown: true, Env(("AW_SINDRI_LAUNCH", Launch)));
+        var file = Hook(HookState.Asking, _c.Now) with { Provider = Codex.Id, Session = SessionId.From(row) };
 
         var joined = await _c.LaunchSessions.Join(new Discovered([named], [], Good: true) { Pidless = [file], OldHooks = oldHooks }, TestContext.Current.CancellationToken);
 
@@ -195,7 +195,7 @@ public sealed class CollectLaunchSessionTests
 
     private void File(Func<FleetStateFile, FleetStateFile>? with = null)
     {
-        var file = Hook(HookState.Asking, _c.Now, AskingReason.Approval, "AskUserQuestion") with { Session = Core.Ids.SessionId.From(Chosen), AgentPid = null, AgentStartTicks = null };
+        var file = Hook(HookState.Asking, _c.Now, AskingReason.Approval, "AskUserQuestion") with { Session = SessionId.From(Chosen), AgentPid = null, AgentStartTicks = null };
         _ = _c.Fleet.With(with is null ? file : with(file));
     }
 

@@ -173,7 +173,7 @@ public sealed class LauncherResumeHooksTests : IDisposable
         return (launcher, new LaunchFileStore(options));
     }
 
-    private (Launcher Launcher, LaunchFileStore Files) StartAntigravity(bool withMcp, ISandboxLaunch? sandbox = null)
+    private (Launcher Launcher, LaunchFileStore Files) StartAntigravity(bool withMcp, ISandboxExecPort? sandbox = null)
     {
         var options = new LauncherOptions(_home.Path) { SindriHome = Path.Combine(_home.Path, "sindri") };
         var agent = AgentEntries.Antigravity with

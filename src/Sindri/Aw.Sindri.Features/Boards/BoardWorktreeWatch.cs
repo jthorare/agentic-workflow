@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Core.Worktrees;
@@ -20,7 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="repos">The 'owner/name' of a checkout.</param>
 /// <param name="events">Writes the events.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardWorktreeWatch(IViewReader views, IProjectorStatus status, IWorktreeRegistry registry, IOpenPrHeads heads, BoardRepos repos, WorktreeEvents events)
+internal sealed class BoardWorktreeWatch(IBoardViewReader views, IProjectorStatus status,
+    IWorktreeRegistry registry, IOpenPrHeads heads, BoardRepos repos, WorktreeEvents events)
 {
     /// <summary>Runs one pass.</summary>
     /// <param name="run">The service's run.</param>
