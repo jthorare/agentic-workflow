@@ -23,7 +23,7 @@ public sealed class ViewRowShapeTests
 {
     private const int PinnedVersion = 74;
     // Walk includes CLR namespaces. Moving the board and launch types changed this hash without changing any stored JSON.
-    private const string PinnedShape = "d4bce8607067fdef8c015cb46e41f035489d7ce0dd241e2cc6f7817f5349de3a";
+    private const string PinnedShape = "2f6a511ae60c5d789473dfcac4e4c1e8ee744489f6da606baf91d2ea835effc3";
 
     private static readonly Type[] _rows =
     [
