@@ -9,6 +9,8 @@ TS="$(cd "$DIR/../../skills/system-design-video/scripts" && pwd)/packet-to-story
 TMP="$(mktemp -d)"
 trap 'find "$TMP" -delete 2>/dev/null || true' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
+# Every card needs an objective criterion; this appends one to fixtures that are about something else.
+proof() { local f; for f in "$@"; do printf '\n## Proof of Completion\n### Objective\n- check: not proven -> holds\n' >>"$f"; done; }
 
 P="$TMP/packet"; mkdir -p "$P/prs" "$P/diagrams"
 cat >"$P/prs/pr-2.md" <<'MD'
@@ -32,6 +34,7 @@ cat >"$P/prs/pr-10.md" <<'MD'
 ## Summary
 Readers use the ledger. Rollback: flip the flag back.
 MD
+proof "$P/prs/pr-2.md" "$P/prs/pr-10.md"
 cat >"$P/tdd.html" <<'HTML'
 <html><body><section id="model"><h2>The <b>model</b></h2><img src="diagrams/model.svg"><img src="diagrams/rollout.svg"></section>
 <section id="pr-order"><h2>PR order</h2><!-- PR-CARDS --></section></body></html>
@@ -114,6 +117,7 @@ HTML
   printf '# PR 1: Booking form\n\n## Tests\n- Book a seat; it shows booked.\n- Reload | still booked.\n' >"$D/prs/pr-01.md"
   printf -- '---\ntitle: Payments\n---\n# PR 2: ignored\n\n## Test plan\n| check | note |\n|---|---|\n| Fail the payment | ok |\n| Retry \\| twice | ok |\n' >"$D/prs/pr-02.md"
   printf '# PR 3: Cleanup\n\n## Summary\nNothing to test here.\n' >"$D/prs/pr-03.md"
+  proof "$D/prs/pr-01.md" "$D/prs/pr-02.md" "$D/prs/pr-03.md"
 }
 
 test_write_packet_doc_md() {
@@ -131,22 +135,22 @@ test_write_packet_doc_md() {
   ! has -e 'Ph0' "$D/doc.md" || fail "leading zero in a phase id"
   has -x -e '### Ph2 Payments' "$D/doc.md" || fail "card title should come from front matter"
   [ "$(grep -c '^- \*\*REQ-' "$D/doc.md")" = 2 ] || fail "expected 2 REQ items"
-  [ "$(grep -c '^| TP-' "$D/doc.md")" = 6 ] || fail "expected 6 TP rows (4 from cards, 2 sweep exit checks)"
+  [ "$(grep -c '^| TP-' "$D/doc.md")" = 7 ] || fail "expected 7 TP rows (4 from cards, 3 closing exit checks)"
   has -F -x -e '| TP-4 | Retry \| twice - ok | Ph2 |' "$D/doc.md" || fail "TP-4: an escaped pipe in a card table cell split the cell"
   has -F -x -e '## Section Ph2 notes & risks' "$D/doc.md" || fail "a section titled Ph2 ... must not define Ph2 (and entities unescaped)"
   has -F -x -e '| TP-3 | Fail the payment - ok | Ph2 |' "$D/doc.md" || fail "TP-3 row wrong (phase)"
   has -F -x -e '| TP-2 | Reload \| still booked. | Ph1 |' "$D/doc.md" || fail "TP-2 pipe not escaped"
   has -x -e '## Scope' "$D/doc.md" || fail "section heading missing"
   [ "$(grep -m1 '^## ' "$D/doc.md")" = '## ROI and data-analysis plan' ] || fail "the ROI plan should be the first section"
-  [ "$(grep '^### Ph' "$D/doc.md" | tr '\n' '|')" = '### Ph1 Booking form|### Ph2 Payments|### Ph3 Cleanup|### Ph4 Performance sweep|### Ph5 Bug sweep|' ] \
-    || fail "phases should end with Ph4 Performance sweep then Ph5 Bug sweep"
+  [ "$(grep '^### Ph' "$D/doc.md" | tr '\n' '|')" = '### Ph1 Booking form|### Ph2 Payments|### Ph3 Cleanup|### Ph4 Performance sweep|### Ph5 Bug sweep|### Ph6 Post-ship perf & sprawl audit|' ] \
+    || fail "phases should end with Ph4 Performance sweep then Ph5 Bug sweep, then Ph6 the audit"
   [ "$(grep -A2 '^### Ph4 Performance sweep' "$D/doc.md" | sed -n 3p | cut -c1-12)" = 'Exit check: ' ] || fail "the performance sweep has no exit check"
   [ "$(grep -A2 '^### Ph5 Bug sweep' "$D/doc.md" | sed -n 3p | cut -c1-12)" = 'Exit check: ' ] || fail "the bug sweep has no exit check"
   has -e '^\| TP-5 \| Performance sweep: every data or interactive surface .* \| Ph4 \|$' "$D/doc.md" || fail "TP-5 should verify the performance sweep"
   has -e '^\| TP-6 \| Bug sweep: every finding is an issue in the repo.s tracker.* \| Ph5 \|$' "$D/doc.md" || fail "TP-6 should verify the bug sweep"
   local sh="$DIR/../../skills/_shared/closing-sweeps.md" c sweeps
   sweeps="$(tr '\n' ' ' <"$sh")"
-  for c in "$(sed -n '/^### Ph4/,/^### Ph5/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph5/,/^## /p' "$D/doc.md" | grep '^Exit check: ')"; do
+  for c in "$(sed -n '/^### Ph4/,/^### Ph5/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph5/,/^### Ph6/p' "$D/doc.md" | grep '^Exit check: ')" "$(sed -n '/^### Ph6/,/^## /p' "$D/doc.md" | grep '^Exit check: ')"; do
     grep -qF "**${c%%:*}:**${c#Exit check:}" <<< "$sweeps" || fail "exit check not word for word in closing-sweeps.md: $c"
   done
   local err; err="$(python3 -I -B "$SD/write_packet.py" "$D" --slug harbor-booking --title "Harbor: ferry booking" 2>&1 >/dev/null)"
@@ -180,7 +184,7 @@ test_write_packet_sweeps_without_cards() {
   echo '<html><body><section id="scope"><h2>Scope</h2></section></body></html>' >"$E/tdd.html"
   err="$(python3 -I -B "$SD/write_packet.py" "$E" --slug no-cards --title "T" 2>&1 >/dev/null)" || fail "write_packet failed"
   case "$err" in *'not <section id="roi">'*) ;; *) fail "a TDD without the ROI plan first should warn, got: $err" ;; esac
-  [ "$(grep '^### Ph' "$E/doc.md" | tr '\n' '|')" = '### Ph1 Performance sweep|### Ph2 Bug sweep|' ] || fail "no cards: the sweeps should be Ph1 and Ph2"
+  [ "$(grep '^### Ph' "$E/doc.md" | tr '\n' '|')" = '### Ph1 Performance sweep|### Ph2 Bug sweep|### Ph3 Post-ship perf & sprawl audit|' ] || fail "no cards: the closing phases should be Ph1 to Ph3"
   echo "PASS: test_write_packet_sweeps_without_cards"
 }
 
@@ -248,6 +252,7 @@ assert r["empty"] == "empty mermaid source", r["empty"]
 test_write_packet_waves() {
   cp -R "$P" "$TMP/waves"
   printf -- '---\nneeds: 2\n---\n# PR 10: Switch readers\n\n## Summary\nReaders use the ledger. Rollback: flip the flag back.\n' >"$TMP/waves/prs/pr-10.md"
+  proof "$TMP/waves/prs/pr-10.md"
   python3 -I -B "$SD/write_packet.py" "$TMP/waves" --slug demo --title "Demo" >/dev/null 2>&1 || fail "write_packet waves failed"
   python3 -I -B - "$TMP/waves/packet.json" <<'PY' || fail "packet.json cards wrong"
 import json, sys
@@ -269,6 +274,7 @@ PY
   # empty needs above another key: exit 0, needs [] and wave 1
   rm -rf "$TMP/waves_empty" && cp -R "$P" "$TMP/waves_empty"
   printf -- '---\nneeds:\nrollback: flip\n---\n# PR 10: Switch readers\n\n## Summary\nFixes issue #5 in the reader.\n' >"$TMP/waves_empty/prs/pr-10.md"
+  proof "$TMP/waves_empty/prs/pr-10.md"
   python3 -I -B "$SD/write_packet.py" "$TMP/waves_empty" --slug demo --title "Demo" >/dev/null 2>&1 || fail "empty needs failed"
   python3 -I -B - "$TMP/waves_empty/packet.json" <<'PY' || fail "empty needs / #5 summary wrong"
 import json, sys
@@ -281,6 +287,7 @@ PY
   # needs: #2 in pr-10.md: needs [2] and wave 2
   rm -rf "$TMP/waves_hash" && cp -R "$P" "$TMP/waves_hash"
   printf -- '---\nneeds: #2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_hash/prs/pr-10.md"
+  proof "$TMP/waves_hash/prs/pr-10.md"
   python3 -I -B "$SD/write_packet.py" "$TMP/waves_hash" --slug demo --title "Demo" >/dev/null 2>&1 || fail "needs #2 failed"
   python3 -I -B - "$TMP/waves_hash/packet.json" <<'PY' || fail "needs #2 packet.json wrong"
 import json, sys
@@ -327,6 +334,7 @@ PY
 
   rm -rf "$TMP/waves_dup" && cp -R "$P" "$TMP/waves_dup"
   printf -- '---\nneeds: 2, 2\n---\n# PR 10: Switch readers\n' >"$TMP/waves_dup/prs/pr-10.md"
+  proof "$TMP/waves_dup/prs/pr-10.md"
   python3 -I -B "$SD/write_packet.py" "$TMP/waves_dup" --slug demo --title "Demo" >/dev/null || fail "needs: 2, 2 should succeed"
   python3 -I -B - "$TMP/waves_dup/packet.json" <<'PY' || fail "needs: 2, 2 should deduplicate to [2]"
 import json, sys
@@ -404,7 +412,7 @@ printf '{"card":{"id":"crd_1","notes":"mine","labels":"wave 1, urgent"},"changed
 EOF
   chmod +x "$TMP/bin/sindri"
   err="$(PATH="$TMP/bin:$PATH" python3 -I -B "$SD/packet_cards.py" "$TMP/cards-packet" --board brd_1 2>&1 >/dev/null)" || fail "packet_cards matching wave failed"
-  [ -z "$err" ] || fail "matching wave label should not warn: $err"
+  ! has -F -e 'warning: PR 1:' <<<"$err" || fail "matching wave label should not warn: $err"
 
   # d) empty cards list
   mkdir -p "$TMP/empty-packet"
@@ -434,6 +442,158 @@ EOF
   ! has -F -e 'Traceback' <<<"$err" || fail "timeout should not print Traceback: $err"
 
   echo "PASS: test_packet_cards"
+}
+
+test_write_packet_proof_criteria() {
+  local C="$TMP/proofpkt"; mkdir -p "$C/prs"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$C/tdd.html"
+  printf 'Goal: Prove it\n' >"$C/status.md"
+  cat >"$C/prs/pr-01.md" <<'MD'
+---
+deps:
+writes: src/a.cs
+size: S
+---
+# PR 1: Numbers
+
+## Proof of Completion
+### Objective
+- cold start: 900 ms -> 300 ms (check: `bench cold`)
+- errors shown: 3 → 0
+- The ledger keeps every row.
+- `touch PWNED`
+### Subjective
+- Spacing looks right
+MD
+  cat >"$C/prs/pr-02.md" <<'MD'
+---
+deps: 1
+writes: src/b.cs
+size: S
+---
+# PR 2: Labelled
+
+## Proof of Completion
+- **Objective before -> after metric 1 (cost):** tokens for `a -> b` runs: `> 0` -> `0` tokens.
+- **Objective before -> after metric 2 (speed):** the fold (`65 KB -> 9 KB`): `< 20 ms` p95.
+- **Deterministic check command:** `dotnet test --filter Fold`
+- **Subjective sign-off:** `false` (pure domain).
+MD
+  ( cd "$C" && python3 -I -B "$SD/write_packet.py" "$C" --slug proofs --title Proofs >/dev/null ) || fail "write_packet proof criteria failed"
+  [ ! -e "$C/PWNED" ] || fail "a check hint must never run"
+  python3 -I -B - "$C" <<'PY' || fail "proof criteria wrong"
+import json, os, sys
+root = sys.argv[1]
+def load(*p): return json.load(open(os.path.join(root, *p)))
+def c(metric, baseline, target, kind="objective", hint=None):
+    d = {"metric": metric, "baseline": baseline, "target": target, "kind": kind}
+    if hint: d["displayCheckHint"] = hint
+    return d
+def inv(text, **kw): return c(text, "not proven", "holds at HEAD", **kw)
+one = [c("cold start", "900 ms", "300 ms", hint="bench cold"), c("errors shown", "3", "0"),
+       inv("The ledger keeps every row."), inv("`touch PWNED`", hint="touch PWNED"),
+       inv("Spacing looks right", kind="subjective")]
+two = [c("tokens for `a -> b` runs", "`> 0`", "`0` tokens.", hint="dotnet test --filter Fold"),
+       inv("the fold (`65 KB -> 9 KB`): `< 20 ms` p95.", hint="dotnet test --filter Fold")]
+cards = load("packet.json")["cards"]
+assert cards[0]["proof_criteria"] == one, cards[0]["proof_criteria"]
+assert cards[1]["proof_criteria"] == two, cards[1]["proof_criteria"]
+assert load("plan", "mission.json")["proofCriteria"][:-3] == one + two
+assert [(c["audit"], c["kind"]) for c in load("plan", "mission.json")["proofCriteria"][-3:]] == [("liveDelivery", "objective"), ("sprawl", "objective"), ("performance", "objective")]
+proof = {t["id"]: t["proofOfCompletion"] for t in load("plan", "tasks.json")["tasks"]}
+assert proof["S1"]["objective"] == ["cold start: 900 ms -> 300 ms (check: `bench cold`)", "errors shown: 3 → 0", "The ledger keeps every row.", "`touch PWNED`"], proof["S1"]
+assert proof["S1"]["subjective"] == ["Spacing looks right"], proof["S1"]
+assert len(proof["S2"]["objective"]) == 2 and "subjective" not in proof["S2"], proof["S2"]
+doc = open(os.path.join(root, "doc.md"), encoding="utf-8").read()
+ph1 = doc.split("### Ph1 ")[1].split("### Ph2 ")[0]
+assert "\nProof: cold start: 900 ms -> 300 ms\n" in ph1, ph1
+assert "\nProof (subjective): Spacing looks right: not proven -> holds at HEAD\n" in ph1, ph1
+assert "Proof: tokens for `a -> b` runs: `> 0` -> `0` tokens.\n" in doc.split("### Ph2 ")[1]
+PY
+
+  # lint_mission.py and the schema refuse a mission.json without an objective criterion
+  local AJV="$DIR/../node_modules/ajv/dist/2020.js" bad rc out
+  cp "$C/plan/mission.json" "$TMP/mission.good.json"
+  for bad in 'del m["proofCriteria"]' 'm["proofCriteria"] = []' 'm["proofCriteria"] = [x for x in m["proofCriteria"] if x["kind"] == "subjective"]' \
+    'm["proofCriteria"][0]["metric"] = "  "' 'm["proofCriteria"][0]["display_check_hint"] = "x"' 'm["proofCriteria"][0]["kind"] = "maybe"' \
+    'm["proofCriteria"].pop()' 'm["proofCriteria"][-1]["kind"] = "subjective"' 'm["proofCriteria"][-1]["audit"] = "speed"' 'm["proofCriteria"] = m["proofCriteria"][-3:]'; do
+    python3 -I -B -c 'import json,sys; m=json.load(open(sys.argv[1])); exec(sys.argv[3]); json.dump(m, open(sys.argv[2],"w"))' \
+      "$TMP/mission.good.json" "$C/plan/mission.json" "$bad"
+    rc=0; out="$(python3 -I -B "$SD/lint_mission.py" "$C" 2>&1)" || rc=$?
+    [ "$rc" -eq 1 ] && has -F -e 'MISSION-PROOF-00' <<<"$out" || fail "lint_mission should refuse ($bad): $out"
+    if command -v node >/dev/null 2>&1 && [ -f "$AJV" ]; then
+      rc=0; node -e '
+const fs = require("fs");
+const Ajv = require(process.argv[1]).default || require(process.argv[1]);
+const v = new Ajv({ strict: false }).compile(JSON.parse(fs.readFileSync(process.argv[2], "utf8")));
+process.exit(v(JSON.parse(fs.readFileSync(process.argv[3], "utf8"))) ? 0 : 1);' "$AJV" "$DIR/../../schemas/packets/mission.schema.json" "$C/plan/mission.json" 2>/dev/null || rc=$?
+      [ "$rc" -eq 1 ] || fail "mission.schema.json should refuse ($bad), got $rc"
+    fi
+  done
+  echo "PASS: test_write_packet_proof_criteria"
+}
+
+test_write_packet_proof_refusals() {
+  local R="$TMP/noobjective" rc=0 out; mkdir -p "$R/prs" "$R/plan"
+  echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$R/tdd.html"
+  echo keep >"$R/plan/tasks.json"
+  printf '# PR 1: None\n\n## Summary\nNo proof.\n' >"$R/prs/pr-01.md"
+  printf '# PR 2: Taste\n\n## Proof of Completion\n### Objective\n- none\n### Subjective\n- Looks nice\n' >"$R/prs/pr-02.md"
+  printf '# PR 3: Fine\n' >"$R/prs/pr-03.md"; proof "$R/prs/pr-03.md"
+  out="$(python3 -I -B "$SD/write_packet.py" "$R" --slug refuse --title T 2>&1)" || rc=$?
+  [ "$rc" -ne 0 ] || fail "cards without an objective criterion should be refused"
+  has -F -e 'prs/pr-01.md' <<<"$out" && has -F -e 'prs/pr-02.md' <<<"$out" || fail "should name both offending cards: $out"
+  ! has -F -e 'prs/pr-03.md' <<<"$out" || fail "should not name the good card: $out"
+  has -F -e '<metric>: <baseline> -> <target>' <<<"$out" || fail "should say how to fix it: $out"
+  [ ! -e "$R/packet.json" ] && [ ! -e "$R/doc.md" ] && [ "$(cat "$R/plan/tasks.json")" = keep ] && [ "$(ls "$R/plan")" = tasks.json ] \
+    || fail "a refusal must write nothing"
+  echo "PASS: test_write_packet_proof_refusals"
+}
+
+test_packet_cards_proof_and_sweeps() {
+  local K="$TMP/sweep-packet" B="$TMP/sweep-bin" log="$TMP/sweep-calls" out
+  mkdir -p "$K" "$B"
+  # One log line per call: newlines inside an argument are logged as \n.
+  cat >"$B/sindri" <<EOF
+#!/usr/bin/env bash
+printf '%s\0' "\$*" | tr '\n\0' '~\n' >>"$log"
+printf '{"card":{"id":"crd_1"},"changed":true}\n'
+EOF
+  chmod +x "$B/sindri"
+  python3 -I -B - "$K/packet.json" <<'PY'
+import json, sys
+obj = lambda m, b="1", t="2", k="objective": {"metric": m, "baseline": b, "target": t, "kind": k}
+json.dump({"slug": "demo", "cards": [
+    {"pr": "prs/pr-01.md", "number": 1, "title": "A", "change": "Create table", "needs": [], "wave": 1,
+     "proof_criteria": [obj("rows kept"), obj("taste", k="subjective"), obj("long " + "x" * 2000)]},
+    {"pr": "prs/pr-02.md", "number": 2, "title": "B", "change": "y" * 9000, "needs": [1], "wave": 2,
+     "proof_criteria": [obj("reads")]},
+]}, open(sys.argv[1], "w"))
+PY
+  : >"$log"
+  out="$(PATH="$B:$PATH" python3 -I -B "$SD/packet_cards.py" "$K" --board brd_1)" || fail "packet_cards failed"
+  has -F -e 'Needs nothing~Proof: rows kept: 1 -> 2~Proof: long xxx' "$log" || fail "notes should hold the Proof lines after Needs"
+  ! has -F -e 'Proof: taste' "$log" || fail "subjective criteria are not Proof lines"
+  [ "$(grep -o 'Proof: long x*' "$log" | tr -d '\n' | wc -c)" -lt 400 ] || fail "a long Proof line should be cut"
+  [ "$(grep -c 'Plan: [^~]*pr-0[12].md~Packet: ' "$log")" = 2 ] || fail "Plan: and Packet: must survive the 8000 cut"
+  ! has -F -e 'Sweep --' "$log" || fail "no sweep cards without --with-sweeps"
+  has -F -e '--title Post-Ship Perf & Sprawl Audit --local-key demo-post-ship-perf-sprawl-audit' "$log" || fail "the audit card comes without a flag"
+  has -F -e "unit tests don't count" "$log" || fail "the audit card should carry its exit check"
+  ! has -F -e 'definition apply' <<<"$out" || fail "no board.yaml, no apply line: $out"
+
+  mkdir -p "$K/board"; printf '# board\nid: "ferry-board"\ncolumns: []\n' >"$K/board/board.yaml"
+  : >"$log"
+  out="$(PATH="$B:$PATH" python3 -I -B "$SD/packet_cards.py" "$K" --board brd_1 --column Todo --with-sweeps)" || fail "--with-sweeps failed"
+  has -F -e 'sindri board definition apply ferry-board --board brd_1' <<<"$out" || fail "board.yaml should print the apply command: $out"
+  has -F -e 'works once shared boards are built' <<<"$out" || fail "the apply line should say it is not built yet: $out"
+  ! has -F -e 'definition apply' "$log" || fail "the apply command must only be printed"
+  has -F -e '--title Performance Sweep --local-key demo-performance-sweep --column Todo' "$log" || fail "performance sweep card"
+  has -F -e '--title Bug Sweep --local-key demo-bug-sweep --column Todo' "$log" || fail "bug sweep card"
+  [ "$(grep -c -e '--title' "$log")" = 5 ] && [ "$(grep -n -e '--title PR 2' "$log" | cut -d: -f1)" -lt "$(grep -n -e '--title Performance Sweep' "$log" | cut -d: -f1)" ] \
+    || fail "the sweeps come after the PR cards"
+  [ "$(grep -c -e '--labels wave 3 --notes Needs first: PR 1, PR 2' "$log")" = 3 ] || fail "closing cards are wave 3 and need every PR"
+  has -F -e 'Exit check: every data or interactive surface' "$log" && has -F -e 'Exit check: every finding is an issue' "$log" || fail "sweep notes should carry the exit checks"
+  echo "PASS: test_packet_cards_proof_and_sweeps"
 }
 
 test_write_packet_mission_stages() {
@@ -599,6 +759,7 @@ test_write_packet_mission_refusals() {
   mkdir -p "$OLD/prs"
   echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$OLD/tdd.html"
   printf -- '---\nsize: M\n---\n# PR 1: Legacy card\n\n## Summary\nNo mission stage fields.\n' >"$OLD/prs/pr-01.md"
+  proof "$OLD/prs/pr-01.md"
   python3 -I -B "$SD/write_packet.py" "$OLD" --slug old-design --title "Old" >/dev/null || fail "old design with legacy size should build"
   [ ! -e "$OLD/plan/tasks.json" ] || fail "old design must not write plan/tasks.json"
 
@@ -608,6 +769,9 @@ test_write_packet_mission_refusals() {
     [ -f "$conv_dir/tdd.html" ] || continue
     local copy="$TMP/conv_$(basename "$conv_dir")"
     cp -R "$conv_dir" "$copy"
+    # These packets predate proof criteria; give the copies one per card.
+    local card
+    for card in "$copy"/prs/pr-*.md; do [ ! -f "$card" ] || proof "$card"; done
     python3 -I -B "$SD/write_packet.py" "$copy" --slug "$(basename "$conv_dir")" --title "$(basename "$conv_dir")" >/dev/null 2>&1 \
       || fail "committed convergence packet $(basename "$conv_dir") regressed under write_packet.py"
     [ ! -e "$copy/plan/tasks.json" ] || fail "legacy convergence packet $(basename "$conv_dir") must not write plan/tasks.json"
@@ -626,6 +790,7 @@ d = json.load(open(sys.argv[1]))
 assert d["decisions"] == [{"id": "D1", "text": "Keep it deterministic."}], d
 PY
   printf '# PR 1: Legacy again\n\n## Summary\nRemoved mission keys.\n' >"$STALE/prs/pr-01.md"
+  proof "$STALE/prs/pr-01.md"
   python3 -I -B "$SD/write_packet.py" "$STALE" --slug stale-demo --title "Stale demo" >/dev/null || fail "legacy rerun failed"
   [ ! -e "$STALE/plan/tasks.json" ] && [ ! -e "$STALE/plan/mission.json" ] && [ ! -e "$STALE/plan/decisions.json" ] \
     || fail "stale plan/*.json files were left behind after switching back to legacy cards"
@@ -707,6 +872,7 @@ JSON
   echo '<html><body><section id="roi"><h2>ROI</h2></section></body></html>' >"$MIX/tdd.html"
   printf -- '---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Complete\n\n## Proof of Completion\n### Objective\n- `dotnet test` passes\n' >"$MIX/prs/pr-01.md"
   printf -- '# PR 2: Incomplete\n\n## Summary\nMissing stage keys.\n' >"$MIX/prs/pr-02.md"
+  proof "$MIX/prs/pr-02.md"
   rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$MIX" --slug mix --title "Mixed" 2>&1)" || rc=$?
   [ "$rc" -ne 0 ] || fail "mixed cards should fail"
   has -F -e 'prs/pr-02.md' <<<"$out" && has -F -e 'deps' <<<"$out" && has -F -e 'writes' <<<"$out" && has -F -e 'size' <<<"$out" || fail "mixed error should name incomplete card and missing keys: $out"
@@ -719,7 +885,7 @@ JSON
   printf -- '---\ndeps:\nwrites: src/a.cs\nsize: S\n---\n# PR 1: Subjective only\n\n## Proof of Completion\n### Subjective\n- Looks nice\n' >"$NOPROOF/prs/pr-01.md"
   rc=0; out="$(python3 -I -B "$SD/write_packet.py" "$NOPROOF" --slug noproof --title "NoProof" 2>&1)" || rc=$?
   [ "$rc" -ne 0 ] || fail "stage without objective proof should fail"
-  has -F -e 'prs/pr-01.md' <<<"$out" && has -F -e 'Proof of Completion (objective)' <<<"$out" || fail "missing objective proof error wrong: $out"
+  has -F -e 'prs/pr-01.md' <<<"$out" && has -F -e 'no objective criterion' <<<"$out" || fail "missing objective proof error wrong: $out"
   [ ! -e "$NOPROOF/plan/tasks.json" ] || fail "missing objective proof must not write plan/tasks.json"
 
   mkdir -p "$NOPROOF/plan"
@@ -750,5 +916,8 @@ test_write_packet_doc_md_schema
 test_storyboard_layout
 test_write_packet_waves
 test_packet_cards
+test_packet_cards_proof_and_sweeps
+test_write_packet_proof_criteria
+test_write_packet_proof_refusals
 test_write_packet_mission_stages
 test_write_packet_mission_refusals

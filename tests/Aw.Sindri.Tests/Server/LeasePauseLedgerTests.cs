@@ -56,7 +56,8 @@ public sealed class LeasePauseLedgerTests : IDisposable
         _h.Held.Hold(old);
         Assert.True((await _ledger.Append(Entry("before"), old, Token)).IsSuccess);
         var clock = new SteppedClock(_h.Clock);
-        using var renewer = new LeaseRenewer(_lease, _h.Held, _shutdown, _exit, new InMemoryEndpointFile(), clock, new ListLogger<LeaseRenewer>());
+        using var renewer = new LeaseRenewer(
+            _lease, _h.Held, _shutdown, _exit, new EndpointRecord(new InMemoryEndpointFile()), clock, new ListLogger<LeaseRenewer>());
 
         Task<Result<LedgerAppend>> waiting;
         await using (var busy = await Lock())

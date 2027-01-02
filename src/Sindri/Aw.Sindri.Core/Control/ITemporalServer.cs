@@ -21,6 +21,15 @@ public interface ITemporalServer
     /// <returns>Success, or why it couldn't be stopped.</returns>
     public ValueTask<Result<Unit>> Stop(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Whether the server's process is alive and its frontend accepts connections. A slow one counts as listening: only a gone process or a refused connection
+    /// doesn't.
+    /// </summary>
+    /// <param name="endpoint">The server <see cref="Ensure"/> answered.</param>
+    /// <param name="cancellationToken">Cancels the probe.</param>
+    /// <returns>False once the server is gone.</returns>
+    public ValueTask<bool> Listens(TemporalEndpoint endpoint, CancellationToken cancellationToken);
+
     /// <summary>Reads the doctor's facts: the server on this home's database, whether it answers, its version and its namespace. Read-only.</summary>
     /// <param name="cancellationToken">Cancels the probe.</param>
     /// <returns>The facts.</returns>

@@ -48,4 +48,7 @@ public sealed record FixProof(
 
     /// <summary>When the person approved it.</summary>
     public DateTimeOffset? SubjectiveApprovedAt { get; init; }
+
+    /// <summary>Whether a picture of this proof is gone from disk: old screenshots are deleted, the comparisons stay.</summary>
+    public bool ArtifactPruned { get; init; }
 }

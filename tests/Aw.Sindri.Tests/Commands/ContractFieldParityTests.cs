@@ -1,25 +1,25 @@
-using System.Reflection;
-using System.Text.Json.Serialization;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Features.Boards;
+using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
 
 /// <summary>
-/// The command line reads and sends the board and proof records of Aw.Sindri.Contracts, and the server has its own records of the same name. A field that only
-/// the server's record has is lost without an error, so each one must be in both.
+/// The command line reads and sends the Http records of Aw.Sindri.Contracts, and the server has its own records of the same name. A field that only the
+/// server's record has is lost without an error, so each one must be in both.
 /// </summary>
 [Lane(TestLane.Unit)]
 public sealed class ContractFieldParityTests
 {
-    private static readonly string[] _areas = ["Aw.Sindri.Contracts.Boards.Http", "Aw.Sindri.Contracts.Home.Http"];
+    private static readonly JsonSerializerOptions _json = SindriJson.CreateOptions();
 
     private static readonly string[] _serverOnly =
     [
-        "RegisterMcpRequest.Transport",   // why: 'sindri mcp register' calls its service in the process, never over HTTP
-        "ArchiveBoardCardRequest.Variant", "ArchiveBoardCardRequest.CarriesProtectedFields",   // why: the server works them out to classify the command
+        "ArchiveBoardCardRequest.variant", "ArchiveBoardCardRequest.carriesProtectedFields",   // why: the server works them out to classify the command
     ];
 
     [Fact]
@@ -27,11 +27,11 @@ public sealed class ContractFieldParityTests
     {
         var server = new[] { typeof(Core.Boards.BoardRow).Assembly, typeof(GetBoardOutcomesRequest).Assembly, typeof(BoardVerbs).Assembly }
             .SelectMany(static a => a.GetTypes())
-            .Where(static t => !t.IsGenericTypeDefinition)
             .ToLookup(static t => t.Name, StringComparer.Ordinal);
         var pairs = typeof(SetBoardSettingsBody).Assembly.GetTypes()
-            .Where(static t => _areas.Contains(t.Namespace, StringComparer.Ordinal))
+            .Where(static t => t.Namespace?.EndsWith(".Http", StringComparison.Ordinal) == true)
             .SelectMany(t => server[t.Name].Select(s => (Contract: t, Server: s)))
+            .Where(static p => Fields(p.Contract).Count > 0 && Fields(p.Server).Count > 0)
             .ToList();
 
         var missing = pairs
@@ -40,12 +40,12 @@ public sealed class ContractFieldParityTests
             .Order(StringComparer.Ordinal);
 
         Assert.Contains(pairs, static p => p.Contract == typeof(SetBoardSettingsBody));
-        Assert.Empty(missing);
+        Assert.Equal(string.Empty, string.Join(", ", missing));
     }
 
-    private static IEnumerable<string> Fields(Type type) => type.IsEnum
-        ? Enum.GetNames(type)
-        : type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(static p => p.GetCustomAttribute<JsonIgnoreAttribute>() is not { Condition: JsonIgnoreCondition.Always })
-            .Select(static p => p.Name);
+    // the names the host's JSON contexts write or read; empty for a type that never goes over HTTP
+    private static IReadOnlyList<string> Fields(Type type) =>
+        !type.ContainsGenericParameters && !type.IsByRefLike && _json.TryGetTypeInfo(type, out var info) && info.Kind == JsonTypeInfoKind.Object
+            ? [.. info.Properties.Where(static p => p.Get is not null || p.Set is not null).Select(static p => p.Name)]
+            : [];
 }

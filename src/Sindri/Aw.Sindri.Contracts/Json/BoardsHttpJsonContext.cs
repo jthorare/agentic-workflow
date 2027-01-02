@@ -17,6 +17,8 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Boards.Http.CardAgentSeat))]
 [JsonSerializable(typeof(Boards.Http.CreateBoardRequest))]
 [JsonSerializable(typeof(Boards.Http.CreateBoardResponse))]
+[JsonSerializable(typeof(Boards.Http.EnableBoardProofGateResponse))]
+[JsonSerializable(typeof(Boards.Http.EnableProofGateBody))]
 [JsonSerializable(typeof(Boards.Http.FocusRexSessionRequest))]
 [JsonSerializable(typeof(Boards.Http.FocusRexSessionResponse))]
 [JsonSerializable(typeof(Boards.Http.GetBoardCardResponse))]

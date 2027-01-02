@@ -97,7 +97,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         return parsed with { Command = command };
     }
 
-    private static ProofRunnerMode? ModeOf(string word) => word switch
+    internal static ProofRunnerMode? ModeOf(string word) => word switch
     {
         "cli" => ProofRunnerMode.CliStdout,
         "ui-evidence" => ProofRunnerMode.UiEvidencePack,

@@ -33,6 +33,7 @@ public static partial class GraphTemplates
         (BoardPipeline.Plan, "Plan a card, wait for human approval, build locally and review the commit independently. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.Plan)),
         (BoardPipeline.FollowUp, "Triage a card’s CI, conflict, inline review or post-merge feedback on a specific revision. Before you turn it on, put your repository in place of REPLACE_OWNER/REPLACE_REPO and its profile name in place of REPLACE_PROFILE, in the step 'Check the binding and select work'.", BoardPipeline.Json(BoardPipeline.FollowUp)),
         (DeterministicProofGate.Name, DeterministicProofGate.Description, DeterministicProofGate.Json),
+        (BoardProofTemplates.CloseName, BoardProofTemplates.CloseDescription, BoardProofTemplates.CloseJson),
         (BoardAutoFill.Name, BoardAutoFill.Description, BoardAutoFill.Json),
         (
             SteeringMiner.Name,

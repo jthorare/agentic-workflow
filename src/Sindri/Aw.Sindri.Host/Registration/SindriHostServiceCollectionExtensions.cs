@@ -119,6 +119,8 @@ internal static class SindriHostServiceCollectionExtensions
     /// <returns>The same collection.</returns>
     internal static IServiceCollection AddSindriServe(this IServiceCollection services) => services
         .AddSingleton<ServePort>()
+        .AddSingleton<EndpointRecord>()   // one lock for the lease renewer's and the Temporal watch's control.json writes
+        .AddSingleton<TemporalWatch>()
         .AddHostedService<ServeListenerCheck>()
         .AddHostedService<Remote.RemoteStart>()   // the remote port opens whenever serve runs, unless a person turned it off (issue 5561)
         .AddHostedService<Remote.StayAwakeHost>()   // no idle sleep while the remote port is open and the computer is on power
