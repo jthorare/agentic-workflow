@@ -239,6 +239,7 @@ public sealed partial class LaunchSessionEvents(ILaunchFiles files, LaunchLivene
             ended = ended with { Reason = SessionEndReason.Interrupted, ExitCode = null };   // the wrapper's own report of the kill says exit too: whichever comes first records the stop
         }
 
+        ended = ended with { TerminalClosed = ended.TerminalClosed && !liveness.IsStopping(ended.Launch) };
         var recorded = await Record(ended, still: null, cancellationToken).ConfigureAwait(false);
         return recorded.IsError ? recorded.Error : Unit.Value;
     }

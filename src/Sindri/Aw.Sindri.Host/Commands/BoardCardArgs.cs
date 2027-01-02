@@ -14,7 +14,7 @@ internal sealed record BoardCardArgs(IReadOnlyList<string> Words, IReadOnlyDicti
         StringComparer.Ordinal);
 
     private static readonly HashSet<string> _switches = new(
-        ["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest"],
+        ["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest", "--together"],
         StringComparer.Ordinal);
 
     /// <summary>Reads <paramref name="args"/>.</summary>

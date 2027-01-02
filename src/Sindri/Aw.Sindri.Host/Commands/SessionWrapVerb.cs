@@ -21,7 +21,7 @@ internal static class SessionWrapVerb
         var home = services.GetRequiredService<ISindriHome>().Path;
         var confined = WrapLease.Confined(environment("AW_SINDRI_LAUNCH_SECRET_FILE"), home);
         client.KeepLast = confined;
-        var extras = new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment), home, confined);
+        var extras = new WrapExtras(held.Hangup, Ports(services, OperatingSystem.IsMacOS()), services.GetRequiredService<IHeavyLockSweep>(), LocksDir(environment), home, confined) { TerminalGone = held.TerminalGone };
         var command = new SessionWrapCommand(new ControlPlaneWrapCalls(client), new ProcessChildLauncher(), environment, TimeProvider.System, Console.Error, new SessionIdFiles(home), extras);
         return await command.Run(args, ct).ConfigureAwait(false);
     }

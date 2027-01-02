@@ -13,4 +13,12 @@ public sealed class SettingsTests
         Assert.Equal("/state/sindri-app/profile/profile.yaml", settings.ProfilePath);
         Assert.Equal("/x/p.yaml", SettingsFromEnvironment.Read(n => n switch { "AW_SINDRI_HOME" => "/x", "AW_SINDRI_PROFILE" => "/x/p.yaml", _ => null }).ProfilePath);
     }
+
+    [Fact, Trait("Lane", "unit")]
+    public void A_home_written_with_a_trailing_slash_is_read_without_it()
+    {
+        var settings = SettingsFromEnvironment.Read(static name => name == "AW_SINDRI_HOME" ? "/x/home/" : null);
+
+        Assert.Equal("/x/home", settings.Home);
+    }
 }

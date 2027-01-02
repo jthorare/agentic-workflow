@@ -12,6 +12,7 @@ public sealed class LaunchLiveness
     private readonly Dictionary<LaunchId, DateTimeOffset> _last = [];
     private readonly HashSet<LaunchId> _reported = [];
     private readonly HashSet<LaunchId> _interrupting = [];
+    private readonly HashSet<LaunchId> _stopping = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _returned = [];
     private DateTimeOffset? _sweptAt;
 
@@ -83,6 +84,28 @@ public sealed class LaunchLiveness
         }
     }
 
+    /// <summary>Says whether Sindri itself is closing the launch's terminal, so its end is not taken for one that happened to it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="stopping">False takes the mark back: the session couldn't be stopped.</param>
+    public void Stopping(LaunchId launch, bool stopping)
+    {
+        lock (_gate)
+        {
+            _ = stopping ? _stopping.Add(launch) : _stopping.Remove(launch);
+        }
+    }
+
+    /// <summary>Whether Sindri itself is closing the launch's terminal.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>True after <see cref="Stopping"/>.</returns>
+    public bool IsStopping(LaunchId launch)
+    {
+        lock (_gate)
+        {
+            return _stopping.Contains(launch);
+        }
+    }
+
     /// <summary>Forgets the launch: its session ended.</summary>
     /// <param name="launch">The launch.</param>
     public void End(LaunchId launch)
@@ -92,6 +115,7 @@ public sealed class LaunchLiveness
             _ = _last.Remove(launch);
             _ = _reported.Remove(launch);
             _ = _interrupting.Remove(launch);
+            _ = _stopping.Remove(launch);
         }
     }
 

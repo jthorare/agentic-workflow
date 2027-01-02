@@ -12,4 +12,8 @@ namespace Aw.Sindri.Features.SessionExit;
 /// <param name="ExitCode">The agent's exit code.</param>
 /// <param name="SessionId">The agent's own session id, if wrap read one the last heartbeat didn't carry, otherwise null.</param>
 /// <param name="Limit">The sandbox limit that ended the agent, or null for an ordinary exit.</param>
-public sealed record SessionExitRequest(LaunchId LaunchId, LaunchSecret Secret, int ExitCode, SessionId? SessionId = null, LimitEnd? Limit = null) : IIssue<SessionExitResponse>;
+public sealed record SessionExitRequest(LaunchId LaunchId, LaunchSecret Secret, int ExitCode, SessionId? SessionId = null, LimitEnd? Limit = null) : IIssue<SessionExitResponse>
+{
+    /// <summary>True when the agent's terminal was closed under it.</summary>
+    public bool TerminalClosed { get; init; }
+}

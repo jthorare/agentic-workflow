@@ -214,6 +214,13 @@ internal sealed partial class SandboxLaunchStages(IApprovedProfile profile, ILea
 
         agentTokens.Release(launch);
         _ = await egress.Release(launch).ConfigureAwait(false);
+
+        // why: the path, not the prepared login, so a launch stopped after a restart loses its copy too; last, after the denials, which read the transcript, and the releases that must run
+        var copy = new LoginHandle($"{inputs.Host().SindriHome}/launches/{launch.Value}/login");
+        foreach (var login in logins)
+        {
+            login.Release(copy);
+        }
     }
 
     private static ValueTask<Result<PolicyFiles>> Done(PolicyFiles files) => ValueTask.FromResult(Results.Success(files));

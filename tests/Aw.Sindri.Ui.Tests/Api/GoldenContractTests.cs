@@ -52,6 +52,8 @@ public sealed partial class GoldenContractTests
         ["boards-cards-card-reply"] = As<CardReplyResult>,
         ["boards-cards-card-reply-release"] = As<CardReplyResult>,
         ["agents-wake-cancel"] = As<CardWakeCancelResult>,
+        ["agents-ended-together"] = As<EndedAgentsView>,
+        ["agents-bring-back"] = As<BringAgentsBackResult>,
         ["boards-id"] = As<BoardsView>,   // GET /sindri/boards/{board}: the board list and the picked board with its cards and radar
         ["boards-id-agents"] = As<BoardAgentsView>,   // GET /sindri/boards/{board}/agents: the Add card form's list (#7014)
         ["agent-choices"] = As<AgentChoicesView>,   // GET /sindri/agent-choices: the list of the model picker (#5696)

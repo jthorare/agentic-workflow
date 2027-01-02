@@ -27,7 +27,7 @@ internal sealed class SessionExitService(LaunchSessionEvents session, ISessionUs
         ArgumentNullException.ThrowIfNull(request);
         var ended = request.Limit is { } limit
             ? SessionEnded.Limited(request.LaunchId, limit)
-            : new SessionEnded(request.LaunchId, SessionEndReason.Exit, request.ExitCode);
+            : new SessionEnded(request.LaunchId, SessionEndReason.Exit, request.ExitCode) { TerminalClosed = request.TerminalClosed };
         // why: the wrapper is still the pane's process while it waits for this answer, so the terminal is still there; after the answer it is gone within a second (issue 6168)
         if ((request.Limit is not null || request.ExitCode != 0) && await IsStep(request.LaunchId, cancellationToken).ConfigureAwait(false))
         {

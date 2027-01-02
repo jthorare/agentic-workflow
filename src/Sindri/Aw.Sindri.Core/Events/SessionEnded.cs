@@ -26,6 +26,10 @@ public sealed record SessionEnded(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LimitPeaks? Peaks = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Terminal = null)
 {
+    /// <summary>True when the session ended because its terminal was closed under it, and not by Sindri's own stop (issue 7063); left out otherwise.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TerminalClosed { get; init; }
+
     /// <summary>A session a sandbox limit ended: the reason is <see cref="SessionEndReason.Limit"/> and the limit's fields are all present.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="end">Which limit, its value and peak.</param>
