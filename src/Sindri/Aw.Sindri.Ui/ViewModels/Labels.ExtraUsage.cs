@@ -21,7 +21,8 @@ internal static partial class Labels
     public const string ExtraUsageMax = "Most this one request may cost, in US dollars";
 
     /// <summary>What each answer does.</summary>
-    public const string ExtraUsageEffects = "Pause sends nothing more of this agent today. Allow one request lets the next request pass the budget once, then Sindri asks again.";
+    public const string ExtraUsageEffects =
+        "Pause sends nothing more of this agent today. Allow one request lets the next request pass the budget once, then Sindri asks again.";
 
     /// <summary>The amount is not a number.</summary>
     internal const string ExtraUsageBadAmount = "Type an amount in dollars, for example 0.50.";
@@ -53,24 +54,28 @@ internal static partial class Labels
     /// <summary>The chip's words while the owner is asked.</summary>
     /// <param name="microUsd">The most the request can cost.</param>
     /// <returns>The words.</returns>
-    internal static string QuotaTipAsking(long microUsd) => $"Today's model budget is used up. The next request can cost up to {Dollars(microUsd)}. Press to answer.";
+    internal static string QuotaTipAsking(long microUsd) =>
+        $"Today's model budget is used up. The next request can cost up to {Dollars(microUsd)}. Press to answer.";
 
     /// <summary>The chip's words of a paused pane.</summary>
     internal const string QuotaTipPaused = "You paused this agent until midnight UTC. Press to allow one request or to switch the agent.";
 
     /// <summary>The chip's words when nobody answered.</summary>
-    internal const string QuotaTipUnanswered = "Today's model budget is used up and nobody answered. Requests that don't fit wait for midnight UTC. Press to answer.";
+    internal const string QuotaTipUnanswered =
+        "Today's model budget is used up and nobody answered. Requests that don't fit wait for midnight UTC. Press to answer.";
 
     /// <summary>What the agent needs.</summary>
     /// <param name="name">The agent's session.</param>
     /// <param name="microUsd">The most the request can cost.</param>
     /// <returns>The sentence.</returns>
-    internal static string ExtraUsageNeeds(string name, long microUsd) => $"{name} waits. Its next request can cost up to {Dollars(microUsd)}, and that doesn't fit.";
+    internal static string ExtraUsageNeeds(string name, long microUsd) =>
+        $"{name} waits. Its next request can cost up to {Dollars(microUsd)}, and that doesn't fit.";
 
     /// <summary>What happens without an answer, and when.</summary>
     /// <param name="left">The time left.</param>
     /// <returns>"… Time left: 4:32".</returns>
-    internal static string ExtraUsageCountdown(TimeSpan left) => string.Create(CultureInfo.InvariantCulture, $"Without an answer it stays inside the budget. Time left: {(int)left.TotalMinutes}:{left.Seconds:00}");
+    internal static string ExtraUsageCountdown(TimeSpan left) =>
+        string.Create(CultureInfo.InvariantCulture, $"Without an answer it stays inside the budget. Time left: {(int)left.TotalMinutes}:{left.Seconds:00}");
 
     /// <summary>How many more agents wait.</summary>
     /// <param name="more">The others.</param>

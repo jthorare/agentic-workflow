@@ -145,7 +145,8 @@ internal sealed class ExtraUsageSheetViewModel(ISindriApi api, Func<Uri?> url, T
     public void Dispose() => _timer?.Dispose();
 
     private static long? MicroUsd(string text) =>
-        decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var usd)
+        decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite,
+            CultureInfo.InvariantCulture, out var usd)
             && usd is > 0 and <= 1_000_000m
             ? decimal.ToInt64(decimal.Round(usd * 1_000_000m, 0, MidpointRounding.AwayFromZero))
             : null;

@@ -48,7 +48,8 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
             await SaveAskAsync(conn, tx, ask, cancellationToken).ConfigureAwait(false);
             if (ask.State == ExtraUsageState.Asking)
             {
-                await RunAsync(conn, tx, DropGrantsSql, [("@launch", launch.Value)], cancellationToken).ConfigureAwait(false);   // why: an approval for a smaller request must not outlive the question about a bigger one
+                await RunAsync(conn, tx, DropGrantsSql, [("@launch", launch.Value)],
+                    cancellationToken).ConfigureAwait(false);   // why: an approval for a smaller request must not outlive the question about a bigger one
             }
 
             return ask.At(now);
@@ -93,7 +94,8 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
                 if (decided.Value is { State: ExtraUsageState.Approved, MaxMicroUsd: { } max })
                 {
                     await RunAsync(conn, tx, AddGrantSql,
-                        [("@id", $"g_{Guid.NewGuid():N}"), ("@launch", decision.Launch.Value), ("@max", max), ("@now", now.ToUnixTimeMilliseconds())], cancellationToken).ConfigureAwait(false);
+                        [("@id", $"g_{Guid.NewGuid():N}"), ("@launch", decision.Launch.Value), ("@max", max), ("@now", now.ToUnixTimeMilliseconds())],
+                            cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -110,7 +112,8 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
             return null;
         }
 
-        return fits ? string.Empty : await FirstAsync(conn, tx, FindGrantSql, [launch, day, ("@worst", need.WorstMicroUsd)], cancellationToken).ConfigureAwait(false) as string;
+        return fits ? string.Empty : await FirstAsync(conn, tx, FindGrantSql, [launch, day, ("@worst", need.WorstMicroUsd)],
+            cancellationToken).ConfigureAwait(false) as string;
     }
 
     // An ask ends when its approval is used, or when a request as big as the refused one fits. A smaller one that fits says nothing about it.
@@ -119,11 +122,13 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
         var (launch, approved) = (("@launch", (object)use.Need.Launch), ("@approved", (object)(int)ExtraUsageState.Approved));
         if (use.Grant.Length == 0)
         {
-            await RunAsync(conn, tx, FitsAgainSql, [launch, approved, ("@asking", (int)ExtraUsageState.Asking), ("@worst", use.Need.WorstMicroUsd)], cancellationToken).ConfigureAwait(false);
+            await RunAsync(conn, tx, FitsAgainSql, [launch, approved, ("@asking", (int)ExtraUsageState.Asking), ("@worst", use.Need.WorstMicroUsd)],
+                cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        await RunAsync(conn, tx, UseGrantSql, [("@id", use.Grant), ("@reservation", use.Reservation), ("@now", use.Need.Now.ToUnixTimeMilliseconds())], cancellationToken).ConfigureAwait(false);
+        await RunAsync(conn, tx, UseGrantSql, [("@id", use.Grant), ("@reservation", use.Reservation), ("@now", use.Need.Now.ToUnixTimeMilliseconds())],
+            cancellationToken).ConfigureAwait(false);
         await RunAsync(conn, tx, UsedSql, [launch, approved], cancellationToken).ConfigureAwait(false);
     }
 
@@ -187,7 +192,8 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
                 var asks = new List<ExtraUsageAsk>();
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    asks.Add(new ExtraUsageAsk(LaunchId.From(reader.GetString(0)), reader.GetInt64(1), DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(2)),
+                    asks.Add(new ExtraUsageAsk(LaunchId.From(reader.GetString(0)), reader.GetInt64(1),
+                        DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(2)),
                         DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), (ExtraUsageState)reader.GetInt32(4),
                         await reader.IsDBNullAsync(5, cancellationToken).ConfigureAwait(false) ? null : reader.GetInt64(5)));
                 }

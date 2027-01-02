@@ -59,7 +59,8 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
     }
 
     private async ValueTask<bool> QuotaPaused(LaunchId launch, CancellationToken cancellationToken) =>
-        quota is not null && await quota.ListAsync((clock ?? TimeProvider.System).GetUtcNow(), cancellationToken).ConfigureAwait(false) is { IsSuccess: true } asks
+        quota is not null && await quota.ListAsync((clock ?? TimeProvider.System).GetUtcNow(),
+            cancellationToken).ConfigureAwait(false) is { IsSuccess: true } asks
         && asks.Value.Any(a => a.Launch == launch && a.State == ExtraUsageState.Paused);
 
     private bool SwitchDue(LaunchId launch) =>

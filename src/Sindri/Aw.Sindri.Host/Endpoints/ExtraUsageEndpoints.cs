@@ -15,7 +15,8 @@ internal static class ExtraUsageEndpoints
 
     internal static RouteGroupBuilder MapExtraUsageWrite(this RouteGroupBuilder group)
     {
-        _ = group.MapPost("/quota/extra-usage-decision", static async (DecideExtraUsageRequest request, IService<DecideExtraUsageRequest, ExtraUsageRow> service, CancellationToken ct)
+        _ = group.MapPost("/quota/extra-usage-decision", static async (DecideExtraUsageRequest request,
+            IService<DecideExtraUsageRequest, ExtraUsageRow> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         return group;
     }

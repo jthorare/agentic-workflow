@@ -25,7 +25,8 @@ internal sealed class RecordCapRefusalService(IExtraUsageStore store, ExtraUsage
         var ask = kept.Value;
         // the key holds the time of the ask, so an agent's retries write one event
         var key = string.Create(CultureInfo.InvariantCulture, $"{ask.Launch.Value}:{ask.AskedAt.ToUnixTimeMilliseconds()}");
-        return await log.Append(EventTypes.QuotaAlert, new QuotaAlerted(ask.Launch, ask.NeededMicroUsd, ask.ExpiresAt), key, cancellationToken).ConfigureAwait(false) is { } refused
+        return await log.Append(EventTypes.QuotaAlert, new QuotaAlerted(ask.Launch, ask.NeededMicroUsd, ask.ExpiresAt), key,
+            cancellationToken).ConfigureAwait(false) is { } refused
             ? refused
             : ask;
     }

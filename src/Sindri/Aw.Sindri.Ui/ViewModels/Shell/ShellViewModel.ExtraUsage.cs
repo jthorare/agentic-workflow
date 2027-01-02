@@ -18,7 +18,8 @@ internal sealed partial class ShellViewModel
 
     private void CoverExtraUsage(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal) || string.Equals(e.PropertyName, nameof(NewAgent.IsOpen), StringComparison.Ordinal))
+        if (string.Equals(e.PropertyName, nameof(IsSheetShown), StringComparison.Ordinal)
+            || string.Equals(e.PropertyName, nameof(NewAgent.IsOpen), StringComparison.Ordinal))
         {
             ExtraUsage.SetCovered(IsSheetShown || NewAgent.IsOpen);
         }

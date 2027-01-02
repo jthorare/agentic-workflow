@@ -26,12 +26,14 @@ internal sealed partial class TelemetryDatabase
                 var utcDay = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 var (spent, held) = await GetDayTotalsAsync(conn, tx, utcDay, cancellationToken).ConfigureAwait(false);
 
-                var grant = await AdmitAsync(conn, tx, new GrantNeed(run, worstMicroUsd, now), spent + held + worstMicroUsd <= _dailyCapMicroUsd, cancellationToken).ConfigureAwait(false);
+                var grant = await AdmitAsync(conn, tx, new GrantNeed(run, worstMicroUsd, now),
+                    spent + held + worstMicroUsd <= _dailyCapMicroUsd, cancellationToken).ConfigureAwait(false);
                 if (grant is null)
                 {
                     await tx.RollbackAsync(cancellationToken).ConfigureAwait(false);
                     return SindriErrors.QuotaCapReached.With(
-                        string.Create(CultureInfo.InvariantCulture, $"Spent {spent} and held {held} of {_dailyCapMicroUsd} micro-USD; {worstMicroUsd} more does not fit, or the owner paused this agent."));
+                        string.Create(CultureInfo.InvariantCulture,
+                            $"Spent {spent} and held {held} of {_dailyCapMicroUsd} micro-USD; {worstMicroUsd} more does not fit, or the owner paused it."));
                 }
 
                 var reservation = new QuotaReservation(
@@ -41,7 +43,8 @@ internal sealed partial class TelemetryDatabase
                     now + _leaseTtl,
                     QuotaReservationState.Held);
                 await InsertReservationAsync(conn, tx, new ReservationInsert(reservation, utcDay, worstMicroUsd, now), cancellationToken).ConfigureAwait(false);
-                await SettleAskAsync(conn, tx, new GrantUse(new GrantNeed(run, worstMicroUsd, now), grant, reservation.Id.Value), cancellationToken).ConfigureAwait(false);
+                await SettleAskAsync(conn, tx, new GrantUse(new GrantNeed(run, worstMicroUsd, now), grant, reservation.Id.Value),
+                    cancellationToken).ConfigureAwait(false);
                 await PruneProxyCallsAsync(conn, tx, now, cancellationToken).ConfigureAwait(false);
                 await tx.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return reservation;

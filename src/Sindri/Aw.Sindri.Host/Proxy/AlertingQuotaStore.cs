@@ -25,9 +25,11 @@ internal sealed partial class AlertingQuotaStore(IQuotaLedgerStore inner, IServi
         return reserved;
     }
 
-    public Task<bool> HeartbeatAsync(QuotaReservationId id, DateTimeOffset now, CancellationToken cancellationToken = default) => inner.HeartbeatAsync(id, now, cancellationToken);
+    public Task<bool> HeartbeatAsync(QuotaReservationId id, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        inner.HeartbeatAsync(id, now, cancellationToken);
 
-    public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) => inner.SettleCallAsync(id, call, cancellationToken);
+    public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) =>
+        inner.SettleCallAsync(id, call, cancellationToken);
 
     public Task<bool> SettleAsync(QuotaReservationId id, long actualMicroUsd, DateTimeOffset now, CancellationToken cancellationToken = default) =>
         inner.SettleAsync(id, actualMicroUsd, now, cancellationToken);
@@ -35,14 +37,16 @@ internal sealed partial class AlertingQuotaStore(IQuotaLedgerStore inner, IServi
     public Task<bool> AbortedAsync(QuotaReservationId id, long actualMicroUsd, DateTimeOffset now, CancellationToken cancellationToken = default) =>
         inner.AbortedAsync(id, actualMicroUsd, now, cancellationToken);
 
-    public Task<int> ReconcileOnStartupAsync(DateTimeOffset now, CancellationToken cancellationToken = default) => inner.ReconcileOnStartupAsync(now, cancellationToken);
+    public Task<int> ReconcileOnStartupAsync(DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        inner.ReconcileOnStartupAsync(now, cancellationToken);
 
     private async Task Ask(RecordCapRefusalRequest request, CancellationToken cancellationToken)
     {
         var scope = scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
-            var asked = await scope.ServiceProvider.GetRequiredService<IService<RecordCapRefusalRequest, ExtraUsageAsk>>().Handle(request, cancellationToken).ConfigureAwait(false);
+            var asked = await scope.ServiceProvider.GetRequiredService<IService<RecordCapRefusalRequest, ExtraUsageAsk>>().Handle(request,
+                cancellationToken).ConfigureAwait(false);
             if (asked.IsError)
             {
                 LogNotAsked(logger, request.Launch.Value, asked.Error.Code, asked.Error.Message);

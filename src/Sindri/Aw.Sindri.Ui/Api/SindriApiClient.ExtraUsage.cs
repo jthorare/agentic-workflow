@@ -12,5 +12,6 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<ExtraUsageView>> DecideExtraUsage(Uri api, ExtraUsageDecisionBody decision, CancellationToken cancellationToken) =>
-        Call<ExtraUsageView>(api, HttpMethod.Post, "/sindri/quota/extra-usage-decision", cancellationToken, new CallOptions(Content: AwJson.Serialize(decision, Json)));
+        Call<ExtraUsageView>(api, HttpMethod.Post, "/sindri/quota/extra-usage-decision", cancellationToken,
+            new CallOptions(Content: AwJson.Serialize(decision, Json)));
 }

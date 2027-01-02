@@ -30,7 +30,8 @@ public sealed record ExtraUsageAsk(
     /// <param name="now">The time of the refusal.</param>
     /// <returns>The ask.</returns>
     public ExtraUsageAsk Refused(long neededMicroUsd, DateTimeOffset now) =>
-        !IsOf(now) || (State == ExtraUsageState.Approved && neededMicroUsd > MaxMicroUsd) ? New(Launch, neededMicroUsd, now) : this with { NeededMicroUsd = neededMicroUsd };
+        !IsOf(now) || (State == ExtraUsageState.Approved && neededMicroUsd > MaxMicroUsd)
+            ? New(Launch, neededMicroUsd, now) : this with { NeededMicroUsd = neededMicroUsd };
 
     /// <summary>The ask as it stands now: unanswered past its time.</summary>
     /// <param name="now">The time.</param>

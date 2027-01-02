@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.ExtraUsage;
 /// <param name="log">Writes 'quota.decision'.</param>
 /// <param name="callers">The caller: the owner only.</param>
 /// <param name="clock">The time.</param>
-internal sealed class DecideExtraUsageService(IExtraUsageStore store, ILaunchFiles files, ExtraUsageRows rows, ExtraUsageLog log, ICallerContextAccessor callers, TimeProvider clock)
+internal sealed class DecideExtraUsageService(IExtraUsageStore store, ILaunchFiles files, ExtraUsageRows rows, ExtraUsageLog log,
+    ICallerContextAccessor callers, TimeProvider clock)
     : IService<DecideExtraUsageRequest, ExtraUsageRow>
 {
     public async ValueTask<Result<ExtraUsageRow>> Handle(DecideExtraUsageRequest request, CancellationToken cancellationToken)
@@ -42,7 +43,8 @@ internal sealed class DecideExtraUsageService(IExtraUsageStore store, ILaunchFil
             return SindriErrors.ModelPickLocked.With(locked);
         }
 
-        var decided = await store.DecideAsync(new ExtraUsageDecision(request.LaunchId, request.Action, request.MaxMicroUsd), clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var decided = await store.DecideAsync(new ExtraUsageDecision(request.LaunchId, request.Action, request.MaxMicroUsd), clock.GetUtcNow(),
+            cancellationToken).ConfigureAwait(false);
         if (decided.IsError)
         {
             return decided.Error;
@@ -50,7 +52,8 @@ internal sealed class DecideExtraUsageService(IExtraUsageStore store, ILaunchFil
 
         AskToSwitch(request.LaunchId, request.Action);
         var payload = new QuotaDecided(request.LaunchId, request.Action.ToString(), decided.Value.MaxMicroUsd);
-        return await log.Append(EventTypes.QuotaDecision, payload, $"{request.LaunchId.Value}:{callers.Current?.CommandId.Value}", cancellationToken).ConfigureAwait(false) is { } refused
+        return await log.Append(EventTypes.QuotaDecision, payload, $"{request.LaunchId.Value}:{callers.Current?.CommandId.Value}",
+            cancellationToken).ConfigureAwait(false) is { } refused
             ? refused
             : row with { State = decided.Value.State, MaxMicroUsd = decided.Value.MaxMicroUsd };
     }
