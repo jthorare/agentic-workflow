@@ -41,6 +41,9 @@ internal static class BoardsServiceCollectionExtensions
             .AddScoped<ICardSeats>(static sp =>
                 new CardSeatChoices(sp.GetRequiredService<CardSeats>(), sp.GetRequiredService<IAgentCatalog>(), sp.GetRequiredService<IStartChecks>(),
                     sp.GetRequiredService<IApprovedProfile>()))
+            // 'board_card_merge'
+            .AddSingleton<IBoardMergePort>(static sp =>
+                new ScopedBoardMergePort((merge, ct) => InBoardScope(sp, (WorkflowBoardCardMerger merger) => merger.Merge(merge, ct))))
             .AddSingleton<IBoardWritePort>(static sp =>
                 new ScopedBoardWritePort((b, ct) =>
                     InBoardScope(sp, (WorkflowBoardWriter writer) => writer.CreateBoard(b, ct)), (c, ct) =>
@@ -89,7 +92,11 @@ internal static class BoardsServiceCollectionExtensions
             // 'board-pr-sweep' (D14): a closed PR's bound worktrees turn reclaimable
             .AddScoped<IScheduledService, BoardPrSweepService>().AddSingleton(BoardPrSweepService.BuiltIn);
 
-    private static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
+    /// <summary>Runs one call of a scoped board service for an engine block, which is a singleton.</summary>
+    /// <param name="provider">The root provider.</param>
+    /// <param name="action">The call.</param>
+    /// <returns>The call's answer.</returns>
+    internal static async ValueTask<Result<T>> InBoardScope<TService, T>(IServiceProvider provider, Func<TService, ValueTask<Result<T>>> action)
         where TService : notnull
     {
         var scope = provider.CreateAsyncScope();

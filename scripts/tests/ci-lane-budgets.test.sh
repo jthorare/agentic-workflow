@@ -402,7 +402,7 @@ test_ci_times_the_lanes_from_the_test_reports_and_ci_result_needs_every_job() {
     [ "$job" = ci-result ] || has -x "$job" <<<"$needs" || fail "CI result does not need the job '$job'"
   done
   has -x dotnet-budgets <<<"$jobs" && fail "the dotnet-budgets job is back: it builds and runs every test a second time"
-  step="$(awk '/^      - / { if (on) exit; buf = "" } { buf = buf $0 "\n" } /run: node scripts\/ci\/lane-budgets\.mjs --from-results TestResults$/ { on = 1 } END { if (on) printf "%s", buf }' "$ci")"
+  step="$(awk '/^      - / { if (on) exit; buf = "" } { buf = buf $0 "\n" } /^ +node scripts\/ci\/lane-budgets\.mjs --from-results TestResults / { on = 1 } END { if (on) printf "%s", buf }' "$ci")"
   [ -n "$step" ] || fail "no step reads the lane times from TestResults"
   has -F 'always()' <<<"$step" || fail "the lane times must be read after a red test run too:
 $step"

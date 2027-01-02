@@ -31,6 +31,12 @@ public static class OwnerApproval
     /// <returns>True for the person at the keyboard.</returns>
     internal static bool AtKeyboard(string actor) => actor.StartsWith(CallerContext.HumanPrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(actor[CallerContext.HumanPrefix.Length..]);
 
+    /// <summary>Whether this actor is the owner at this computer, for what no agent may decide: a 'human:' actor that isn't the Mate.</summary>
+    /// <param name="actor">The actor as the ledger keeps it.</param>
+    /// <returns>True for the owner.</returns>
+    public static bool IsOwner(string? actor) =>
+        actor is not null && AtKeyboard(actor) && !string.Equals(actor, CallerContext.MateActor, StringComparison.Ordinal);
+
     /// <summary>The paired device that gave a recorded answer ('remote:dev_…').</summary>
     /// <param name="actor">The actor the answer carries.</param>
     /// <returns>The device, or null when no paired device gave it or a paired device's yes doesn't count.</returns>

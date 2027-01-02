@@ -29,6 +29,12 @@ internal sealed partial class HomeViewModel
 
     public PhoneCommand ClearNotice => field ??= new(() => NavigationNotice = null);
 
+    /// <summary>Gets a value indicating whether an answer is typed in Needs You and not sent. It is kept nowhere else.</summary>
+    internal bool HoldsAnswer => Pages.Any(static p => p.Model is NeedsYouViewModel { HoldsText: true });
+
+    /// <summary>Whether a tab is what the person sees.</summary>
+    internal bool Shows(PhoneTabId tab) => Sheet is null && Shown?.Id == tab;
+
     /// <summary>Gets the tabs. Both lists hold the same objects, so only opening or closing the phone makes a button.</summary>
     public IReadOnlyList<TabItem> Tabs => IsWide ? AllTabs : ClosedTabs;
 

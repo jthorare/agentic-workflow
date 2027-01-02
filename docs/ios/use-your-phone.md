@@ -135,24 +135,51 @@ Tap **Usage**. It shows the limits of Claude and Codex, the time they reset and 
 
 ## Notifications
 
-The app can tell you when a question waits. It is off at first.
+The app can tell you when a question waits, a pull request is ready or a card asks the Mate. It is off at first.
 
 1. Tap the computer's name, then **Computers** opens.
 2. Tap **Notifications**.
 3. Turn on the switch of a computer.
 4. Tap **Allow** if iOS asks.
 
-The notification says only how many questions wait. A question that you answer within 20 seconds sends nothing. Tap it to open **Needs You** on that computer.
+The switches **Needs You**, **PR ready** and **Mate** hold for every computer. A computer that isn't connected hears of a change at its next connect.
 
-The builds so far don't have Apple's permission for notifications. A switch that you turn on then says **Apple gave this phone no address for notifications.** The computer also needs an Apple key: run `sindri doctor` there.
+A notification names the card or the pull request. Sindri takes out passwords and keys first. A question that you answer within 20 seconds sends nothing. Tap a notification to open its page on the computer it came from. Reviews has no page on the phone yet, so a pull request's notification names it and you review it on the computer.
+
+**Who can read it.** iOS shows a notification's text on the locked phone unless you change that. The page warns you while it does. Tap **Open Settings**, then **Notifications** and **Show Previews**, and choose **When Unlocked**. The Lock Screen then says **Work waiting in Sindri**.
+
+**Answer without opening the app.** Hold the notification and tap **Reply**. The iPhone asks for you first.
+
+- Only a question that Sindri marks as low risk has **Reply**. Every other question opens the app.
+- **Reply to Mate** is there while the app's lock is off. With the lock on, turn on **Reply to Mate without opening Sindri** first.
+- If the computer didn't confirm your reply within 22 seconds, a notice says **Your reply may not have arrived**. Tap it: your text is back in the box. Check the question before you send it again.
+
+The installed build needs Apple's permission for notifications. Without it a switch that you turn on says **Apple gave this phone no address for notifications.** The computer also needs an Apple key: run `sindri doctor` there.
 
 | The row or the page says | Do this |
 |---|---|
-| **Tells this phone when a question waits** | Nothing. |
+| **Sends notifications to this phone** | Nothing. |
 | **Turned on at the next connect** or **Turned off at the next connect** | Connect to that computer. |
-| **Has no Apple key yet. See its Sindri settings.** | Run `sindri doctor` on the computer. |
+| **Has no Apple key yet. Run 'sindri doctor' on it for the steps.** | Run `sindri doctor` on the computer. |
 | **Its Sindri is too old for notifications. Update Sindri on it.** | Update Sindri on the computer. |
 | **iPhone blocks notifications for Sindri** | Tap **Open Settings** and allow them. |
+
+## Widgets
+
+A widget shows what waits for you without opening the app. Add one like any other widget: hold an empty place on the Home Screen, tap **Edit**, then **Add Widget** and choose Sindri.
+
+| Size | Shows | Tap |
+|---|---|---|
+| Small | How many questions wait and how many reviews | The number opens **Needs You** |
+| Medium | The number and the first question or two | A row opens its page. The speech bubble opens the Mate |
+| Large | **Needs You**, **Reviews** or **Boards**, up to five rows | The three numbers switch the list. **Mate**, **Reviews** and **Refresh** open the app |
+| Lock Screen | The number, with or without the first question | Opens the app |
+
+- Tap the computer's name for the next computer. **All computers** counts them together. Every widget shows the same choice.
+- **Read 10:20** means the rows are more than 15 minutes old. **Offline** means the last try didn't reach the computer. The rows are then from the time it shows.
+- A widget changes when you use the app, when you leave it and, with **Notifications** on, when something changes on the computer. iOS can hold such a change back. **Refresh** reads every computer now.
+- A locked phone shows the numbers and hides the titles. To show them, allow it in iPhone **Settings**, at the passcode page's **Allow Access When Locked**.
+- A computer that you remove leaves the widgets at once.
 
 ## Lock with Face ID
 
@@ -210,8 +237,9 @@ On **Mate**, tap **Terminal** first. **Hide terminal** closes it again.
 | **Commands that start with / or ! only work in the terminal.** | Type the command in the terminal. |
 | **Couldn't load older messages. Try again** | Tap it. |
 | **Can't reach Studio Mac. Tap it to try again.** | Tap the computer in the list. |
-| **A question waits on Studio Mac. Opening it drops the text you haven't sent on** another computer. | Send your text first. Then tap the computer. |
-| **That notification is from Studio Mac. It wasn't opened because this page is open.** | Finish the page. Then tap **Needs You**. |
+| **A notification is waiting. Send or clear your answer on** another computer**, then tap its name.** | Send or clear the text. Then tap the computer's name: the notification opens. |
+| **A notification is waiting. Finish this page and Sindri opens it.** | Finish the page or go back. |
+| **That notification is from a computer this phone isn't paired with.** | Add the computer again if you still use it. |
 | **Not sure it started.** | Look on the computer. Then tap **Check again**. |
 | **It may still be starting.** | Wait. Then tap **Check again**. |
 | **The computer couldn't start it. Check tmux and the repo there, then try again.** | Check both on the computer. |

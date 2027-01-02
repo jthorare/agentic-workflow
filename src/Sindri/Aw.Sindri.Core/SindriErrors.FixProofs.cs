@@ -30,7 +30,13 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ProofOutcomeMissing = new("SND-PROOF-008", ErrorKind.Invalid,
         "Missing proof outcome (fix: emit at least one objective before->after or invariant ProofOutcome)");
 
+    /// <summary>SND-PROOF-009: the board's proof command ended with another code than 0, ran too long or could not start.</summary>
+    public static readonly ErrorDefinition ProofCommandFailed = new("SND-PROOF-009", ErrorKind.Conflict, "The proof command did not pass");
+
+    /// <summary>SND-PROOF-010: the board names no proof command, or its repository is not one of the profile's.</summary>
+    public static readonly ErrorDefinition ProofCommandMissing = new("SND-PROOF-010", ErrorKind.Conflict, "The board has no proof command that can run");
+
     private static ErrorDefinition[] EveryFixProof() =>
         [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed,
-            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing];
+            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing, ProofCommandFailed, ProofCommandMissing];
 }

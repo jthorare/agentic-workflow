@@ -6,7 +6,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// One card of a board. Its texts come from issues, pull requests and agents, and are shown as plain text. It stays the same object, and so the same drawing with
 /// its focus and cursor, while what Sindri says about it changes.
 /// </summary>
-internal sealed class PhoneBoardCard : ObservableObject, IListed
+internal sealed partial class PhoneBoardCard : ObservableObject, IListed
 {
     private readonly CardTaps _taps;
     private Uri? _issuePage;

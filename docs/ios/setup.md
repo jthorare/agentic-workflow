@@ -122,7 +122,7 @@ To ask for a check, open a `[validate]` issue from your user ([mac-box.md](mac-b
 
 ## C. TestFlight (your user)
 
-1. Do "One-time setup" in `docs/ios/testflight.md`. It asks for your encryption answer in `release.conf`.
+1. Do "One-time setup" in `docs/ios/testflight.md`. It asks for your encryption answer in `release.conf`. Then turn on the rights of the app and its widget ("The app's rights" there): the App Group `group.<BUNDLE_ID>` and the id `<BUNDLE_ID>.widget`.
 2. Build and test once without uploading. This needs no key.
 
 ```bash

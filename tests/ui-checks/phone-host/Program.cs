@@ -38,6 +38,7 @@ var ports = new PhonePorts(
     memory,
     memory,
     memory,
+    new NoNotices(Say),
     memory,
     memory,
     TimeProvider.System);

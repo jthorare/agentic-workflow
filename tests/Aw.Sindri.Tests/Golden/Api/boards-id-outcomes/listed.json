@@ -1,0 +1,51 @@
+{
+  "asOf": {
+    "cursor": 5,
+    "ledgerHead": 5,
+    "projectedAt": "2026-01-01T00:00:00.0000000Z",
+    "rebuilding": false,
+    "stalled": false
+  },
+  "board": "brd-golden",
+  "closePolicy": null,
+  "autoMergeProven": false,
+  "provenCount": 1,
+  "unprovenCount": 1,
+  "staleCount": 0,
+  "subjectivePendingCount": 0,
+  "outcomes": [
+    {
+      "card": "crd-proven",
+      "cardTitle": "Card crd-proven",
+      "column": "In Progress",
+      "finished": false,
+      "status": "proven",
+      "headCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcome": {
+        "headline": "Smaller page",
+        "metric": "KB",
+        "before": "65.8",
+        "after": "9.4",
+        "delta": "-86%",
+        "evidenceRef": "pack.json",
+        "kind": "objective",
+        "shape": "metricDelta",
+        "unit": null,
+        "improved": true
+      },
+      "outcomeCount": 1,
+      "hasPictures": false,
+      "provenance": "sindri:run-1",
+      "recordedAt": "2026-01-01T00:00:00.0000000Z"
+    },
+    {
+      "card": "crd-unproven",
+      "cardTitle": "Card crd-unproven",
+      "column": "In Progress",
+      "finished": false,
+      "status": "unproven",
+      "outcomeCount": 0,
+      "hasPictures": false
+    }
+  ]
+}

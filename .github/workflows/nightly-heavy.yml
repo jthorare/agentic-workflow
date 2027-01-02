@@ -1,0 +1,167 @@
+# Nightly heavy — the slow proofs of main that a pull request runs only when it touches them: every NativeAOT smoke, the hook contracts
+# and the scaffold generators end to end. Also the lane times of each package measured alone, which no pull request does. The cutover proof is weekly (cutover-prove.yml),
+# and the tests themselves run every 6 hours (main-watch.yml). Lane=heavy tests stay by hand.
+# Same workflow rules as ci.yml, with one exception: the alert job may write issues, and it runs no code of the repo.
+name: Nightly heavy
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-heavy
+  cancel-in-progress: false
+
+jobs:
+  aot:
+    name: NativeAOT smokes and hook contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: NativeAOT smoke tests
+        # Every smoke but the Sindri host's, which needs bubblewrap: main-watch.yml runs that one.
+        run: |
+          shopt -s nullglob
+          for smoke in src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh; do
+            [ "$smoke" != src/Sindri/aot-smoke/run.sh ] || continue
+            echo "== $smoke"
+            bash "$smoke"
+          done
+      - name: Hook contract (real hooks against the C# judge)
+        run: AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh
+      - name: Hook contract, sindri
+        run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
+      - name: Bash suites that build a .NET tool
+        run: |
+          bash scripts/tests/forge-fixture.test.sh
+          bash scripts/tests/cutover-clean-ts.test.sh
+
+  scaffold:
+    name: C# scaffold generators
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: Scaffold, build and test a small cli and a full http package, then remove them
+        # docs/csharp/scaffolds/new-package.md "Done criteria": the generators' own CI test, against the real root
+        # files. Each package lives in a throwaway git worktree that the script removes. A NuGet feed error (the
+        # generators restore new projects over the network) gets one retry, like the .NET job's restore.
+        run: |
+          set +e
+          bash scripts/scaffold/e2e.sh 2>&1 | tee "$RUNNER_TEMP/scaffold-e2e.log"
+          code="${PIPESTATUS[0]}"
+          if [ "$code" -ne 0 ] && grep -qE 'NU1900|NU1301|Unable to load the service index' "$RUNNER_TEMP/scaffold-e2e.log"; then
+            echo "::warning::NuGet feed error during the scaffold e2e — retrying once in 30s"
+            sleep 30
+            bash scripts/scaffold/e2e.sh
+            code=$?
+          fi
+          exit "$code"
+
+  lane-times:
+    name: Lane times per package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: dotnet build
+        run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
+      - name: Fetch the pinned Temporal binaries
+        run: |
+          scripts/binaries-lock.sh fetch temporal
+          scripts/binaries-lock.sh fetch temporal-test-server
+      - name: Git does no maintenance behind a test
+        # ci.yml says why: a detached 'git maintenance run --auto' can delete a folder that a test is just making.
+        run: git config --global maintenance.auto false
+      - name: Install zsh for the ssh link script tests
+        run: command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+      - name: Each package's lanes, one after the other
+        # ci.yml reads the times out of a run where every project competes for the cores. These are the times of each project alone.
+        run: node scripts/ci/lane-budgets.mjs
+
+  alert:
+    name: Open an issue
+    needs: [aot, scaffold, lane-times]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # No checkout and no action: nothing from the repo runs beside a token that can write.
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or add the run to the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The nightly heavy run failed on main"
+          body="nightly-heavy.yml failed: $RUN_URL"
+          open="$(gh issue list --state open --limit 200 --json number,title,author \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t and .author.is_bot)][0].number // empty')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

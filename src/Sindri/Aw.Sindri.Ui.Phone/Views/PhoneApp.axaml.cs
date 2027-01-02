@@ -24,6 +24,9 @@ public sealed class PhoneApp : Application
 
     private bool _contrast;
 
+    /// <summary>Gets what notifications do, or null in an app without ports. It shares Siri's saved computers: a second copy would write over the first.</summary>
+    internal NoticeHost? Notices => field ??= _ports is null ? null : new NoticeHost(_ports, Intents?.Book);
+
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
     {
@@ -51,9 +54,10 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book ?? Notices?.Book);
             lifetime.MainView = new PhoneView { DataContext = _phone };
             _ = Follow(_ports.System);
+            Notices?.Attach(_phone);
             Intents?.Attach(_phone);
         }
 
@@ -69,6 +73,9 @@ public sealed class PhoneApp : Application
     /// <summary>The app went to the background. Call it there and not when it only lost the focus: the phone's own owner check takes the focus too.</summary>
     /// <returns>Ends when nothing secret is held any more.</returns>
     public Task Leave() => _phone?.Leave() ?? Task.CompletedTask;
+
+    /// <summary>The app is in front of a person: call it each time that it becomes active. Only the first time does anything.</summary>
+    public void Launched() => _phone?.Launched();
 
     /// <summary>The app is on the screen again.</summary>
     /// <returns>Ends when the link was told.</returns>

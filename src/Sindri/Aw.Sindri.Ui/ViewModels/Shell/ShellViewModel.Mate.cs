@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 /// <summary>The shell's Centralized Mate drawer (<see cref="ShellViewModel"/>, continued; Boards PR 8).</summary>
 internal sealed partial class ShellViewModel
 {
-    /// <summary>The Mate's drawer: Cmd+Shift+M (Ctrl+Shift+M elsewhere) opens and closes it over any page.</summary>
+    /// <summary>The Mate's drawer: Cmd+Shift+M (Ctrl+Shift+M elsewhere) opens and closes it beside any page.</summary>
     public MateDrawerViewModel Mate { get; private set; }
 
     [MemberNotNull(nameof(Mate))]

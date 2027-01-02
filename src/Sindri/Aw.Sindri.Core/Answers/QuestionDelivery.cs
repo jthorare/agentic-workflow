@@ -70,10 +70,27 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return open.Error;
         }
 
+        if (open.Value is { Payload.HumanOnly: true } && HumanOnlyRefusal(answer) is { } notOwner)
+        {
+            return notOwner;
+        }
+
         var send = new Send(answer, given, expected, grant);
         return open.Value is { Payload.Launch: { } launch } agents
             ? await Say(send, agents.Round, launch, cancellationToken).ConfigureAwait(false)
             : await ToWorkflow(send, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Why this caller may not answer a question that is only for the owner, or null when it may.</summary>
+    /// <param name="answer">The answer, with who gives it.</param>
+    /// <returns>The refusal, or null.</returns>
+    public static Error? HumanOnlyRefusal(GraphAnswer answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return Commands.OwnerApproval.IsOwner(answer.By)
+            ? null
+            : SindriErrors.AuthRefused.With(
+                $"'{answer.Node.Value}' asks the owner only; nothing was answered (fix: answer it yourself in the app or with 'sindri answer')");
     }
 
     private async ValueTask<Result<string>> ToWorkflow(Send send, CancellationToken cancellationToken)
@@ -270,13 +287,10 @@ public sealed class QuestionDelivery(IWorkflowRunStore runs, QuestionAsks asks, 
             return run.Error;
         }
 
-        if (run.Value.Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled)
-        {
-            return SindriErrors.GraphRunEnded.With($"the run '{answer.Run.Value}' already ended; there is nothing to answer");
-        }
-
-        return run.Value.Status == WorkflowRunStatus.Queued
-            ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
+        return run.Value.Status is WorkflowRunStatus.Succeeded or WorkflowRunStatus.Failed or WorkflowRunStatus.Cancelled
+            ? SindriErrors.GraphRunEnded.With($"the run '{answer.Run.Value}' already ended; there is nothing to answer")
+            : run.Value.Status == WorkflowRunStatus.Queued
+                ? SindriErrors.GraphNotWaiting.With($"the run '{answer.Run.Value}' is queued; it has asked nothing yet")
             : null;
     }
 
