@@ -4,7 +4,7 @@ using Aw.Kernel;
 using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Contracts.Context.Http;
 
-namespace Aw.Sindri.Host.Commands.Context;
+namespace Aw.Sindri.Host.Commands;
 
 /// <summary>The two HTTP reads used by context eval. Probes are scored locally.</summary>
 internal sealed class ContextEvalClient(ControlPlaneClient client, Output output)

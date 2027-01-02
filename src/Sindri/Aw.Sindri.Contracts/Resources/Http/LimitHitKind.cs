@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Aw.Sindri.Contracts.Json;
+using Aw.Sindri.Contracts.Converters;
 
 namespace Aw.Sindri.Contracts.Resources.Http;
 
