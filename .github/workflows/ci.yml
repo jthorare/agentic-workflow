@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: probe-${{ github.sha }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   # A superseded PR run is cancelled.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -67,7 +67,7 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           AW_CI_FULL_SOLUTION: ${{ vars.AW_CI_FULL_SOLUTION }}
         run: >-
-          bash scripts/ci/changed-areas.sh pull_request HEAD~1 main main
+          bash scripts/ci/changed-areas.sh "$EVENT_NAME" "${BASE_SHA:-}" "${BASE_REF:-}" "${DEFAULT_BRANCH:-}"
           >> "$GITHUB_OUTPUT"
 
   bash-tests-linux:
@@ -363,7 +363,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Flaky tests to leave out (pull requests only)
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
         # The list comes from main, never from the pull request. Main runs every test, so a listed one can earn its way out. No list, or one
         # that can't be read, leaves nothing out. docs/testing/quarantine.md
         run: |
@@ -550,7 +550,7 @@ jobs:
       - name: dotnet format (the files the pull request changes)
         if: env.CHANGED == 'true' && env.FULL != 'true'
         env:
-          BASE: HEAD~1
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: bash scripts/ci/format-pr.sh "$BASE"
 
   scaffold:
