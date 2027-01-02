@@ -221,6 +221,8 @@ S
 # mac_run COMMAND...: with the stubs first on PATH and a temp home; sets OUT and CODE
 mac_run() { OUT=$(env HOME="$MAC/home" PATH="$MAC/bin:$PATH" "$@" 2>&1 </dev/null); CODE=$?; }
 called() { grep -qF -- "$2" "$MAC/calls/$1" 2>/dev/null; }   # called TOOL TEXT
+until_true() { local i=0; until "$@"; do i=$((i + 1)); [ $i -lt 600 ] || return 1; sleep 0.1; done; }   # a minute at most
+set_state() { sed 's/\("udid":"'"$1"'"[^}]*"state":"\)[^"]*/\1'"$2/" "$MAC/fake/devices.json" >"$MAC/fake/d.json" && cp "$MAC/fake/d.json" "$MAC/fake/devices.json"; }   # set_state UDID Booted|Shutdown
 calls_reset() { rm -f "$MAC"/calls/* "$MAC"/env/*; }
 
 PASS=0; FAIL=0
