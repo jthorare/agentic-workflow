@@ -115,7 +115,7 @@ public sealed class FailureFlowTests
         _rig.Machine.Reachable = false;
         await (await Fails("Can't reach studio-mac")).Back.Run();
         var row = Assert.Single(_rig.On<ComputersViewModel>().Rows);
-        Assert.Equal(("joi@studio-mac.local · asleep or off", PhoneTone.Warning), (row.Line, row.Tone));
+        Assert.Equal(("joi@studio-mac.local", "asleep or off", PhoneTone.Warning), (row.Address, row.Status, row.Tone));
     });
 
     [Fact]

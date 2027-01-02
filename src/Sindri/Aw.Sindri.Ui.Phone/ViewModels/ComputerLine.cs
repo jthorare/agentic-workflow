@@ -12,8 +12,8 @@ internal static class ComputerLine
     /// <param name="state">Where its link stands.</param>
     /// <param name="now">The phone's local time.</param>
     /// <param name="dayFirst">True where the region writes the day before the month.</param>
-    /// <returns>Both.</returns>
-    internal static (string Line, PhoneTone Tone) For(SavedComputer saved, LinkState state, DateTimeOffset now, bool dayFirst)
+    /// <returns>Each apart, as the list gives the address and the status a line of their own where one line is too short.</returns>
+    internal static (string Address, string Status, PhoneTone Tone) For(SavedComputer saved, LinkState state, DateTimeOffset now, bool dayFirst)
     {
         var (words, tone) = state switch
         {
@@ -24,7 +24,7 @@ internal static class ComputerLine
             { Phase: LinkPhase.Reconnecting or LinkPhase.CheckingLink } => ("reconnecting", PhoneTone.Warning),
             _ => ("connecting", PhoneTone.Warning),
         };
-        return ($"{saved.Computer.User}@{saved.Computer.Host} · {words}", tone);
+        return ($"{saved.Computer.User}@{saved.Computer.Host}", words, tone);
     }
 
     private static string Last(DateTimeOffset? connected, DateTimeOffset now, bool dayFirst)

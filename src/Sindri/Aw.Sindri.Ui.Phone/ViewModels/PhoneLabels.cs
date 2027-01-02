@@ -10,6 +10,9 @@ internal static partial class PhoneLabels
     internal const string Computers = "Computers";
     internal const string AddComputer = "Add computer";
     internal const string EditComputer = "Edit computer";
+    internal const string ShowKey = "Show this phone's key";
+    internal const string WithPassword = "Password";
+    internal const string WithKey = "SSH key";
     internal const string EnterPassword = "Enter password";
     internal const string Connect = "Connect";
     internal const string Save = "Save";

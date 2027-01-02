@@ -17,11 +17,6 @@ internal static partial class PhoneFixtures
 
     private static readonly Dictionary<string, Func<object>> _all = new(Others(), StringComparer.Ordinal)
     {
-        ["1-computers"] = () => List(
-            new ComputerRow("studio-mac", "dev@studio-mac.local · connected", PhoneTone.Ok, Nothing()),
-            new ComputerRow("devbox", "dev@192.168.1.20 · last connected yesterday", PhoneTone.Neutral, Nothing()),
-            new ComputerRow("work laptop", "dev@work-mbp.local · asleep or off", PhoneTone.Warning, Nothing())),
-        ["1b-computers-empty"] = () => List(),
         ["2-add-computer"] = () => Form(FormMode.Add, "studio-mac.local"),
         ["2r-add-computer-pasted"] = () => Form(FormMode.Add, "ssh dev@studio-mac.local -p 2222"),
         ["2c-edit-computer"] = () => Form(FormMode.Edit, "studio-mac.local"),
@@ -57,9 +52,6 @@ internal static partial class PhoneFixtures
         ["8c-live-wall-away"] = static () => WallFixtures.Away(Home(LinkState.Connected(7415), "Wall")),
         ["8b-live-wall-older"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Older: true)),
         ["8j-live-wall-empty"] = () => Home(LinkState.Connected(7415), "Wall", sample: new Sample(Empty: true)),
-        ["10-usage"] = () => Home(LinkState.Connected(7415), "Usage"),
-        ["10b-usage-unseen"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true)),
-        ["10c-usage-unread"] = () => Home(LinkState.Connected(7415), "Usage", sample: new Sample(Empty: true, Lanes: "unavailable")),
         ["E1-boards-empty"] = () => Home(LinkState.Connected(7415), sample: new Sample(Empty: true)),
         ["E2-needs-you-empty"] = () => Home(LinkState.Connected(7415), "Needs You", sample: new Sample(Empty: true)),
         ["5.1-wrong-password"] = () => Failure(LinkFailure.WrongPassword),
@@ -108,13 +100,6 @@ internal static partial class PhoneFixtures
 
     private static PhoneCommand Nothing() => new(Skip);
 
-    private static ComputersViewModel List(params ComputerRow[] rows)
-    {
-        var list = new ComputersViewModel(Skip, Skip, Skip, Skip, Wait);
-        list.Show(rows, "After 5 minutes", setAside: null);
-        return list;
-    }
-
     private static ComputerFormViewModel Form(FormMode mode, string host) =>
         new(mode, _studio, new OneTimePassword(), new FormActions(static _ => Task.CompletedTask, static _ => Task.CompletedTask, Skip, Skip)) { Host = host };
 
@@ -147,7 +132,9 @@ internal static partial class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up");
+    private sealed partial record Sample(
+        bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk",
+        string Lanes = "not-set-up", bool High = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)
@@ -202,6 +189,8 @@ internal static partial class PhoneFixtures
     {
         "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
+        // why: it says when it was read, and its picture is compared with an approved one
+        "Usage" => new UsageViewModel(context.Api, context.Address, new StillClock(), static (_, _) => { }, Skip),
         _ => null,
     };
 #pragma warning restore CA2000
@@ -236,7 +225,7 @@ internal static partial class PhoneFixtures
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
 
-        private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets Dec 23 17:00 UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
+        private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets Jan 3 17:00 UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Now(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
@@ -248,6 +237,8 @@ internal static partial class PhoneFixtures
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{sample.Lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(sample.Lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
+            (_, "/sindri/usage-limits") when sample.High => PhoneCardFixtures.Limits(new StillClock().GetUtcNow(), hours: "78", week: "93"),
+            (true, "/sindri/sessions") => PhoneCardFixtures.NoSessions,
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
             (_, "/sindri/agents/wake") => PhoneSeatFixtures.Woke,
@@ -262,7 +253,8 @@ internal static partial class PhoneFixtures
 
         private static string Body(string path) => path switch
         {
-            "/sindri/usage-limits" => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow()),
+            "/sindri/usage-limits" => PhoneCardFixtures.Limits(new StillClock().GetUtcNow()),
+            "/sindri/sessions" => PhoneCardFixtures.Sessions,
             "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
             "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
             "/sindri/home" => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":1,"moving":0,"snoozed":0,"done":0},"needsYou":[{{{LimitedRow}}}],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"ok","lastGoodRead":"2026-01-01T00:00:00Z"}]}""",

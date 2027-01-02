@@ -96,7 +96,8 @@ public sealed class KeychainRefusedTests : IDisposable
         {
             var form = await rig.Form();
             rig.Keys.Refuses = true;
-            await form.UseKey.Run();
+            await form.PickKey.Run();
+            await form.Submit.Run();
             var failure = rig.On<FailureViewModel>();
 
             rig.Keys.Refuses = false;
