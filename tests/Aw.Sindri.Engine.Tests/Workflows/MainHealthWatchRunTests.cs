@@ -303,6 +303,111 @@ public sealed class MainHealthWatchRunTests
         Assert.Equal(2, rig.Notify.Posted.Count);
     }
 
+    [Fact]
+    public async Task A_failed_scheduled_run_files_a_card_and_stays_red_behind_newer_green_pushes_until_that_workflow_passes()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        var failedWatch = On("schedule", Run(601, 700000001, "Main watch", "aaa1111000000000000000000000000000000000", "completed", "failure"));
+        var oldBuild = Run(600, 464695966, "Main build", "aaa1111000000000000000000000000000000000", "completed", "success");
+        var greenPush = Run(602, 464695966, "Main build", "bbb2222000000000000000000000000000000000", "completed", "success");
+
+        env.Handler.NextBody = BulkyPayload([greenPush, failedWatch, oldBuild], padTo: 4);
+        _ = await RunTick(rig, workflow, occurrence: 1);
+
+        var card = Assert.Single(env.Boards.Cards);
+        Assert.Equal("main-ci-red:jthorare/agentic-workflow:aaa1111", card.LocalKey);
+        Assert.Equal("Main CI red on aaa1111: Main watch (failure)", Assert.Single(rig.Ports.Notified));
+
+        var secondPush = Run(603, 464695966, "Main build", "ccc3333000000000000000000000000000000000", "completed", "success");
+        env.Handler.NextBody = BulkyPayload([secondPush, greenPush, failedWatch, oldBuild], padTo: 5);
+        _ = await RunTick(rig, workflow, occurrence: 2);
+        _ = Assert.Single(rig.Ports.Notified);
+        _ = Assert.Single(env.Memory.AllFacts);
+
+        var passedWatch = On("schedule", Run(604, 700000001, "Main watch", "ccc3333000000000000000000000000000000000", "completed", "success"));
+        env.Handler.NextBody = BulkyPayload([passedWatch, secondPush, greenPush, failedWatch, oldBuild], padTo: 6);
+        _ = await RunTick(rig, workflow, occurrence: 3);
+        Assert.Equal(["Main CI red on aaa1111: Main watch (failure)", "Main CI recovered on ccc3333"], rig.Ports.Notified);
+        Assert.Empty(env.Memory.AllFacts);
+    }
+
+    [Fact]
+    public async Task A_second_failure_names_both_commits_and_fixing_it_does_not_alert_again_for_the_first()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        var failedWatch = On("schedule", Run(601, 700000001, "Main watch", "aaa1111000000000000000000000000000000000", "completed", "failure"));
+        var failedBuild = Run(602, 464695966, "Main build", "bbb2222000000000000000000000000000000000", "completed", "failure");
+
+        env.Handler.NextBody = BulkyPayload([failedBuild, failedWatch], padTo: 4);
+        _ = await RunTick(rig, workflow, occurrence: 1);
+        Assert.Equal("Main CI red on bbb2222: Main build, Main watch on aaa1111 (2 failed)", Assert.Single(rig.Ports.Notified));
+
+        var fixedBuild = Run(603, 464695966, "Main build", "ccc3333000000000000000000000000000000000", "completed", "success");
+        env.Handler.NextBody = BulkyPayload([fixedBuild, failedBuild, failedWatch], padTo: 4);
+        var stillRed = await RunTick(rig, workflow, occurrence: 2);
+        Assert.Equal("red", await State(rig, stillRed));
+        _ = Assert.Single(rig.Ports.Notified);
+    }
+
+    [Fact]
+    public async Task A_rerun_of_an_older_failure_holds_recovery_while_it_runs()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        var rerun = On("schedule", Run(601, 700000001, "Main watch", "aaa1111000000000000000000000000000000000", "in_progress", conclusion: null));
+        rerun["run_attempt"] = 2;
+        var greenPush = Run(602, 464695966, "Main build", "bbb2222000000000000000000000000000000000", "completed", "success");
+
+        env.Handler.NextBody = BulkyPayload([greenPush, rerun], padTo: 4);
+
+        Assert.Equal("pending", await State(rig, await RunTick(rig, workflow, occurrence: 1)));
+    }
+
+    [Theory]
+    [InlineData("pull_request")]
+    [InlineData("workflow_dispatch")]
+    public async Task An_older_failure_that_no_push_or_schedule_started_does_not_turn_main_red(string trigger)
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        var other = On(trigger, Run(601, 700000002, "Test branch", "aaa1111000000000000000000000000000000000", "completed", "failure"));
+        var greenPush = Run(602, 464695966, "Main build", "bbb2222000000000000000000000000000000000", "completed", "success");
+
+        env.Handler.NextBody = BulkyPayload([greenPush, other], padTo: 4);
+
+        Assert.Equal("green", await State(rig, await RunTick(rig, workflow, occurrence: 1)));
+    }
+
+    [Fact]
+    public async Task A_full_page_of_runs_fits_the_payload_limit()
+    {
+        var env = await WatchEnv.Create();
+        await using var rig = await GraphRig.StartAsync(env.Blocks());
+        var workflow = await rig.Define(env.Spec);
+        env.Handler.NextBody = BulkyPayload([Run(2000, 464695966, "Main build", "bbb2222000000000000000000000000000000000", "completed", "success")], padTo: 60);
+
+        var run = await RunTick(rig, workflow, occurrence: 1);
+
+        Assert.Contains("per_page=60", Assert.Single(env.Handler.RequestedUris), StringComparison.Ordinal);
+        Assert.False((await rig.Runs.NodeRuns(run.Id, Token)).Value.Single(static n => n.NodeId.Value == "poll").Truncated);
+        Assert.Equal("green", await State(rig, run));
+    }
+
+    private static async Task<string> State(GraphRig rig, WorkflowRun run) =>
+        (await rig.NodeOutput(run.Id, "parse"))!["result"]!["state"]!.GetValue<string>();
+
+    private static JsonObject On(string trigger, JsonObject run)
+    {
+        run["event"] = trigger;
+        return run;
+    }
+
     private static string TwoRunPayload(string sha, string ciStatus, string? conclusion, string buildStatus, string buildConclusion, string repoFullName = "jthorare/agentic-workflow") =>
         BulkyPayload([
             Run(202, 464695966, "Main build", sha, buildStatus, buildConclusion, repoFullName),
@@ -345,7 +450,7 @@ public sealed class MainHealthWatchRunTests
 
     private static string BulkyPayload(IReadOnlyList<JsonObject> headRuns, int padTo, string repoFullName = "jthorare/agentic-workflow")
     {
-        var runs = new JsonArray([.. headRuns]);
+        var runs = new JsonArray([.. headRuns.Select(static run => run.DeepClone())]);
         for (var i = headRuns.Count; i < padTo; i++)
         {
             runs.Add(Run(1000 - i, 380319716, "CI", string.Create(CultureInfo.InvariantCulture, $"old{i:D4}000000000000000000000000000000000"), "completed", "success", repoFullName));
