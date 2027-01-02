@@ -173,6 +173,26 @@ public sealed class DuoPolishTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.65)]
+    public Task A_row_s_progress_line_never_ends_between_a_mark_and_its_word(double text) => OnUi(text, () =>
+    {
+        var window = Show("6-home", 381);
+        var rails = All<TextBlock>(window).Where(static t => t.Text?.Contains("Merged", StringComparison.Ordinal) == true && t.Text.Contains("Agent", StringComparison.Ordinal)).ToList();
+
+        Assert.NotEmpty(rails);
+        foreach (var rail in rails)
+        {
+            var words = rail.Text!;   // why: the query kept only blocks with a text
+            Assert.All(
+                rail.TextLayout.TextLines.Select(l => words.Substring(l.FirstTextSourceIndex, Math.Min(l.Length, words.Length - l.FirstTextSourceIndex)).TrimEnd()),
+                static line => Assert.True(line.Length == 0 || char.IsLetter(line[^1]), $"a line ends with its mark: '{line}'"));
+        }
+
+        window.Close();
+    });
+
     private static string Hex(Color color) => $"#{color.A:x2}{color.R:x2}{color.G:x2}{color.B:x2}";
 
     private static Window Show(string fixture, double width, double height = 678)
