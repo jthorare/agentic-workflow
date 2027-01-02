@@ -1,212 +1,129 @@
-using System.Globalization;
+using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts.Settings;
-using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.FixProofs;
 
 /// <summary>
-/// Runs a board's proof command: a private clone that borrows the repo's objects, checked out detached at the commit, no shell, and an environment of a few named variables.
-/// The agents' worktrees are never used, so what an agent left there can't change the result.
+/// Runs a board's proof command on its own checkout of one commit, outside Sindri's folder. The checkout is a clone that borrows the repo's objects, so no branch or worktree of the repo changes.
+/// The command gets no shell, a short list of variables, and a folder to write its pack to. A benchmark runs on two checkouts (<see cref="PairedBenchmarkCommand"/>).
 /// </summary>
-/// <param name="home">Sindri's folder; each run has a folder of its own under 'proofs/runs'.</param>
-/// <param name="runner">Starts the command.</param>
-/// <param name="environment">This process's environment.</param>
-internal sealed class CheckoutProofCommands(ISindriHome home, IToolRunner runner, Func<IReadOnlyDictionary<string, string>>? environment = null)
-    : IProofCommands
+/// <param name="process">Starts the command.</param>
+/// <param name="benchmark">Measures both sides of a pull request.</param>
+/// <param name="baselines">The accepted pictures.</param>
+internal sealed class CheckoutProofCommands(ProofProcess process, PairedBenchmarkCommand benchmark, IProofBaselines baselines) : IProofCommands
 {
-    private const int PictureLimit = 5 * 1024 * 1024;
-
-    private const int ErrorShown = 400;
-
-    private static readonly TimeSpan _checkout = TimeSpan.FromMinutes(2);
-
-    // how long after the command's own limit its output may take to close: a child it left behind can hold the pipes
-    private static readonly TimeSpan _grace = TimeSpan.FromSeconds(30);
-
-    private static readonly string[] _kept =
-        ["PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "TZ", "DOTNET_ROOT", "SSL_CERT_FILE", "SSL_CERT_DIR"];
-
-    private static readonly byte[] _png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-
     public async ValueTask<Result<ProofCommandRun>> Run(ProofCommandAsk ask, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ask);
-        var folder = Path.Combine(home.Path, "proofs", "runs", ask.Run);
-        var (tree, written) = (Path.Combine(folder, "tree"), Path.Combine(folder, "out"));
         try
         {
-            OwnerOnly.EnsureDirectory(folder);
-            OwnerOnly.EnsureDirectory(written);
-            if (await CheckedOut(ask, tree, cancellationToken).ConfigureAwait(false) is { } failed)
-            {
-                return failed;
-            }
-
-            var ran = await Start(ask, tree, written, cancellationToken).ConfigureAwait(false);
-            return ran.IsError ? ran.Error : await Collect(ask.Config.Mode, ran.Value, written, cancellationToken).ConfigureAwait(false);
+            using var folder = new ProofRunFolder();
+            return await ProofCheckouts.Head(ask, folder.Head, cancellationToken).ConfigureAwait(false) is { } failed ? failed
+                : ask.IsPaired ? await benchmark.Run(ask, folder, cancellationToken).ConfigureAwait(false)
+                : await Single(ask, folder, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return SindriErrors.ProofStoreUnusable.With(e.Message);
         }
-        finally
-        {
-            Remove(folder);
-        }
     }
 
-    private static async ValueTask<Error?> CheckedOut(ProofCommandAsk ask, string tree, CancellationToken cancellationToken)
+    private async ValueTask<Result<ProofCommandRun>> Single(ProofCommandAsk ask, ProofRunFolder folder, CancellationToken cancellationToken)
     {
-        if (!FixProof.IsCommit(ask.Head))
+        if (ProofStart.Find(ask.Config.Command[0], folder.Head) is not { } program)
         {
-            return SindriErrors.ProofHeadMismatch.With("A proof needs a whole commit hash");
-        }
-
-        var has = await GitProcess.Run(ask.RepoPath, ["cat-file", "-e", ask.Head + "^{commit}"], cancellationToken).ConfigureAwait(false);
-        if (has.Exit != 0)
-        {
-            var name = string.Create(CultureInfo.InvariantCulture, $"refs/pull/{ask.Pull}/head");
-            _ = await GitProcess.Run(ask.RepoPath,
-                ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", name],
-                cancellationToken, budget: _checkout).ConfigureAwait(false);
-        }
-
-        // why no hooks and no replaced objects: the tree must be the commit's own, and the checkout must run nothing
-        string[] safe = ["--no-replace-objects", "-c", "core.hooksPath=/dev/null"];
-        var cloned = await GitProcess.Run(ask.RepoPath,
-            [.. safe, "clone", "--quiet", "--local", "--shared", "--no-checkout", "--", ask.RepoPath, tree],
-            cancellationToken, budget: _checkout).ConfigureAwait(false);
-        var placed = cloned.Exit == 0
-            ? await GitProcess.Run(tree, [.. safe, "checkout", "--quiet", "--detach", ask.Head, "--"], cancellationToken, budget: _checkout)
-                .ConfigureAwait(false)
-            : cloned;
-        cancellationToken.ThrowIfCancellationRequested();
-        if (placed.Exit != 0)
-        {
-            return SindriErrors.ProofHeadMismatch.With($"Git could not check out {ask.Head} (fix: push the commit, then run the proof again)");
-        }
-
-        var at = await GitProcess.Run(tree, ["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false);
-        return string.Equals(at.Output, ask.Head, StringComparison.OrdinalIgnoreCase)
-            ? null
-            : SindriErrors.ProofHeadMismatch.With("The checkout is not at the commit that was asked for");
-    }
-
-    private async ValueTask<Result<ToolRun>> Start(ProofCommandAsk ask, string tree, string written, CancellationToken cancellationToken)
-    {
-        if (Program(ask.Config.Command[0], tree) is not { } program)
-        {
-            return SindriErrors.ProofCommandFailed.With(
+            return SindriErrors.ProofToolError.With(
                 "The proof command names a program outside the checkout (fix: use a name on PATH, an absolute path, or a path in the repository)");
         }
 
-        var limit = TimeSpan.FromSeconds(ask.Config.TimeoutSeconds);
-        var options = new ToolRunOptions(Environment: Variables(ask, written), WorkingDirectory: tree, StandardOutputTail: StdoutOutcomeParser.MaxCharacters);
-        ToolRun run;
-        try
+        var variables = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            run = await Task.Run(() => runner.Run(program, [.. ask.Config.Command.Skip(1)], limit, options, cancellationToken), cancellationToken)
-                .WaitAsync(limit + _grace, cancellationToken).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            run = ToolRun.TimedOut;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return run.Outcome switch
-        {
-            ToolOutcome.Exited => run,
-            ToolOutcome.TimedOut => SindriErrors.ProofCommandFailed.With(string.Create(CultureInfo.InvariantCulture,
-                $"The proof command ran longer than {ask.Config.TimeoutSeconds} s and was stopped")),
-            ToolOutcome.Missing => SindriErrors.ProofCommandFailed.With($"The program '{ask.Config.Command[0]}' of the proof command was not found"),
-            ToolOutcome.Cancelled or _ => SindriErrors.ProofCommandFailed.With("The proof command was stopped before it ended"),
+            ["SINDRI_PROOF_DIR"] = folder.Written,
+            ["SINDRI_PROOF_TARGET_DIR"] = folder.Head,
         };
+        if (ask.Repo is { } repo)
+        {
+            var copied = await baselines.SnapshotForRepo(repo, folder.Baselines, cancellationToken).ConfigureAwait(false);
+            if (copied.IsError)
+            {
+                return copied.Error;
+            }
+
+            variables["SINDRI_PROOF_BASELINES_DIR"] = folder.Baselines;
+        }
+
+        var start = new ProofStart(program, [.. ask.Config.Command.Skip(1)], folder.Head, variables);
+        var ran = await process.Run(ask, start, TimeSpan.FromSeconds(ask.Config.TimeoutSeconds), cancellationToken).ConfigureAwait(false);
+        return ran.IsError ? ran.Error : await Collect(ask.Config.Mode, ran.Value, folder.Written, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async ValueTask<Result<ProofCommandRun>> Collect(ProofRunnerMode mode, ToolRun run, string written, CancellationToken cancellationToken)
+    private async ValueTask<Result<ProofCommandRun>> Collect(ProofRunnerMode mode, ToolRun run, string written, CancellationToken cancellationToken)
     {
+        var (output, complaint) = process.Said(run);
         var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
-        ReadOnlyMemory<byte>? pack = null;
-        if (run.ExitCode == 0)
+        if (run.ExitCode != 0)
         {
-            foreach (var (side, file) in new[] { (ProofSide.Old, "before.png"), (ProofSide.New, "after.png") })
+            return new ProofCommandRun(run.ExitCode, output, complaint, Pack: null, pictures);
+        }
+
+        foreach (var (side, file) in new[] { (ProofSide.Old, "before.png"), (ProofSide.New, "after.png") })
+        {
+            if (await ProofPng.Read(written, file, cancellationToken).ConfigureAwait(false) is { } png)
             {
-                var picture = await CanonicalProofPath.Read(written, file, PictureLimit, cancellationToken).ConfigureAwait(false);
-                if (picture.IsSuccess && picture.Value.AsSpan().StartsWith(_png))
+                pictures[side] = png;
+            }
+        }
+
+        if (mode is ProofRunnerMode.CliStdout or ProofRunnerMode.PairedBenchmark)
+        {
+            return new ProofCommandRun(run.ExitCode, output, complaint, Pack: null, pictures);
+        }
+
+        var pack = await CanonicalProofPath.Read(written, FileProofPacks.PackFile, PackOutcomeExtractor.MaxBytes, cancellationToken).ConfigureAwait(false);
+        return pack.IsError
+            ? SindriErrors.ProofToolError.With("The proof command ended with 0 and left no pack.json that can be read in $SINDRI_PROOF_DIR")
+            : new ProofCommandRun(run.ExitCode, output, complaint, pack.Value, pictures)
+            {
+                Visuals = await Visuals(pack.Value, written, cancellationToken).ConfigureAwait(false),
+            };
+    }
+
+    // the pictures of the screens that the pack names
+    private static async ValueTask<Dictionary<(ProofSide, string), ReadOnlyMemory<byte>>> Visuals(
+        byte[] pack, string written, CancellationToken cancellationToken)
+    {
+        var pictures = new Dictionary<(ProofSide, string), ReadOnlyMemory<byte>>();
+        foreach (var key in Keys(pack))
+        {
+            foreach (var side in (ProofSide[])[ProofSide.Old, ProofSide.New])
+            {
+                if (await ProofPng.Read(written, ProofPng.NameOf(side, key), cancellationToken).ConfigureAwait(false) is { } png)
                 {
-                    pictures[side] = picture.Value;
+                    pictures[(side, key)] = png;
                 }
             }
-
-            if (mode != ProofRunnerMode.CliStdout)
-            {
-                var read = await CanonicalProofPath.Read(written, FileProofPacks.PackFile, PackOutcomeExtractor.MaxBytes, cancellationToken)
-                    .ConfigureAwait(false);
-                if (read.IsError)
-                {
-                    return read.Error;
-                }
-
-                pack = read.Value;
-            }
         }
 
-        var error = run.Error.Trim();
-        return new ProofCommandRun(run.ExitCode, run.Output, error.Length <= ErrorShown ? error : error[^ErrorShown..], pack, pictures);
+        return pictures;
     }
 
-    // why: a relative program is looked up from this process's folder, not from the checkout it is meant to come from
-    private static string? Program(string named, string tree)
-    {
-        if (Path.IsPathRooted(named) || !named.Contains('/', StringComparison.Ordinal))
-        {
-            return named;
-        }
-
-        var relative = named.StartsWith("./", StringComparison.Ordinal) ? named[2..] : named;
-        var found = CanonicalProofPath.Find(tree, relative);
-        return found.IsSuccess ? found.Value : null;
-    }
-
-    // every variable of this process but the kept and the named ones is taken out, so no token reaches code from a pull request
-    private Dictionary<string, string?> Variables(ProofCommandAsk ask, string written)
-    {
-        var variables = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var name in environment?.Invoke().Keys ?? Environment.GetEnvironmentVariables().Keys.Cast<string>())
-        {
-            if (!_kept.Contains(name, StringComparer.Ordinal) && ask.Config.AllowedEnvKeys?.Contains(name, StringComparer.Ordinal) != true)
-            {
-                variables[name] = null;
-            }
-        }
-
-        variables["SINDRI_PROOF_CARD"] = ask.Card.Value;
-        variables["SINDRI_PROOF_HEAD"] = ask.Head;
-        variables["SINDRI_PROOF_DIR"] = written;
-        variables["GIT_TERMINAL_PROMPT"] = "0";
-        // why: a build server that outlives the command would hold its output open
-        variables["MSBUILDDISABLENODEREUSE"] = "1";
-        variables["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
-        return variables;
-    }
-
-    private static void Remove(string folder)
+    // why none for a pack that can't be read: whoever reads its outcomes says what is wrong with it
+    private static List<string> Keys(byte[] pack)
     {
         try
         {
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, recursive: true);
-            }
+            using var document = JsonDocument.Parse(pack);
+            var visuals = document.RootElement.ValueKind == JsonValueKind.Object ? ProofVisualRules.Read(document.RootElement)
+                : Results.Success<IReadOnlyList<ProofVisualReport>>([]);
+            return visuals.IsSuccess ? [.. visuals.Value.Select(static v => v.BaselineKey)] : [];
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            // a file the command still holds stays behind; the folder's name is never used again
+            return [];
         }
     }
 }

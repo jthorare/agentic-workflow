@@ -47,7 +47,10 @@ internal sealed class GetBoardOutcomesService(IBoardViewReader views, IReviewFac
         int Count(BoardProofStatus wanted) => outcomes.Count(o => o.Status == wanted);
         return new GetBoardOutcomesResponse(status.Current.AsOf, id, board.Value.ClosePolicy, board.Value.AutoMergeProven,
             Count(BoardProofStatus.Proven), Count(BoardProofStatus.Unproven),
-            Count(BoardProofStatus.Stale), Count(BoardProofStatus.SubjectivePending), outcomes);
+            Count(BoardProofStatus.Stale), Count(BoardProofStatus.SubjectivePending), outcomes)
+        {
+            ExemptCount = Count(BoardProofStatus.Exempt),
+        };
     }
 
     // why a failed read is no heads: the merge and the proof step look at the live head themselves, and this list is for reading
@@ -69,6 +72,11 @@ internal sealed class GetBoardOutcomesService(IBoardViewReader views, IReviewFac
     private static BoardCardOutcome Of(BoardCardRow card, Dictionary<string, string> heads)
     {
         var line = new BoardCardOutcome(card.Id, card.Title, card.Column, card.Archived, BoardProofStatus.Unproven, card.PrimaryPr);
+        if (BoardCardExemptions.Holds(card.ProofPolicy, card.PrimaryPr is { } pr ? heads.GetValueOrDefault(pr) : null))
+        {
+            return line with { Status = BoardProofStatus.Exempt, HeadCommit = card.ProofPolicy?.ExemptHead, Provenance = ProofSources.OwnerExempt };
+        }
+
         return card.ProofSummary is not { } proof
             ? line
             : line with

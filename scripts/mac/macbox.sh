@@ -14,7 +14,7 @@
 # A request is an open issue with the label for:mac, opened by someone in ALLOWED_AUTHORS, titled exactly
 # "[validate] #<PR> <full sha>" or "[validate] main" (lib.sh authorize has every rule). Each pass takes the oldest one, runs
 # job.sh, then comments the report, labels mac:pass or mac:fail and closes the issue, in that order. When the problem is this
-# Mac's, nothing is posted or labeled: the box pauses and status says what to fix. Between jobs it takes main's scripts/mac/.
+# Mac's, nothing is posted or labeled: the box pauses and status says what to fix. Between jobs it takes main's FILES.
 # Setup and what this does and does not protect: docs/ios/mac-box.md. Exit: 0 ok, 1 no, 2 usage, 3 not a Mac.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -27,7 +27,9 @@ LABEL=dev.agentic-workflow.macbox
 job_pid=
 PLIST=$HOME/Library/LaunchAgents/$LABEL.plist
 DOMAIN=gui/$(id -u)
-FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example agent.sh agent-screen.py agent-role.md"
+FILES="macbox.sh job.sh lib.sh common.sh report.py agent-review.md config.example agent.sh agent-screen.py agent-role.md locks.sh heavy-config.sh"
+# repo_path FILE: where the repo keeps it. The simulator lock's files are shared with the rest of the toolkit.
+repo_path() { case "$1" in locks.sh | heavy-config.sh) echo "config/lib/$1" ;; *) echo "scripts/mac/$1" ;; esac; }
 NO_SANDBOX="WARNING: SANDBOX=0: jobs run WITHOUT Seatbelt and can read everything you can"
 # pause_for TEXT [FILE]: TEXT is the box's own words. FILE may hold what a PR's code printed; status shows it marked.
 pause_for() {
@@ -112,7 +114,7 @@ self_update() {
   fetch_main || return 0
   tmp=$(mktemp -d "$MACBOX/new.XXXXXX") || return 0
   for f in $FILES; do
-    git_ -C "$CLONE" show "refs/heads/main:scripts/mac/$f" >"$tmp/$f" 2>/dev/null || { rm -rf "$tmp"; return 0; }
+    git_ -C "$CLONE" show "refs/heads/main:$(repo_path "$f")" >"$tmp/$f" 2>/dev/null || { rm -rf "$tmp"; return 0; }
     cmp -s "$tmp/$f" "$HERE/$f" || changed=1
   done
   if [ $changed = 1 ]; then
@@ -172,7 +174,7 @@ install() {
   local f t
   for t in git gh python3; do command -v "$t" >/dev/null 2>&1 || die "$t is not on PATH"; done
   mkdir -p "$MACBOX/bin" "$MACBOX/runs"; chmod 700 "$MACBOX"
-  if [ "$HERE" != "$MACBOX/bin" ]; then for f in $FILES; do cp "$HERE/$f" "$MACBOX/bin/$f" || die "could not write $MACBOX/bin"; done; fi
+  if [ "$HERE" != "$MACBOX/bin" ]; then for f in $FILES; do cp "$HERE/../../$(repo_path "$f")" "$MACBOX/bin/$f" || die "could not write $MACBOX/bin"; done; fi
   [ -f "$CONF" ] || (umask 077 && cp "$HERE/config.example" "$CONF")
   echo "Copied to $MACBOX. Nothing runs yet. Next:"
   echo " 1. Put your GitHub login in ALLOWED_AUTHORS in $CONF."

@@ -7,13 +7,25 @@
 #      take a picture. Code of the commit runs only through `boxed` (lib.sh) and inside the simulator.
 # Writes runs/<sha>/: build.log, tests/, shots/, fails.txt, new.txt, report.md (scrubbed) and verdict: pass, fail, compile-fail or
 # box-error (this Mac's problem, reason in box-error.txt). steps.txt holds the finished steps, so a rerun goes on from there.
-# Exit: 0 a verdict is written, 3 the request no longer holds, 4 GitHub did not answer. macOS /bin/bash is 3.2.
+# Exit: 0 a verdict is written, 3 the request no longer holds, 4 try again at the next pass: GitHub did not answer, or another run has the
+# simulator (a Mac runs one, common.sh). macOS /bin/bash is 3.2.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=scripts/mac/lib.sh
 . "$HERE/lib.sh"
 load_config
-trap 'aw_end_child; exit 143' TERM INT
+# the installed box has the lock's files beside this one, a checkout in config/lib
+locks=$HERE/locks.sh; [ -f "$locks" ] || locks=$HERE/../../config/lib/locks.sh
+# shellcheck source=config/lib/locks.sh
+. "$locks" || exit 4   # an older box gets them from main at its next pass
+lock=$(aw_sim_lock); held=""
+let_go() {
+  [ -n "$held" ] || return 0
+  trap '' TERM INT   # a second signal must not leave the simulator open
+  aw_sim_close; release_lock "$lock"; held=""
+  trap 'aw_end_child; exit 143' TERM INT
+}
+trap let_go EXIT; trap 'aw_end_child; exit 143' TERM INT
 n=$1
 if [ "$n" = 0 ]; then REQUEST=main rc=0; else authorize "$n"; rc=$?; fi
 case $rc in 1) ev "refused: $WHY"; exit 3 ;; 2) ev "waiting: $WHY"; exit 4 ;; esac
@@ -131,8 +143,13 @@ if did build; then
   if ! did screens; then
     step "simulator"
     u=$(box_sim) || box_error "no iPhone simulator could be made: xcodebuild -downloadPlatform iOS"
+    # a simulator in use is no problem of the PR or of this Mac: the next pass goes on from here
+    mkdir -p "$(dirname "$lock")"
+    acquire_lock "$lock" "${AW_IOS_SIM_LOCK_TIMEOUT:-1800}" || { ev "waiting: another run still has the simulator (process $(cat "$lock/pid" 2>/dev/null), lock $lock)"; exit 4; }
+    held=1
     xcrun simctl shutdown "$u" >/dev/null 2>&1; xcrun simctl erase "$u" >/dev/null 2>&1   # nothing of the last job stays
-    aw_limit 600 xcrun simctl bootstatus "$u" -b >/dev/null 2>&1 || box_error "the simulator did not start within 10 minutes"
+    aw_limit 600 aw_sim_boot "$u" "$SIM_NAME" >"$O/boot.log" 2>&1; rc=$?
+    case $rc in 0) ;; 75) ev "waiting: $(tail -n 1 "$O/boot.log")"; exit 4 ;; *) box_error "the simulator did not start within 10 minutes" ;; esac
     app=$(aw_built_app "$SRC" "$project" Debug "$(aw_sim_rid)"); id=""
     [ -z "$app" ] || id=$(aw_plist_value "$app/Info.plist" CFBundleIdentifier)
     if [ -z "$id" ]; then problem "The build made no app with a bundle id."
@@ -154,7 +171,7 @@ if did build; then
       done
       [ "$walk" = 0 ] || walk_app
     fi
-    xcrun simctl shutdown "$u" >/dev/null 2>&1
+    let_go
     echo screens >>"$O/steps.txt"
   fi
 fi

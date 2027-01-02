@@ -34,7 +34,7 @@
       "id": "D",
       "title": "Deterministic proof gate",
       "trigger": "manual",
-      "steps": 10,
+      "steps": 19,
       "needs": [],
       "lastRunAt": null
     }
@@ -88,7 +88,7 @@
     {
       "name": "deterministic-proof-gate",
       "title": "Deterministic proof gate",
-      "description": "Proves a board card without a model: runs the proof command you set on the board (sindri board settings <board> --proof-runner-cmd ...) on a clean checkout of the pull request's head, and asks you only when the result needs a look. Bind it to a column."
+      "description": "Proves a board card without a model: runs the proof command you set on the board (sindri board settings <board> --proof-runner-cmd ...) on a clean checkout of the pull request's head, tells the card's agent when the change fails, and asks you only when the result needs a look or the command itself is broken. Bind it to a column."
     },
     {
       "name": "stage-board-close-proof",

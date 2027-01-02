@@ -10,11 +10,11 @@ internal sealed record BoardCardArgs(IReadOnlyList<string> Words, IReadOnlyDicti
         ["--file", "--old", "--title", "--linear-issue", "--key", "--workspace", "--local-key", "--column",
             "--pr", "--run", "--session", "--branch", "--evidence", "--from", "--version", "--reason", "--revert-pr",
             "--text", "--reply-id", "--release", "--notes", "--priority", "--due", "--labels",
-            "--request-id", "--repo", "--agent", "--seat", "--cancel", "--board", "--head", "--pack"],
+            "--request-id", "--repo", "--agent", "--seat", "--cancel", "--board", "--head", "--pack", "--mode", "--baseline-key"],
         StringComparer.Ordinal);
 
     private static readonly HashSet<string> _switches = new(
-        ["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest"],
+        ["--primary", "--json", "--no-start", "--fence", "--no-fence", "--on", "--off", "--stdin", "--owner-attest", "--accept-all"],
         StringComparer.Ordinal);
 
     /// <summary>Reads <paramref name="args"/>.</summary>

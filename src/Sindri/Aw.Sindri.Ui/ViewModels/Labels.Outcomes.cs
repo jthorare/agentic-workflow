@@ -21,6 +21,9 @@ internal static partial class Labels
     /// <summary>A board that asks for proof has none for this card.</summary>
     public const string OutcomeUnproven = "Unproven";
 
+    /// <summary>The owner asked for no proof of this commit.</summary>
+    public const string OutcomeExempt = "Exempt";
+
     /// <summary>A card on a board that never asked for proof.</summary>
     public const string OutcomeLegacy = "Legacy (pre-gate)";
 

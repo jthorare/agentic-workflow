@@ -34,6 +34,23 @@ public sealed class ProofBlocksTests
     }
 
     [Theory]
+    [InlineData(ProofFailureKind.ToolError, true, "tool_error")]
+    [InlineData(ProofFailureKind.ToolError, false, "unproven")]
+    [InlineData(ProofFailureKind.AssertionFailed, true, "unproven")]
+    [InlineData(ProofFailureKind.MissingProof, true, "unproven")]
+    public async Task A_broken_command_has_a_branch_of_its_own_only_where_the_step_asks_for_it(ProofFailureKind kind, bool split, string branch)
+    {
+        var block = new ProofEvaluateBlock(new Proofs(new ProofGateReading(_head, Proven: false, NeedsSubjective: false, "why") { FailureKind = kind, ExitCode = 127, StderrTail = "gone" }));
+        var config = new JsonObject { ["cardId"] = "crd-a", ["run"] = true, ["toolErrorBranch"] = split };
+
+        var result = (await block.Execute(BlockFakes.Context(config), Token)).Value;
+
+        Assert.Equal([branch], result.Taken, StringComparer.Ordinal);
+        Assert.Contains(branch, block.OutputsFor(config).BranchNames, StringComparer.Ordinal);
+        Assert.Equal((ProofFailures.Name(kind), 127, "gone"), (result.Outputs["failureKind"]!.GetValue<string>(), result.Outputs["exitCode"]!.GetValue<int>(), result.Outputs["stderrTail"]!.GetValue<string>()));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("main")]
     public async Task A_head_that_is_no_commit_fails_the_step_and_never_means_the_live_head(string head)

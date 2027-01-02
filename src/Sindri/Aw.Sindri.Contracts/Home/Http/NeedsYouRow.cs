@@ -66,6 +66,8 @@ public sealed record NeedsYouRow(
     /// Null (omitted) when the question offers none, when one of them can't be shown as written, and on every other row. Whether typed text is taken is ‘TakesText’.
     /// </summary>
     public IReadOnlyList<string>? Choices { get; init; }
+    /// <summary>On a workflow's question row, what the step saw before it asked, such as the end of a command's errors. Untrusted text. Null (omitted) when it saw nothing, and on every other row.</summary>
+    public string? Observed { get; init; }
     /// <summary>On a workflow's question row, true when the person may answer with a text of their own; false (omitted) when only a choice answers, and on every other row.</summary>
     public bool TakesText { get; init; }
     /// <summary>On a workflow's question row, the version of the question it shows: an answer sends it back as 'ask', and is refused when the node has asked again since. Null (omitted) on every other row.</summary>

@@ -12,6 +12,9 @@ public static class ProofSources
     /// <summary>The start of the name of a pack the owner handed in and vouched for.</summary>
     public const string OwnerName = "owner-";
 
+    /// <summary>What stands for a proof on a card the owner exempted.</summary>
+    public const string OwnerExempt = Prefix + "owner-exempt";
+
     /// <summary>Whether Sindri ran the board's own command for this proof.</summary>
     /// <param name="provenance">The proof's source.</param>
     /// <returns>True for a run of the board's command.</returns>

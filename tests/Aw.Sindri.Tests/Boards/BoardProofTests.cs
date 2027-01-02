@@ -1,6 +1,7 @@
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
@@ -106,6 +107,21 @@ public sealed class BoardProofTests
         Assert.DoesNotContain("topOutcomes", BoardCardsHarness.Json(fold.Numbers(named: false).Proofs!), StringComparison.Ordinal);
         await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "d", "updated", "next"), "updated");
         Assert.Equal(1, (await Numbers(h)).Stale);
+    }
+
+    [Fact]
+    public async Task An_exempt_card_counts_as_exempt_and_not_as_proven_until_its_pull_request_moves_on()
+    {
+        var h = await Start(Pr);
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "d", "updated", _head), "seen");
+        await h.Record(EventTypes.BoardCardProofPolicySet,
+            new BoardCardProofPolicySet(_card, ProofPolicyMode.Exempt, PreviousMode: null, "Only docs changed", _head, "human:cli"), "exempt");
+        var counts = await Numbers(h);
+        Assert.Equal((1, 0, 0), (counts.Exempt, counts.Proven, counts.Unproven));
+
+        await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "updated", "d", "updated", "next"), "moved");
+        counts = await Numbers(h);
+        Assert.Equal((0, 0, 1), (counts.Exempt, counts.Proven, counts.Stale));
     }
 
     private static async Task<BoardCardsHarness> Start(string? pr)

@@ -8,7 +8,7 @@ namespace Aw.Sindri.Cli.Commands;
 internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
     internal const string Usage = "board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] "
-        + "[--proof-runner-mode cli|ui-evidence|ui-driver] [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
+        + "[--proof-runner-mode cli|ui-evidence|ui-driver|paired-benchmark] [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -58,7 +58,7 @@ internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output outpu
                 "--require-live-app-pack" => parsed with { LivePack = true },
                 "--json" => parsed with { Json = true },
                 "--no-start" => parsed with { NoStart = true },
-                "--proof-runner-mode" when at + 1 < args.Length && BoardSettingsVerb.ModeOf(args[at + 1]) is { } mode => parsed with { Mode = mode },
+                "--proof-runner-mode" when at + 1 < args.Length && ProofRunnerFlags.ModeOf(args[at + 1]) is { } mode => parsed with { Mode = mode },
                 // why every word that is left: the command's own flags are its own
                 "--proof-runner-cmd" when at + 1 < args.Length => parsed with { Command = args[(at + 1)..] },
                 var word when parsed.Board is null && !word.StartsWith("--", StringComparison.Ordinal) => parsed with { Board = word },

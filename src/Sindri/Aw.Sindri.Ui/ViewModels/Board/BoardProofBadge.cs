@@ -23,7 +23,7 @@ internal sealed record BoardProofBadge(string Text, string Tone, string Headline
     /// <summary>True when there is an outcome to read on the card.</summary>
     public bool HasHeadline => Headline.Length > 0;
 
-    /// <summary>The badge of a card. The first that holds wins: failed, stale, a person must look, proven, none.</summary>
+    /// <summary>The badge of a card. The first that holds wins: failed, stale, a person must look, proven, exempt, none.</summary>
     /// <param name="read">What the card proved, or null when the board's answer doesn't name it.</param>
     /// <param name="gated">Whether the board asks for proof.</param>
     /// <returns>The badge.</returns>
@@ -36,6 +36,7 @@ internal sealed record BoardProofBadge(string Text, string Tone, string Headline
                 "stale" => (Labels.OutcomeStale, "attention"),
                 "subjectivePending" => (Labels.OutcomeSignOff, "attention"),
                 "proven" => (Labels.OutcomeProven, "ok"),
+                "exempt" => (Labels.OutcomeExempt, "draft"),
                 _ => gated ? (Labels.OutcomeUnproven, "attention") : (Labels.OutcomeLegacy, "draft"),
             };
         return new BoardProofBadge(text, tone, read?.Outcome is { } outcome ? BoardOutcomeItem.Line(outcome) : string.Empty);

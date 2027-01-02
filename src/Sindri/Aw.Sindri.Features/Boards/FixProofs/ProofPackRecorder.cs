@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Aw.Kernel;
 using Aw.Sindri.Core.FixProofs;
 
@@ -36,8 +37,14 @@ internal sealed class ProofPackRecorder(IProofPacks packs, ProofRecorder recorde
             PackDigest = digest.Value,
             Provenance = ProofSources.Prefix + source.Run,
             Outcomes = content.Outcomes,
+            VisualBaselines = content.Visuals.Count == 0 ? null : [.. content.Visuals.Select(v => Kept(v, source.Visuals))],
             PendingSubjectiveKind = content.NeedsSubjective ? ProofOutcomeKind.Subjective : null,
         };
-        return await recorder.Record(proof, pictures, cancellationToken).ConfigureAwait(false);
+        return await recorder.Record(proof, pictures, source.Visuals, cancellationToken).ConfigureAwait(false);
     }
+
+    private static ProofVisualBaselineSummary Kept(
+        ProofVisualReport visual, IReadOnlyDictionary<(ProofSide Side, string Key), ReadOnlyMemory<byte>>? pictures) =>
+        new(visual.BaselineKey, visual.DiffScore, visual.PageLintCount, visual.JudgeVerdict,
+            pictures?.TryGetValue((ProofSide.New, visual.BaselineKey), out var after) == true ? Convert.ToHexStringLower(SHA256.HashData(after.Span)) : null);
 }

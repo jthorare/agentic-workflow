@@ -16,13 +16,11 @@ R="$T/re po"; P=$IOS_PROJECT_DEFAULT
 mkdir -p "$R/scripts" "$R/$(dirname "$P")"; cp "$ROOT/scripts/ios-sim.sh" "$R/scripts/" 2>/dev/null; cp -R "$ROOT/scripts/mac" "$R/scripts/"
 mkdir -p "$R/config"; cp -R "$ROOT/config/lib" "$R/config/"; unset AW_STATE_DIR AW_IOS_SIM_LOCK_HELD AW_IOS_SIM_LOCK_TIMEOUT
 echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"
-set_state() { sed 's/\("udid":"'"$1"'"[^}]*"state":"\)[^"]*/\1'"$2/" "$F/devices.json" >"$T/d.json" && cp "$T/d.json" "$F/devices.json"; }
 LOCK=$(HOME="$MAC/home" aw_sim_lock)
 sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
 
 echo "== one simulator at a time"
 opens() { grep -oE "simctl (bootstatus|shutdown) [A-Z0-9-]+" "$MAC/calls/xcrun" | cut -d' ' -f2,3 | tr '\n' ' '; }
-until_true() { local i=0; until "$@"; do i=$((i + 1)); [ $i -lt 600 ] || return 1; sleep 0.1; done; }
 start() { env HOME="$MAC/home" PATH="$MAC/bin:$PATH" "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@" >"$T/$NAME.out" 2>&1 </dev/null & }
 none_left() { ! grep -q Booted "$F/devices.json" && [ ! -e "$LOCK" ] && [ ! -e "$LOCK.booted" ]; }
 calls_reset; touch "$F/install-waits"

@@ -28,6 +28,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
         ["/sindri/board-cards/link"] = """{"card":"x","kind":"pr","reference":"o/r#1"}""",
         ["/sindri/board-cards/merge"] = """{"card":"crd_00000000000000000000000000000001","pull":"o/r#1","base":"main","head":"0000000000000000000000000000000000000001","requestId":"00000000-0000-4000-8000-000000000001"}""",
         ["/sindri/board-cards/move"] = """{"card":"x","column":"Planned"}""",
+        ["/sindri/board-cards/{}/proof/accept-baseline"] = """{"head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","acceptAll":true}""",
         ["/sindri/board-cards/reopen"] = """{"card":"x","reason":"r"}""",
         ["/sindri/boards"] = """{"name":"RemoteRouteCheck"}""",
         ["/sindri/boards/{}/archive"] = """{"archived":true}""",
@@ -64,6 +65,7 @@ public sealed class RemoteRoutesTests(RemoteHost host) : IClassFixture<RemoteHos
     // The ids those posts accept in their path, percent-encoded. Every other route gets "x".
     private static readonly Dictionary<string, string[]> _ids = new(StringComparer.Ordinal)
     {
+        ["/sindri/board-cards/{}/proof/accept-baseline"] = ["crd_00000000000000000000000000000001"],
         ["/sindri/decisions/{}"] = ["DEC-00000000000000000000000000000009"],
         ["/sindri/home/rows/{}/act"] = ["gh%3Apr%3Ao%2Fr%231"],
         ["/sindri/linear/issues/{}/change"] = ["ENG-1"],

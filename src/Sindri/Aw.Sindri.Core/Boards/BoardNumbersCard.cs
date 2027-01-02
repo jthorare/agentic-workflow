@@ -1,4 +1,6 @@
 using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.FixProofs;
+
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>What the fold knows about one card of the board.</summary>
@@ -11,6 +13,8 @@ internal sealed class BoardNumbersCard
     public string? PrimaryPr { get; set; }
 
     public BoardCardProofSummary? Proof { get; set; }
+
+    public CardProofPolicy? ProofPolicy { get; set; }
 
     public bool HandsOff { get; set; }
 

@@ -18,4 +18,8 @@ public enum ProofRunnerMode
     /// <summary>In a pack that the UI driver wrote.</summary>
     [JsonStringEnumMemberName("uiDriverPack")]
     UiDriverPack,
+
+    /// <summary>As samples, which Sindri compares between the base and the head.</summary>
+    [JsonStringEnumMemberName("pairedBenchmark")]
+    PairedBenchmark,
 }

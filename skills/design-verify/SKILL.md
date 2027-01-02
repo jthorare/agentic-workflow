@@ -70,7 +70,7 @@ If no run directory or `comparison-report.json` was produced, report the failure
 - **Never silently guess a platform** on 0 or 2+ detected platforms — prompt once or require `--platform`.
 - **Region-level findings only** unless backed by computed styles (web `browser_evaluate`).
 - **Read-only verification** — never modify code, config, manifests, or mockups.
-- **Always release locks** (`browser` or `ios-sim`), even on partial failure.
+- **Always release the lock**, even on partial failure: `browser`, or the simulator with `sim-session.sh close`.
 
 ## Next steps
 

@@ -18,7 +18,10 @@ internal static class FixProofServiceCollectionExtensions
         return services
             .AddSingleton<ProofAttestationKey>()
             .AddSingleton<IProofPacks, FileProofPacks>()
-            .AddSingleton<IProofCommands>(static sp => new CheckoutProofCommands(sp.GetRequiredService<ISindriHome>(), new ProcessToolRunner()))
+            .AddSingleton<IProofBaselines, FileProofBaselines>()
+            .AddSingleton(static sp => new ProofProcess(new ProcessToolRunner(), sp.GetRequiredService<ITextScrubber>()))
+            .AddSingleton<PairedBenchmarkCommand>()
+            .AddSingleton<IProofCommands, CheckoutProofCommands>()
             .AddSingleton<IProofStore, FileProofStore>()
             .AddSingleton<IProofImages>(sp => new ProofArtifactRetention(sp.GetRequiredService<ISindriHome>(),
                 BoxHostFacts.StateDir(environment, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),

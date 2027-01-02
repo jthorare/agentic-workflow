@@ -38,7 +38,7 @@ internal sealed class BoardOutcomesVerb(
         }
 
         var read = answer.Value.Value;
-        var code = read.ProvenCount == read.Outcomes.Count ? 0 : 1;
+        var code = read.ProvenCount + read.ExemptCount == read.Outcomes.Count ? 0 : 1;
         return parsed.Has("--json")
             ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false)
             : await output.Text(Text(read), code).ConfigureAwait(false);
@@ -53,7 +53,8 @@ internal sealed class BoardOutcomesVerb(
     private static string Text(GetBoardOutcomesResponse read)
     {
         var text = new StringBuilder().Append(CultureInfo.InvariantCulture,
-            $"Proven {read.ProvenCount}, unproven {read.UnprovenCount}, stale {read.StaleCount}, waiting for your look {read.SubjectivePendingCount}\n");
+            $"Proven {read.ProvenCount}, unproven {read.UnprovenCount}, stale {read.StaleCount}, waiting for your look {read.SubjectivePendingCount}, "
+                + $"exempt {read.ExemptCount}\n");
         foreach (var line in read.Outcomes)
         {
             _ = text.Append(CultureInfo.InvariantCulture, $"  {Word(line.Status)}  {line.Card.Value}  {line.CardTitle}");
@@ -72,6 +73,7 @@ internal sealed class BoardOutcomesVerb(
     {
         BoardProofStatus.Proven => "proven",
         BoardProofStatus.Stale => "stale",
+        BoardProofStatus.Exempt => "exempt",
         BoardProofStatus.SubjectivePending => "look",
         BoardProofStatus.Unproven or _ => "unproven",
     };

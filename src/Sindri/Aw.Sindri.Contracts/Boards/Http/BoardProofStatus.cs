@@ -22,4 +22,8 @@ public enum BoardProofStatus
     /// <summary>A proof of an earlier commit.</summary>
     [JsonStringEnumMemberName("stale")]
     Stale,
+
+    /// <summary>The owner asks for no proof of the commit.</summary>
+    [JsonStringEnumMemberName("exempt")]
+    Exempt,
 }
