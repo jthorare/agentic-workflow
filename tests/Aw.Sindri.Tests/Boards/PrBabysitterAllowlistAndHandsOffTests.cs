@@ -11,7 +11,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.PollConnections;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing.Connections;
 using Aw.Sindri.Tests.PollConnections;
 

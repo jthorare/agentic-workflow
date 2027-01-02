@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Workshop.Otel;
+using Aw.Workshop.Core.Otel;
 
 namespace Aw.Sindri.Features.GetWorkshopXray;
 

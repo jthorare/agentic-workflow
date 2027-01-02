@@ -177,6 +177,7 @@ internal static partial class Labels
         ["ShowLineHoldout"] = "Show hidden scenarios",
         ["SessionExit"] = "Report session exit",
         ["RecordLimitHit"] = "Record a sandbox limit hit",
+        ["SandboxGhRead"] = "Read GitHub from a sandbox",
         ["EndLearnMode"] = "End sandbox learn mode",
         ["AllowDenial"] = "Allow for this repo",
         ["SessionHeartbeat"] = "Report session heartbeat",

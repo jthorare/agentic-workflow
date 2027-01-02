@@ -11,6 +11,11 @@ internal static class DomainCycleRules
     private static readonly HashSet<string> _boardInternals = new(StringComparer.Ordinal) { "SqliteLedger", "IViewReader", "ILedgerStore", "ILauncher", "ILaunchFiles" };
     private static readonly HashSet<string> _cardDependencies = new(StringComparer.Ordinal) { "Launch", "Launches", "Sandbox", "Profile", "Views", "Reviews" };
 
+    private static readonly HashSet<string> _featureRegistrations = new(StringComparer.Ordinal)
+    {
+        "BoardsServiceCollectionExtensions", "WorktreeServiceCollectionExtensions", "FixProofServiceCollectionExtensions",
+    };
+
     internal static IEnumerable<string> Violations(IEnumerable<Edge> edges)
     {
         var declared = edges.Where(static e => Forbidden(TypeNames.NamespaceOf(e.Origin), TypeNames.NamespaceOf(e.Target), TypeNames.TopLevel(e.Target), TypeNames.TopLevel(e.Origin)))
@@ -52,7 +57,7 @@ internal static class DomainCycleRules
     private static bool RegistersBoards(string from, string origin, string to) =>
         (from == "Aw.Sindri.Core.Registration" && origin == "SindriCoreServiceCollectionExtensions")
         || (from == "Aw.Sindri.Infrastructure.Registration" && origin == "SindriInfrastructureServiceCollectionExtensions")
-        || (from == "Aw.Sindri.Features" && origin is "BoardsServiceCollectionExtensions" or "WorktreeServiceCollectionExtensions" or "FixProofServiceCollectionExtensions")
+        || (from == "Aw.Sindri.Features" && _featureRegistrations.Contains(origin))
         || (from == "Aw.Sindri.Features" && origin == "GeneratedServiceCollectionExtensions" && to.StartsWith("Aw.Sindri.Features.", StringComparison.Ordinal));
 
     private static string Domain(string name) => name.Split('.').ElementAtOrDefault(3) ?? string.Empty;

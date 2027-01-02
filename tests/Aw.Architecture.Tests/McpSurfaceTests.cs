@@ -59,7 +59,7 @@ public sealed class McpSurfaceTests
         // why: D13 (clawban boards PR 2): worktree_create and worktree_release reach CreateWorktree and RemoveWorktree, Desk class with SessionOk; the services hold a session to its own repo, its own worktrees (tracked id only) and a quota of 3
         "Aw.Sindri.Features.CreateWorktree.CreateWorktreeRequest",   // internal to Features, so named by its full name
         "Aw.Sindri.Features.RemoveWorktree.RemoveWorktreeRequest",
-        // why: agents spec 15.8 (A7): agents_start and agents_worktree_remove are listed so the surface is complete, and refused for every session caller (desk class, no SessionOk, SND-AUTH-002): the owner starts agents
+        // why: agents spec 15.8 (A7): agents_start and agents_worktree_remove; since #5765 any agent session may call both, and the ledger names the session
         "Aw.Sindri.Features.StartSession.StartSessionRequest",   // internal to Features, so named by its full name
         "Aw.Sindri.Features.RemoveSessionWorktree.RemoveSessionWorktreeRequest",
         // why: todo spec D2 (Ph1b): a todo list can't change anything outside Sindri, so agents get the six todo writes (add, change, done, reopen, remove, restore), all request class; MarkTodoRequest carries the last four

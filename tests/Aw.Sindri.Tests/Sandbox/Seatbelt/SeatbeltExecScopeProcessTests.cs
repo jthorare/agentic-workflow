@@ -8,7 +8,6 @@ using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Locks;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 using Microsoft.Extensions.DependencyInjection;

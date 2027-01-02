@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Diagnostics;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Tests.Processes;
 
