@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 . "$ROOT/scripts/mac/common.sh"   # the project's path has one home
 unset AW_STATE_DIR AW_IOS_SIM_LOCK_HELD AW_IOS_SIM_LOCK_TIMEOUT
 T="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$T"' EXIT
-mac_stubs "$T/mac"; F=$MAC/fake; B=$MAC/home/.aw-macbox; P=$IOS_PROJECT_DEFAULT
+mac_stubs "$T/mac"; F=$MAC/fake; H=$MAC/home; B=$H/.aw-macbox; P=$IOS_PROJECT_DEFAULT
 LOCK=$(HOME="$MAC/home" aw_sim_lock)
 sed 's/^ "com.apple.CoreSimulator.SimRuntime.iOS-27-0":\[/&{"name":"aw-macbox","udid":"BOX-SIM","state":"Shutdown","isAvailable":true},/' "$F/devices.json" >"$F/d" && mv "$F/d" "$F/devices.json"
 
