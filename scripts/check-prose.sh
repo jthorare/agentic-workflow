@@ -68,7 +68,15 @@ fi
 # The files: the *.md under each path that git tracks or doesn't ignore (or changed since --base); a named file
 # is taken as is.
 files_list="$(mktemp "${TMPDIR:-/tmp}/check-prose.XXXXXX")"
-trap 'rm -f "$files_list" "$files_list".*' EXIT
+vales=()   # the background vale calls that may still run
+cleanup() {
+  [ "${#vales[@]}" -eq 0 ] || kill "${vales[@]}" 2>/dev/null || true
+  rm -f "$files_list" "$files_list".*
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 for p in "${paths[@]}"; do
   if [ -n "$base" ]; then
     git diff --name-only --diff-filter=ACMR "$base" -- "$p" | grep '\.md$' || true
@@ -86,8 +94,29 @@ if [ ! -s "$files_list" ]; then
 fi
 
 # Vale on every file: JSON alerts on stdout, one JSON error object per unreadable file on stderr.
-tr '\n' '\0' <"$files_list" | xargs -0 "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON \
-  >"$files_list.out" 2>"$files_list.err" || true
+# Vale is most of a full run and mostly reads one file after the other, so a long list goes to 4 of them side by side.
+# Each writes its own files: two writers on one file would cut into each other's JSON.
+# Each is started by name, not through xargs, so that $! is vale's own pid: a background job ignores Ctrl-C, so
+# cleanup has to end it.
+parts=1
+[ "$(wc -l <"$files_list")" -lt 100 ] || parts=4
+for ((i = 0; i < parts; i++)); do
+  part=()
+  while IFS= read -r f; do part+=("$f"); done < <(awk -v n="$parts" -v i="$i" 'NR % n == i' "$files_list")
+  "$VALE" --config "$ROOT/.vale.ini" --no-exit --output JSON "${part[@]}" >"$files_list.out.$i" 2>"$files_list.err.$i" &
+  vales+=($!)
+done
+# Wait for each call by its pid: a bare wait drops the statuses. Vale uses 0, 1 and 2; above that it was killed or broke.
+for ((i = 0; i < parts; i++)); do
+  rc=0; wait "${vales[i]}" || rc=$?
+  unset 'vales[i]'
+  [ "$rc" -le 2 ] || { echo "check-prose: vale failed: call $((i + 1)) of $parts ended with status $rc" >&2; exit 2; }
+  # A healthy call always prints at least {}.
+  [ -s "$files_list.out.$i" ] || [ -s "$files_list.err.$i" ] ||
+    { echo "check-prose: vale failed: call $((i + 1)) of $parts printed nothing" >&2; exit 2; }
+done
+cat "$files_list".out.* >"$files_list.out"
+cat "$files_list".err.* >"$files_list.err"
 if ! jq -s -e 'all(type == "object")' "$files_list.out" >/dev/null 2>&1; then
   echo "check-prose: vale failed:" >&2; cat "$files_list.err" "$files_list.out" >&2; exit 2
 fi
@@ -96,7 +125,7 @@ jq -s -r 'add // {} | to_entries[] | .key as $f | .value[]
 # A file whose front matter isn't YAML: vale reports it as {"Path": ..., "Code": "E201", "Text": ...} on stderr.
 if [ -s "$files_list.err" ]; then
   if jq -s -e 'all(type == "object" and has("Path"))' "$files_list.err" >/dev/null 2>&1; then
-    jq -s -r --arg root "$ROOT/" '.[] | [(.Path | ltrimstr($root)), 1, 1, "error", "Aw.FrontMatter",
+    jq -s -r --arg root "$ROOT/" 'unique[] | [(.Path | ltrimstr($root)), 1, 1, "error", "Aw.FrontMatter",
       ("Vale cannot parse this front matter (" + .Text + "). Quote the value.")] | @tsv' \
       "$files_list.err" >>"$files_list.hits"
   else

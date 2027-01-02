@@ -32,6 +32,81 @@ lacks() {   # <label> <regex>: no line of the output matches
   if printf '%s\n' "$OUT" | has -E -- "$2"; then fail "$1: output has /$2/"; printf '%s\n' "$OUT" | sed 's/^/      | /'; else ok "$1"; fi
 }
 
+echo "check-prose processes"
+
+# Vale is most of a full run's time and reads one file after the other. A fake vale logs what each call was given.
+FAKE="$TMPROOT/fake-vale"; CALLS="$TMPROOT/calls"
+cat >"$FAKE" <<'EOF'
+#!/usr/bin/env bash
+shift 5   # --config <ini> --no-exit --output JSON
+printf '%s\n' "$@" >"$(mktemp "$CALLS.XXXXXX")"
+[ -z "${FAKE_ERR:-}" ] || echo '{"Code":"E100","Path":"one.md","Text":"bad"}' >&2
+echo '{}'
+EOF
+chmod +x "$FAKE"
+fake_run() { rm -f "$CALLS".*; set +e; OUT="$(cd "$REPO" && CALLS="$CALLS" AW_VALE_BIN="$FAKE" bash "$SCRIPT" "$@" 2>&1)"; RC=$?; set -e; }
+calls() { ls "$CALLS".* | wc -l | tr -d ' '; }
+
+fake_run
+n="$(printf '%s\n' "$OUT" | sed -n 's/^check-prose: \([0-9]*\) files.*/\1/p')"
+given="$(cat "$CALLS".* | wc -l | tr -d ' ')"; once="$(sort -u "$CALLS".* | wc -l | tr -d ' ')"
+if [ "$RC" = 0 ] && [ "$(calls)" = 4 ] && [ "$given" = "$n" ] && [ "$once" = "$n" ]; then ok "a full run splits its files over 4 vale calls, each file once"
+else fail "a full run splits its files over 4 vale calls, each file once: exit $RC, $(calls) call(s), $given given, $once different, of $n files"; fi
+fake_run "$FIX/clean.md"
+if [ "$RC" = 0 ] && [ "$(calls)" = 1 ]; then ok "a short list takes one vale call"
+else fail "a short list takes one vale call: exit $RC, $(calls) call(s)"; fi
+export FAKE_ERR=1; fake_run; unset FAKE_ERR
+expect "an error every vale call reports is one hit" 1 '^one.md:1:1: error Aw.FrontMatter' 'files, 1 errors,'
+
+# A vale that was killed or says nothing must not read as a clean run.
+BROKEN="$TMPROOT/broken-vale"
+cat >"$BROKEN" <<'EOF'
+#!/usr/bin/env bash
+if mkdir "$ONCE" 2>/dev/null; then
+  case "$HOW" in killed) echo '{}'; kill -KILL $$ ;; silent) exit 0 ;; esac
+fi
+echo '{}'
+EOF
+chmod +x "$BROKEN"
+for how in killed silent; do
+  set +e; OUT="$(cd "$REPO" && HOW="$how" ONCE="$TMPROOT/once-$how" AW_VALE_BIN="$BROKEN" bash "$SCRIPT" 2>&1)"; RC=$?; set -e
+  expect "one of the 4 vale calls $how ends the check with 2" 2 'check-prose: vale failed: call [1-4] of 4'
+done
+
+echo "check-prose signals"
+
+# A script starts background jobs with Ctrl-C ignored, so a fake vale that only waits stands for one that runs on.
+SLOW="$TMPROOT/slow-vale"
+cat >"$SLOW" <<'EOF'
+#!/usr/bin/env bash
+echo "$$" >"$(mktemp "$PIDS.XXXXXX")"
+exec sleep 60
+EOF
+chmod +x "$SLOW"
+for sig in INT TERM; do
+  rm -rf "$TMPROOT/sig"; mkdir -p "$TMPROOT/sig/tmp"
+  # perl: the script must not inherit an ignored signal from whoever runs this suite, or it can't trap it.
+  (cd "$REPO" && TMPDIR="$TMPROOT/sig/tmp" PIDS="$TMPROOT/sig/pid" AW_VALE_BIN="$SLOW" \
+    exec perl -e '$SIG{INT} = $SIG{TERM} = "DEFAULT"; exec @ARGV' bash "$SCRIPT" >/dev/null 2>&1) &
+  script=$!
+  for _ in $(seq 1 600); do [ "$(cat "$TMPROOT"/sig/pid.* 2>/dev/null | wc -l | tr -d ' ')" = 4 ] && break; sleep 0.1; done
+  pids="$(cat "$TMPROOT"/sig/pid.* 2>/dev/null)"
+  kill "-$sig" "$script"
+  for _ in $(seq 1 100); do kill -0 "$script" 2>/dev/null || break; sleep 0.1; done
+  ended=1; kill -0 "$script" 2>/dev/null && { ended=0; kill -KILL "$script"; }
+  rc=0; wait "$script" || rc=$?
+  for _ in $(seq 1 50); do
+    left=""; for p in $pids; do kill -0 "$p" 2>/dev/null && left="$left $p"; done
+    [ -z "$left" ] && break; sleep 0.1
+  done
+  files="$(ls "$TMPROOT/sig/tmp")"
+  want=143; [ "$sig" = TERM ] || want=130
+  if [ "$(printf '%s\n' $pids | grep -c .)" = 4 ] && [ "$ended" = 1 ] && [ "$rc" = "$want" ] && [ -z "$left" ] && [ -z "$files" ]; then
+    ok "$sig ends the 4 vale calls and removes the temp files"
+  else fail "$sig ends the 4 vale calls and removes the temp files: exit $rc want $want, ended=$ended, still running:$left, files: $files"; fi
+  [ -z "$left" ] || kill $left 2>/dev/null || true
+done
+
 echo "check-prose refusals"
 
 run --bogus
