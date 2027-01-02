@@ -43,7 +43,7 @@ internal sealed partial class BoardHubViewModel
         if (!HasPicturesOf(card.Id, proof))
         {
             card.Proof = shown;
-            var (before, after) = (await Picture(api, card.Id, proof, "old", cancellationToken).ConfigureAwait(true), await Picture(api, card.Id, proof, "new", cancellationToken).ConfigureAwait(true));
+            var (before, after) = await PicturesOf(api, card.Id, proof, cancellationToken).ConfigureAwait(true);
             if (asked != _proofReads)
             {
                 return;
@@ -66,7 +66,13 @@ internal sealed partial class BoardHubViewModel
         }
     }
 
-    private bool HasPicturesOf(string card, FixProofView proof) => string.Equals(_proofPictures.Card, card, StringComparison.Ordinal) && _proofPictures.At == proof.At;
+    private bool HasPicturesOf(string card, FixProofView proof) =>
+        string.Equals(_proofPictures.Card, card, StringComparison.Ordinal) && _proofPictures.At == proof.At;
+
+    private async Task<(ReadOnlyMemory<byte>? Before, ReadOnlyMemory<byte>? After)> PicturesOf(
+        Uri api, string card, FixProofView proof, CancellationToken cancellationToken) =>
+        (await Picture(api, card, proof, "old", cancellationToken).ConfigureAwait(true),
+            await Picture(api, card, proof, "new", cancellationToken).ConfigureAwait(true));
 
     private async Task<ReadOnlyMemory<byte>?> Picture(Uri api, string card, FixProofView proof, string side, CancellationToken cancellationToken)
     {

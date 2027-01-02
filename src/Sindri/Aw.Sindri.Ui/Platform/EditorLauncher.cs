@@ -8,7 +8,8 @@ namespace Aw.Sindri.Ui.Platform;
 /// <param name="inner">The OS default launcher.</param>
 /// <param name="environment">Reads the editor settings at each request.</param>
 /// <param name="start">Starts an argv list with no shell; true when the process started.</param>
-internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start) : ILauncher, IFolderLauncher, IFileRevealer
+internal sealed class EditorLauncher(ILauncher inner, Func<EditorEnvironment> environment, Func<IReadOnlyList<string>, bool> start)
+    : ILauncher, IFolderLauncher, IFileRevealer
 {
     /// <summary>The launcher of the running app: the editor from this process's environment, started directly.</summary>
     /// <param name="inner">The OS default launcher.</param>

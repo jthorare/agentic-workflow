@@ -12,7 +12,8 @@ internal sealed partial class BoardCardDetailPanel
     {
         if (!DetailProof.FocusProof())
         {
-            _ = this.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => string.Equals(b.Name, "DetailCloseButton", StringComparison.Ordinal))?.Focus(NavigationMethod.Tab);
+            _ = this.GetVisualDescendants().OfType<Button>()
+                .FirstOrDefault(static b => string.Equals(b.Name, "DetailCloseButton", StringComparison.Ordinal))?.Focus(NavigationMethod.Tab);
         }
     }
 }

@@ -11,4 +11,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="OutcomeCount">How many comparisons the proof holds.</param>
 /// <param name="Verdict">What the proof found, or null without one.</param>
 internal sealed record BoardCardOutcomeView(
-    string Card, string CardTitle, string Column, bool Finished, string Status, string? PrimaryPr = null, ProofOutcomeView? Outcome = null, int OutcomeCount = 0, string? Verdict = null);
+    string Card, string CardTitle, string Column, bool Finished, string Status, string? PrimaryPr = null,
+    ProofOutcomeView? Outcome = null, int OutcomeCount = 0, string? Verdict = null);

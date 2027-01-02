@@ -82,7 +82,8 @@ internal sealed partial class BoardHubViewModel
 
         if (SelectedCard is not { IsReadOnly: true } open || !IsCard(open, id))
         {
-            open = new BoardCardViewModel(new BoardCardView(new BoardCardRowView(id, known.Column, known.CardTitle, PrimaryPr: known.PrimaryPr)), _ports) { IsReadOnly = true };
+            var stub = new BoardCardRowView(id, known.Column, known.CardTitle, PrimaryPr: known.PrimaryPr);
+            open = new BoardCardViewModel(new BoardCardView(stub), _ports) { IsReadOnly = true };
             open.SetRepo(Repo);
             SelectCard(open);
         }

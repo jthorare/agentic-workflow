@@ -88,7 +88,8 @@ internal static partial class Labels
     /// <param name="proven">How many cards are proven.</param>
     /// <param name="all">How many cards the board has.</param>
     /// <returns>One sentence.</returns>
-    internal static string OutcomesRatioName(int proven, int all) => string.Create(CultureInfo.InvariantCulture, $"{proven} of {all} cards proven. {OutcomesShowAll}");
+    internal static string OutcomesRatioName(int proven, int all) =>
+        string.Create(CultureInfo.InvariantCulture, $"{proven} of {all} cards proven. {OutcomesShowAll}");
 
     /// <summary>The button that lists the outcomes the line has no chip for.</summary>
     /// <param name="more">How many.</param>

@@ -19,7 +19,8 @@ internal sealed partial class BoardView
     [
         nameof(BoardHubViewModel.UrgentName), nameof(BoardHubViewModel.MoreText), nameof(BoardHubViewModel.FactsText), nameof(BoardHubViewModel.BoardName),
         nameof(BoardHubViewModel.ShowsCompactPicker), nameof(BoardHubViewModel.HasFilterQuery),
-        nameof(BoardHubViewModel.ShowsOutcomes), nameof(BoardHubViewModel.OutcomesRatioText), nameof(BoardHubViewModel.IsReadingOutcomes), nameof(BoardHubViewModel.HasOutcomesError),
+        nameof(BoardHubViewModel.ShowsOutcomes), nameof(BoardHubViewModel.OutcomesRatioText),
+        nameof(BoardHubViewModel.IsReadingOutcomes), nameof(BoardHubViewModel.HasOutcomesError),
         nameof(BoardHubViewModel.MoreOutcomesText),
     ];
 

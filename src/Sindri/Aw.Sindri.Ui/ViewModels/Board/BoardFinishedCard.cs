@@ -57,7 +57,8 @@ internal sealed class BoardFinishedCard(string id, string title, string line, lo
         var key = BoardText.Clean(card.IssueKey);
         var tag = key.StartsWith("GH-", StringComparison.OrdinalIgnoreCase) ? "#" + key[3..] : key;
         var age = card.UpdatedAt is { } at ? Labels.AgoWords(now - at) : string.Empty;
-        return new BoardFinishedCard(card.Id, BoardText.Clean(card.Title), string.Join(" · ", new[] { tag, age }.Where(static part => part.Length > 0)), card.Version, badge);
+        var detail = string.Join(" · ", new[] { tag, age }.Where(static part => part.Length > 0));
+        return new BoardFinishedCard(card.Id, BoardText.Clean(card.Title), detail, card.Version, badge);
     }
 
     /// <summary>True when <paramref name="other"/> is the same card and reads the same.</summary>

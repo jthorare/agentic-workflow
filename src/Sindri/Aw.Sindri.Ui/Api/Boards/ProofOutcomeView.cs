@@ -12,4 +12,5 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="Unit">The values' unit, or null.</param>
 /// <param name="Improved">False when the new value is worse.</param>
 internal sealed record ProofOutcomeView(
-    string Headline, string Metric, string Before, string After, string Delta, string EvidenceRef, string Kind = "objective", string Shape = "metricDelta", string? Unit = null, bool Improved = true);
+    string Headline, string Metric, string Before, string After, string Delta, string EvidenceRef,
+    string Kind = "objective", string Shape = "metricDelta", string? Unit = null, bool Improved = true);

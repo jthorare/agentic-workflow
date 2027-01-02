@@ -53,7 +53,8 @@ internal sealed partial class BoardView
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var outcome in all.Take(MenuOutcomes))
         {
-            var item = new MenuItem { Header = new TextBlock { Text = outcome.MenuText, MaxWidth = 420, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis } };
+            var text = new TextBlock { Text = outcome.MenuText, MaxWidth = 420, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+            var item = new MenuItem { Header = text };
             Avalonia.Automation.AutomationProperties.SetName(item, outcome.Name);
             item.Click += (_, _) => OpenOutcome(from, outcome.Card);
             _ = menu.Items.Add(item);

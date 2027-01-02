@@ -6,7 +6,9 @@ namespace Aw.Sindri.Ui.Api.Boards;
 /// <param name="AutoMergeProven">Whether a workflow may merge a proven card without a question.</param>
 /// <param name="ProvenCount">Cards with a passing proof of their newest commit.</param>
 /// <param name="Outcomes">A line per card, the newest proof first.</param>
-internal sealed record BoardOutcomesView(string Board, BoardClosePolicyView? ClosePolicy = null, bool AutoMergeProven = false, int ProvenCount = 0, IReadOnlyList<BoardCardOutcomeView>? Outcomes = null)
+internal sealed record BoardOutcomesView(
+    string Board, BoardClosePolicyView? ClosePolicy = null, bool AutoMergeProven = false, int ProvenCount = 0,
+    IReadOnlyList<BoardCardOutcomeView>? Outcomes = null)
 {
     /// <summary>True when the board asks for proof: only there is a card without one worth a warning.</summary>
     internal bool IsGated => AutoMergeProven || ClosePolicy is { RequireSweeps: true } or { RequireLiveAppPack: true };

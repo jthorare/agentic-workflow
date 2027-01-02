@@ -97,7 +97,8 @@ internal sealed partial class BoardHubViewModel
     {
         Outcomes = state;
         Changed(
-            nameof(Outcomes), nameof(IsReadingOutcomes), nameof(HasOutcomesError), nameof(ShowsOutcomes), nameof(OutcomesRatioText), nameof(OutcomesRatioShortText), nameof(OutcomesRatioName),
+            nameof(Outcomes), nameof(IsReadingOutcomes), nameof(HasOutcomesError), nameof(ShowsOutcomes),
+            nameof(OutcomesRatioText), nameof(OutcomesRatioShortText), nameof(OutcomesRatioName),
             nameof(HasMoreOutcomes), nameof(MoreOutcomesText), nameof(ShowsVerifiedOutcomes));
     }
 

@@ -55,7 +55,10 @@ internal sealed class GetFixProofService(IBoardCards cards, IProofStore store, C
 
         var head = await Head(card, cancellationToken).ConfigureAwait(false);
         return head.IsError ? head.Error
-            : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally) { Evidence = store.Evidence(proof) };
+            : new GetFixProofResponse(hash, words, proof, proof.AgeAt(CurrentDigest(proof, summary, hash), head.Value), tally)
+            {
+                Evidence = store.Evidence(proof),
+            };
     }
 
     private static string? CurrentDigest(FixProof proof, BoardCardProofSummary? summary, string? hash) =>

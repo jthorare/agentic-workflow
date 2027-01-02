@@ -10,7 +10,8 @@ namespace Aw.Sindri.Ui.ViewModels.Board;
 /// <param name="KindText">Objective or Subjective.</param>
 /// <param name="IsImproved">False when the new value is worse.</param>
 /// <param name="Evidence">Where the file behind it is, or null when the server doesn't say.</param>
-internal sealed record BoardProofOutcome(string Headline, string Metric, string Values, string Delta, string KindText, bool IsImproved, ProofEvidenceView? Evidence)
+internal sealed record BoardProofOutcome(
+    string Headline, string Metric, string Values, string Delta, string KindText, bool IsImproved, ProofEvidenceView? Evidence)
 {
     /// <summary>True when there is a difference to show.</summary>
     public bool HasDelta => Delta.Length > 0;
@@ -22,7 +23,8 @@ internal sealed record BoardProofOutcome(string Headline, string Metric, string 
     public bool IsPruned => Evidence is { Path: null };
 
     /// <summary>The row for a screen reader and the tooltip.</summary>
-    public string Name => $"{Headline}. {KindText}. {Metric}: {Values}{(HasDelta ? $" ({Delta})" : string.Empty)}{(IsPruned ? $". {Labels.OutcomePruned}" : string.Empty)}";
+    public string Name => $"{Headline}. {KindText}. {Metric}: {Values}"
+        + $"{(HasDelta ? $" ({Delta})" : string.Empty)}{(IsPruned ? $". {Labels.OutcomePruned}" : string.Empty)}";
 
     /// <summary>The Open button's name.</summary>
     public string OpenName => $"{Labels.OutcomeOpen} the evidence of {Metric}";
