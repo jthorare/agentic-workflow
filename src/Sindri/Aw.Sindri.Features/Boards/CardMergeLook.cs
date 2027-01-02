@@ -89,7 +89,10 @@ internal sealed class CardMergeLook(IPullRequests pulls, IReviewReceipts receipt
             return ChangesWereAskedFor();
         }
 
-        return await Review(pull, cancellationToken).ConfigureAwait(false);
+        var review = await Review(pull, cancellationToken).ConfigureAwait(false);
+        return review is { IsError: false, Value.Unfinished: true } && OwnerWorkflowAuthority.Reviewed(detail, pull.View.HeadSha)
+            ? new CardMergeReview("reviewed", Reviewer: null)
+            : review;
     }
 
     // the card's own reasons: off automation, another repository's pull request, or a question that waits

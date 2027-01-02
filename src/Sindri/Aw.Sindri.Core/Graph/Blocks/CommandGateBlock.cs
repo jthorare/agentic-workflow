@@ -190,12 +190,19 @@ public sealed class CommandGateBlock(ICommandGatePort commands, IOwnerDevices de
         return by is null || answer is null
             ? ($"'{node}' has not answered; the command needs your yes from an ask_owner step that ran before it", null)
             : !string.Equals(answer, approve, StringComparison.Ordinal) ? ($"'{node}' answered '{answer}', not '{approve}', so the command did not run", null)
+            : NotTheOwner(context, node, by) ? ($"'{node}' asks the owner only, and '{by}' answered it, so the command did not run", null)
             : await ApproveBy(node, by, cancellationToken).ConfigureAwait(false);
     }
 
+    private static bool Testing(string by) => GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal);
+
+    private static bool NotTheOwner(BlockContext context, string node, string by) =>
+        context.Resolve($"{node}.{AskOwnerBlock.HumanOnlyField}") is JsonValue only && only.TryGetValue<bool>(out var on) && on
+            && !OwnerApproval.IsOwner(by) && !Testing(by);
+
     private async ValueTask<(string? Refused, string? Device)> ApproveBy(string node, string by, CancellationToken cancellationToken)
     {
-        if (OwnerApproval.AtKeyboard(by) || by.StartsWith("session:", StringComparison.Ordinal) || (GraphTestRecorder.Active && string.Equals(by, "test", StringComparison.Ordinal)))
+        if (OwnerApproval.AtKeyboard(by) || by.StartsWith("session:", StringComparison.Ordinal) || Testing(by))
         {
             return default;
         }

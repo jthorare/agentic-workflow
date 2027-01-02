@@ -1,3 +1,4 @@
+using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -111,9 +112,11 @@ public sealed class FileProofStoreTests : IDisposable
             Outcomes = [new ProofOutcome("Size", "KB", "65.8", "9.4", "-86%", "pack.json", ProofOutcomeKind.Objective)],
         };
         var json = $$"""{"schema":"evidence-pack/v1","card_id":"{{_card.Value}}","head":"{{proof.NewCommit}}","verdict":"PASS","outcomes":[{"headline":"Size","metric":"KB","before":"65.8","after":"9.4","delta":"-86%","evidenceRef":"pack.json","kind":"objective","shape":"metricDelta","improved":true}]}""";
-        await File.WriteAllTextAsync(Path.Combine(folder, "pack.json"), json, Token);
+        var key = new ProofAttestationKey();
+        var packs = new FileProofPacks(new FakeSindriHome(_home.Path), key);
+        Assert.True((await packs.Stage(_card, proof.NewCommit, "run", Encoding.UTF8.GetBytes(json), Token)).IsSuccess);
         proof = proof with { PackDigest = "sha256:" + FrozenProofCheck.HashOf(json) };
-        using var store = new FileProofStore(new FakeSindriHome(_home.Path));
+        using var store = new FileProofStore(new FakeSindriHome(_home.Path), ledger: null, key);
         var pictures = new Dictionary<ProofSide, ReadOnlyMemory<byte>>();
         var commit = new ProofCommit("mismatch", static (_, _) => throw new InvalidOperationException("Rejected packs must not reach the ledger"));
         foreach (var (original, changed) in new[] { (_card.Value, "crd-other"), ("PASS", "FAIL"), ("9.4", "8.3") })
@@ -133,8 +136,16 @@ public sealed class FileProofStoreTests : IDisposable
         Assert.Equal("SND-PROOF-007", (await store.Add(proof with { NewCommit = new string('d', 40) }, pictures, Token)).Error.Code);
         Assert.Equal("SND-PROOF-007", (await store.Add(proof with { Provenance = "sindri:../run" }, pictures, Token)).Error.Code);
         Assert.Equal("SND-PROOF-008", (await store.Add(proof with { Outcomes = [] }, pictures, Token)).Error.Code);
+        Assert.Equal("SND-PROOF-007", (await AfterRestart(proof, pictures)).Error.Code);
         _ = (await store.Add(proof, pictures, Token)).Value;
         Assert.Equal(proof.PackDigest, (await store.History(_card, Token)).Value.Newest!.PackDigest);
+    }
+
+    // the same files, signed by nobody this process knows: what a program of the same user could plant
+    private async Task<Result<Unit>> AfterRestart(FixProof proof, Dictionary<ProofSide, ReadOnlyMemory<byte>> pictures)
+    {
+        using var restarted = new FileProofStore(new FakeSindriHome(_home.Path), ledger: null, new ProofAttestationKey());
+        return await restarted.Add(proof, pictures, Token);
     }
 
     [Fact]

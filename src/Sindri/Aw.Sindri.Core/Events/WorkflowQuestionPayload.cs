@@ -33,6 +33,10 @@ public sealed record WorkflowQuestionPayload(WorkflowRunId Run, NodeId Node, str
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool FreeText { get; init; }
 
+    /// <summary>True when only the owner at this computer may answer: no agent session, service or Mate.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HumanOnly { get; init; }
+
     /// <summary>The behaviour that was seen and led to the question (issue 5251), or null.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Observed { get; init; }
