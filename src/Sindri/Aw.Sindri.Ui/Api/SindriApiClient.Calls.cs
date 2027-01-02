@@ -99,6 +99,7 @@ internal sealed partial class SindriApiClient
             {
                 Volatile.Write(ref _after, 0);
                 _needsYou = null;   // another ledger: a tag from the old one means nothing
+                _queue = null;
             }
 
             _lease = seen;

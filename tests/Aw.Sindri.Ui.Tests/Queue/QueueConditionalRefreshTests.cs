@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.Api;
@@ -42,6 +43,25 @@ public sealed class QueueConditionalRefreshTests
         Assert.Equal(rows.Count, again.Count);
         Assert.All(rows.Zip(again), pair => Assert.Same(pair.First, pair.Second));
         Assert.Equal(listed, _server.ListedStates.Count);
+    }
+
+    [Fact]
+    public async Task The_same_view_is_not_drawn_again()
+    {
+        var items = new CountedItems(Item("ITM-1"));
+        _server.QueueSame = new QueueView(
+            [new QueueGroupView("queued", items, "Nothing is queued.")],
+            Empty: null,
+            new AsOfView(1, 1, A.Noon, Rebuilding: false, Stalled: false),
+            Tag: "t1");
+        var queue = new QueueViewModel(_server, await Catalog(), _clock);
+        await queue.Refresh(_api, Token);
+        var reads = items.Reads;
+
+        await queue.Refresh(_api, Token);
+
+        Assert.True(reads > 0);
+        Assert.Equal(reads, items.Reads);
     }
 
     [Fact]
@@ -100,6 +120,24 @@ public sealed class QueueConditionalRefreshTests
 
         Assert.Same(row, queue.Groups.Single().Rows.Single());
         Assert.True(row.HasPrimaryAction);
+    }
+
+    // Counts how often the view's rows are walked: drawing a view walks them.
+    private sealed class CountedItems(params ItemSummaryView[] items) : IReadOnlyList<ItemSummaryView>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => items.Length;
+
+        public ItemSummaryView this[int index] => items[index];
+
+        public IEnumerator<ItemSummaryView> GetEnumerator()
+        {
+            Reads++;
+            return ((IEnumerable<ItemSummaryView>)items).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private static QueueView Queued(params ItemSummaryView[] items) =>
