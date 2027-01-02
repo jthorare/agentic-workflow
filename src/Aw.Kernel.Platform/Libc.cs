@@ -26,6 +26,15 @@ public static partial class Libc
     private const int LinuxReadNoWait = 0x800 | 0x80000;     // O_RDONLY | O_NONBLOCK | O_CLOEXEC
     private const int MacReadNoWait = 0x4 | 0x1000000;       // the same three on macOS
 
+    private const int LinuxAppend = 0x1 | 0x400 | 0x80000;  // O_WRONLY | O_APPEND | O_CLOEXEC
+    private const int MacAppend = 0x1 | 0x8 | 0x1000000;     // the same three on macOS
+
+    private const int GetDescriptorFlags = 1;            // F_GETFD, the same on macOS and Linux
+    private const int GetFlags = 3;      // F_GETFL, the same on macOS and Linux
+    private const nuint LinuxCloseOnExec = 0x5451;       // FIOCLEX
+    private const nuint MacCloseOnExec = 0x20006601;     // FIOCLEX on macOS
+    private const int AccessMode = 0x3;  // O_ACCMODE: 0 is read-only
+
     private const int SigTtou = 22;   // the same number on macOS and Linux
 
     private static readonly nint _sigIgnore = 1;
@@ -114,6 +123,42 @@ public static partial class Libc
         throw error is NoSuchFile or NotADirectory ? new FileNotFoundException(Marshal.GetPInvokeErrorMessage(error)) : new IOException(Marshal.GetPInvokeErrorMessage(error));
     }
 
+    /// <summary>Opens an existing file so that every write goes to its end, whoever else writes it ('open' with O_APPEND, which .NET's append mode doesn't use).</summary>
+    /// <param name="path">The file.</param>
+    /// <returns>The descriptor.</returns>
+    /// <exception cref="IOException">It can't be opened.</exception>
+    internal static SafeFileHandle OpenToAppend(string path)
+    {
+        var file = Open(path, OperatingSystem.IsMacOS() ? MacAppend : LinuxAppend);
+        return file >= 0 ? new SafeFileHandle(file, ownsHandle: true) : throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+    }
+
+    /// <summary>
+    /// Points <paramref name="descriptor"/> at what <paramref name="target"/> has open, in one step ('dup2'): a write sees the old file or the new one.
+    /// The descriptor stays closed to started programs if it was: 'dup2' clears that mark.
+    /// </summary>
+    /// <param name="descriptor">The descriptor to move.</param>
+    /// <param name="target">The open file.</param>
+    /// <exception cref="IOException">The system refused.</exception>
+    internal static void PointAt(int descriptor, SafeFileHandle target)
+    {
+        var keptFromChildren = ClosesOnExec(descriptor);
+        if (Dup2((int)target.DangerousGetHandle(), descriptor) < 0 || (keptFromChildren && Ioctl(descriptor, OperatingSystem.IsMacOS() ? MacCloseOnExec : LinuxCloseOnExec) < 0))
+        {
+            throw new IOException(Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError()));
+        }
+    }
+
+    /// <summary>Whether the descriptor is open for writing ('fcntl' F_GETFL).</summary>
+    /// <param name="descriptor">The descriptor.</param>
+    /// <returns>False for a read-only or closed one.</returns>
+    internal static bool IsWritable(int descriptor) => Fcntl(descriptor, GetFlags) is var flags && flags >= 0 && (flags & AccessMode) != 0;
+
+    /// <summary>Whether a program that this process starts gets the descriptor closed ('fcntl' F_GETFD).</summary>
+    /// <param name="descriptor">The descriptor.</param>
+    /// <returns>True when it is marked close-on-exec.</returns>
+    internal static bool ClosesOnExec(int descriptor) => Fcntl(descriptor, GetDescriptorFlags) is var flags && flags >= 0 && (flags & 1) != 0;
+
     /// <summary>The process group id of this process.</summary>
     /// <returns>The group id.</returns>
     public static int OwnGroup() => GetPgrp();
@@ -143,6 +188,17 @@ public static partial class Libc
 
     [LibraryImport(Library, EntryPoint = "open", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Open(string path, int flags);
+
+    [LibraryImport(Library, EntryPoint = "dup2", SetLastError = true)]
+    private static partial int Dup2(int descriptor, int target);
+
+    // ioctl and fcntl are variadic; FIOCLEX, F_GETFD and F_GETFL pass nothing further
+    [LibraryImport(Library, EntryPoint = "ioctl", SetLastError = true)]
+    private static partial int Ioctl(int descriptor, nuint request);
+
+    // fcntl: F_GETFL passes no third argument, so two declared ones are right on every platform
+    [LibraryImport(Library, EntryPoint = "fcntl", SetLastError = true)]
+    private static partial int Fcntl(int descriptor, int command);
 
     [LibraryImport(Library, EntryPoint = "getpgrp")]
     private static partial int GetPgrp();

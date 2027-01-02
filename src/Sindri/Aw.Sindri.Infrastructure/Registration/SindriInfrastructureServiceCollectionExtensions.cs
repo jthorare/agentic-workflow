@@ -220,6 +220,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
                 new Linear.FileLinearTriageStore(Path.Combine(sp.GetRequiredService<ISindriHome>().Path, "linear", "triage-state.json")))
             // issue 5042: folder sizes measured in the background, in memory
             .AddSingleton<IWorktreeSizes>(static sp => new WorktreeSizeCache(sp.GetRequiredService<TimeProvider>()))
+            // serve.log stays within its size limit (issue 7354)
+            .AddSingleton<IServeLog, ServeLogRotation>()
             .AddSingleton<IWorktreeStates, WorktreeStateCache>()   // issue 6005: tree states in memory, git behind the list
             .AddSingleton<IBuildOutput, SdkBuildOutput>()   // issue 7651: the build output of finished worktrees
             .AddSingleton<IWorktreeInspector, GitWorktreeInspector>()   // D13: git status, merged branches, orphans and the process scan, read-only
