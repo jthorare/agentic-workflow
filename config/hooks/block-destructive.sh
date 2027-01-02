@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Read bytes, not characters (#6259). The jq here (1.7) turns a byte that is not UTF-8 into U+FFFD. With a jq that passes
+# raw bytes, a UTF-8 locale makes macOS awk stop and macOS grep match nothing past that byte.
+export LC_ALL=C
 # HOOK-FAILOPEN: record why this hook is failing open (config/lib/failopen.sh,
 # installed at <hooks>/lib/failopen.sh). Logging only: it runs in a subshell
 # with its output discarded, so it can never change this hook's exit code,
@@ -28,6 +31,10 @@ if [ -z "$COMMAND" ]; then
   failopen input "$INPUT" '.tool_name == "Bash"'
   exit 0
 fi
+
+# In the C locale \s is ASCII only. Make every other space a UTF-8 locale counted (no-break space, U+2000 and so on) a plain one.
+WIDE_SPACE=$'\xc2\xa0|\xe1\x9a\x80|\xe2\x80[\x80-\x8a\xa8\xa9\xaf]|\xe2\x81\x9f|\xe3\x80\x80'
+COMMAND=$(printf '%s\n' "$COMMAND" | sed -E "s/$WIDE_SPACE/ /g")
 
 # Judge only the commands themselves (#3621). Text that merely mentions one (a quoted grep pattern, a commit message, a
 # heredoc body) must not match. Steps: blank out heredoc bodies and quoted strings, split the rest into simple commands at
