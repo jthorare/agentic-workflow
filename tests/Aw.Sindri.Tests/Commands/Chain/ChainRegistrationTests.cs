@@ -38,7 +38,7 @@ public sealed class ChainRegistrationTests : IDisposable
     }
 
     private static bool IsCustomChain(Type type) =>
-        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
+        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsProofGateSetup(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
 
     private static bool IsCustomProcessChain(Type type) =>
         IsStop(type) || IsRestart(type) || IsTestConnection(type) || IsSignInConnection(type) || IsStartSession(type);
@@ -133,6 +133,11 @@ public sealed class ChainRegistrationTests : IDisposable
     public void Remote_off_and_revoke_are_audited_and_authorized_but_do_not_wait_on_the_command_gate() =>
         AssertUngatedCommands(IsRemoteOff, expectedCount: 2);
 
+    // It makes workflows, saves the settings and binds columns. Each of those is a command that takes the gate, so holding it here would block the first one.
+    [Fact, Trait("Lane", "unit")]
+    public void The_proof_gate_setup_is_audited_and_authorized_but_leaves_the_gate_to_its_steps() =>
+        AssertUngatedCommands(IsProofGateSetup, expectedCount: 1);
+
     // A remove and a sweep wait for 'git worktree remove', which takes as long as the tree is big and is never killed on a timer (issue 5497): TrackedWorktreeRemoval takes the gate around its mark and around the record's drop only, and the remove of a session's one-off tree writes nothing under it. A create waits for 'git worktree add' and the checkout the same way (issue 5975): it takes the gate around its claim and around the record's write only.
     [Fact, Trait("Lane", "unit")]
     public void The_worktree_create_remove_and_sweep_are_audited_and_authorized_but_do_not_hold_the_gate_while_git_works() =>
@@ -210,6 +215,8 @@ public sealed class ChainRegistrationTests : IDisposable
         typeof(Features.Boards.UpsertBoardCardRequest),
         typeof(Features.Boards.FixProofs.IngestProofPackRequest),
     ];
+
+    private static bool IsProofGateSetup(Type service) => service.GenericTypeArguments[0] == typeof(Features.Boards.EnableBoardProofGateRequest);
 
     private static bool IsBoardCardGateCommand(Type service) => _boardCardGateCommands.Contains(service.GenericTypeArguments[0]);
 
