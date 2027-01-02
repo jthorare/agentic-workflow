@@ -37,6 +37,7 @@ internal static class BoardRows
             "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] "
             + "[--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>]"
             + " [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>]"
+            + " [--proof-default-policy <policy>] [--benchmark-samples <n>] [--benchmark-noise-floor <percent>] [--proof-runner-env <name>]"
             + " [--json] [--no-start] [--proof-runner-cmd <program>]"),
         // why OwnerOnly: it turns on the workflow that merges
         new(ActionId.From("EnableBoardProofGate"), typeof(EnableBoardProofGateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
@@ -67,6 +68,16 @@ internal static class BoardRows
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/board-cards/proof-ingest",
             ShellRows.Form("sindri board card proof-ingest <card> --pack <path> [--owner-attest]"),
+            "cli-only:owner") { OwnerOnly = true },
+        new(ActionId.From("SetCardProofPolicy"), typeof(SetCardProofPolicyRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/board-cards/proof-policy",
+            ShellRows.Form("sindri board card proof-policy <card> --mode <mode> [--head <sha>] [--reason <text>]"),
+            "cli-only:owner") { OwnerOnly = true },
+        new(ActionId.From("AcceptProofBaseline"), typeof(AcceptProofBaselineRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/board-cards/{card}/proof/accept-baseline",
+            ShellRows.Form("sindri board card proof-accept-baseline <card> --head <sha> [--baseline-key <key>] [--accept-all]"),
             "cli-only:owner") { OwnerOnly = true },
         Card("MoveBoardCard", typeof(MoveBoardCardRequest), "/sindri/board-cards/move", "sindri board card move <card> --column <column> [--version <n>]"),
         Card("FinishColumnSkill", typeof(FinishColumnSkillRequest), "/sindri/board-cards/finish-skill", "sindri"),

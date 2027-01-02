@@ -30,13 +30,24 @@ public static partial class SindriErrors
     public static readonly ErrorDefinition ProofOutcomeMissing = new("SND-PROOF-008", ErrorKind.Invalid,
         "Missing proof outcome (fix: emit at least one objective before->after or invariant ProofOutcome)");
 
-    /// <summary>SND-PROOF-009: the board's proof command ended with another code than 0, ran too long or could not start.</summary>
-    public static readonly ErrorDefinition ProofCommandFailed = new("SND-PROOF-009", ErrorKind.Conflict, "The proof command did not pass");
+    /// <summary>SND-PROOF-009: the proof ran and the change failed it (exit 2, a value that got worse, or a pack that says FAIL).</summary>
+    public static readonly ErrorDefinition ProofCommandFailed = new("SND-PROOF-009", ErrorKind.Conflict, "The change failed its proof");
 
     /// <summary>SND-PROOF-010: the board names no proof command, or its repository is not one of the profile's.</summary>
     public static readonly ErrorDefinition ProofCommandMissing = new("SND-PROOF-010", ErrorKind.Conflict, "The board has no proof command that can run");
 
+    /// <summary>SND-PROOF-011: the proof command itself is broken, so the change was not judged.</summary>
+    public static readonly ErrorDefinition ProofToolError = new("SND-PROOF-011", ErrorKind.Unavailable,
+        "The proof command is broken, so the change was not judged (fix: repair the command or this computer, then run the proof again)");
+
+    /// <summary>SND-PROOF-012: the proof passed and is not what the card asks for.</summary>
+    public static readonly ErrorDefinition ProofPolicyUnsatisfied = new("SND-PROOF-012", ErrorKind.Conflict, "The proof is not what this card asks for");
+
+    /// <summary>SND-PROOF-013: the picture can't become the one to compare with.</summary>
+    public static readonly ErrorDefinition ProofBaselineNotEligible = new("SND-PROOF-013", ErrorKind.Conflict, "This picture can't be accepted");
+
     private static ErrorDefinition[] EveryFixProof() =>
         [ProofCheckInvalid, ProofCommitsMissing, ProofAppsMissing, ProofAppFailed,
-            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing, ProofCommandFailed, ProofCommandMissing];
+            ProofStoreUnusable, ProofNotFound, ProofHeadMismatch, ProofOutcomeMissing, ProofCommandFailed, ProofCommandMissing, ProofToolError,
+            ProofPolicyUnsatisfied, ProofBaselineNotEligible];
 }

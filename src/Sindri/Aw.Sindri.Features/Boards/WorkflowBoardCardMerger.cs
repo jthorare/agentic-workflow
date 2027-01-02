@@ -91,7 +91,7 @@ internal sealed class WorkflowBoardCardMerger(
     }
 
     private static Result<Unit> Proven(BoardCardRow card, string head, bool automatic) =>
-        card.ProofSummary is not { } proof ? SindriErrors.MergeNotReady.With("The card has no proof; nothing was merged")
-        : proof.MergeProblem(head, automatic) is { } problem ? SindriErrors.MergeNotReady.With($"The card is not proven: {problem}; nothing was merged")
-        : Unit.Value;
+        BoardCardProofSummary.MergeProblem(card.ProofSummary, head, automatic, card.ProofPolicy) is { } problem
+            ? SindriErrors.MergeNotReady.With($"The card is not proven: {problem}; nothing was merged")
+            : Unit.Value;
 }

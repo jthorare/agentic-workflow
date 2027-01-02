@@ -95,6 +95,11 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
             return Unit.Value;
         }
 
+        if (!HasItsPictures(proof, commit?.Visuals))
+        {
+            return SindriErrors.ProofHeadMismatch.With("The pictures of the screens are not the ones that the proof names");
+        }
+
         var clean = ProofOutcomeRules.Scrub(proof, _scrubber);
         if (!ProofOutcomeRules.Valid(clean.Outcomes))
         {
@@ -136,6 +141,17 @@ internal sealed partial class FileProofStore(ISindriHome home, ILedgerStore? led
         // why: a picture of an earlier proof may still lie there
         var bytes = kept.Value.Newest?.Pictures.Contains(side) == true ? await Bytes(PictureOf(FolderOf(card), side), cancellationToken).ConfigureAwait(false) : null;
         return Results.Success(bytes is null ? default(ReadOnlyMemory<byte>?) : new ReadOnlyMemory<byte>(bytes));   // why default: a bare null turns into an empty picture
+    }, cancellationToken);
+
+    public ValueTask<Result<ReadOnlyMemory<byte>?>> Picture(BoardCardId card, ProofSide side, string key, CancellationToken cancellationToken) =>
+        Try(async () =>
+    {
+        var kept = await All(card, cancellationToken).ConfigureAwait(false);
+        return kept.IsError ? kept.Error
+            // why by the proof's own list: no other text becomes a file name
+            : Results.Success(kept.Value.Newest?.VisualBaselines?.Any(v => v.BaselineKey == key) == true
+                ? await ProofPng.Read(FolderOf(card), ProofPng.NameOf(side, key), cancellationToken).ConfigureAwait(false)
+                : null);
     }, cancellationToken);
 
     private static string PictureOf(string folder, ProofSide side) => Path.Combine(folder, side == ProofSide.Old ? "old.png" : "new.png");

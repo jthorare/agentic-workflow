@@ -36,6 +36,12 @@ internal static class FixProofServiceCollectionExtensions
             .AddScoped<IValidator<IngestProofPackRequest>, AcceptAllValidator<IngestProofPackRequest>>()
             // ungated: it asks GitHub and waits on the card's lock
             .AddUngatedCommand<IngestProofPackRequest, ProveFixResult, IngestProofPackService>()
+            .AddScoped<BoardProofLedger>()
+            // ungated: the first asks GitHub, the second copies pictures, and both wait on the card's lock
+            .AddScoped<IValidator<SetCardProofPolicyRequest>, AcceptAllValidator<SetCardProofPolicyRequest>>()
+            .AddUngatedCommand<SetCardProofPolicyRequest, SetCardProofPolicyResponse, SetCardProofPolicyService>()
+            .AddScoped<IValidator<AcceptProofBaselineRequest>, AcceptAllValidator<AcceptProofBaselineRequest>>()
+            .AddUngatedCommand<AcceptProofBaselineRequest, AcceptProofBaselineResponse, AcceptProofBaselineService>()
             .AddScoped<IValidator<FreezeProofCheckRequest>, AcceptAllValidator<FreezeProofCheckRequest>>()
             .AddCommand<FreezeProofCheckRequest, FreezeProofCheckResponse, FreezeProofCheckService>()
             .AddScoped<IValidator<GetFixProofRequest>, AcceptAllValidator<GetFixProofRequest>>()

@@ -138,7 +138,9 @@ Sindri can run a command that proves a board card (`proof_evaluate`, `docs/workf
 - Write it to `$SINDRI_PROOF_DIR/pack.json`, at most 512 KiB, with `before.png` and `after.png` beside it when there are pictures.
 - At least one outcome is `objective`, and there are at most 8. All values are text. Measure `before` and `after`; never estimate them.
 - Set `needs_subjective` to `true` when a person must look at the result. Sindri then asks the owner.
-- Exit with 0 only when the proof passed. After any other exit code Sindri reads nothing.
+- A proof of screens adds `visuals`: one entry per screen with `baselineKey`, `diffScore` (0 to 1, or null without an accepted picture), `pageLintCount` and `judgeVerdict`.
+  Put `visual-<baselineKey>-before.png` and `visual-<baselineKey>-after.png` beside the pack. `ui-evidence run --sindri-pack` writes all of it.
+- Exit with 0 only when the proof passed, and with 2 only when the change failed it. Any other code says that the command broke. Sindri reads the pack only after 0.
 
 ## Producer/consumer contract
 

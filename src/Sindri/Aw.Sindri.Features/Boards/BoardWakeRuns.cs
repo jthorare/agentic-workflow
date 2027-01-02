@@ -153,10 +153,10 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
             }
 
             // why: a wait for the checks does not end on a conflict, so the conflict is told once the step is over
-            if (steps.Value.Exists(IsChampion) || (!ask.Conflict && !ask.Comment && steps.Value.Exists(IsWait)))
+            if (steps.Value.Exists(IsChampion) || (ask.RedChecks && steps.Value.Exists(IsWait)))
             {
-                // why: the step may be past the open threads already, so a comment is asked about again and not dropped
-                return (new BoardWakeBusy($"the card's run {run.Id.Value} already works on the checks", AskAgain: ask.Comment), true);
+                // why: the step may be past the open threads already, so a comment is asked about again and not dropped; the checks say nothing about a failed proof
+                return (new BoardWakeBusy($"the card's run {run.Id.Value} already works on the checks", AskAgain: ask.Comment || ask.ProofFailed), true);
             }
 
             if (steps.Value.Exists(IsWait))
@@ -190,7 +190,7 @@ internal sealed class BoardWakeRuns(IWorkflowRunStore runs, IWorkflowStore workf
 
         foreach (var run in recent.Value.Where(r => r.Id != ask.Run && IsAbout(r, ask) && IsSameCommit(r, ask)))
         {
-            var woke = await WokeSomebody(run, ask.Node, ask.Conflict ? ask.EventKey : null, cancellationToken).ConfigureAwait(false);
+            var woke = await WokeSomebody(run, ask.Node, ask.RedChecks ? null : ask.EventKey, cancellationToken).ConfigureAwait(false);
             if (woke.IsError || woke.Value)
             {
                 return woke;

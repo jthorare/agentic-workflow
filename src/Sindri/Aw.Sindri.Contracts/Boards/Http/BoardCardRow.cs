@@ -44,6 +44,9 @@ public sealed record BoardCardRow(
     /// <summary>One comparison and counts. The file store holds the full proof.</summary>
     public BoardCardProofSummary? ProofSummary { get; init; }
 
+    /// <summary>What the owner asks of the card's proof, or null when the board decides.</summary>
+    public CardProofPolicy? ProofPolicy { get; init; }
+
     /// <inheritdoc />
     public override string ToString() => "BoardCardRow(hidden)";
 }

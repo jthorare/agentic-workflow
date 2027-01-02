@@ -113,6 +113,20 @@
       ]
     },
     {
+      "type": "board.card.proof-policy.set",
+      "keyShape": "board.card.proof-policy.set:<card>:<afterSeq>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
+      "type": "board.card.proof.baseline.accepted",
+      "keyShape": "board.card.proof.baseline.accepted:<card>:<headCommit>:<key>:<sha256>:<afterSeq>",
+      "invalidates": [
+        "boards"
+      ]
+    },
+    {
       "type": "board.card.proof.recorded",
       "keyShape": "board.card.proof.recorded:<card>:<headCommit>:<checkOrPackHash>",
       "invalidates": [

@@ -50,6 +50,20 @@ public sealed class BoardCardWakeBlockTests
         Assert.True(Assert.Single(_port.Asked).Conflict);
     }
 
+    [Fact]
+    public async Task A_failed_proof_asks_with_a_key_of_its_own_commit()
+    {
+        var config = Config();
+        config["event"] = "proof_failed";
+
+        _ = await new BoardCardWakeBlock(_port).Execute(BlockFakes.Context(config), Token);
+
+        var asked = Assert.Single(_port.Asked);
+        Assert.Equal((true, false, "proof-failed:abc1234"), (asked.ProofFailed, asked.RedChecks, asked.EventKey));
+        config["event"] = "tool_error";
+        Assert.Contains(new BoardCardWakeBlock(_port).CheckConfig(config), static p => p.Field == "event");
+    }
+
     private static JsonObject CommentConfig(string agentReply = "false") => new()
     {
         ["pr"] = "acme/api#42",

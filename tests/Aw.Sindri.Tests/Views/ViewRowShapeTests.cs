@@ -21,9 +21,9 @@ namespace Aw.Sindri.Tests.Views;
 /// </summary>
 public sealed class ViewRowShapeTests
 {
-    private const int PinnedVersion = 74;
+    private const int PinnedVersion = 75;
     // Walk includes CLR namespaces. Moving the board and launch types changed this hash without changing any stored JSON.
-    private const string PinnedShape = "2f6a511ae60c5d789473dfcac4e4c1e8ee744489f6da606baf91d2ea835effc3";
+    private const string PinnedShape = "4672cee782046869763e03b1abf63cf7bbcf7ab8520097a7efcd222e80df1a1f";
 
     private static readonly Type[] _rows =
     [

@@ -31,6 +31,7 @@ public static class EvidenceFeaturesServiceCollectionExtensions
     private static IServiceCollection AddBrowserSlices(this IServiceCollection services) =>
         services
             .AddScoped<ScriptFiles>()
+            .AddScoped<SindriPack>()
             .AddScoped<ScriptRun>()
             .AddScoped<RunVerdict>()
             .AddScoped<ParityFilesAccess>()

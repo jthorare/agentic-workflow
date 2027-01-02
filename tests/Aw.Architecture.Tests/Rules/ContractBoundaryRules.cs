@@ -24,7 +24,7 @@ public static partial class ContractBoundaryRules
     private static readonly string[] _namespaces = ["System", "Vogen", "Aw.Kernel", "Microsoft.CodeAnalysis"];
     private static readonly string[] _refused = ["System.IO", "System.Net", "System.Console", "System.Diagnostics.Process", "Aw.Kernel.Data", "Aw.Kernel.Telemetry", "Aw.Kernel.Testing"];
     private static readonly string[] _plainData = ["System.Net.HttpStatusCode"];   // an enum under a refused namespace
-    private static readonly string[] _notSecret = ["ErrorCode", "ExitCode", "ProjectKey", "SortKey", "CacheKey"];
+    private static readonly string[] _notSecret = ["ErrorCode", "ExitCode", "ProjectKey", "SortKey", "CacheKey", "BaselineKey"];
 
     /// <summary>Checks what the contract's types use.</summary>
     /// <param name="edges">Dependency edges; only those that start under <paramref name="root"/> count.</param>

@@ -104,6 +104,7 @@ public sealed class BoardOutcomeTests
     [InlineData("stale", "fixed", true, "Stale (HEAD moved)", "attention")]
     [InlineData("subjectivePending", "fixed", true, "Sign-off needed", "attention")]
     [InlineData("proven", "fixed", true, "Proven", "ok")]
+    [InlineData("exempt", null, true, "Exempt", "draft")]
     [InlineData("unproven", null, true, "Unproven", "attention")]
     [InlineData("unproven", null, false, "Legacy (pre-gate)", "draft")]
     public void The_first_badge_that_holds_wins(string status, string? verdict, bool gated, string text, string tone)

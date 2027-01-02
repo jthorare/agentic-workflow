@@ -12,6 +12,11 @@ public sealed class ProofEvaluateBlock(IProofGatePort proofs) : IGraphBlock
     /// <summary>The block's name in a spec.</summary>
     public const string TypeName = "proof_evaluate";
 
+    /// <summary>The setting that gives a broken proof command a branch of its own.</summary>
+    private const string SplitField = "toolErrorBranch";
+
+    private const string ToolErrorBranch = "tool_error";
+
     private static readonly BlockOutputs _outputs = new(
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -23,8 +28,13 @@ public sealed class ProofEvaluateBlock(IProofGatePort proofs) : IGraphBlock
             ["before"] = "string",
             ["after"] = "string",
             ["provenance"] = "string",
+            ["failureKind"] = "string",
+            ["exitCode"] = "number",
+            ["stderrTail"] = "string",
         },
         ["proven", "needs_subjective", "unproven"]);
+
+    private static readonly BlockOutputs _split = new(_outputs.Fields, [.. _outputs.BranchNames, ToolErrorBranch]);
 
     /// <inheritdoc />
     public string Type => TypeName;
@@ -43,13 +53,18 @@ public sealed class ProofEvaluateBlock(IProofGatePort proofs) : IGraphBlock
         new("cardId", BlockFieldType.Text, Caption: "Card ID"),
         new("head", BlockFieldType.Text, Required: false, Caption: "Commit to check (40 hex characters)"),
         new("run", BlockFieldType.Boolean, Required: false, Caption: "Run the board's proof command first"),
+        new(SplitField, BlockFieldType.Boolean, Required: false, Caption: "Leave by 'tool_error' when the command itself is broken"),
     ]);
 
     /// <inheritdoc />
     public string Example => """{"cardId":"{{card.cardId}}","head":"{{pin.head}}","run":true}""";
 
     /// <inheritdoc />
-    public BlockOutputs OutputsFor(JsonObject config) => _outputs;
+    public BlockOutputs OutputsFor(JsonObject config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return IsOn(config, SplitField) ? _split : _outputs;
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<(string Field, string Problem)> CheckConfig(JsonObject config)
@@ -93,12 +108,18 @@ public sealed class ProofEvaluateBlock(IProofGatePort proofs) : IGraphBlock
             return SindriErrors.GraphBlockFailed.With("proof_evaluate needs a whole commit hash in 'head', or no 'head' at all");
         }
 
-        var run = context.Config["run"] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on;
-        var read = await proofs.Evaluate(card, head, run, cancellationToken).ConfigureAwait(false);
-        return read.IsError ? read.Error : Leave(read.Value);
+        var read = await proofs.Evaluate(card, head, IsOn(context.Config, "run"), cancellationToken).ConfigureAwait(false);
+        return read.IsError ? read.Error : Leave(read.Value, IsOn(context.Config, SplitField));
     }
 
-    private static BlockResult Leave(ProofGateReading read) => new(
+    private static bool IsOn(JsonObject config, string field) => config[field] is JsonValue flag && flag.TryGetValue<bool>(out var on) && on;
+
+    // why the branch is asked for: a workflow without an edge for it would end as succeeded, and its column would move the card on unproven
+    private static string Branch(ProofGateReading read, bool split) =>
+        read.Proven ? read.NeedsSubjective ? "needs_subjective" : "proven"
+        : split && read.FailureKind == ProofFailureKind.ToolError ? ToolErrorBranch : "unproven";
+
+    private static BlockResult Leave(ProofGateReading read, bool split) => new(
         new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
         {
             ["head"] = read.Head,
@@ -109,6 +130,9 @@ public sealed class ProofEvaluateBlock(IProofGatePort proofs) : IGraphBlock
             ["before"] = read.Outcome?.Before ?? string.Empty,
             ["after"] = read.Outcome?.After ?? string.Empty,
             ["provenance"] = read.Provenance ?? string.Empty,
+            ["failureKind"] = ProofFailures.Name(read.FailureKind),
+            ["exitCode"] = read.ExitCode,
+            ["stderrTail"] = read.StderrTail,
         },
-        [!read.Proven ? "unproven" : read.NeedsSubjective ? "needs_subjective" : "proven"]);
+        [Branch(read, split)]);
 }

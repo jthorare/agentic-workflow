@@ -5,7 +5,7 @@ namespace Aw.Sindri.Contracts.Boards;
 /// <param name="CardTitle">Its title, as served.</param>
 /// <param name="Column">Its column.</param>
 /// <param name="Finished">True when cleanup archived the card as finished.</param>
-/// <param name="Status">proven, subjectivePending, stale or unproven.</param>
+/// <param name="Status">proven, subjectivePending, stale, exempt or unproven.</param>
 /// <param name="PrimaryPr">Its pull request, or null.</param>
 /// <param name="Outcome">The proof's first comparison, or null.</param>
 /// <param name="OutcomeCount">How many comparisons the proof holds.</param>

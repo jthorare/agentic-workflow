@@ -19,7 +19,8 @@ public static class RemoteScope
         // boards and the wall
         "CreateBoard", "SetBoardSettings", "SaveBoardBinding", "SetBoardBindingState", "ArchiveBoard",
         "MoveBoardCard", "ReopenBoardCard", "UpsertBoardCard", "LinkBoardCard", "SetBoardCardDetails", "ArchiveBoardCard",
-        "SetBoardCardHandsOff", "MergeCard", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard", "ReleaseCardReply",
+        "SetBoardCardHandsOff", "MergeCard", "AcceptProofBaseline", "SyncBoardLinear", "SyncRexWall", "FocusRexSession", "FocusSession", "ReplyToCard",
+        "ReleaseCardReply",
         // what needs you
         "ActOnDecision", "Decide", "AnswerQuestion",
         // a card's agent (issue 6030): wake it, and take a waiting message back

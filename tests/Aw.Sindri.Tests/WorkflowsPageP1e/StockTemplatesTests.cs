@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Templates;
 using Aw.Sindri.Core.Graph.Validation;
@@ -22,7 +23,7 @@ public sealed class StockTemplatesTests
     private static GraphBlockRegistry Registry() => GraphBlockRegistry.Standard(
         new BlockFakes.RecordingNotifyPort(), new BlockFakes.ScriptedModelPort("{}"),
         more: [new CallToolBlock(new FakeRunningToolkits([]), new NoConnections()), new BoardCardBlock(views: null!, ledger: null!, progress: null!), new AskOwnerBlock(null!, TimeProvider.System),
-            .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!), .. GraphBlockRegistry.ProofBlocks(null!, null!)]);
+            .. GraphBlockRegistry.PrReviewBlocks(null!, new FakePullRequests(["github.com"]), null!), .. GraphBlockRegistry.ProofBlocks(null!, null!), .. GraphBlockRegistry.BoardWriteBlocks(null!), .. GraphBlockRegistry.BoardWakeBlocks(null!)]);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -36,7 +37,7 @@ public sealed class StockTemplatesTests
         Assert.Equal(["A", "B", "C", "D"], rows.Select(static t => t.Id), StringComparer.Ordinal);
         Assert.Equal(["Review every PR", "Plan a labelled issue", "Watch main, open an issue on red", "Deterministic proof gate"], rows.Select(static t => t.Title), StringComparer.Ordinal);
         Assert.Equal(["github.pr.opened", "github.issue.labeled", "schedule", "manual"], rows.Select(static t => t.Trigger), StringComparer.Ordinal);
-        Assert.Equal([3, 3, 4, 10], rows.Select(static t => t.Steps));
+        Assert.Equal([3, 3, 4, 19], rows.Select(static t => t.Steps));
         Assert.All(rows, t =>
         {
             Assert.Equal(t.Id == "D" ? [] : ["connection:github"], t.Needs);
@@ -141,7 +142,40 @@ public sealed class StockTemplatesTests
         Assert.Empty(template.Needs);
         Assert.Equal(template.Spec.Nodes.Select(static n => n.Type), GraphTemplates.Find("deterministic-proof-gate")!.Spec.Nodes.Select(static n => n.Type), StringComparer.Ordinal);
         Assert.Empty(template.Spec.Nodes.Select(static n => n.Type).Intersect(["prompt", "run_agent", "run_skill", "call_tool"], StringComparer.Ordinal));
-        Assert.True(AskOwnerBlock.HumanOnlyOf(template.Spec.Nodes.Single(static n => n.Type == "ask_owner").Config));
+        Assert.All(template.Spec.Nodes.Where(static n => n.Type == "ask_owner"), static n => Assert.True(AskOwnerBlock.HumanOnlyOf(n.Config)));
+    }
+
+    [Fact]
+    public void The_proof_gate_never_tells_the_agent_about_a_broken_command_and_never_moves_a_card_that_is_not_proven()
+    {
+        var spec = StockTemplates.Find("D")!.Spec;
+
+        var broken = Reached(spec, spec.Edges.Single(static e => e.From.Value == "prove" && e.Output == "tool_error").To.Value);
+        var failed = Reached(spec, spec.Edges.Single(static e => e.From.Value == "prove" && e.Output == "unproven").To.Value);
+
+        Assert.DoesNotContain("wake_agent", broken);
+        Assert.Contains("wake_agent", failed);
+        var ends = broken.Union(failed, StringComparer.Ordinal).Where(id => spec.Edges.All(e => e.From.Value != id)).Select(id => spec.Nodes.Single(n => n.Id.Value == id));
+        Assert.All(ends, static n => Assert.Equal(("run_outcome", "stopped"), (n.Type, n.Config["kind"]!.GetValue<string>())));
+        Assert.Equal(["skip", "start", "told"], spec.Edges.Where(static e => e.From.Value == "wake_agent").Select(static e => e.Output!).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
+    private static HashSet<string> Reached(GraphSpec spec, string from)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var next = new Queue<string>([from]);
+        while (next.TryDequeue(out var id))
+        {
+            if (seen.Add(id))
+            {
+                foreach (var edge in spec.Edges.Where(e => e.From.Value == id))
+                {
+                    next.Enqueue(edge.To.Value);
+                }
+            }
+        }
+
+        return seen;
     }
 
     private sealed class NoConnections : IConnectionToolPort

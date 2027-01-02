@@ -1,6 +1,23 @@
 {
   "rows": [
     {
+      "action": "AcceptProofBaseline",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/{card}/proof/accept-baseline",
+      "cli": "sindri board card proof-accept-baseline <card> --head <sha> [--baseline-key <key>] [--accept-all]",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "ActLinearTriage",
       "class": "desk",
       "allowedCallers": [
@@ -3268,7 +3285,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/settings",
-      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>] [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program>]",
+      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>] [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--proof-default-policy <policy>] [--benchmark-samples <n>] [--benchmark-noise-floor <percent>] [--proof-runner-env <name>] [--json] [--no-start] [--proof-runner-cmd <program>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,
@@ -3289,6 +3306,23 @@
       "ui": "pending:W11",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SetCardProofPolicy",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-policy",
+      "cli": "sindri board card proof-policy <card> --mode <mode> [--head <sha>] [--reason <text>]",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },

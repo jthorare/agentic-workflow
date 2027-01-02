@@ -6,4 +6,8 @@ namespace Aw.Sindri.Contracts.Boards.Http;
 public sealed record BoardCardProofSummary(
     ProofVerdict Verdict, ProofKind Kind, string HeadCommit, string Digest, string Provenance, bool HasPictures,
     DateTimeOffset RecordedAt, ProofOutcome? PrimaryOutcome, int OutcomeCount, int ObjectiveCount, bool NeedsSubjectiveSignoff,
-    string? SubjectiveApprovedBy, bool TerminalProven = false, string? MergedAtCommit = null);
+    string? SubjectiveApprovedBy, bool TerminalProven = false, string? MergedAtCommit = null)
+{
+    /// <summary>The proof's screens, or null when it has none.</summary>
+    public IReadOnlyList<ProofVisualBaselineSummary>? VisualBaselines { get; init; }
+}

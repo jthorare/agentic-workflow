@@ -29,7 +29,14 @@ internal sealed class GetProofPictureService(IProofStore store) : IService<GetPr
             return SindriErrors.ProofNotFound.With("A picture is of the old or the new commit");
         }
 
-        var read = await store.Picture(card.Value, commit, cancellationToken).ConfigureAwait(false);
+        if (request.Key is not null && !ProofVisualRules.IsKey(request.Key))
+        {
+            return SindriErrors.ProofNotFound.With("No screen has that name");
+        }
+
+        var read = request.Key is { } key
+            ? await store.Picture(card.Value, commit, key, cancellationToken).ConfigureAwait(false)
+            : await store.Picture(card.Value, commit, cancellationToken).ConfigureAwait(false);
         return read.IsError ? read.Error
             : read.Value is { } png ? new GetProofPictureResponse(Convert.ToBase64String(png.Span))
             : SindriErrors.ProofNotFound.With("The card's newest proof has no picture of that commit");

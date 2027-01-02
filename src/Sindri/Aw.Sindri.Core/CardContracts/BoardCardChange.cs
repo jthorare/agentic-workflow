@@ -53,4 +53,12 @@ public enum BoardCardChange
     /// <summary>Sindri recorded a proof.</summary>
     [JsonStringEnumMemberName("proof-recorded")]
     ProofRecorded,
+
+    /// <summary>The owner said what its proof has to show.</summary>
+    [JsonStringEnumMemberName("proof-policy")]
+    ProofPolicySet,
+
+    /// <summary>A person accepted a screen's new picture.</summary>
+    [JsonStringEnumMemberName("proof-baseline")]
+    ProofBaselineAccepted,
 }

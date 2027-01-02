@@ -42,6 +42,7 @@ public sealed class RemoteScopeSyncTests
         ["ReleaseCardReply"] = nameof(OwnerCaller.IsPerson),
         ["CancelCardWake"] = nameof(OwnerCaller.IsPerson),
         ["SwitchMate"] = nameof(OwnerCaller.IsPerson),
+        ["AcceptProofBaseline"] = nameof(OwnerCaller.RefusalUnlessPerson),
         ["SetStandingInstructions"] = nameof(OwnerCaller.RefusalUnlessPerson),
         ["SetReviewLogin"] = nameof(OwnerCaller.RefusalUnlessPerson),
         ["PostReviewFinding"] = nameof(OwnerCaller.RefusalUnlessAppPerson),

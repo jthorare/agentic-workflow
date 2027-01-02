@@ -33,6 +33,10 @@ public sealed record FixProof(BoardCardId Card, string CheckHash, string OldComm
     /// <summary>At most eight comparisons.</summary>
     public IReadOnlyList<ProofOutcome> Outcomes { get; init; } = [];
 
+    /// <summary>The screens the command looked at; null for a proof without any.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ProofVisualBaselineSummary>? VisualBaselines { get; init; }
+
     /// <summary>The comparison that needs a person's judgment.</summary>
     public ProofOutcomeKind? PendingSubjectiveKind { get; init; }
 

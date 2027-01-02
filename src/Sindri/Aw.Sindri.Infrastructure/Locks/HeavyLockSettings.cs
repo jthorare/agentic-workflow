@@ -8,6 +8,12 @@ namespace Aw.Sindri.Infrastructure.Locks;
 /// <param name="Held">AW_HEAVY_LOCK_HELD=1: a parent process (the heavy wrapper) already holds a slot, so taking one is a no-op.</param>
 internal sealed record HeavyLockSettings(string Lock, int Slots, bool Held)
 {
+    /// <summary>The folder with the other pools, the wait files and the barrier of a benchmark: &lt;state root&gt;/locks, whatever AW_HEAVY_JOB_LOCK says.</summary>
+    internal string Folder { get; init; } = Path.GetDirectoryName(Lock) ?? string.Empty;
+
+    /// <summary>The folder that is there while a benchmark is measured.</summary>
+    internal string Barrier => Path.Combine(Folder, DirectoryHeavySlots.Barrier);
+
     /// <summary>Reads the cap again (set by <see cref="Read"/>); null means <see cref="Slots"/> stays as given.</summary>
     internal Func<int>? LiveSlots { get; init; }
 
@@ -32,6 +38,7 @@ internal sealed record HeavyLockSettings(string Lock, int Slots, bool Held)
         var slots = HeavyCap.Slots(environment, stateRoot);
         return new HeavyLockSettings(Path.GetFullPath(path), slots, string.Equals(environment("AW_HEAVY_LOCK_HELD"), "1", StringComparison.Ordinal))
         {
+            Folder = Path.Combine(Path.GetFullPath(stateRoot), "locks"),
             LiveSlots = () => HeavyCap.Slots(environment, stateRoot),
             LiveReserve = count => HeavyCap.Reserve(stateRoot, count),
         };

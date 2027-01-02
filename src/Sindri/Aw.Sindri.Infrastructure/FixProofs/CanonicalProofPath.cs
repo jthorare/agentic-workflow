@@ -51,8 +51,15 @@ internal static class CanonicalProofPath
             return path.Error;
         }
 
-        var stream = File.OpenRead(path.Value);
+        // why: the last part of the path may have become a link, or a pipe that never ends, since it was looked at
+        using var handle = Libc.OpenWithoutFollowing(path.Value);
+        var stream = new FileStream(handle, FileAccess.Read);
         await using var lifetime = stream.ConfigureAwait(false);
+        if (!stream.CanSeek)
+        {
+            return Refused();
+        }
+
         if (stream.Length <= 0 || stream.Length > limit)
         {
             return SindriErrors.ProofHeadMismatch.With("The proof's file is empty or too large, so it was not read");

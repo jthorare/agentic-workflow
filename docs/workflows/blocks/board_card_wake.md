@@ -1,12 +1,12 @@
 # `board_card_wake`
 
-Wakes the agent of a pull request's card when the pull request's checks end red, when it conflicts with its base branch, or when somebody comments on it. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
+Wakes the agent of a pull request's card when the pull request's checks end red, when it conflicts with its base branch, when its proof fails, or when somebody comments on it. The step gives the message to the card's own agent. A running agent gets it when its turn ends. An ended agent goes on in its own conversation. Only a card with no agent to go on leaves by `start`, and the next step starts one.
 
 | Config | Type | Meaning |
 |---|---|---|
 | `pr` | text | The pull request, as `owner/repo#number`, or references that give one: `"{{checks.repo}}#{{checks.number}}"`. |
 | `headSha` | text | The commit the checks ran on, or a reference to it: `"{{checks.headSha}}"`. Not needed for a comment: a conversation comment carries none. |
-| `event` | text, optional | `checks` (the default), `conflict` or `comment`. |
+| `event` | text, optional | `checks` (the default), `conflict`, `comment` or `proof_failed`. |
 | `eventKey` | text | For a comment only, and then required: `"comment:{{comment.deliveryId}}"`. |
 | `commenter` | text | For a comment only, and then required: `"{{comment.commenter}}"`. The line tells the agent to act on this login's comments only. |
 | `agentReply` | text | For a comment only, and then required: `"{{comment.agentReply}}"`. The poll sets it from the whole comment. With `true` the step wakes nobody. |
@@ -70,9 +70,18 @@ With `event` set to `comment` these rules replace the ones above.
 
 The step does not decide who may comment: the trigger's filter does.
 
+## A failed proof
+
+With `event` set to `proof_failed` the step tells the agent that the board's proof command failed the change at `headSha`.
+
+- The line names the pull request, the commit and the workflow run to read. It holds nothing that the command printed.
+- The checks don't matter, neither the head's nor the base branch's. A moved head or a closed pull request wakes nobody.
+- While a run of the card is at a `pr-champion` or `pr_wait` step, the step asks again.
+- There is no event for a broken proof command. No agent can fix that in its pull request.
+
 ## One message per commit
 
-The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a conflict the key is `conflict:<head sha>:<base sha>`, where `<base sha>` is the base branch's newest commit, so a conflict with a newer base is told again. The poll fires a conflict only when a pull request turns from mergeable to conflicting. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
+The line has the event key `checks:<head sha>`. A card keeps one message per key, so a second run for the same commit sends nothing new. For a failed proof the key is `proof-failed:<head sha>`. For a conflict the key is `conflict:<head sha>:<base sha>`, where `<base sha>` is the base branch's newest commit, so a conflict with a newer base is told again. The poll fires a conflict only when a pull request turns from mergeable to conflicting. A conflict wakes nobody once the forge says the pull request merges. When the pull request can't be read, the step asks again. The step never starts a second agent beside one that is not proven gone. A session that Sindri did not start, linked to the card, doesn't hide the card's own conversation: that one gets the line. An ended agent that is not Claude Code can't be resumed, so the step leaves by `start`.
 
 A test run records "would have: wake the agent" and takes `skip`.
 
