@@ -122,6 +122,22 @@ public sealed class TelemetryExtraUsageTests : ExtraUsageStoreContract, IAsyncDi
     }
 
     [Fact]
+    public async Task An_approval_that_was_not_needed_ends_with_its_ask()
+    {
+        var db = await Open();
+        var busy = await db.ReserveAsync("run", 1_000_000, _noon, Token);
+        _ = await db.RefusedAsync(_launch, 400, _noon, Token);
+        _ = await db.DecideAsync(new(_launch, ExtraUsageAction.Approve), _noon, Token);
+        var free = new ProxyCallRecord("req", "run", "openai", "gpt-5", 1, 1, 0, 0, 0, busy.Value.Id.Value, ErrorSummary: null, _noon);
+        Assert.True(await db.SettleCallAsync(busy.Value.Id, free, Token));
+        Assert.True((await db.ReserveAsync(_launch.Value, 400, _noon, Token)).IsSuccess);   // it fits by itself
+        Assert.Empty((await db.ListAsync(_noon, Token)).Value);
+        Assert.True((await db.ReserveAsync("run", 999_600, _noon, Token)).IsSuccess);
+
+        Assert.Equal(SindriErrors.QuotaCapReached.Code, (await db.ReserveAsync(_launch.Value, 400, _noon, Token)).Error.Code);
+    }
+
+    [Fact]
     public async Task A_database_of_the_first_version_gets_the_asks_and_keeps_its_rows()
     {
         var db = await AtTheCap();

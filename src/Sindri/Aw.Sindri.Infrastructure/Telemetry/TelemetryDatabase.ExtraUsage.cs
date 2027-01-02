@@ -31,7 +31,11 @@ internal sealed partial class TelemetryDatabase : IExtraUsageStore
 
     private const string UsedSql = "DELETE FROM quota_asks WHERE launch_id = @launch AND state = @approved;";
 
-    private const string FitsAgainSql = "DELETE FROM quota_asks WHERE launch_id = @launch AND state IN (@asking, @approved) AND needed_micro_usd <= @worst;";
+    // why: an approval whose ask is gone could still let a request past the cap, and the owner would neither see it nor take it back
+    private const string FitsAgainSql =
+        "DELETE FROM quota_grants WHERE consumed_at IS NULL AND launch_id IN " +
+        "(SELECT launch_id FROM quota_asks WHERE launch_id = @launch AND state = @approved AND needed_micro_usd <= @worst); " +
+        "DELETE FROM quota_asks WHERE launch_id = @launch AND state IN (@asking, @approved) AND needed_micro_usd <= @worst;";
 
     private const string PausedSql = "SELECT 1 FROM quota_asks WHERE launch_id = @launch AND state = @paused AND asked_at >= @day;";
 

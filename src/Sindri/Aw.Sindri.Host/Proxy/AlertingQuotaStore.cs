@@ -31,15 +31,6 @@ internal sealed partial class AlertingQuotaStore(IQuotaLedgerStore inner, IServi
     public Task<bool> SettleCallAsync(QuotaReservationId id, ProxyCallRecord call, CancellationToken cancellationToken) =>
         inner.SettleCallAsync(id, call, cancellationToken);
 
-    public Task<bool> SettleAsync(QuotaReservationId id, long actualMicroUsd, DateTimeOffset now, CancellationToken cancellationToken = default) =>
-        inner.SettleAsync(id, actualMicroUsd, now, cancellationToken);
-
-    public Task<bool> AbortedAsync(QuotaReservationId id, long actualMicroUsd, DateTimeOffset now, CancellationToken cancellationToken = default) =>
-        inner.AbortedAsync(id, actualMicroUsd, now, cancellationToken);
-
-    public Task<int> ReconcileOnStartupAsync(DateTimeOffset now, CancellationToken cancellationToken = default) =>
-        inner.ReconcileOnStartupAsync(now, cancellationToken);
-
     private async Task Ask(RecordCapRefusalRequest request, CancellationToken cancellationToken)
     {
         var scope = scopes.CreateAsyncScope();
