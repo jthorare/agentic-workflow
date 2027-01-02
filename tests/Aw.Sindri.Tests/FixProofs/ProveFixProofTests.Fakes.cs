@@ -94,6 +94,8 @@ public sealed partial class ProveFixProofTests
 
     private sealed class Store : IProofStore
     {
+        public IReadOnlyList<ProofEvidence> Evidence(FixProof proof) => [];
+
         private readonly List<FixProof> _proofs = [];
         private int _starts;
         private int _reused;

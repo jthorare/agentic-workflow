@@ -50,6 +50,16 @@ internal sealed class LinkLaunch(Func<ILauncher> launcher) : ObservableObject
         return opened;
     }
 
+    /// <summary>Shows a file in the system's file browser; the file itself is not opened.</summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>True when the system showed it.</returns>
+    public async Task<bool> Reveal(string path)
+    {
+        var shown = launcher() is IFileRevealer files && await files.Reveal(path).ConfigureAwait(true);
+        Record(shown, Labels.EvidenceNotShown);
+        return shown;
+    }
+
     /// <summary>Records an answer the caller got without launching (a path the app refuses to open).</summary>
     /// <param name="opened">True when the file opened.</param>
     /// <param name="failedText">The line to show when it did not.</param>
