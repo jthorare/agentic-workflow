@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Features.Boards;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="pulls">Reads the forge.</param>
 /// <param name="clock">Says how old a reading is.</param>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class BoardBaseChecks(IPullRequests pulls, TimeProvider clock)
 {
     private const int Most = 100;

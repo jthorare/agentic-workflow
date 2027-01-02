@@ -13,6 +13,7 @@ internal sealed class UpstreamTestServer : IAsyncDisposable
     private readonly ConcurrentBag<TcpClient> _clients = [];
     private readonly ConcurrentQueue<UpstreamObservedRequest> _requests = new();
     private readonly Task _acceptLoop;
+    private int _disposed;
     private readonly TaskCompletionSource _sseRelease = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal UpstreamTestServer()
@@ -31,6 +32,11 @@ internal sealed class UpstreamTestServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         await _cts.CancelAsync();
         _listener.Stop();
         while (_clients.TryTake(out var client))
@@ -108,6 +114,11 @@ internal sealed class UpstreamTestServer : IAsyncDisposable
         var body = string.IsNullOrEmpty(request.Body) ? $"ok:{request.Method}:{request.Path}" : $"echo:{request.Body}";
         var bytes = Encoding.UTF8.GetBytes(body);
         var head = string.Create(CultureInfo.InvariantCulture, $"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n");
+        if (request.Path.StartsWith("/early", StringComparison.Ordinal))
+        {
+            await stream.WriteAsync("HTTP/1.1 103 Early Hints\r\nLink: </app.css>; rel=preload\r\n\r\n"u8.ToArray(), ct);
+        }
+
         await stream.WriteAsync(Encoding.ASCII.GetBytes(head), ct);
         await stream.WriteAsync(bytes, ct);
         await stream.FlushAsync(ct);

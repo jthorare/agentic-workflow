@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The launches of the card's own agent (issue 6086): the first starts and every resume a wake asked for. A step's agent is not one, and neither is a
 /// session a person opened and linked. Read from the ledger, so a launch that is asked for and not in the view yet is there too.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardOwnAgents(IViewReader views, ILedgerStore ledger)
 {
     /// <summary>The launches, each with its row; a null row is asked for and not shown yet.</summary>
