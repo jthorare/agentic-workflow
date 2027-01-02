@@ -36,4 +36,3 @@ public sealed class ApprovedWorkshop
                 + $" (fix: read them with sindri workshop show, then sindri workshop approve {plan.Hash})");
     }
 }
-// probe
