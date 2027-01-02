@@ -43,5 +43,6 @@ public static class OwnerOnlySteps
         Find(spec) is { } step ? OwnerCaller.RefusalUnlessOwner(callers, $"{what} a workflow whose step '{step}' merges or vouches for a commit") : null;
 
     private static bool Vouches(string type, JsonObject config) =>
-        string.Equals(type, BoardCardLinkBlock.TypeName, StringComparison.Ordinal) && IsReserved(ConfigValues.Text(config["reference"]));
+        (string.Equals(type, BoardCardLinkBlock.TypeName, StringComparison.Ordinal) && IsReserved(ConfigValues.Text(config["reference"])))
+        || (string.Equals(type, BoardCardUpsertBlock.TypeName, StringComparison.Ordinal) && IsReserved(ConfigValues.Text(config["evidence"])));
 }

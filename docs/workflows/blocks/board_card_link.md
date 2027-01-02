@@ -30,4 +30,4 @@ Links a PR, branch, or worktree to a Sindri board card through the same handler 
 
 ## Links that vouch for a commit
 
-Other steps take an evidence link that starts with `proof-passed:` or `reviewed-sha:` as proof or as a review. So such a link needs a live run of a workflow revision that you turned on yourself. The step checks the reference after its values are filled in, and refuses with `SND-AUTH-002`. Every other link works as before.
+Other steps take an evidence link that starts with `proof-passed:` or `reviewed-sha:` as proof or as a review. The `evidence` of a `board_card_upsert` step counts as such a link. So such a link needs a live run of a workflow revision that you turned on yourself. The step checks the reference after its values are filled in, and refuses with `SND-AUTH-002`. Every other link works as before.

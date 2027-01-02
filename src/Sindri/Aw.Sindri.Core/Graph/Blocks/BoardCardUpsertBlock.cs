@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel;
+using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Core.Graph.Blocks;
@@ -8,6 +10,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="boards">The board write port (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
 public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
 {
+    internal const string TypeName = "board_card_upsert";
+
     // the card takes at most 8,000 characters; an agent's longer text is cut here, so the card still gets the start of it
     private const int MaxNotes = 8_000;
     private const string CutMark = "\n(cut)";
@@ -22,7 +26,7 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
     });
 
     /// <inheritdoc />
-    public string Type => "board_card_upsert";
+    public string Type => TypeName;
 
     /// <inheritdoc />
     public string Title => "Upsert board card";
@@ -43,6 +47,7 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
         new("workspace", BlockFieldType.Text, Required: false, Caption: "Workspace"),
         new("localKey", BlockFieldType.Text, Required: false, Caption: "Local key"),
         new("notes", BlockFieldType.Text, Required: false, Caption: "Notes"),
+        new("evidence", BlockFieldType.Text, Required: false, Caption: "Evidence"),
     ]);
 
     /// <inheritdoc />
@@ -67,6 +72,11 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
         if (!string.IsNullOrWhiteSpace(linear) && !string.IsNullOrWhiteSpace(local))
         {
             problems.Add(("localKey", "Set either 'linearIssue' or 'localKey', not both"));
+        }
+
+        if (string.IsNullOrWhiteSpace(linear) && string.IsNullOrWhiteSpace(local) && !string.IsNullOrWhiteSpace(ConfigValues.Text(config["evidence"])))
+        {
+            problems.Add(("evidence", "Set 'localKey' or 'linearIssue' too, so a second run finds the card"));
         }
 
         return problems;
@@ -96,8 +106,9 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
             TrimOrNull(context.Config["issueKey"]),
             TrimOrNull(context.Config["workspace"]),
             TrimOrNull(context.Config["localKey"]),
-            Cut(TrimOrNull(context.Config["notes"])));
-        var made = await boards.UpsertCard(card, cancellationToken).ConfigureAwait(false);
+            Cut(TrimOrNull(context.Config["notes"])),
+            TrimOrNull(context.Config["evidence"]));
+        var made = await Write(card, context.RunId, cancellationToken).ConfigureAwait(false);
         if (made.IsError)
         {
             return made.Error;
@@ -111,6 +122,20 @@ public sealed class BoardCardUpsertBlock(IBoardWritePort boards) : IGraphBlock
             ["version"] = made.Value.Version,
             ["changed"] = made.Value.Changed,
         });
+    }
+
+    // the card, with its evidence linked unless a card of other work holds that
+    private async ValueTask<Result<BoardCardMade>> Write(BoardCardToUpsert card, WorkflowRunId run, CancellationToken cancellationToken)
+    {
+        var made = await boards.UpsertCard(card, cancellationToken).ConfigureAwait(false);
+        if (made.IsError || card.Evidence is not { } evidence || made.Value.HeldElsewhere)
+        {
+            return made;
+        }
+
+        var link = new BoardCardToLink(made.Value.CardId, BoardCardLinkKind.Evidence, evidence, From: run.Value) { Run = run };
+        var linked = await boards.LinkCard(link, cancellationToken).ConfigureAwait(false);
+        return linked.IsError ? linked.Error : made.Value with { Version = linked.Value.Version, Changed = made.Value.Changed || linked.Value.Changed };
     }
 
     private static string? Cut(string? notes) => notes is { Length: > MaxNotes } ? string.Concat(notes.AsSpan(0, MaxNotes - CutMark.Length), CutMark) : notes;

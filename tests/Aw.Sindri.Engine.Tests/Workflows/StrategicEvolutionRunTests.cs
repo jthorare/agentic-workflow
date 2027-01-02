@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
@@ -37,7 +38,7 @@ public sealed class StrategicEvolutionRunTests
         Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Lock} "));
 
         // The fake embedder gives every fact the same vector, so without their own tags these facts would merge.
-        // The fake agent repeats its first answer.
+        // The fake agent repeats its last answer.
         var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
         Assert.Equal(WorkflowRunStatus.Succeeded, second.Status);
         Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Rule} "));
@@ -47,6 +48,27 @@ public sealed class StrategicEvolutionRunTests
         Assert.Equal(WorkflowRunStatus.Succeeded, third.Status);
         Assert.Equal(2, env.Agents.Launches.Count);
         Assert.Equal(2, rig.Ports.Notified.Count);
+    }
+
+    [Fact]
+    public async Task A_proposal_that_another_card_holds_reuses_that_card_and_still_starts_the_cooldown()
+    {
+        // strategic-evolution@1:2: an agent had filed the same file by hand, on another board.
+        var env = await Env(embedderOnline: false);
+        var byHand = (await env.Boards.UpsertCard(new BoardCardToUpsert(env.BoardId, "Filed by hand", LocalKey: "by-hand"), Token)).Value.CardId;
+        _ = (await env.Boards.LinkCard(new BoardCardToLink(byHand, BoardCardLinkKind.Evidence, ProposalPath), Token)).Value;
+        await using var rig = await GraphRig.StartAsync(env.Agents, env.Blocks());
+        var workflow = await rig.Define(Spec(env));
+        env.Commands.Next = Report(Lock);
+
+        var run = await env.Audit(rig, workflow, occurrence: 1, Proposed("deletion", "Drop the local build"));
+        var nextDay = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
+
+        Assert.Equal((WorkflowRunStatus.Succeeded, WorkflowRunStatus.Succeeded), (run.Status, nextDay.Status));
+        Assert.Equal("by-hand", Assert.Single(env.Boards.Cards).LocalKey);
+        _ = Assert.Single(env.Boards.Links);
+        Assert.Equal(byHand.Value, (await rig.NodeOutput(run.Id, "card"))!["cardId"]!.GetValue<string>());
+        Assert.Equal(TimeSpan.FromDays(14), Lifetime(env, $"Strategic theme acme-api:{Lock} "));
     }
 
     [Theory]
@@ -95,7 +117,7 @@ public sealed class StrategicEvolutionRunTests
         var workflow = await rig.Define(Spec(env));
         env.Commands.Next = Report(Lock, Rule);
 
-        // The fake agent repeats its first answer, so both runs fail on the unknown lens.
+        // The fake agent repeats its last answer, so both runs fail on the unknown lens.
         var first = await env.Audit(rig, workflow, occurrence: 1, Proposed("vibes", "Be better"));
         var second = await StockTemplateEnv.Tick(rig, workflow, occurrence: 2);
 
