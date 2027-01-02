@@ -6,7 +6,8 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 internal sealed partial class ShellViewModel
 {
     /// <summary>The form; one for the whole run, so what was typed survives Esc.</summary>
-    public NewAgentFormViewModel NewAgent => field ??= Wired(new NewAgentFormViewModel(Health.ApiUrl, _api, Health.Catalog.Clipboard, [], new NewAgentDefaults(Repo: null, Agent: null), () => Guid.NewGuid().ToString("N")[..16]));
+    public NewAgentFormViewModel NewAgent => field ??= Wired(new NewAgentFormViewModel(
+        Health.ApiUrl, _api, Health.Catalog.Clipboard, [], new NewAgentDefaults(Repo: null, Agent: null), () => Guid.NewGuid().ToString("N")[..16], _api));
 
     /// <summary>Raised when a start succeeded and its pane should open (the terminal view is the Agents page's).</summary>
     internal event EventHandler<AgentOpenRequestedEventArgs>? AgentPaneRequested;

@@ -227,6 +227,7 @@ internal sealed partial class GraphAgentLoop
         {
             Terminal = state.Terminal,
             Stalled = state.EndedAs == AgentSessionEnd.Stalled,
+            Pick = state.Pick,
         };
     }
 }

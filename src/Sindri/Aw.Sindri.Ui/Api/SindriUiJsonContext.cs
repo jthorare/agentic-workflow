@@ -271,6 +271,8 @@ namespace Aw.Sindri.Ui.Api;
 [JsonSerializable(typeof(Context.PagesSetBody))]
 [JsonSerializable(typeof(Setup.AddRepoRequest))]
 [JsonSerializable(typeof(Sessions.StartAgentRequest))]
+[JsonSerializable(typeof(Sessions.SessionModelPickView))]
+[JsonSerializable(typeof(Sessions.ModelPickView))]
 [JsonSerializable(typeof(Sessions.AgentStartedView))]
 [JsonSerializable(typeof(Sessions.AgentLastStartView))]
 [JsonSerializable(typeof(Setup.RegisterMcpRequest))]

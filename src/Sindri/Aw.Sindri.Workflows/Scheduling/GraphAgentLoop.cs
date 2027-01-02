@@ -209,7 +209,7 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
 
             await Announce(wait: null).ConfigureAwait(true);
             PivotCount++;
-            reference = NextTurn(reference, started, wait.Launch);
+            reference = NextTurn(reference, started, wait.Launch, ending.Pick);
             var id = address.PivotLaunch(reference.PivotNumber);
             launch.Value = id.Value;
             events.Launched(id, address.WorkBranch);
@@ -218,12 +218,14 @@ internal sealed partial class GraphAgentLoop(WorkflowRunId run, int launchAttemp
         }
     }
 
-    private static AgentNodeRef NextTurn(AgentNodeRef reference, AgentNodeLaunched started, string after) =>
+    private static AgentNodeRef NextTurn(AgentNodeRef reference, AgentNodeLaunched started, string after, SwitchPick? pick) =>
         reference with
         {
             Pivot = true,
             From = started.Launched.Agent,
             After = after,
+            To = pick?.Agent,
+            ToModel = pick?.Model,
             TurnIndex = reference.TurnIndex + 1,
             Brief = reference.Handoff(),
         };
