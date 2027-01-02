@@ -8,7 +8,7 @@ namespace Aw.Evidence.Infrastructure.Locks;
 
 /// <summary>
 /// Machine locks as directories, interoperable with config/lib/locks.sh and the heavy wrapper: a slot is held while its
-/// directory exists, taken with an atomic mkdir and polled every second. The QA-stack lock has one slot. The heavy-job
+/// directory exists, taken with an atomic mkdir and polled every second. The QA-stack and simulator locks have one slot. The heavy-job
 /// lock has AW_HEAVY_SLOTS slots (default 2): slot 1 is its path, slot k is '&lt;path&gt;.k', and each poll tries them in
 /// order, as the heavy wrapper does, so a holder that knows only the path (a plain locks.sh caller) occupies slot 1 and
 /// the total never exceeds the slot count. The holder writes its pid to &lt;slot&gt;/pid (the file locks.sh reads) and
@@ -40,6 +40,11 @@ internal sealed class DirectoryLocks(LockSettings settings, TimeProvider clock, 
             }
 
             return await WaitAsync(kind, settings.QaStack, [settings.QaStack], timeout, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (kind == LockKind.IosSimulator)
+        {
+            return await WaitAsync(kind, settings.IosSimulator, [settings.IosSimulator], timeout, cancellationToken).ConfigureAwait(false);
         }
 
         if (settings.HeavyJobHeld)
