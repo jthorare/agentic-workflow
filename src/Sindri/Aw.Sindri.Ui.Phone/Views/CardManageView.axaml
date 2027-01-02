@@ -4,7 +4,7 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.CardManageView"
              x:DataType="vm:PhoneBoardCard">
-  <StackPanel Spacing="12" IsVisible="{Binding IsStored}">
+  <StackPanel Spacing="12" IsVisible="{Binding IsStored}" IsEnabled="{Binding IsConfirmed}">
     <Border Classes="phone-card" Padding="12">
       <StackPanel Spacing="8">
         <TextBlock Classes="phone-caption" Text="This card" />

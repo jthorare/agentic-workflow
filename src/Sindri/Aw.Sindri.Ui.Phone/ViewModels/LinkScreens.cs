@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -120,6 +121,15 @@ internal sealed class LinkScreens
         }
     }
 
+    /// <summary>The app locked: tabs that never had a link show only what was kept, and that is gone now.</summary>
+    internal void Locked()
+    {
+        if (!_session.WasConnected && _session.Current is { } computer)
+        {
+            Drop(computer.Id);
+        }
+    }
+
     /// <summary>Makes the screen of where the link stands now.</summary>
     /// <param name="shown">Told when the tabs become the screen, before they hear of the link.</param>
     internal void Follow(Action? shown)
@@ -135,11 +145,12 @@ internal sealed class LinkScreens
         // This phone was removed: what it had read is gone too, so pairing again starts from nothing.
         if (state is { Phase: LinkPhase.Failed, Failure: LinkFailure.AccessEnded })
         {
+            _taps.Snapshots.Wipe(computer.Id.Value);
             _home?.Drop();
             _home = null;
         }
 
-        Screen = ShowsTabs(state) ? Home(computer, state, shown) : state switch
+        Screen = ShowsTabs(computer, state) ? Home(computer, Starting(state), shown) : state switch
         {
             { Phase: LinkPhase.CheckingHostKey, HostKey: { } key } => Question(computer, key),
             { Phase: LinkPhase.Failed } => Failure(computer, state.Failure ?? LinkFailure.Other, state.Detail),
@@ -147,29 +158,43 @@ internal sealed class LinkScreens
         };
     }
 
-    // A computer that was connected keeps its tabs, dimmed, while the link comes back or can't be reached. A question or any other stop gets its own screen.
-    private bool ShowsTabs(LinkState state) => _session.WasConnected && state switch
+    // A computer that was connected, or whose last board is kept, has its tabs, dimmed, while the link is made or can't be reached. A question or any other stop
+    // gets its own screen.
+    private bool ShowsTabs(Computer computer, LinkState state) => (_session.WasConnected || ShowsKept(computer, state)) && state switch
     {
         { Phase: LinkPhase.CheckingHostKey } => false,
         { Phase: LinkPhase.Failed } => state.Failure is LinkFailure.ConnectionLost or LinkFailure.Unreachable or LinkFailure.ConnectionRefused,
         _ => true,
     };
 
+    // why: a first sign-in and a pairing have steps to show, and what was kept before them is no longer this phone's to show
+    private bool ShowsKept(Computer computer, LinkState state) =>
+        !_session.StartedWithPassword && state.Phase is not (LinkPhase.InstallingKey or LinkPhase.Pairing)
+        && _taps.Snapshots.Has<BoardsSnapshot>(computer.Id.Value);
+
+    // why: the call starts right after the tabs come up, and "not connected" with a Retry would flash by
+    private LinkState Starting(LinkState state) => !_session.WasConnected && state.Phase == LinkPhase.Idle ? LinkState.Reaching : state;
+
+    private HomeViewModel Make(Computer computer)
+    {
+        // The port is read at each call: a reconnect may forward another one.
+        Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
+        var calls = _taps.Calls(computer);
+        return new HomeViewModel(
+            computer,
+            _taps.Retry,
+            _taps.Computers,
+            show => _taps.Pages(computer, calls, Forward, show),
+            readAll => _taps.Live(calls, Forward, readAll),
+            new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
+    }
+
     private HomeViewModel Home(Computer computer, LinkState state, Action? shown)
     {
         if (_home?.Computer != computer)
         {
             _home?.Drop();
-            // The port is read at each call: a reconnect may forward another one.
-            Uri Forward() => RemoteSindri.Address(_session.StateOf(computer.Id).LocalPort ?? 0);
-            var calls = _taps.Calls(computer);
-            _home = new HomeViewModel(
-                computer,
-                _taps.Retry,
-                _taps.Computers,
-                show => _taps.Pages(computer, calls, Forward, show),
-                readAll => _taps.Live(calls, Forward, readAll),
-                new AwayBanner(_taps.HasNetwork, _taps.Clock, () => _session.DialNow(computer.Id), () => StartLost(computer.Id)));
+            _home = Make(computer);
             _off = false;
         }
 

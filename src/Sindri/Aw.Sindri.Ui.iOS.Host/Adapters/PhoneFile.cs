@@ -32,6 +32,9 @@ internal sealed class PhoneFile : IPhoneStore
     }
 
     /// <inheritdoc />
+    public IProtectedFiles? Snapshots { get; } = new ProtectedFiles();
+
+    /// <inheritdoc />
     public void ForgetChats(string computer) => ChatFile.Forget(ChatFolder, computer);
 
     /// <inheritdoc />
