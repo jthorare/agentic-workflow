@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// Probes a launch's worktree on disk for the sandbox plan (<see cref="WorktreeFacts"/>), so Core decides from plain values and reads no file. Every comparison is by real path: a worktree
 /// reached through a symlink, or one whose real path is not the path the launch names, gets no trusted root, and the plan then refuses it (SND-LAUNCH-015) unless it sits inside the repo.

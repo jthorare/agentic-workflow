@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>What the start-up sweep removes of a dead launch's process-group files and macOS temp folder (SB-9c). Neither sweep follows a symlink.</summary>
 internal static partial class StaleSandboxFiles
 {

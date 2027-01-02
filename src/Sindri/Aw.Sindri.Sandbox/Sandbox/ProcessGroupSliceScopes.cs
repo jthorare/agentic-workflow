@@ -11,4 +11,3 @@ internal sealed class ProcessGroupSliceScopes(string directory) : ISliceScopes
     public Task<IReadOnlyList<string>> Live(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>>([.. ProcessGroupFiles.Units(directory).Where(u => ProcessGroupFiles.ReadPgid(directory, u) is { } pgid && ProcessGroupFiles.Alive(pgid))]);
 }
-#pragma warning restore MA0182

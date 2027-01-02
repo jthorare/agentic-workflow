@@ -9,6 +9,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// 'sindri sandbox exec' (sandbox spec §3.6): runs a command in a fresh sandbox built from an ended launch's stored plan (<see cref="SandboxPlan.ForExec"/>: read-only worktree, ref directories and run
 /// directory, fresh scratch, no launch secret, no GitHub token), under its own throw-away egress, inside the Steps' slice.

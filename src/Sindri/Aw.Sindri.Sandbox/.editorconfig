@@ -1,8 +1,0 @@
-root = false
-
-# Boundary adapters: catching every exception is allowed here (CA1031, .agents/rules/csharp-types-errors.md "Types and errors").
-[*.cs]
-dotnet_diagnostic.CA1031.severity = none
-
-# Aw.Sindri.Launch uses these internal types through InternalsVisibleTo. MA0182 looks inside one assembly only and calls them unused.
-dotnet_diagnostic.MA0182.severity = none

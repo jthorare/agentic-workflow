@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>ISliceScopes over the cgroup v2 tree: each live scope is a '*.scope' directory under the slice's cgroup directory.</summary>
 /// <param name="sliceDirectory">The slice's directory, for example '/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/sindri.slice/sindri-steps.slice'.</param>
 /// <param name="processName">The name of a process id (null when it is gone); defaults to /proc/&lt;pid&gt;/comm.</param>

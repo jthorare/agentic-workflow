@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Sandbox.Credentials;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// 'sindri sandbox login' (sandbox spec SB-8): makes the target's agent home 0700, runs 'aw-hook install' and the toolkit's skills installer into it (--target-dir; the skills so a skill Step finds /review and the rest there), then the target's own interactive sign-in
 /// on this terminal with CLAUDE_CONFIG_DIR or CODEX_HOME pointing at the home. The toolkit checkout is TOOLKIT_DIR, else '&lt;AW_STATE_DIR or ~/.agentic-workflow&gt;/toolkit'.

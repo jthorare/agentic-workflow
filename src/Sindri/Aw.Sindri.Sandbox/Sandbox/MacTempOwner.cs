@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>Tells whether this user owns a folder (macOS, through 'stat -f %u': .NET has no owner call).</summary>
 internal static partial class MacTempOwner
 {

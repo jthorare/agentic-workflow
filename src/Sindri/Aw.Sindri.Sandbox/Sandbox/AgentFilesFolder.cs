@@ -1,5 +1,6 @@
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>A launch's Seatbelt files folder. The run area outlives the launch (its stored plan is read later), so the folder goes on its own.</summary>
 internal static class AgentFilesFolder
 {

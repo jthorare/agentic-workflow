@@ -5,6 +5,7 @@ using Aw.Sindri.Core.Sandbox.Denials;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// The denial counters on disk (sandbox spec §3.6): one file per launch, '&lt;launch dir&gt;/denials/&lt;id&gt;.json', where the counter writes it. A launch whose
 /// counter never flushed has no file, so the ledger's 'sandbox.denied' events are the history and these files are the live count. An unreadable file is skipped, not an error.

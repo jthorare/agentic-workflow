@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// ISessionSandboxes over a launch's stored plan, '&lt;launch dir&gt;/areas/&lt;id&gt;/sandbox-plan.json', and its cgroup scope (sandbox spec §8): the plan gives the folder, the attended flag and the memory
 /// ceiling, the scope's memory.current the memory in use. A plan that is gone or does not read is "details unavailable", never an error; a scope that is gone has no memory in use.

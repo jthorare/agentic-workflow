@@ -3,6 +3,7 @@ using System.Net.Sockets;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>The real resolver and dialer: system DNS and a TCP connect to the validated address.</summary>
 internal sealed class SystemEgressNetwork : IEgressResolver, IEgressDialer
 {

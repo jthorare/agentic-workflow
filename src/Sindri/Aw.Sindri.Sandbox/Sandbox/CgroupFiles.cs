@@ -3,6 +3,7 @@ using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>ICgroupStats over the cgroup v2 files under the cgroup root. A file that is not there (the scope ended) is a gone scope, never an exception.</summary>
 /// <param name="root">The cgroup root.</param>
 internal sealed class CgroupFiles(string root = "/sys/fs/cgroup") : ICgroupStats

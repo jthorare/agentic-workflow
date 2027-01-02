@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>IScopeControl over 'systemctl --user' (sandbox spec §3.3), run through the sandbox's process runner: an argument list, a timeout, no shell.</summary>
 /// <param name="processes">Runs systemctl.</param>
 /// <param name="systemctl">The systemctl program.</param>

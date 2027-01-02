@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>IPhysFootprint over libproc's proc_pid_rusage, flavor RUSAGE_INFO_V2 (macOS; the struct is the 19 words of rusage_info_v2, of which <c lang="text">ri_phys_footprint</c> is the 10th).</summary>
 internal sealed partial class LibprocPhysFootprint : IPhysFootprint
 {

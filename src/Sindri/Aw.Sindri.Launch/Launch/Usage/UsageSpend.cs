@@ -118,7 +118,9 @@ internal sealed class UsageSpend(IAgentCatalog catalog, IReadOnlyDictionary<stri
 
             _ = source.TrySetResult(spend);
         }
+#pragma warning disable CA1031 // whoever waits on the source gets the exception; one that is not passed on would leave them waiting forever
         catch (Exception e)
+#pragma warning restore CA1031
         {
             _ = source.TrySetException(e);
             lock (_gate)

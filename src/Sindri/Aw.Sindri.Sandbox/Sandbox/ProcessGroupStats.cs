@@ -4,6 +4,7 @@ using Aw.Sindri.Core.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// ICgroupStats over a process group (macOS, SB-9b): one 'ps -A -o pid=,pgid=,rss=,time=' run (the pid list, the count and the CPU), filtered to the group in code. That form means the same on macOS and
 /// on Linux procps, which 'ps -g' does not. The group's memory is the system's phys footprint of its processes when <c lang="text">footprint</c> answers, else the sum of their resident sets, which counts shared pages once per process: a high figure,
@@ -98,4 +99,3 @@ internal sealed class ProcessGroupStats(ISandboxProcesses processes, string ps =
 
     private sealed record Row(int Pid, int Group, long RssBytes, long CpuMicroseconds);
 }
-

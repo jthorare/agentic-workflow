@@ -19,4 +19,3 @@ internal static class SliceCap
         return [systemctl, "--user", "set-property", "--runtime", SystemdScopeArgv.Slice, $"MemoryMax={limits.SliceTotalBytes.ToString(CultureInfo.InvariantCulture)}"];
     }
 }
-#pragma warning restore MA0182

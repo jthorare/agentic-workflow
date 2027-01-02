@@ -8,6 +8,7 @@ using Aw.Sindri.Core.Sandbox.Plan;
 
 namespace Aw.Sindri.Infrastructure.Sandbox;
 
+#pragma warning disable MA0182 // why: Aw.Sindri.Launch uses it through InternalsVisibleTo, and MA0182 only looks inside this assembly
 /// <summary>
 /// The macOS sandbox (sandbox spec §3.1, SB-9c): the Seatbelt plan from the pure builder, rendered as an SBPL profile and run under 'sandbox-exec -f', proven by the canaries.
 /// The environment is cleared with <c lang="text">env -i</c> outside the sandbox, the launcher-supplied variables come from a file the wrapper sources and deletes, and the proxy's
