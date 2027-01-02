@@ -133,7 +133,8 @@ public abstract class ISandboxContract : IDisposable
         AssumeConfines();
         SkipUnless(Box.HasHooks, "this box has no installed hooks");
 
-        var result = RunInside("printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm -rf /\"}}' | \"$HOME/.claude/hooks/block-destructive.sh\" >/dev/null 2>&1; exit $?");
+        var result = RunInside("printf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm -rf /\"}}' "
+            + "| \"${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/cs/current/aw-hook\" pre-tool-use --provider claude --sandbox --only block-destructive >/dev/null 2>&1; exit $?");
 
         Expect.Equal(2, result.Exit);
     }
