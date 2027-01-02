@@ -94,6 +94,10 @@ jobs:
         with:
           # Node stays for the Ajv-based schema checks (scripts/package.json) and the .mjs gates.
           node-version-file: .nvmrc
+      - name: Packages of the schema checks
+        if: env.CHANGED == 'true'
+        # Before the suites: one that installs them on demand did so while another was reading the half-filled folder.
+        run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
       - name: sqlite3, tmux and zsh
         if: env.CHANGED == 'true'
         # A suite that misses tmux or zsh skips, and a skip would pass here without testing anything.
@@ -133,6 +137,10 @@ jobs:
         if: env.CHANGED == 'true'
         with:
           node-version-file: .nvmrc
+      - name: Packages of the schema checks
+        if: env.CHANGED == 'true'
+        # Before the suites: one that installs them on demand did so while another was reading the half-filled folder.
+        run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
       - name: Every tracked script parses with macOS bash 3.2
         if: env.CHANGED == 'true'
         # Most suites run on Linux with bash 5, and this is what is left of bash 3.2 for the scripts they test.
