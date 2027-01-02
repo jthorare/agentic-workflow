@@ -116,8 +116,13 @@ internal sealed class IosCapture(IDesktopCommands commands, IScratchDirectories 
 
     private sealed class Program(IDesktopCommands commands, IosPlan plan, string state)
     {
-        // why: IosRunService holds the heavy-job lock for this run, so the build inside 'prepare' must not wait for a second slot.
-        private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal) { ["AW_IOS_CAPTURE_DIR"] = state, ["AW_HEAVY_LOCK_HELD"] = "1" };
+        // why: IosRunService holds the heavy-job and simulator locks for this run, so 'prepare' must not wait for either, and 'done' closes the simulator.
+        private readonly Dictionary<string, string> _environment = new(StringComparer.Ordinal)
+        {
+            ["AW_IOS_CAPTURE_DIR"] = state,
+            ["AW_HEAVY_LOCK_HELD"] = "1",
+            ["AW_IOS_SIM_LOCK_HELD"] = "1",
+        };
 
         internal IosPlan Plan { get; } = plan;
 

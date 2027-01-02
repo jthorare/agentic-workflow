@@ -6,7 +6,7 @@
 #
 # The simulator is "sindri-mac Duo", found by its name. Another one may belong to someone else, and this deletes its time files and starts
 # its app again: --device refuses every other UDID, and only --other-device names one on purpose. "booted" is never taken.
-# Before: a Debug build of the app is installed there (scripts/ios-sim.sh --device "sindri-mac Duo"), aw-ui-driver is built, and a computer
+# Before: a Debug build of the app is installed there (scripts/ios-sim.sh --keep --device "sindri-mac Duo"), aw-ui-driver is built, and a computer
 # is added (docs/ios/mac-box.md has a test one). It starts the app again with the UI driver and the probe on, and ends it when done.
 # You unlock, connect and open ONE session's terminal. Its pane must run `cat` (in the test computer's stand-in: type cat, then Return), so
 # that every key prints and nothing else does: a busy pane makes the times too short. Press Return between two runs.
