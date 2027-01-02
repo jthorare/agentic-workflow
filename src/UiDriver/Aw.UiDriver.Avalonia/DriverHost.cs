@@ -18,6 +18,7 @@ namespace Aw.UiDriver.Avalonia;
 /// <param name="clock">The clock waits run on.</param>
 internal sealed class DriverHost(Func<TopLevel?> window, TimeProvider clock)
 {
+    private static readonly Error _noWindow = UiDriverErrors.Failed.With("the app has no window yet");
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(50);
 
     // How long one verb may hold the UI thread's turn before the caller is answered AW-UIDRIVER-004.
@@ -149,12 +150,13 @@ internal sealed class DriverHost(Func<TopLevel?> window, TimeProvider clock)
         {
             var seen = await Look(request, state).ConfigureAwait(false);
             var waited = clock.GetElapsedTime(started);
-            if (seen.IsError)
+            // why: a phone app's driver answers a moment before the app has its first screen, and a wait is for what is still to come
+            if (seen.IsError && (seen.Error != _noWindow || waited >= limit))
             {
                 return seen.Error;
             }
 
-            if (seen.Value.Holds)
+            if (seen.IsSuccess && seen.Value.Holds)
             {
                 return new WaitedResponse(seen.Value.Node, (int)waited.TotalMilliseconds);
             }
@@ -219,7 +221,7 @@ internal sealed class DriverHost(Func<TopLevel?> window, TimeProvider clock)
         {
             if (window() is not { } root)
             {
-                return UiDriverErrors.Failed.With("the app has no window yet");
+                return _noWindow;
             }
 
             root.UpdateLayout();
