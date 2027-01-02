@@ -130,7 +130,7 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
     /// <summary>Gets a value indicating whether the button that goes back to the chat shows.</summary>
     public bool OffersChat => !IsWide && _wantsTerminal && HasTalk;
 
-    /// <summary>Gets a value indicating whether the row of those two buttons shows. It makes way while somebody types.</summary>
+    /// <summary>Gets a value indicating whether one of those two buttons shows, in the row of the page's name. It makes way while somebody types: "Hide keyboard" takes its place.</summary>
     public bool ShowsSwitch => (OffersTerminal || OffersChat) && !IsTyping;
 
     /// <summary>Gets the line about a chat that isn't there, or null.</summary>
@@ -155,6 +155,9 @@ internal sealed partial class SessionTab : ObservableObject, IPhoneTab, IChatHos
 
     /// <inheritdoc />
     public bool AskingIsMain => true;
+
+    /// <inheritdoc />
+    public bool StandsLow => true;
 
     /// <inheritdoc />
     public bool ShowsBox => Takes || Chat.Draft.Length > 0;

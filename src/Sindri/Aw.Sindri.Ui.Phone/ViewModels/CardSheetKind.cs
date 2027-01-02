@@ -7,5 +7,6 @@ internal enum CardSheetKind
     Link,
     Proof,
     Merge,
+    Move,
     Remove,
 }

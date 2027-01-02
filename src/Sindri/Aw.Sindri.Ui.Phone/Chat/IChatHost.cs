@@ -21,6 +21,12 @@ internal interface IChatHost : INotifyPropertyChanged
     /// <summary>Gets the one line above the box, or null.</summary>
     public string? BoxLine => null;
 
+    /// <summary>Gets a value indicating whether the ways to start a message show over the box.</summary>
+    public bool ShowsChips => false;
+
+    /// <summary>Gets a value indicating whether a chat that doesn't fill the page stands at its end, next to the box.</summary>
+    public bool StandsLow => false;
+
     /// <summary>Gets a value indicating whether the chat may offer to open the terminal.</summary>
     public bool OffersTerminal { get; }
 

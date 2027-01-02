@@ -17,14 +17,14 @@ internal sealed partial class PhoneMateView : UserControl
 
     private (Button Button, double Top)? _tapped;
     private readonly Finger _finger;
+    private readonly ChatView _chat = new();
 
     public PhoneMateView()
     {
         InitializeComponent();
         _finger = new Finger(Typing);
-        var chat = new ChatView();
-        Chat.Content = chat;
-        DataContextChanged += (_, _) => chat.Host = DataContext as MateTab;
+        Chat.Content = _chat;
+        DataContextChanged += (_, _) => _chat.Host = DataContext as MateTab;
         AddHandler(GotFocusEvent, (_, _) => Typing());
         AddHandler(LostFocusEvent, (_, _) => Typing());
         DataContextChanged += (_, _) => Serve(DataContext as MateTab);

@@ -86,15 +86,13 @@ public sealed partial class LargestTextScrollTests
     public Task The_move_to_list_of_a_card_stays_open_through_folds() => OnUi(1, () =>
     {
         var (window, view) = Open("6c-card", open: false);
-        var moves = Assert.Single(Shown<Expander>(view), static e => Equals(e.Header, "Move to"));
-        moves.IsExpanded = true;
+        Assert.Single(Shown<Button>(view), static b => Equals(b.Content, "Move to…")).Command!.Execute(parameter: null);
         Settle();
 
         foreach (var open in (bool[])[true, false])
         {
             Resize(window, open);
-            Assert.Same(moves, Assert.Single(Shown<Expander>(view), static e => Equals(e.Header, "Move to")));
-            Assert.True(moves.IsExpanded);
+            Assert.Equal(["To Do", "In Review"], Shown<BoardSheetView>(view).SelectMany(static v => Shown<Button>(v)).Select(static b => b.Content as string), StringComparer.Ordinal);
         }
 
         window.Close();
@@ -145,7 +143,7 @@ public sealed partial class LargestTextScrollTests
     [Fact]
     public Task An_answer_half_typed_on_the_open_phone_keeps_focus_and_cursor_when_closed_with_the_keyboard_up() => OnUi(1, () =>
     {
-        var (window, view) = Open("7b-needs-you-choices", open: true);
+        var (window, view) = Open("7f-needs-you-writing", open: true);
         foreach (var row in Shown<PickList>(view).SelectMany(static l => Shown<Button>(l)).ToList())
         {
             if (Shown<TextBox>(view).Any())

@@ -17,6 +17,7 @@ internal sealed partial class BoardsViewModel
     private readonly Dictionary<string, Uri?> _pages = new(StringComparer.Ordinal);
     private string? _askedPage;
     private int _watch;
+    private bool _on;
 
     /// <summary>Gets the last read of the shown card, for a test to await.</summary>
     internal Task Reading { get; private set; } = Task.CompletedTask;
@@ -33,6 +34,7 @@ internal sealed partial class BoardsViewModel
     void IPhoneTab.Shown(bool on)
     {
         _watch++;
+        _on = on;
         if (on)
         {
             _ = Watch(_watch);
@@ -54,6 +56,15 @@ internal sealed partial class BoardsViewModel
         foreach (var card in _cards)
         {
             card.ShowWaiting(_doors.NeedsYou.Find(card.Facts.Run, card.Facts.Decisions));
+        }
+    }
+
+    // why: an answer given on a card is refused by Needs You, whose own line about it nobody sees from here
+    private void ShowRefused(string? why)
+    {
+        if (_on)
+        {
+            Refused.Text = why;
         }
     }
 

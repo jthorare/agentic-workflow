@@ -125,7 +125,7 @@ public sealed class CardPageFlowTests : IDisposable
         _door.Show = () => came++;
 
         var shown = await Open(more: "\"decisions\":[\"DEC-2\"]");
-        Assert.True(shown.IsInNeedsYou);
+        Assert.Equal(("decision:DEC-2", false), (shown.Waiting?.Id, shown.IsInNeedsYou));
         await shown.AnswerThere.Run();
 
         Assert.Equal((1, "decision:DEC-2"), (came, _door.Tab.Panes.Picked?.Id));
@@ -169,7 +169,7 @@ public sealed class CardPageFlowTests : IDisposable
         _door.Tab.Panes.IsWide = true;
 
         var shown = await Open(more: """ "latestRun":{"runId":"b@1:1","workflow":"b","status":"waiting","waitingQuestion":"Push it?"}""");
-        Assert.True(shown.IsInNeedsYou);
+        Assert.Equal(("question:b@1:1:" + node, null), (shown.Waiting?.Id, shown.Question));
         await shown.AnswerThere.Run();
 
         Assert.Equal("question:b@1:1:" + node, _door.Tab.Panes.Picked?.Id);

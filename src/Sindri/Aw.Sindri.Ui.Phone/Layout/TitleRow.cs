@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 
 namespace Aw.Sindri.Ui.Phone.Layout;
 
@@ -9,7 +10,8 @@ namespace Aw.Sindri.Ui.Phone.Layout;
 /// the computer, then More. The computer buttons stand on the second row, so they never move. The computer stands left of the name when its whole name
 /// fits there and the name's row has no buttons; else it is on the second row too, and under those buttons where both don't fit one row.
 /// So with a long name or very large text the computer is on the third row on the Mate, and right under the name elsewhere: the price of
-/// buttons that never move.
+/// buttons that never move. Where the computer, the name and the buttons about the computer fit one row, they share it, and the name's own buttons stand
+/// before them, or under the row on the closed phone.
 /// </summary>
 internal sealed class TitleRow : Panel
 #pragma warning restore MA0182
@@ -25,6 +27,17 @@ internal sealed class TitleRow : Panel
 
     private double MoreWidth => Children[4].DesiredSize.Width;
 
+    // why: less of a computer's name than this says nothing
+    private const double Chip = 96;
+
+    // why: an open phone's row always has room for the whole name or for a second row
+    private const double Wide = 700;
+
+    // why: the widest buttons of this name at this size, as "Chat" is narrower than what it replaces, and a tap on it must not move the row
+    private (double Width, string? Title, double Size, double Buttons) _seen;
+
+    private bool _one;
+    private bool _under;
     private bool _up;
     private bool _stacked;
     private double _row;
@@ -68,6 +81,17 @@ internal sealed class TitleRow : Panel
         tools.Measure(availableSize.WithWidth(Math.Max(0, availableSize.Width - MoreWidth)));   // why: they choose their words by the row's width
 
         var width = availableSize.Width;
+        See(width);
+        // why: at large text the chip is taller than a button, and its name has a row where it isn't cut
+        var least = width < Wide && computer.DesiredSize.Height <= Touch ? Math.Min(Chip, computer.DesiredSize.Width) : computer.DesiredSize.Width;
+        _one = Taken(buttons) > 0 && RoomForChip(width) >= least;
+        Classes.Set("one", _one);
+        if (_one)
+        {
+            _up = false;
+            return new Size(width, One(width));
+        }
+
         var room = width - Side - Gap - title.DesiredSize.Width - Gap - Math.Max(End, MoreWidth);
         _up = !HasTools && room >= computer.DesiredSize.Width;
         return new Size(width, _up ? Beside(width) : Under(availableSize));
@@ -76,7 +100,11 @@ internal sealed class TitleRow : Panel
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        if (_up)
+        if (_one)
+        {
+            ArrangeOne(finalSize.Width);
+        }
+        else if (_up)
         {
             ArrangeBeside(finalSize.Width);
         }
@@ -92,6 +120,51 @@ internal sealed class TitleRow : Panel
     // why: a holder with nothing in it still asks for its margin
     private static double Taken(Control control) =>
         control.DesiredSize.Width - control.Margin.Left - control.Margin.Right > 0 ? control.DesiredSize.Width : 0;
+
+    // What the other parts of one row leave the computer. "More" has a fixed place there, which "Hide keyboard" takes while a message is typed.
+    private double RoomForChip(double width) => width - Side - Gap - Word() - Gap - _seen.Buttons - End;
+
+    private void See(double width)
+    {
+        var size = TextElement.GetFontSize(Children[0]);
+        var before = (width, Title, size) == (_seen.Width, _seen.Title, _seen.Size) ? _seen.Buttons : 0;
+        _seen = (width, Title, size, Math.Max(before, Taken(Children[3])));
+    }
+
+    private double One(double width)
+    {
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        computer.Measure(new Size(Math.Min(computer.DesiredSize.Width, RoomForChip(width)), double.PositiveInfinity));
+        _row = Math.Max(Touch, Math.Max(title.DesiredSize.Height, Math.Max(computer.DesiredSize.Height, buttons.DesiredSize.Height)));
+        var room = Math.Max(0, RoomForChip(width) - computer.DesiredSize.Width - Gap);
+        if (width >= Wide && computer.DesiredSize.Height <= Touch && Taken(tools) > room)
+        {
+            tools.Measure(new Size(room, double.PositiveInfinity));   // why: they choose their words by the room they get
+        }
+
+        _under = Taken(tools) > room;
+        return _row + Air + (_under ? tools.DesiredSize.Height : 0);
+    }
+
+    private void ArrangeOne(double width)
+    {
+        var (title, computer, tools, buttons) = (Children[0], Children[1], Children[2], Children[3]);
+        var (chip, set) = (computer.DesiredSize, buttons.DesiredSize);
+        computer.Arrange(new Rect(Side, (_row - chip.Height) / 2, chip.Width, chip.Height));
+        var right = width - End - set.Width;
+        buttons.Arrange(new Rect(right, (_row - set.Height) / 2, set.Width, set.Height));
+        if (_under)
+        {
+            tools.Arrange(new Rect(Math.Max(0, width - tools.DesiredSize.Width), _row, tools.DesiredSize.Width, tools.DesiredSize.Height));
+        }
+        else
+        {
+            tools.Arrange(new Rect(right - tools.DesiredSize.Width, 0, tools.DesiredSize.Width, _row));
+            right -= Taken(tools);
+        }
+
+        title.Arrange(Centred(title.DesiredSize.Width, Side + chip.Width + Gap, right - Gap, width));
+    }
 
     private double Beside(double width)
     {

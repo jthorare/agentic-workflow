@@ -42,6 +42,7 @@ internal sealed partial class NeedsYouViewModel
     // with the answer, so Sindri can tell a question that changed.
     private NeedsYouCard Asked(NeedsYouRowView row, string key, IReadOnlyList<string> offered, Func<string, AnswerQuestionBodyView, Task> answer)
     {
+        var workflow = row.Id.Split(':')[1].Split('@')[0];
         NeedsYouCard? card = null;
         // why: a command runs only after the statement below has set card
         card = new NeedsYouCard(row.Title, row.Reason, Question: null, Buttons(offered, (label, choice) => answer(label, new AnswerQuestionBodyView(Text: null, Choice: choice))))
@@ -50,10 +51,13 @@ internal sealed partial class NeedsYouViewModel
             Key = key,
             Asks = row.Ask is { } ask ? $"ask {ask.ToString(CultureInfo.InvariantCulture)}" : $"title {row.Title}",
             Why = Why(row.Id),
+            Context = Context(row, workflow),
+            IsPlain = string.Equals(row.Reason, $"The workflow {workflow} asks.", StringComparison.Ordinal),
             SendReply = offered.Count > 0 && !row.TakesText
                 ? null
                 : new PhoneCommand(() => !card!.Draft.CanSend ? Task.CompletedTask : answer(PhoneLabels.SendAnswer, new AnswerQuestionBodyView(card.Reply))),
         };
+        (card.Draft.IsOffered, card.Draft.IsOpen) = (card.TakesReply, card.TakesReply && offered.Count == 0);
         card.Draft.Turned = () => Panes.Update();   // why: beside the list its row says so too
         return card;
     }

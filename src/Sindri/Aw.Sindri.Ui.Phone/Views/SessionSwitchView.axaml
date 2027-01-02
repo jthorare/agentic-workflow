@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:Aw.Sindri.Ui.Phone.SessionPage"
+             x:Class="Aw.Sindri.Ui.Phone.Views.SessionSwitchView"
+             x:DataType="s:SessionTab">
+  <!-- Last in the row of the page's name. Each takes the other's place, so that a second tap on "Terminal" can't land on "Type". -->
+  <Panel IsVisible="{Binding ShowsSwitch}">
+    <Button Classes="phone small" HorizontalAlignment="Right" Content="Terminal" Command="{Binding OpenTerminal}" IsVisible="{Binding OffersTerminal}" />
+    <Button Classes="phone small" HorizontalAlignment="Right" Content="Chat" AutomationProperties.Name="Back to the chat" Command="{Binding Back}" IsVisible="{Binding OffersChat}" />
+  </Panel>
+</UserControl>

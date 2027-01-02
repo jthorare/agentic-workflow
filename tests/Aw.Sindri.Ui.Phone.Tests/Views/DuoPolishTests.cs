@@ -25,8 +25,8 @@ public sealed class DuoPolishTests
     [Theory]
     [InlineData("2-add-computer", false)]
     [InlineData("2-add-computer", true)]
-    [InlineData("7b-needs-you-choices", false)]
-    [InlineData("7b-needs-you-choices", true)]
+    [InlineData("7f-needs-you-writing", false)]
+    [InlineData("7f-needs-you-writing", true)]
     [InlineData("9-mate", false)]
     [InlineData("9-mate", true)]
     public Task A_placeholder_reads_at_4_5_to_1_or_more(string fixture, bool dark) => OnUi(1, () =>
