@@ -36,7 +36,7 @@ mkdir -p "$LOCK"; echo $$ >"$LOCK/pid"; calls_reset
 AW_IOS_SIM_LOCK_TIMEOUT=0 sim; expect "a lock that stays busy" 75 "$LOCK"; check_not "opens nothing" called xcrun "simctl bootstatus"
 check "and the other run keeps its lock" test "$(cat "$LOCK/pid")" = $$
 AW_IOS_SIM_LOCK_HELD=1 sim --install; expect "with the caller's lock it does not wait" 0; check_not "and leaves the simulator to the caller" called xcrun "simctl shutdown NEW-PRO"
-set_state NEW-PRO Shutdown; rm -r "$LOCK" "$LOCK.booted"
+set_state NEW-PRO Shutdown; rm "$LOCK/pid" "$LOCK.booted"; rmdir "$LOCK"
 
 echo "== the simulator is closed again"
 for how in "INT 130" "TERM 143" "HUP 129"; do
