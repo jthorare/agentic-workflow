@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -22,6 +23,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="trees">The card's worktrees.</param>
 /// <param name="cards">The card writer.</param>
 /// <param name="held">The lease this host holds; checked before any disk or registry mutation.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardSettler(ICardAutomationGate gate, BoardSettleAuthority authority, IOpenPrIndex pulls, BoardSettleLookup lookup, BoardSettleWorktrees trees, IBoardCards cards, HeldLease held) : IBoardSettlePort
 {
     private const int MaxReason = 250;   // a link's note is at most 300 characters
