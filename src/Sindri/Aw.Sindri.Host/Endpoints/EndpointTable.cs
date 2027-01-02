@@ -69,7 +69,7 @@ internal static class EndpointTable
         _ = queries.MapGetLiveLinearProject();
         _ = queries.MapGetProject();
         _ = queries.MapTodoReads();
-        _ = queries.MapBoardDefinitionReads().MapBoardReads().MapFixProofReads().MapWakeRead().MapMateRead().MapSessionChatRead().MapInstructionsRead();
+        _ = queries.MapBoardDefinitionReads().MapBoardReads().MapFixProofReads().MapWakeRead().MapExtraUsageRead().MapMateRead().MapSessionChatRead().MapInstructionsRead();
         _ = queries.MapHomeReads();
         _ = queries.MapUsageReads();
         _ = queries.MapWorkflowReads();
@@ -148,7 +148,7 @@ internal static class EndpointTable
             .MapRunReviewAction().MapRecordReviewReceipt().MapAttachArtifact().MapKeepAttachment().MapLinearConnectionWrites();
         _ = commands.MapResumeService();
         _ = commands.MapRunService();
-        _ = commands.MapSessionStarts().MapModelPick();
+        _ = commands.MapSessionStarts().MapModelPick().MapExtraUsageWrite();
         _ = commands.MapContextJobs();
         _ = commands.MapLaunchTargetJob();
         _ = commands.MapCreateItem().MapHandoff();

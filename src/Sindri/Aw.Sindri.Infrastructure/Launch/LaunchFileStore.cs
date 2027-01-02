@@ -258,7 +258,6 @@ internal sealed partial class LaunchFileStore(LauncherOptions options, StaleSwee
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, LaunchFiles.NudgedName(launch)));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SwitchSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.QuotaRefusedSuffix));
-        _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.QuotaPausedSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SessionNoteSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriLineSuffix));
         _ = OwnerOnly.TryDelete(Path.Combine(options.LaunchesDirectory, launch.Value + LaunchFiles.SindriPromptedSuffix));

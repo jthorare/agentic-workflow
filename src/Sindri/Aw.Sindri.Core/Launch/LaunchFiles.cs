@@ -34,9 +34,6 @@ public static class LaunchFiles
     /// <summary>The proxy could not verify a reservation for this launch.</summary>
     public const string QuotaRefusedSuffix = ".quota-refused";
 
-    /// <summary>The marker of a launch the owner paused at the daily cap.</summary>
-    public const string QuotaPausedSuffix = ".quota-paused";
-
     /// <summary>The end of the name of the file that says which agent and worktree a node's launch has, for the watches that read the agent's own records.</summary>
     public const string SessionNoteSuffix = ".session-note";
 

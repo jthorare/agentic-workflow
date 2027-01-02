@@ -120,6 +120,21 @@ An interrupted call or a successful response without a usable price or usage rep
 amount. The `error_summary` column identifies these estimates. This measures requests that reach the proxy. It does not query
 the provider's remaining subscription balance.
 
+### An agent at the daily cap
+
+A request that doesn't fit the budget gets a 429, and the proxy asks the owner (#5696). One ask stands per launch and UTC day.
+The ledger gets one `quota.alert`, however often the agent retries. The app shows a sheet, and the Live Wall a chip.
+
+| Answer | What happens |
+|---|---|
+| Pause | No request of this launch goes out until midnight UTC. No other agent takes the work over by itself |
+| Fallback | Another agent takes the step over after this turn, as `sindri wf switch` does. Only a `run_agent` step can |
+| Approve | One request of this launch may pass the cap, up to `maxMicroUsd`. The next one that doesn't fit asks again |
+| None for 5 minutes | The launch stays inside the cap. An automatic switch to another agent still runs |
+
+Each answer writes `quota.decision` and undoes the one before it. An agent that stopped retrying needs a new prompt after an approval.
+An open ask ends when a request as big as the refused one fits. Every ask and every unused approval ends at midnight UTC.
+
 ## Host lease
 
 One control plane per host (design spec §9.1, factory addendum §17.22 D2). The lease is one row in `ledger.db`: holder

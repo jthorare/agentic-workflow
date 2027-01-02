@@ -20,6 +20,21 @@ public sealed class ListSessionsTests
     private async Task<SessionList> List(ListSessionsRequest? request = null) => (await Service().Handle(request ?? new ListSessionsRequest(), SessionsRig.Token)).Value;
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_session_at_the_daily_cap_says_so_and_the_others_leave_it_out()
+    {
+        var quota = new Testing.Billing.FakeExtraUsageStore();
+        _ = await quota.RefusedAsync(Core.Launch.LaunchId.From(SessionsRig.Launch), 420_000, _r.Base.Clock.GetUtcNow(), SessionsRig.Token);
+        var facts = new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files, quota);
+        _ = _r.Publish(SessionsRig.Three);
+        using var human = _r.Human();
+
+        var rows = (await new ListSessionsService(_r.Snapshot, _r.Catalog, _r.Checkouts, _r.Base.Callers, _r.Base.Clock, facts,
+            new ListSessionsBoardScope(new ViewsHarness().Views)).Handle(new ListSessionsRequest(Provider: null, State: null, Repo: null, InWorkflow: null), SessionsRig.Token)).Value.Sessions;
+
+        Assert.Equal([null, null, new SessionQuota(Core.Billing.ExtraUsageState.Asking, 420_000)], rows.Select(static r => r.Quota));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task ListSessions_lists_every_session_for_a_human_with_its_human_fields_and_the_head_counts()
     {
         _ = _r.Publish(SessionsRig.Three);

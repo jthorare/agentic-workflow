@@ -1,6 +1,7 @@
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.CancelJob;
+using Aw.Sindri.Features.ExtraUsage;
 using Aw.Sindri.Features.PauseService;
 using Aw.Sindri.Features.PickSessionModel;
 using Aw.Sindri.Features.RemoveSessionWorktree;
@@ -47,6 +48,11 @@ internal static class ServiceRows
         new(ActionId.From("CancelModelPick"), typeof(CancelModelPickRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "DELETE", "/sindri/sessions/{provider}/{id}/model-pick",
+            ShellRows.Form("sindri agents show <provider>/<id>"), "ready") { OwnerOnly = true },
+        // why: owner-only, since an approval spends money. Nothing in the CLI answers it; the form names the read that shows the session
+        new(ActionId.From("DecideExtraUsage"), typeof(DecideExtraUsageRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
+            "POST", "/sindri/quota/extra-usage-decision",
             ShellRows.Form("sindri agents show <provider>/<id>"), "ready") { OwnerOnly = true },
         new(ActionId.From("ResumeJob"), typeof(ResumeJobRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,

@@ -8,9 +8,9 @@ namespace Aw.Sindri.Core.Billing;
 /// <param name="Launch">The launch.</param>
 /// <param name="NeededMicroUsd">The most the refused request can cost.</param>
 /// <param name="AskedAt">When the owner was asked.</param>
-/// <param name="ExpiresAt">When an unanswered ask counts as paused.</param>
+/// <param name="ExpiresAt">When the owner's time to answer is over.</param>
 /// <param name="State">Where it stands.</param>
-/// <param name="MaxMicroUsd">What the owner approved for one request, or null.</param>
+/// <param name="MaxMicroUsd">What the owner approved for one request that did not go out yet, or null.</param>
 public sealed record ExtraUsageAsk(
     LaunchId Launch, long NeededMicroUsd, DateTimeOffset AskedAt, DateTimeOffset ExpiresAt, ExtraUsageState State, long? MaxMicroUsd = null)
 {
@@ -25,18 +25,18 @@ public sealed record ExtraUsageAsk(
     public static ExtraUsageAsk New(LaunchId launch, long neededMicroUsd, DateTimeOffset now) =>
         new(launch, neededMicroUsd, now, now + AnswerTime, ExtraUsageState.Asking);
 
-    /// <summary>The ask after one more refused request. An approval covers one request, so the next refusal asks again; a pause or a fallback stands.</summary>
+    /// <summary>The ask after one more refused request. A request bigger than the approval asks again; any other answer stands.</summary>
     /// <param name="neededMicroUsd">The most the refused request can cost.</param>
     /// <param name="now">The time of the refusal.</param>
     /// <returns>The ask.</returns>
     public ExtraUsageAsk Refused(long neededMicroUsd, DateTimeOffset now) =>
-        !IsOf(now) || State == ExtraUsageState.Approved ? New(Launch, neededMicroUsd, now) : this with { NeededMicroUsd = neededMicroUsd };
+        !IsOf(now) || (State == ExtraUsageState.Approved && neededMicroUsd > MaxMicroUsd) ? New(Launch, neededMicroUsd, now) : this with { NeededMicroUsd = neededMicroUsd };
 
-    /// <summary>The ask as it stands now: unanswered past its time is paused.</summary>
+    /// <summary>The ask as it stands now: unanswered past its time.</summary>
     /// <param name="now">The time.</param>
     /// <returns>The ask.</returns>
     public ExtraUsageAsk At(DateTimeOffset now) =>
-        State == ExtraUsageState.Asking && ExpiresAt <= now ? this with { State = ExtraUsageState.Paused } : this;
+        State == ExtraUsageState.Asking && ExpiresAt <= now ? this with { State = ExtraUsageState.Unanswered } : this;
 
     /// <summary>Whether it belongs to the UTC day of <paramref name="now"/>.</summary>
     /// <param name="now">The time.</param>

@@ -6,7 +6,7 @@ namespace Aw.Sindri.Core.Billing;
 [JsonConverter(typeof(JsonStringEnumConverter<ExtraUsageAction>))]
 public enum ExtraUsageAction
 {
-    /// <summary>Spend nothing more.</summary>
+    /// <summary>Send nothing more of this launch today.</summary>
     Pause = 1,
 
     /// <summary>Let another agent go on.</summary>

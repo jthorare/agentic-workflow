@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.ExtraUsage;
 /// <param name="NeededMicroUsd">The most the refused request can cost.</param>
 /// <param name="MaxMicroUsd">What the owner approved for one request, or null.</param>
 /// <param name="AskedAt">When the owner was asked.</param>
-/// <param name="ExpiresAt">When an unanswered ask counts as paused.</param>
+/// <param name="ExpiresAt">When the owner's time to answer is over.</param>
 /// <param name="FallbackLockedBy">Why no other agent can take the work over, or null when one can.</param>
 public sealed record ExtraUsageRow(
     LaunchId LaunchId, string? Session, string Name, ExtraUsageState State, long NeededMicroUsd, long? MaxMicroUsd,

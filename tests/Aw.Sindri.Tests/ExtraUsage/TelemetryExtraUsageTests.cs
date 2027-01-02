@@ -52,6 +52,18 @@ public sealed class TelemetryExtraUsageTests : ExtraUsageStoreContract, IAsyncDi
         Assert.True(approved.IsSuccess);
         Assert.Equal(SindriErrors.QuotaCapReached.Code, second.Error.Code);
         Assert.Equal(approved.Value.Id.Value, await ConsumedBy());
+        Assert.Empty((await db.ListAsync(_noon, Token)).Value);
+    }
+
+    [Fact]
+    public async Task A_bigger_refusal_takes_the_unused_approval_back()
+    {
+        var db = await AtTheCap();
+        _ = await db.RefusedAsync(_launch, 400, _noon, Token);
+        _ = await db.DecideAsync(new(_launch, ExtraUsageAction.Approve), _noon, Token);
+        Assert.Equal(ExtraUsageState.Asking, (await db.RefusedAsync(_launch, 2_000, _noon, Token)).Value.State);
+
+        Assert.True((await db.ReserveAsync(_launch.Value, 400, _noon, Token)).IsError);
     }
 
     [Theory]
@@ -92,7 +104,7 @@ public sealed class TelemetryExtraUsageTests : ExtraUsageStoreContract, IAsyncDi
     }
 
     [Fact]
-    public async Task An_open_ask_goes_when_a_request_fits_again_and_a_pause_stays()
+    public async Task An_open_ask_goes_when_as_big_a_request_fits_and_a_pause_refuses_even_a_small_one_until_the_next_day()
     {
         var db = await Open();
         var paused = LaunchId.From("LCH-000000000000000000000000000000aa");
@@ -101,9 +113,12 @@ public sealed class TelemetryExtraUsageTests : ExtraUsageStoreContract, IAsyncDi
         _ = await db.DecideAsync(new(paused, ExtraUsageAction.Pause), _noon, Token);
 
         Assert.True((await db.ReserveAsync(_launch.Value, 1, _noon, Token)).IsSuccess);
-        Assert.True((await db.ReserveAsync(paused.Value, 1, _noon, Token)).IsSuccess);
+        Assert.Equal(2, (await db.ListAsync(_noon, Token)).Value.Count);   // a small request says nothing about the big one
+        Assert.True((await db.ReserveAsync(_launch.Value, 400, _noon, Token)).IsSuccess);
+        Assert.Equal(SindriErrors.QuotaCapReached.Code, (await db.ReserveAsync(paused.Value, 1, _noon, Token)).Error.Code);
 
         Assert.Equal(paused, Assert.Single((await db.ListAsync(_noon, Token)).Value).Launch);
+        Assert.True((await db.ReserveAsync(paused.Value, 1, _noon.AddDays(1), Token)).IsSuccess);
     }
 
     [Fact]

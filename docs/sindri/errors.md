@@ -365,6 +365,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROP-001` | No such proposal. | `sindri proposals` |
 | `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise `AW_SINDRI_PROXY_DAILY_USD` and restart Sindri. |
 | `SND-QUOTA-002` | The model proxy has a bad budget or connection setting, no provider credential, or can't use `telemetry.db`. | Check `AW_SINDRI_PROXY_DAILY_USD` and the `AW_SINDRI_PROXY_ANTHROPIC` / `_OPENAI` pointers, then restart Sindri. |
+| `SND-QUOTA-004` | This agent isn't waiting at the daily cap: it ended, its requests fit again, or the UTC day changed. | Nothing to do. The sheet and the chip go away with the next read. |
 | `SND-READY-001` | The review readiness policy, `$AW_SINDRI_HOME/reviews/readiness-policy.json`, is empty, invalid or can't be read. The pull request is held. | Fix what the message names in that file. |
 | `SND-READY-002` | This build can't read the project's proof yet, so the pull request is held. | Nothing to run: no build has a reader yet. |
 | `SND-READY-003` | The review receipts of the pull request can't be read or written. | Read the message, and check the files under `$AW_SINDRI_HOME/reviews/receipts`. |

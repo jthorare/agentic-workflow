@@ -20,7 +20,7 @@ public interface IExtraUsageStore
     /// <returns>The asks, or SND-QUOTA-002.</returns>
     public Task<Result<IReadOnlyList<ExtraUsageAsk>>> ListAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Records the owner's answer. An approval replaces the launch's unused one, and lets one request past the cap; any other answer takes it back.</summary>
+    /// <summary>Records the owner's answer. An approval replaces the launch's unused one, and lets one request past the cap. A pause refuses every request of the launch until the next UTC day.</summary>
     /// <param name="decision">The answer.</param>
     /// <param name="now">The time.</param>
     /// <param name="cancellationToken">Cancels the write.</param>

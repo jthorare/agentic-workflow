@@ -35,7 +35,7 @@ public abstract class ExtraUsageStoreContract
     }
 
     [Fact]
-    public async Task An_unanswered_ask_is_paused_after_five_minutes_and_a_new_refusal_does_not_reopen_it()
+    public async Task An_ask_is_unanswered_after_five_minutes_and_a_new_refusal_does_not_reopen_it()
     {
         var store = await Create();
         _ = await store.RefusedAsync(_first, 100, _noon, Token);
@@ -43,7 +43,7 @@ public abstract class ExtraUsageStoreContract
         Expect.Equal(ExtraUsageState.Asking, (await store.ListAsync(_noon.AddSeconds(299), Token)).Value.Single().State);
         _ = await store.RefusedAsync(_first, 100, _noon.AddMinutes(5), Token);
 
-        Expect.Equal(ExtraUsageState.Paused, (await store.ListAsync(_noon.AddMinutes(5), Token)).Value.Single().State);
+        Expect.Equal(ExtraUsageState.Unanswered, (await store.ListAsync(_noon.AddMinutes(5), Token)).Value.Single().State);
     }
 
     [Theory]
@@ -60,12 +60,13 @@ public abstract class ExtraUsageStoreContract
     }
 
     [Fact]
-    public async Task An_approval_covers_one_request_so_the_next_refusal_asks_again()
+    public async Task A_request_bigger_than_the_approval_asks_again_and_an_equal_one_does_not()
     {
         var store = await Create();
         _ = await store.RefusedAsync(_first, 100, _noon, Token);
 
         var approved = (await store.DecideAsync(new(_first, ExtraUsageAction.Approve), _noon.AddSeconds(1), Token)).Value;
+        Expect.Equal(ExtraUsageState.Approved, (await store.RefusedAsync(_first, 100, _noon.AddSeconds(2), Token)).Value.State);
         var next = (await store.RefusedAsync(_first, 150, _noon.AddSeconds(2), Token)).Value;
 
         Expect.Equal((ExtraUsageState.Approved, 100L), (approved.State, approved.MaxMicroUsd));

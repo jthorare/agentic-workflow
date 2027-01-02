@@ -16,6 +16,7 @@ internal static class ExtraUsageServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         return services
+            .AddScoped<ExtraUsageLog>().AddScoped<ExtraUsageRows>()
             .AddScoped<IService<RecordCapRefusalRequest, ExtraUsageAsk>, RecordCapRefusalService>()
             .AddScoped<IValidator<ListExtraUsageRequest>, AcceptAllValidator<ListExtraUsageRequest>>()
             .AddQuery<ListExtraUsageRequest, ExtraUsageList, ListExtraUsageService>()

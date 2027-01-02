@@ -132,29 +132,6 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     /// <summary>True when the pane can stream live output via tmux or Rex.</summary>
     public bool CanStream { get; private set; }
 
-    /// <summary>Non-collapsible quota alert text (e.g. "▲ Extra-usage" or "✕ SND-QUOTA-001"), or empty.</summary>
-    public string QuotaAlertText
-    {
-        get;
-        internal set
-        {
-            var cleaned = WallSanitizer.Clean(value);
-            if (string.Equals(field, cleaned, StringComparison.Ordinal))
-            {
-                return;
-            }
-
-            Set(ref field, cleaned);
-            Changed(nameof(HasQuotaAlert), nameof(IsQuotaError));
-        }
-    } = string.Empty;
-
-    /// <summary>True when a non-collapsible quota alert pill must be shown at 340 px @ 1.3x.</summary>
-    public bool HasQuotaAlert => QuotaAlertText.Length > 0;
-
-    /// <summary>True when the quota alert is an error (e.g. SND-QUOTA-001).</summary>
-    public bool IsQuotaError => QuotaAlertText.Contains("SND-QUOTA", StringComparison.OrdinalIgnoreCase) || QuotaAlertText.StartsWith('✕');
-
     /// <summary>True when this pane is the active Wall pane.</summary>
     public bool IsActive { get; internal set => Set(ref field, value); }
 
@@ -224,6 +201,8 @@ internal sealed partial class WallPaneCardViewModel : ObservableObject, IDisposa
     {
         ArgumentNullException.ThrowIfNull(row);
         Repo = row.Repo;
+        LaunchId = row.LaunchId;
+        (QuotaAlertText, QuotaAlertTip) = QuotaAlert(row.Quota);
         SessionState = row.State;
         IsTmuxBacked = !string.IsNullOrWhiteSpace(row.Host.Pane);
         RexBlock = row.Host.RexBlock;
