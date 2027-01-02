@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ag="using:Aw.Sindri.Ui.ViewModels.Agents"
+             xmlns:controls="using:Aw.Sindri.Ui.Views.Controls"
              x:Class="Aw.Sindri.Ui.Views.Agents.SessionSheetView"
              x:DataType="ag:SessionSheetViewModel">
   <!-- The session sheet (collector spec CU-3), read-only, inside the shell's sheet (its title names the session): the state, the Open the run action, then a closed Details disclosure
@@ -45,6 +46,14 @@
             <TextBlock Classes="caption subtle" Text="{Binding InStatusText}" AutomationProperties.AccessibilityView="Raw" />
           </Border>
         </WrapPanel>
+        <!-- The agent and model, and the list to pick the next turn's from (issue 5696). 170 px holds 24 characters. -->
+        <controls:ModelPickerButton x:Name="SessionAgentPicker" DataContext="{Binding Agent}" TextMaxWidth="170" FlyoutPlacement="BottomEdgeAlignedLeft" HorizontalAlignment="Left" />
+        <WrapPanel x:Name="SessionPickWaits" Orientation="Horizontal" ItemSpacing="8" IsVisible="{Binding PickWaits, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock x:Name="SessionPickWaitsText" Classes="caption" Text="{Binding PickWaits}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          <Button x:Name="SessionPickCancel" Classes="link" Content="{Binding PickCancelText}" Click="OnCancelPick" AutomationProperties.Name="{Binding PickCancelText}" />
+        </WrapPanel>
+        <TextBlock x:Name="SessionPickError" Classes="caption error" Text="{Binding PickError}" TextWrapping="Wrap" IsVisible="{Binding PickError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   AutomationProperties.LiveSetting="Polite" />
         <Border x:Name="SessionStarted" IsVisible="{Binding StartedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding StartedText}"
                 AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
           <TextBlock Classes="caption subtle" Text="{Binding StartedText}" AutomationProperties.AccessibilityView="Raw" />

@@ -452,6 +452,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-MEM-005` | The match level is not loose, balanced or strict. | use one of the three |
 | `SND-MEM-006` | The memory name is not lowercase letters, digits and `-`. | use 1 to 48 of them, starting with a letter or digit |
 | `SND-MEM-007` | A fact's expiry is not in the future. | give a later `--expires-at`, or none |
+| `SND-MODEL-005` | This session's agent can't be switched: it runs no `run_agent` step, a person holds it, it ended, or its run has switched four times. | follow the sentence in the message |
 | `SND-RES-001` | A disk holds more than its size limit (the message names the bytes used and the limit). | delete files from the disk, or raise its `size` |
 | `SND-RES-002` | Two databases, disks or connections of one owner share a name. | rename one |
 | `SND-RES-003` | A purge was refused: the owner is still active or has a run going. | archive the owner, or wait for the run to end |

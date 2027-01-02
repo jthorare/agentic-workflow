@@ -35,11 +35,12 @@ public sealed class NamedStepModelTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private async Task<AgentLaunched> Start(string model, string brief, ModelPickSettings settings, FakeModelCatalog? catalog = null)
+    private async Task<AgentLaunched> Start(string model, string brief, ModelPickSettings settings,
+        FakeModelCatalog? catalog = null, bool preferred = false)
     {
         _ = await _slice.HoldLease();
         var config = new RunAgentConfig("web", [], _agent.Value, brief, new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromMinutes(30), [], Wall: null) { Model = model };
-        var request = RunAgentLaunches.RequestFor(_address, new AgentStepTarget(A.FirstItemId, _agent, "/work/web", RepoName.From("web")), config, brief, []);
+        var request = RunAgentLaunches.RequestFor(_address, new AgentStepTarget(A.FirstItemId, _agent, "/work/web", RepoName.From("web")), config, brief, []) with { ModelPreferred = preferred };
         var picker = new ModelPicker(new FakeModelPickSettings { Settings = settings }, catalog ?? _catalog, new FakeModelPickHistory(), _judge, new ModelPickStore(_slice.Store, _slice.Held, _slice.Events), _slice.Clock);
         var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
         var starting = new AgentLaunchStart(
@@ -129,6 +130,15 @@ public sealed class NamedStepModelTests
 
         Assert.Equal("SND-MODEL-003", launched.Failure?.Code);
         Assert.Empty(_launcher.Requests);
+    }
+
+    [Fact]
+    public async Task A_risk_floor_replaces_a_model_a_person_picked_for_a_running_step()
+    {
+        var started = await Start(Cheap, Risky, ModelPickSettings.Off, preferred: true);
+
+        Assert.Null(started.Failure);
+        Assert.Equal(Strong, Assert.Single(_launcher.Requests).Step?.Model);
     }
 
     [Fact]

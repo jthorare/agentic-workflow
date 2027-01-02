@@ -42,7 +42,12 @@ internal sealed class AgentSessionWatch(IAgentSessions sessions, AgentRuntimeOpt
 
             if (signals is not null && await signals.Check(id, cancellationToken).ConfigureAwait(false) is { } why)
             {
-                return new AgentSessionState(why);
+                // why: read before the request is looked at again, so a pick taken back never becomes a switch to the other agent
+                var pick = signals.Picked(id);
+                if (!signals.TakenBack(id, why))
+                {
+                    return new AgentSessionState(why) { Pick = pick };
+                }
             }
 
             first = false;

@@ -73,7 +73,22 @@ public sealed class AgentNodeLaunchFenceTests
         Assert.Equal("would have: run agent in web", output["would"]![0]!.GetValue<string>());
     }
 
-    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(string mode, string? options, ICardAgentLinks? cards = null)
+    [Theory]
+    [InlineData(null, null, "codex", null, false)]
+    [InlineData("claude-code", "haiku", "claude-code", "haiku", true)]
+    [InlineData("antigravity", null, "antigravity", null, false)]
+    public async Task A_continuation_runs_the_picked_agent_and_model_else_the_other_agent(string? to, string? model, string agent,
+        string? asked, bool preferred)
+    {
+        var (launcher, _) = await Launch(WorkflowRunMode.Live, options: null,
+            turn: node => node with { Pivot = true, From = "claude-code", TurnIndex = 1, To = to, ToModel = model });
+
+        var request = Assert.Single(launcher.Requests);
+        Assert.Equal((agent, asked, preferred), (request.Agent.Value, request.Step?.Model, request.ModelPreferred));
+    }
+
+    private static async Task<(FakeLauncher Launcher, AgentNodeLaunched Started)> Launch(string mode, string? options,
+        ICardAgentLinks? cards = null, Func<AgentNodeRef, AgentNodeRef>? turn = null)
     {
         var slice = new SliceHarness();
         _ = await slice.HoldLease();
@@ -96,9 +111,10 @@ public sealed class AgentNodeLaunchFenceTests
             new AgentLaunchStart(
                 new AgentLaunchWaiting(launcher, new AgentRuntimeOptions(TimeSpan.FromSeconds(5)), recorder),
                 recorder, new FakeRunDiff(), new AgentLaunchEnded(new NoLaunches(), new FakeAgentSessions(), new FakeSindriHome("/home/sindri"), slice.Store)),
+            launcher: launcher,
             cards: cards);
 
-        return (launcher, await launching.Launch(new AgentNodeRef(runId, agent.Id, ItemIndex: 0), Token));
+        return (launcher, await launching.Launch((turn ?? (static n => n))(new AgentNodeRef(runId, agent.Id, ItemIndex: 0)), Token));
     }
 
     private sealed class FakeCardLinks : ICardAgentLinks

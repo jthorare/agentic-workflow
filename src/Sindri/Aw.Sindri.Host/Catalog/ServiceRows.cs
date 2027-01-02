@@ -2,6 +2,7 @@ using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.CancelJob;
 using Aw.Sindri.Features.PauseService;
+using Aw.Sindri.Features.PickSessionModel;
 using Aw.Sindri.Features.RemoveSessionWorktree;
 using Aw.Sindri.Features.ResumeJob;
 using Aw.Sindri.Features.ResumeService;
@@ -31,10 +32,21 @@ internal static class ServiceRows
             "POST", "/sindri/launches/{launchId}/revive", ShellRows.Form("sindri agents revive <launch>"), "ready"),
         new(ActionId.From("StartSession"), typeof(StartSessionRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
-            "POST", "/sindri/sessions", ShellRows.Form("sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]"), "ready"),   // agents spec §15.8: a person or an agent session
+            "POST", "/sindri/sessions",
+            ShellRows.Form("sindri agents start --repo <r> --agent <a> [--model <id>] [--prompt <text>] [--worktree] [--act-id <id>]"),
+            "ready"),   // agents spec §15.8: a person or an agent session
         new(ActionId.From("RemoveSessionWorktree"), typeof(RemoveSessionWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/sessions/{actId}/worktree", ShellRows.Form("sindri agents worktree remove <actId>"), "ready"),
+        // why: owner-only on both, so an agent session can't put another agent in a step's place. The pick of an agent has no CLI verb: the forms name the nearest ones, a switch to the other agent and the read that shows what waits
+        new(ActionId.From("PickSessionModel"), typeof(PickSessionModelRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "POST", "/sindri/sessions/{provider}/{id}/model-pick",
+            ShellRows.Form("sindri wf switch <run> <node> [--item <index>]"), "ready") { OwnerOnly = true },
+        new(ActionId.From("CancelModelPick"), typeof(CancelModelPickRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
+            NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
+            "DELETE", "/sindri/sessions/{provider}/{id}/model-pick",
+            ShellRows.Form("sindri agents show <provider>/<id>"), "ready") { OwnerOnly = true },
         new(ActionId.From("ResumeJob"), typeof(ResumeJobRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/jobs/{jobId}/resume", ShellRows.Form("sindri jobs resume <jobId>"), "ready"),

@@ -15,6 +15,10 @@ public sealed record AgentSessionState(AgentSessionEnd? EndedAs = null, int? Exi
     /// <summary>The session has not ended.</summary>
     public static AgentSessionState Live { get; } = new();
 
+    /// <summary>The agent and model a person picked for the next session, when the session is closed to continue on another one. Absent from a result recorded before it existed.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Launch.SwitchPick? Pick { get; init; }
+
     /// <summary>Whether the session is still running.</summary>
     public bool IsLive => EndedAs is null;
 }
