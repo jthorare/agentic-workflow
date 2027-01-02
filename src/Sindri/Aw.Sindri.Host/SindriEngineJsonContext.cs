@@ -110,6 +110,9 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.SessionChat.GetSessionMessagesResponse))]
 [JsonSerializable(typeof(Features.SessionChat.MessageSessionResponse))]
 [JsonSerializable(typeof(SessionChatEndpoints.MessageSessionBody))]
+// issue 5696: the agent and model of a step's next turn
+[JsonSerializable(typeof(Core.ModelPicks.SessionModelPick))]
+[JsonSerializable(typeof(ModelPickEndpoints.ModelPickBody))]
 // issue 7039: the rows of the last-start answer
 [JsonSerializable(typeof(Features.GetLastStart.LastStartRepo)), JsonSerializable(typeof(Features.GetLastStart.LastStartAgent))]
 [JsonSerializable(typeof(Aw.Workshop.Core.Learn.LearnedRouteFact[]))]

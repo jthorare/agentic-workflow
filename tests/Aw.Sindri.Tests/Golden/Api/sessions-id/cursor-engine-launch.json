@@ -41,5 +41,8 @@
   },
   "cwd": null,
   "stateHistory": [],
-  "asOf": "2026-10-16T12:05:00.0000000Z"
+  "asOf": "2026-10-16T12:05:00.0000000Z",
+  "modelPick": {
+    "lockedBy": "Only a running workflow step's agent can be switched here. Switch a card's agent on its card, and the Mate in its panel."
+  }
 }

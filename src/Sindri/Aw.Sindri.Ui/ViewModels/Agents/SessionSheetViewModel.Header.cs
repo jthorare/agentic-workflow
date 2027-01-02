@@ -25,5 +25,9 @@ internal sealed partial class SessionSheetViewModel
         AttachText = _attachCommand;
     }
 
-    private void ClearHeader() => (StateGlyph, IsStateWorking, IsStateWaiting, AttachText) = (string.Empty, false, false, string.Empty);
+    private void ClearHeader()
+    {
+        (StateGlyph, IsStateWorking, IsStateWaiting, AttachText, PickError) = (string.Empty, false, false, string.Empty, string.Empty);
+        DrawPick(pick: null);
+    }
 }

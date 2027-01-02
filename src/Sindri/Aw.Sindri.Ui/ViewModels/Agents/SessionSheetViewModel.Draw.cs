@@ -48,6 +48,7 @@ internal sealed partial class SessionSheetViewModel
         Phase = FramePhase.Shown;
         DrawSections(session);
         DrawHeader(session);
+        DrawPick(view.ModelPick);
         DrawSandbox(session);
         DrawFocus();
     }

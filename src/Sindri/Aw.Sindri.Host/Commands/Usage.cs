@@ -326,7 +326,8 @@ internal static class Usage
             + "agent session gets SND-AUTH-002; exit 0 live again, 1 not running, 2 refused",
         "       sindri agents show <provider>/<id> [--json]   one session in full: host, lane, launch and, at a terminal, directory and state history "
             + "(SND-SESSION-404 when none)",
-        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
+        "       sindri agents start --repo <r> --agent claude-code|codex|antigravity|agy "
+        + "[--model <id>] [--prompt <text>] [--worktree] [--act-id <id>] [--json]   start a "
             + "one-off agent in tmux on Sindri's own tmux server (a person or an agent session; the control plane must be running); prints the id and the "
             + "attach command; exit 0 started, 1 refused or not running, 2 usage",
         "       sindri agents worktree remove <actId> [--json]   remove the worktree a start made (git worktree remove, never --force; SND-AGENT-018 when it "

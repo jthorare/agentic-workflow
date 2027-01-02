@@ -5,4 +5,8 @@ namespace Aw.Sindri.Contracts.Sessions.Http;
 /// <param name="Cwd">The agent's working directory (human callers only).</param>
 /// <param name="StateHistory">The state changes, oldest first (human callers only).</param>
 /// <param name="AsOf">When the last pass ran.</param>
-public sealed record SessionView(SessionRow Session, string? Cwd, IReadOnlyList<SessionStateEntry>? StateHistory, DateTimeOffset AsOf);
+public sealed record SessionView(SessionRow Session, string? Cwd, IReadOnlyList<SessionStateEntry>? StateHistory, DateTimeOffset AsOf)
+{
+    /// <summary>What can be picked for the session's next turn, for a person; null for a session Sindri did not launch.</summary>
+    public SessionModelPickView? ModelPick { get; init; }
+}

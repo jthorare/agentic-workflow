@@ -5,4 +5,6 @@ namespace Aw.Sindri.Contracts.Sessions;
 /// <param name="Cwd">Cwd, as served.</param>
 /// <param name="StateHistory">StateHistory, as served (oldest first); null for a session caller.</param>
 /// <param name="AsOf">AsOf, as served.</param>
-public sealed record SessionView(SessionRowView Session, string? Cwd, IReadOnlyList<StateHistoryEntryView>? StateHistory, DateTimeOffset AsOf);
+/// <param name="ModelPick">ModelPick, as served; null for a session Sindri did not launch.</param>
+public sealed record SessionView(SessionRowView Session, string? Cwd, IReadOnlyList<StateHistoryEntryView>? StateHistory, DateTimeOffset AsOf,
+    SessionModelPickView? ModelPick = null);

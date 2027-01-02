@@ -34,6 +34,9 @@ internal static class SessionRoutes
     /// <summary>GET and POST /sindri/sessions/{provider}/{id}/messages: the chat with one session (issue 7040).</summary>
     internal static string Messages(string provider, string id) => One(provider, id) + "/messages";
 
+    /// <summary>POST and DELETE /sindri/sessions/{provider}/{id}/model-pick: the agent of a step's next turn (issue 5696).</summary>
+    internal static string ModelPick(string provider, string id) => One(provider, id) + "/model-pick";
+
     internal static string LastMessage(string provider, string id) => $"{One(provider, id)}/last-message";
 
     internal static string Worktree(string actId) => $"{Root}/{Uri.EscapeDataString(actId)}/worktree";

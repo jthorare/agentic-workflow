@@ -11,7 +11,8 @@ using AgentId = Aw.Sindri.Contracts.Ids.AgentId;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri agents start --repo R --agent A [--prompt T] [--worktree] [--act-id ID] [--json]' and 'sindri agents worktree remove &lt;actId&gt; [--json]' (agents spec §15.8, A7): clients of POST /sindri/sessions and
+/// 'sindri agents start --repo R --agent A [--model M] [--prompt T] [--worktree] [--act-id ID] [--json]' and
+/// 'sindri agents worktree remove &lt;actId&gt; [--json]' (agents spec §15.8, A7): clients of POST /sindri/sessions and
 /// DELETE /sindri/sessions/{actId}/worktree. They need the control plane and never start it. Exit 0 when started or removed, 1 when the control plane is down or the call was refused, 2 on a usage error.
 /// Without --act-id the start makes one (12 characters of 0-9 and a-f). The plain output adds the command that attaches a terminal to the new session.
 /// </summary>
@@ -19,7 +20,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="output">Where the verbs write.</param>
 internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
 {
-    internal const string StartUsage = "agents start --repo <r> --agent claude-code|codex|antigravity|agy [--prompt <text>] [--worktree] [--act-id <id>] [--json]";
+    internal const string StartUsage = "agents start --repo <r> --agent claude-code|codex|antigravity|agy "
+        + "[--model <id>] [--prompt <text>] [--worktree] [--act-id <id>] [--json]";
     internal const string RemoveUsage = "agents worktree remove <actId> [--json]";
 
     internal async Task<int> Start(string[] args, bool json, CancellationToken ct)
@@ -77,7 +79,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
         return 1;
     }
 
-    private static readonly string[] _valuedFlags = ["--repo", "--agent", "--prompt", "--act-id"];
+    private static readonly string[] _valuedFlags = ["--repo", "--agent", "--model", "--prompt", "--act-id"];
 
     private static Result<StartSessionRequest> ParseStart(string[] args)
     {
@@ -122,7 +124,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
         var actText = values.GetValueOrDefault("--act-id") ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6));
         return Core.Ids.ActId.TryFrom(actText, out var act)
             ? new StartSessionRequest(Contracts.Ids.RepoName.From(repoName.Value), AgentId.From(agentId.Value),
-                values.GetValueOrDefault("--prompt"), worktree, ActId.From(act.Value))
+                values.GetValueOrDefault("--prompt"), worktree, ActId.From(act.Value), values.GetValueOrDefault("--model"))
             : SindriErrors.InvalidInput.With($"'{actText}' is not an act id");
     }
 }

@@ -32,6 +32,10 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
     /// <returns>The other agent's id.</returns>
     internal static string PivotAgent(string? from) => string.Equals(from, "claude-code", StringComparison.Ordinal) ? "codex" : "claude-code";
 
+    // why: the model is picked again for this agent; the first agent's model and account never carry over
+    private static RunAgentConfig OnPivot(RunAgentConfig run, AgentNodeRef node) =>
+        run with { Agent = node.To ?? PivotAgent(node.From), Model = node.ToModel, Effort = null };
+
     /// <summary>Launches the node run's session.</summary>
     /// <param name="node">The node run.</param>
     /// <param name="cancellationToken">Cancels the launch.</param>
@@ -77,7 +81,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
 
         return await StopFirst(node.After is { } after ? LaunchId.From(after) : address.Launch(), cancellationToken).ConfigureAwait(false) is { } running
             ? running
-            : run with { Agent = PivotAgent(node.From), Model = null, Effort = null };   // why: the model is picked again for this agent; the first agent's model and account never carry over
+            : OnPivot(run, node);
     }
 
     // Places the session, checks the Terraform claims and asks the launcher for it.
@@ -143,7 +147,7 @@ internal sealed partial class AgentNodeLaunching(AgentNodeReading reading, Graph
         var request = RunAgentLaunches.RequestFor(address, placed.Target, parsed, brief, groups);
         if (node.Pivot)
         {
-            request = request with { Launch = address.PivotLaunch(node.PivotNumber) };
+            request = request with { Launch = address.PivotLaunch(node.PivotNumber), ModelPreferred = node.ToModel is not null };
         }
 
         return RunAgentLaunches.WithPush(RunAgentLaunches.ReadingOnly(request, placed.ReadOnlyPaths), pushApproved);

@@ -14,6 +14,14 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
 {
     internal bool QuotaRefused(LaunchId launch) => files.QuotaRefused(launch);
 
+    internal SwitchPick? Picked(LaunchId launch) => files.SwitchPicked(launch);
+
+    /// <summary>True when a person took the request back after <see cref="Check"/> saw it.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <param name="why">What the check found.</param>
+    /// <returns>Whether the session goes on.</returns>
+    internal bool TakenBack(LaunchId launch, AgentSessionEnd why) => why == AgentSessionEnd.SwitchRequested && !files.SwitchRequested(launch);
+
     /// <summary>Reads the signals once.</summary>
     /// <param name="launch">The launch.</param>
     /// <param name="cancellationToken">Cancels the profile read.</param>

@@ -38,7 +38,8 @@ public sealed class ChainRegistrationTests : IDisposable
     }
 
     private static bool IsCustomChain(Type type) =>
-        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type) || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type);
+        IsCustomProcessChain(type) || IsWorkflowWrite(type) || IsBoardCardGateCommand(type) || IsWorktreeWrite(type)
+        || IsRemoteOff(type) || IsChatCommand(type) || IsSubmitPullReview(type) || IsModelPick(type);
 
     private static bool IsCustomProcessChain(Type type) =>
         IsStop(type) || IsRestart(type) || IsTestConnection(type) || IsSignInConnection(type) || IsStartSession(type);
@@ -172,6 +173,12 @@ public sealed class ChainRegistrationTests : IDisposable
     // Submitting a pull request review calls GitHub over HTTPS and serializes per-marker inside ReviewTurns, so it never holds the 5 s command gate (iOS parity D4).
     [Fact, Trait("Lane", "unit")]
     public void Pull_review_submission_does_not_hold_the_command_gate_while_calling_the_forge() => AssertUngatedCommands(IsSubmitPullReview, expectedCount: 1);
+
+    // A pick asks the agent's own command for its models, which takes up to 10 s (issue 5696); the write is one file.
+    [Fact, Trait("Lane", "unit")]
+    public void A_model_pick_does_not_hold_the_command_gate() => AssertUngatedCommands(IsModelPick, expectedCount: 1);
+
+    private static bool IsModelPick(Type service) => service.GenericTypeArguments[0] == typeof(Features.PickSessionModel.PickSessionModelRequest);
 
     private static bool IsSubmitPullReview(Type service) => service.GenericTypeArguments[0] == typeof(Features.SubmitPullReview.SubmitPullReviewRequest);
 

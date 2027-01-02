@@ -18,6 +18,7 @@ internal sealed partial class ModelPickerViewModel : ObservableObject
     private readonly Func<ModelPickerSelection, CancellationToken, Task<bool>> _choose;
     private readonly bool _pickModel;
     private readonly string? _emptyLabel;
+    private readonly IReadOnlyList<string>? _only;
 
     private ModelPickerPlace? _place;
     private Choice? _choice;
@@ -47,7 +48,7 @@ internal sealed partial class ModelPickerViewModel : ObservableObject
         ModelPickerOptions? options = null)
     {
         (_api, _url, _choose) = (api, url, choose);
-        (_pickModel, _emptyLabel) = (options?.PickModel == true, options?.EmptyLabel);
+        (_pickModel, _emptyLabel, _only) = (options?.PickModel == true, options?.EmptyLabel, options?.Only);
     }
 
     // what a person picked, and what the place showed at that moment
@@ -131,7 +132,10 @@ internal sealed partial class ModelPickerViewModel : ObservableObject
         {
             var read = await _api.AgentChoices(at, cancellationToken).ConfigureAwait(true);
             _failed = read.IsError ? FailureText(read.Error) : string.Empty;
-            (_agents, _wasRead) = read.IsError ? (_agents, _wasRead) : (read.Value.Agents ?? [], true);
+            if (read.IsSuccess)
+            {
+                (_agents, _wasRead) = ([.. (read.Value.Agents ?? []).Where(a => _only?.Contains(a.Id, StringComparer.Ordinal) != false)], true);
+            }
         }
         finally
         {
@@ -210,7 +214,10 @@ internal sealed partial class ModelPickerViewModel : ObservableObject
         OnChanged(nameof(CanTryAgain));
     }
 
-    private static string FailureText(Error error) =>
+    /// <summary>The words for a refused call: its message, else its code.</summary>
+    /// <param name="error">The refusal.</param>
+    /// <returns>Never empty.</returns>
+    internal static string FailureText(Error error) =>
         VisibleText.Clean(error.Message) is { Length: > 0 } text ? text
         : VisibleText.Clean(error.Code) is { Length: > 0 } code ? code
         : Labels.PickerFailedUnknown;
