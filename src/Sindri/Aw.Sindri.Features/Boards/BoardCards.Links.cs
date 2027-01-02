@@ -83,7 +83,7 @@ internal sealed partial class BoardCards
             return lines.Error;
         }
 
-        var holder = await Holder(card, lines.Value, cancellationToken).ConfigureAwait(false);
+        var holder = await Holder(views, card, lines.Value, cancellationToken).ConfigureAwait(false);
         if (holder.IsError)
         {
             return holder.Error;
@@ -227,7 +227,8 @@ internal sealed partial class BoardCards
     }
 
     // the card that holds what these lines name, when it is other work
-    private async ValueTask<Result<BoardCardId?>> Holder(BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines, CancellationToken cancellationToken)
+    internal static async ValueTask<Result<BoardCardId?>> Holder(
+        IBoardViewReader views, BoardCardRow card, IReadOnlyList<BoardCardHistoryRow> lines, CancellationToken cancellationToken)
     {
         var cards = new Dictionary<string, BoardCardRow>(StringComparer.Ordinal);
         foreach (var id in lines.Where(l => l.Card != card.Id).Select(static l => l.Card).Distinct())
@@ -257,7 +258,7 @@ internal sealed partial class BoardCards
             return lines.Error;
         }
 
-        var holder = await Holder(candidate, lines.Value, cancellationToken).ConfigureAwait(false);
+        var holder = await Holder(views, candidate, lines.Value, cancellationToken).ConfigureAwait(false);
         if (holder.IsError)
         {
             return holder.Error;

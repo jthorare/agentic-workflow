@@ -4,7 +4,7 @@ description: >-
   Every day at 11:00 UTC, collects 30-day trends and the last 24 hours' change without a model.
   Picks the strongest signal that no run audited in the last 14 days, and ends silently when there is none.
   Only then starts one agent, which runs /first-principles-audit (speed, deletion, guidance, autonomy) and never pushes.
-  A proposal becomes one card on its lens's board, with the proposal file linked. Every outcome starts the theme's 14-day cooldown.
+  A proposal becomes one card on its lens's board, with the proposal file linked. A card that already holds the file is used instead. Every outcome starts the theme's 14-day cooldown.
   A theme whose run fails rests for 3 days, so the next theme gets its turn.
   Before activating, run "sindri memory create strategic-evolution" and "./setup.sh --with-extra" (it links the skill).
   In a copy, replace REPO_PATH, TOOLKIT_DIR and REPO_SLUG, the repo alias app, and the board IDs
@@ -161,7 +161,7 @@ nodes:
             throw new InvalidOperationException("first-principles-audit returned no title.");
         }
 
-        // One card for each proposal file: a retry finds its card again, and a later proposal for the theme gets a new one.
+        // One key for each proposal file: a retry finds its card again, and a later proposal for the theme gets a new one.
         var file = parts[1].Trim().Split('/')[^1];
         return new JsonObject
         {
@@ -176,14 +176,8 @@ nodes:
       board: "{{route.result.boardId}}"
       localKey: "{{route.result.cardKey}}"
       title: "Strategic ({{audit.lens}}): {{route.result.title}}"
-  - id: link_proposal
-    type: board_card_link
-    title: Link the proposal
-    config:
-      cardId: "{{card.cardId}}"
-      kind: evidence
-      reference: "{{audit.proposalPath}}"
-      from: strategic-evolution
+      # Links the file. When another card holds it, for example one an agent filed by hand, this step answers with that card.
+      evidence: "{{audit.proposalPath}}"
   - id: remember
     type: memory_write
     title: Start the 14-day cooldown
@@ -195,10 +189,10 @@ nodes:
       expires: "14d"
   - id: notify_proposed
     type: notify
-    title: Report the new card
+    title: Report the card
     config:
       title: "Strategic proposal: {{route.result.title}}"
-      body: "Filed card {{card.cardId}} ({{audit.lens}}) for {{pick.result.label}}. Proposal: {{audit.proposalPath}}"
+      body: "Card {{card.cardId}} ({{audit.lens}}) for {{pick.result.label}}. Proposal: {{audit.proposalPath}}"
   - id: remember_dismissed
     type: memory_write
     title: Start the cooldown without a card
@@ -225,8 +219,7 @@ edges:
   - { from: attempt, to: audit }
   - { from: audit, to: route, output: proposed }
   - { from: route, to: card }
-  - { from: card, to: link_proposal }
-  - { from: link_proposal, to: remember }
+  - { from: card, to: remember }
   - { from: remember, to: notify_proposed }
   - { from: audit, to: remember_dismissed, output: duplicate }
   - { from: audit, to: remember_dismissed, output: clean }

@@ -1,4 +1,5 @@
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Ids;
 using Xunit;
@@ -82,6 +83,47 @@ public abstract class BoardWritePortContract
 
         Expect.True(blocked.IsError, "expected SND-BOARD-003");
         Expect.Equal(SindriErrors.CardHandsOff.Code, blocked.Error.Code);
+    }
+
+    [Fact]
+    public async Task Upsert_card_answers_with_the_card_that_already_holds_its_evidence_and_adds_none()
+    {
+        const string Proposal = "/state/research/strategic-7685f651c38e.md";
+        var (port, markHandsOff) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Ideas"), Token)).Value.BoardId;
+        var other = (await port.CreateBoard(new BoardToCreate("Research"), Token)).Value.BoardId;
+        var wanted = new BoardCardToUpsert(other, "Found again", LocalKey: "theme-1", Evidence: Proposal);
+        var byHand = (await port.UpsertCard(new BoardCardToUpsert(board, "Filed by hand", LocalKey: "hand-1"), Token)).Value;
+        var linked = await port.LinkCard(new BoardCardToLink(byHand.CardId, BoardCardLinkKind.Evidence, Proposal), Token);
+        Expect.True(linked.IsSuccess, linked.IsError ? linked.Error.ToString() : "expected the link");
+
+        var repeat = await port.UpsertCard(wanted, Token);
+        await markHandsOff(byHand.CardId);
+        var handsOff = await port.UpsertCard(wanted, Token);
+        var free = await port.UpsertCard(wanted with { Evidence = "/state/research/other.md" }, Token);
+
+        Expect.True(repeat.IsSuccess, repeat.IsError ? repeat.Error.ToString() : "expected the card that holds the file");
+        Expect.Equal((byHand.CardId, board, false, true), (repeat.Value.CardId, repeat.Value.BoardId, repeat.Value.Changed, repeat.Value.HeldElsewhere));
+        Expect.Equal((byHand.CardId, true), (handsOff.Value.CardId, handsOff.Value.HeldElsewhere));
+        Expect.Equal((other, true, false), (free.Value.BoardId, free.Value.Changed, free.Value.HeldElsewhere));
+    }
+
+    [Fact]
+    public async Task Upsert_card_still_updates_its_own_card_when_that_holds_the_evidence()
+    {
+        var (port, _) = await Create();
+        var board = (await port.CreateBoard(new BoardToCreate("Own"), Token)).Value.BoardId;
+        var card = new BoardCardToUpsert(board, "First title", LocalKey: "theme-2", Evidence: "/state/research/own.md");
+
+        var first = await port.UpsertCard(card, Token);
+        _ = await port.LinkCard(new BoardCardToLink(first.Value.CardId, BoardCardLinkKind.Evidence, "/state/research/own.md"), Token);
+        var renamed = await port.UpsertCard(card with { Title = "Second title" }, Token);
+        var noKey = await port.UpsertCard(card with { LocalKey = null }, Token);
+        var badEvidence = await port.UpsertCard(card with { Evidence = "two\nlines" }, Token);
+
+        Expect.Equal((first.Value.CardId, true, false), (renamed.Value.CardId, renamed.Value.Changed, renamed.Value.HeldElsewhere));
+        Expect.Equal(SindriErrors.InvalidInput.Code, noKey.Error.Code);
+        Expect.Equal(SindriErrors.InvalidInput.Code, badEvidence.Error.Code);
     }
 
     [Fact]

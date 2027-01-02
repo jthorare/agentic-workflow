@@ -79,6 +79,12 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         var title = BoardCardRules.Line(card.Title, BoardCardRules.MaxTitle) ?? card.Title;
         var id = BoardCardIds.TryDeterministic(card.Board, card.LinearIssue, card.Workspace, card.LocalKey)
             ?? BoardCardIds.For(card.Board, BoardCardIds.Local(string.Create(CultureInfo.InvariantCulture, $"cmd-{++_ephemeralCounter}")));
+        if (card.Evidence is { } evidence && Holder(Core.Events.BoardCardLinkKind.Evidence, evidence, id) is { } holder)
+        {
+            var held = _cards[holder];
+            return ValueTask.FromResult(Results.Success(new BoardCardMade(holder, held.Board, held.Column, held.Version, Changed: false) { HeldElsewhere = true }));
+        }
+
         if (_handsOff.Contains(id))
         {
             return ValueTask.FromResult(Results.Failure<BoardCardMade>(SindriErrors.CardHandsOff.With($"The card {id.Value} is hands-off")));
@@ -104,6 +110,11 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         if (!_cards.TryGetValue(link.Card, out var existing))
         {
             return ValueTask.FromResult(Results.Failure<BoardCardLinkedResult>(SindriErrors.CardNotFound.With($"No card {link.Card.Value}")));
+        }
+
+        if (Holder(link.Kind, link.Reference, link.Card) is not null)
+        {
+            return ValueTask.FromResult(Results.Failure<BoardCardLinkedResult>(SindriErrors.CardLinkConflict.With($"{link.Reference} is linked to another card")));
         }
 
         var nextVersion = link.Primary && link.Kind == Core.Events.BoardCardLinkKind.Pr ? existing.Version + 1 : existing.Version;
@@ -148,6 +159,15 @@ public sealed class FakeBoardWritePort : IBoardWritePort
         return ValueTask.FromResult(Results.Success(new BoardCardMovedResult(move.Card, column, existing.Version, changed)));
     }
 
+    private BoardCardId? Holder(Core.Events.BoardCardLinkKind kind, string reference, BoardCardId asking) =>
+        _linkCalls.Find(l => l.Kind == kind && l.Card != asking && string.Equals(l.Reference, reference, StringComparison.Ordinal))?.Card;
+
+    private static Error? ValidateEvidence(BoardCardToUpsert card) =>
+        card.Evidence is null ? null
+        : card.LinearIssue is null && card.LocalKey is null ? SindriErrors.InvalidInput.With("evidence needs a Linear issue or a local key")
+        : BoardCardTarget.Of(Core.Events.BoardCardLinkKind.Evidence, card.Evidence) is null ? SindriErrors.InvalidInput.With("evidence is one line")
+        : null;
+
     private Error? ValidateCard(BoardCardToUpsert card)
     {
         if (Fail is not null)
@@ -172,7 +192,7 @@ public sealed class FakeBoardWritePort : IBoardWritePort
 
         return card.LinearIssue is not null && BoardCardIds.Linear(card.LinearIssue, card.Workspace) is null
             ? SindriErrors.InvalidInput.With("a Linear issue is named by its id (a uuid, or linear:issue/<uuid>), not by its key")
-            : null;
+            : ValidateEvidence(card);
     }
 
     private Result<BoardCardMade> StoreCard(BoardCardToUpsert card, BoardCardId id, string title)
@@ -199,11 +219,11 @@ public sealed class FakeBoardWritePort : IBoardWritePort
             return Results.Failure<BoardCardMade>(SindriErrors.InvalidInput.With($"no column '{card.Column}'"));
         }
 
-        var created = new CardState(column, title, issueKey, Version: 1, Notes: card.Notes);
+        var created = new CardState(card.Board, column, title, issueKey, Version: 1, Notes: card.Notes);
         _cards[id] = created;
         _cardCalls.Add(card);
         return Results.Success(new BoardCardMade(id, card.Board, column, created.Version, Changed: true));
     }
 
-    private sealed record CardState(string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null, string? Notes = null);
+    private sealed record CardState(BoardId Board, string Column, string Title, string? IssueKey, long Version, string? PrimaryPr = null, string? Notes = null);
 }
