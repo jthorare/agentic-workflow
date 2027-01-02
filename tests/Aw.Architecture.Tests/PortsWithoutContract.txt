@@ -47,6 +47,7 @@ Aw.Hooks.Core.Ports.IHookEnvironment
 Aw.Hooks.Core.Ports.IHookFilesystem
 Aw.Hooks.Core.Ports.IHookJsonEngine
 Aw.Hooks.Core.Ports.IHookState
+Aw.Hooks.Core.Ports.IProviderConfigFiles
 Aw.Judge.Core.Ports.IImageCaseSet
 Aw.Judge.Core.Ports.ITraitCheckLog
 Aw.Judge.Core.Ports.ITraitCheckSessions
