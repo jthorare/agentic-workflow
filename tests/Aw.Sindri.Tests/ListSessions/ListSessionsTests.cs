@@ -23,7 +23,7 @@ public sealed class ListSessionsTests
     public async Task A_session_at_the_daily_cap_says_so_and_the_others_leave_it_out()
     {
         var quota = new Testing.Billing.FakeExtraUsageStore();
-        _ = await quota.RefusedAsync(Core.Launch.LaunchId.From(SessionsRig.Launch), 420_000, _r.Base.Clock.GetUtcNow(), SessionsRig.Token);
+        _ = await quota.RefusedAsync(LaunchId.From(SessionsRig.Launch), 420_000, _r.Base.Clock.GetUtcNow(), SessionsRig.Token);
         var facts = new LaunchFacts(_r.LaunchViews, _r.Sandboxes, _r.Launches.Views, new PassThroughScrubber(), _r.Files, quota);
         _ = _r.Publish(SessionsRig.Three);
         using var human = _r.Human();
