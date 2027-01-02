@@ -3,6 +3,7 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -111,7 +112,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task Stalled_views_show_the_views_sentence_and_rebuild_views()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
 
         await Connected(() => _vm.Banner.IsShown);
 
@@ -123,7 +124,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task Rebuilding_views_show_a_progress_banner_without_rebuild()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "rebuilding");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "rebuilding");
 
         await Connected(() => _vm.Banner.IsShown);
 
@@ -148,7 +149,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     {
         await Connected(() => _server.ServicesCalls > 0);
         var (status, services) = (_server.StatusCalls, _server.ServicesCalls);
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
 
         _server.Push(A.Event(1, "views.stalled"));
         await Until(() => _vm.Banner.IsShown);
@@ -201,7 +202,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task Views_behind_keeps_the_shell_normal_and_the_last_data_and_reads_again()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         await Connected(() => _vm.Banner.IsShown);
         var status = _server.StatusCalls;
         _server.StatusError = new Error("SND-API-011", ErrorKind.Unavailable, "The views have not reached sequence 43 (fix: retry shortly)");
@@ -215,7 +216,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
 
         _server.StatusError = null;
         _server.Current = Status(new AsOfView(42, 42, A.Noon, Rebuilding: false, Stalled: false), new HealthView("healthy", []));
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "fixture");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "fixture");
         await Until(() => !_vm.Banner.IsShown && _vm.Pill.Word == "Healthy", _clock);
 
         Assert.Equal(("Healthy", ShellState.Normal), (_vm.Pill.Word, _vm.State));
@@ -235,7 +236,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
         await Until(() => _server.StatusCalls >= before + 2, _clock);
 
         _server.Current = Status(new AsOfView(42, 42, A.Noon, Rebuilding: false, Stalled: false), new HealthView("degraded", [new HealthProblemView("SND-SCHED-001", "index failed")]));
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "rebuilding");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "rebuilding");
         await Until(() => _vm.Pill.Word == "Degraded", _clock);
         await Settle();
         var settled = _server.StatusCalls;
@@ -284,7 +285,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task A_stalled_banner_stays_when_the_services_read_then_fails()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         await Connected(() => _vm.Banner.IsShown);
         var services = _server.ServicesCalls;
         _server.ServiceView = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-009", "Sindri is busy (fix: retry)");
@@ -299,9 +300,9 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task A_stalled_banner_clears_when_the_services_view_says_fresh()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         await Connected(() => _vm.Banner.IsShown);
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "fixture");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "fixture");
 
         _server.Push(A.Event(1, "views.rebuilt"));
         await Until(() => !_vm.Banner.IsShown);
@@ -313,7 +314,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [Fact]
     public async Task A_services_route_that_is_not_there_hides_the_banner()
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         await Connected(() => _vm.Banner.IsShown);
         _server.ServiceView = new RouteAnswer(HttpStatusCode.NotFound, "{}");
 
@@ -328,7 +329,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     public async Task A_catalog_that_failed_on_connect_is_read_again_on_the_next_refresh()
     {
         _server.Catalog = RouteAnswer.Problem(HttpStatusCode.ServiceUnavailable, "SND-API-009", "Sindri is busy (fix: retry)");
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         await Connected(() => _vm.Banner.IsShown);
         Assert.Equal((0, false), (_vm.Catalog.Controls.Count, _vm.Banner.HasRebuild));
         _server.Catalog = RouteAnswer.Api("commands", "catalog");
@@ -348,7 +349,7 @@ public sealed partial class FreshnessTests : IAsyncDisposable
     [InlineData("running-stalled", "Stalled · updated 30s ago")]   // B-20: the banner says the views' sentence; the pill keeps the word
     public async Task The_pill_reads_each_spec_shaped_status_golden(string scenario, string text)
     {
-        var golden = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(GoldenFiles.SpecShaped("status", scenario)), SindriApiClient.Json).Value;
+        var golden = AwJson.Deserialize<StatusView>(Encoding.UTF8.GetBytes(GoldenFiles.UiScenarios("status", scenario)), SindriApiClient.Json).Value;
         var age = golden.Views!.ProjectedAt - new DateTimeOffset(2026, 1, 1, 0, 1, 0, TimeSpan.Zero);   // the golden's own "updated Ns ago" at its 00:01:00 clock
         _server.Current = golden with { Views = golden.Views with { ProjectedAt = A.Noon + age } };
 

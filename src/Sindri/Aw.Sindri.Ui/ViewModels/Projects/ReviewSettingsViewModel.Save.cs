@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 

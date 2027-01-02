@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Api;

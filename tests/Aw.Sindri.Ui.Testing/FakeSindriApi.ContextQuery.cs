@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 
 namespace Aw.Sindri.Ui.Testing;
 

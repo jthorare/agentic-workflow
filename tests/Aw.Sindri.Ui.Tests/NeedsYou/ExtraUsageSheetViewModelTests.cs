@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Quota;
+using Aw.Sindri.Contracts.Quota;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Microsoft.Extensions.Time.Testing;

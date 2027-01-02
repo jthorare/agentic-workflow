@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Quota;
+using Aw.Sindri.Contracts.Quota;
 
 namespace Aw.Sindri.Ui.ViewModels.Wall;
 

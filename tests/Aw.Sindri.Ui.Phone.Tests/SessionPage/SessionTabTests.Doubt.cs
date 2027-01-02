@@ -1,6 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using static Aw.Sindri.Ui.Phone.Tests.SessionPage.FakeSession;

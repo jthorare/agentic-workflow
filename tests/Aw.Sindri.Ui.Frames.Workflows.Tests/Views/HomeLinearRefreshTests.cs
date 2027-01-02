@@ -85,14 +85,14 @@ public sealed class HomeLinearRefreshTests : FrameHost
         var setup = GoldenFiles.Node("setup", "map-building");
         setup["steps"]![7] = GoldenFiles.Node("setup", "first-run")["steps"]![7]!.DeepClone();
         Server.SetupAnswer = new RouteAnswer(HttpStatusCode.OK, setup.ToJsonString());
-        var queue = JsonNode.Parse(GoldenFiles.SpecShaped("queue", "fixture"))!;
+        var queue = JsonNode.Parse(GoldenFiles.UiScenarios("queue", "fixture"))!;
         var group = queue["groups"]![3]!;
         group["items"] = new JsonArray(group["items"]![0]!.DeepClone());
         Server.QueueView = new RouteAnswer(HttpStatusCode.OK, queue.ToJsonString());
         var todos = JsonNode.Parse(TodoSample.List)!;
         todos["todos"] = new JsonArray();
         Server.TodosAnswer = new RouteAnswer(HttpStatusCode.OK, todos.ToJsonString());
-        Server.NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing");
+        Server.NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing");
     }
 
     private static RouteAnswer ChangedIssues()

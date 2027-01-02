@@ -2,7 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Views;
@@ -21,7 +21,7 @@ public sealed class TopBarZeroCountsTests : FrameHost
     public Task Zero_counts_leave_every_top_bar_tab_badge_hidden(bool homeAsRows) => OnUi(async () =>
     {
         Server.HomeFirstPage = RouteAnswer.Api("home", "empty");
-        Server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        Server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         Server.ReviewsAnswer = RouteAnswer.Api("reviews", "empty");
         Server.Current = A.Status() with { Sessions = new SessionCountsView(Live: 0, Asking: 0, Problems: 0) };
 

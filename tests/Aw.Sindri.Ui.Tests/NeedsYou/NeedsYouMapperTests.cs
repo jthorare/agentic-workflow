@@ -1,8 +1,9 @@
 using System.Text;
 using Aw.Kernel.Json;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Notices;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Notices;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 using Microsoft.Extensions.Time.Testing;
@@ -20,7 +21,7 @@ public sealed class NeedsYouMapperTests
     // The API's golden; an extra- scenario is the one spec-shaped case no golden covers.
     private static T Golden<T>(string slug, string scenario)
         where T : class =>
-        AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(scenario.StartsWith("extra-", StringComparison.Ordinal) ? GoldenFiles.SpecShaped(slug, scenario) : GoldenFiles.Api(slug, scenario)), SindriApiClient.Json).Value;
+        AwJson.Deserialize<T>(Encoding.UTF8.GetBytes(scenario.StartsWith("extra-", StringComparison.Ordinal) ? GoldenFiles.UiScenarios(slug, scenario) : GoldenFiles.Api(slug, scenario)), SindriApiClient.Json).Value;
 
     private static CommandList Catalog() => Golden<CommandList>("commands", "catalog");
 

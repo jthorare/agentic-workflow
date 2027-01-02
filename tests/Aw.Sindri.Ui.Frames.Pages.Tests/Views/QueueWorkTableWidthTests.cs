@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
@@ -21,7 +22,7 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
 {
     // The fixture queue with every row's repo taken out: no golden has rows without a repo.
     private static RouteAnswer NoRepos() =>
-        new(System.Net.HttpStatusCode.OK, RepoValue.Replace(GoldenFiles.SpecShaped("queue", "fixture"), "\"repo\": null"));
+        new(System.Net.HttpStatusCode.OK, RepoValue.Replace(GoldenFiles.UiScenarios("queue", "fixture"), "\"repo\": null"));
 
     [GeneratedRegex("\"repo\": *\"[^\"]*\"", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex RepoValue { get; }
@@ -89,7 +90,7 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
         Settle(window);
         Assert.False(Visible(window, "QueueFooter"));
 
-        var behind = BehindJson(GoldenFiles.SpecShaped("queue", "fixture"));
+        var behind = BehindJson(GoldenFiles.UiScenarios("queue", "fixture"));
         Server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, behind);
         await shell.Queue.Refresh(shell.Queue.LastUrl!, Token);
         Settle(window);
@@ -112,7 +113,7 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
     [Fact]
     public Task The_create_item_link_in_the_empty_state_opens_the_form() => OnUi(async () =>
     {
-        Server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "empty"));
+        Server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "empty"));
         var (window, shell) = await Connected(s => !s.Queue.IsLoading, width: 1280, height: 800);
         shell.GoTo(PageId.Work);
         Settle(window);
@@ -131,7 +132,7 @@ public sealed partial class QueueWorkTableWidthTests : FrameHost
         var (window, header) = await Table(1280);
         Assert.DoesNotContain("Repo", Shown(header), StringComparer.Ordinal);
 
-        Server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture"));
+        Server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture"));
         var shell = (ViewModels.Shell.ShellViewModel)window.DataContext!;
         await shell.Queue.Refresh(shell.Queue.LastUrl!, Token);
         Settle(window);

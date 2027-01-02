@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Testing;
 
 namespace Aw.Sindri.Ui.Tests.Board;

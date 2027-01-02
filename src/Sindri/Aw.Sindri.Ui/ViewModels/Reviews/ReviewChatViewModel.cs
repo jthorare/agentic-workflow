@@ -1,6 +1,6 @@
+using Aw.Sindri.Contracts.Sessions;
+using Aw.Sindri.Contracts.Setup;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
-using Aw.Sindri.Ui.Api.Setup;
 using Aw.Sindri.Ui.Terminal;
 using Aw.Sindri.Ui.ViewModels.Agents;
 

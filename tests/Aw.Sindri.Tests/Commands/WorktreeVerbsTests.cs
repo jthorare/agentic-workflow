@@ -28,7 +28,7 @@ public sealed class WorktreeVerbsTests : IDisposable
         var removing = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/big", "demo", "feat/big", "git_worktree", Reclaimable: false, Tracked: true, Dirty: false, Merged: false, Missing: false, "human:cli",
             RemovingSince: new DateTimeOffset(2026, 12, 18, 21, 4, 5, TimeSpan.Zero));
 
-        Assert.Equal("wt_0123456789ab  demo  feat/big  /wt/demo/big  being removed since 21:04:05 UTC", WorktreeVerbs.One(removing));
+        Assert.Equal("wt_0123456789ab  demo  feat/big  /wt/demo/big  being removed since 21:04:05 UTC", WorktreeVerbs.One(CliPayload<Contracts.Projects.Http.WorktreeView>.Read(removing)));
     }
 
     private readonly StringWriter _out = new();
@@ -54,16 +54,16 @@ public sealed class WorktreeVerbsTests : IDisposable
 
     [Fact, Trait("Lane", "unit")]
     public void A_timed_out_repo_is_reported_even_when_there_are_no_rows() =>
-        Assert.Equal("Git timed out listing untracked worktrees in demo, other.\n", WorktreeVerbs.Lines(new ListWorktreesResponse([], UnreadRepos: ["demo", "other"])));
+        Assert.Equal("Git timed out listing untracked worktrees in demo, other.\n", WorktreeVerbs.Lines(CliPayload<Contracts.Projects.Http.ListWorktreesResponse>.Read(new ListWorktreesResponse([], UnreadRepos: ["demo", "other"]))));
 
     [Fact, Trait("Lane", "unit")]
     public void A_tree_the_list_could_not_read_is_printed_as_not_read_in_time_and_never_as_reclaimable()
     {
         var unread = new WorktreeView(WorktreeId.From("wt_0123456789ab"), "/wt/demo/slow", "demo", "feat/slow", "git_worktree", Reclaimable: false, Tracked: true, Dirty: true, Merged: false, Missing: false, "human:cli", NotRead: true);
 
-        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(unread));
-        Assert.Equal(WorktreeVerbs.One(unread) + "\n1 worktree was not read in time: git did not answer, so nobody knows if it can go\n", WorktreeVerbs.Lines(new ListWorktreesResponse([unread])));
-        Assert.DoesNotContain("git did not answer", WorktreeVerbs.Lines(new ListWorktreesResponse([unread with { NotRead = false }])), StringComparison.Ordinal);
+        Assert.Equal("wt_0123456789ab  demo  feat/slow  /wt/demo/slow  not read in time", WorktreeVerbs.One(CliPayload<Contracts.Projects.Http.WorktreeView>.Read(unread)));
+        Assert.Equal(WorktreeVerbs.One(CliPayload<Contracts.Projects.Http.WorktreeView>.Read(unread)) + "\n1 worktree was not read in time: git did not answer, so nobody knows if it can go\n", WorktreeVerbs.Lines(CliPayload<Contracts.Projects.Http.ListWorktreesResponse>.Read(new ListWorktreesResponse([unread]))));
+        Assert.DoesNotContain("git did not answer", WorktreeVerbs.Lines(CliPayload<Contracts.Projects.Http.ListWorktreesResponse>.Read(new ListWorktreesResponse([unread with { NotRead = false }]))), StringComparison.Ordinal);
     }
 
     [Theory, Trait("Lane", "unit")]

@@ -9,7 +9,8 @@ internal static class PurgeIndexSourceEndpoint
     internal static RouteGroupBuilder MapPurgeIndexSource(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/index/purge", static async (PurgeIndexSourceRequest request, IService<PurgeIndexSourceRequest, IndexPurgeView> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.Http.PurgeIndexSourceRequest, Contracts.Context.Http.IndexPurgeView>();
         return group;
     }
 }

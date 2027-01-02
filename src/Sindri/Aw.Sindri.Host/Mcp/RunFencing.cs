@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Aw.Kernel.Json;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetStepMessage;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Features.ListWorkflowRuns;
@@ -21,6 +22,6 @@ internal sealed class RunFencing(JsonSerializerOptions json) : IRunFencing
     private static ContentHttpResult Fenced(byte[] body, FencePlan plan)
     {
         using var document = JsonDocument.Parse(body);
-        return TypedResults.Text(McpFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
+        return TypedResults.Text(JsonFencing.Apply(document.RootElement, plan).GetRawText(), "application/json", System.Text.Encoding.UTF8);
     }
 }

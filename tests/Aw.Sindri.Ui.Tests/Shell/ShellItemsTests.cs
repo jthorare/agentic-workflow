@@ -20,7 +20,7 @@ public sealed class ShellItemsTests
 {
     private readonly InMemoryEndpointRecords _records = new();
     // P3 serves no waitingOnYou rows; the P4 extra adds the needs-decision row (a pending Decide) these behaviours need.
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting"), NeedsYouView = RouteAnswer.SpecShaped("needs-you", "extra-nothing") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting"), NeedsYouView = RouteAnswer.UiScenarios("needs-you", "extra-nothing") };
     private readonly FakeTimeProvider _clock = new(A.Noon);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -55,7 +55,7 @@ public sealed class ShellItemsTests
         Assert.Equal(5, shell.Queue.Total);
         Assert.Equal("5", shell.Navigation[3].Count);
 
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         _server.Push(A.Event(58, "item.created"));
 
         await Until(() => shell.Queue.Total == 12 && shell.Navigation[3].Count == "12");
@@ -66,7 +66,7 @@ public sealed class ShellItemsTests
     [Fact]
     public async Task An_empty_first_queue_leaves_the_work_tab_count_hidden()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "empty");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "empty");
         _records.Write(A.Record());
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
@@ -87,7 +87,7 @@ public sealed class ShellItemsTests
         await Until(() => shell.Item.HasItem && shell.IsSheetShown && shell.IsItemSheet && shell.Item.Title == "Try the queue");
         Assert.Equal((true, true, "Try the queue"), (shell.IsSheetShown, shell.IsItemSheet, shell.Item.Title));
 
-        _server.Items[A.NewItem] = RouteAnswer.SpecShaped("items-id", "after-close");
+        _server.Items[A.NewItem] = RouteAnswer.UiScenarios("items-id", "after-close");
         _server.Push(A.Event(59, "item.state-changed"));
         await Until(() => shell.Item.StateWord == "Done");
     }
@@ -218,7 +218,7 @@ public sealed class ShellItemsTests
     {
         var shell = await Connected();
         shell.Queue.Select(A.NewItem, QueueScope.Page);
-        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.SpecShaped("queue", "fixture").Replace(A.NewItem, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
+        _server.QueueView = new RouteAnswer(System.Net.HttpStatusCode.OK, GoldenFiles.UiScenarios("queue", "fixture").Replace(A.NewItem, "ITM-0192a1b2c3d4e5f6a7b8c9d0e1f2a3ff", StringComparison.Ordinal));
         _server.Push(A.Event(58, "item.state-changed"));
         await Until(() => shell.Queue.IsGuarded);
 
@@ -235,7 +235,7 @@ public sealed class ShellItemsTests
     public Task A_row_served_elsewhere_while_another_page_is_shown_keeps_its_selection_silently() =>
         UiThread.Run(async () =>
         {
-            _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+            _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
             var shell = await Connected();
             _ = shell.Press("J");
             _ = shell.Press("J");
@@ -253,7 +253,7 @@ public sealed class ShellItemsTests
     [Fact]
     public async Task A_selected_row_that_leaves_while_agents_is_shown_does_not_guard_the_next_key()
     {
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         var shell = await Connected();
         _ = shell.Press("J");
         _ = shell.Press("J");
@@ -276,7 +276,7 @@ public sealed class ShellItemsTests
     {
         var store = new InMemoryPreferencesStore();
         await new Preferences(store).Update(_ => UiPreferences.Defaults with { LastPage = nameof(PageId.Agents) });
-        _server.QueueView = RouteAnswer.SpecShaped("queue", "extra-p11-running");
+        _server.QueueView = RouteAnswer.UiScenarios("queue", "extra-p11-running");
         _records.Write(A.Record());
         var shell = new ShellViewModel(_records, _server, _clock, new Preferences(store), new FakeClipboard());
         shell.Queue.Select(QueueKeysTests.Running(1), QueueScope.Home);

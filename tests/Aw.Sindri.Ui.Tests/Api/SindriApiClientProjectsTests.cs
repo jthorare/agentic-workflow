@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Projects;
 using Aw.Sindri.Ui.Testing;

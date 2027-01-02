@@ -1,10 +1,12 @@
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Workshop;
 
 /// <summary>The paths of the workshop calls (issue 7047).</summary>
 internal static class WorkshopRoutes
 {
     /// <summary>How a checkout's app starts.</summary>
-    internal const string Root = "/sindri/workshop";
+    internal const string Root = SindriRoutes.WorkshopRoot;
 
     /// <summary>A person's yes to the steps.</summary>
     internal const string Approve = Root + "/approve";

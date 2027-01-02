@@ -129,6 +129,7 @@ using Aw.Sindri.Host.Commands.Probe;
 using Aw.Sindri.Host.Endpoints;
 using Aw.Sindri.Host.Mcp;
 using LaunchId = Aw.Sindri.Core.Ids.LaunchId;
+using SandboxGhReadBody = Aw.Sindri.Contracts.Sandbox.Http.SandboxGhReadBody;
 
 namespace Aw.Sindri.Host;
 
@@ -389,7 +390,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.ScanRepos.RepoScanEnd))]
 [JsonSerializable(typeof(GetSetupRequest))]
 [JsonSerializable(typeof(GetSetupResponse))]
-[JsonSerializable(typeof(Commands.SetupApply.SetupApplyDocument))]
 [JsonSerializable(typeof(GetRepoStatusResponse))]
 [JsonSerializable(typeof(RepoStatus))]
 [JsonSerializable(typeof(GetProfileResponse))]
@@ -551,7 +551,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.SearchMemory.SearchMemoryResponse))]
 [JsonSerializable(typeof(Features.WriteMemoryFact.WriteMemoryFactRequest))]
 [JsonSerializable(typeof(Features.WriteMemoryFact.WriteMemoryFactResponse))]
-[JsonSerializable(typeof(WriteMemoryFactBody))]
 [JsonSerializable(typeof(Features.ForgetMemoryFact.ForgetMemoryFactRequest))]
 [JsonSerializable(typeof(Features.ForgetMemoryFact.ForgetMemoryFactResponse))]
 [JsonSerializable(typeof(Core.Memory.MemoryView))]
@@ -859,7 +858,6 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(EndLearnModeRequest))]
 [JsonSerializable(typeof(RecordLimitHitRequest))]
 [JsonSerializable(typeof(RecordLimitHitResponse))]
-[JsonSerializable(typeof(LimitHitBody))]
 [JsonSerializable(typeof(GetRunSuspensionRequest))]
 [JsonSerializable(typeof(RunSuspensionView))]
 [JsonSerializable(typeof(CodeIndexRow))]
@@ -885,9 +883,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.GetSandboxStatus.SandboxStatusResponse))]
 [JsonSerializable(typeof(Features.GetSandboxStatus.SandboxLearnLine))]
 // API P10a (U10)
-[JsonSerializable(typeof(SessionHeartbeatBody))]
 [JsonSerializable(typeof(SessionHeartbeatResponse))]
-[JsonSerializable(typeof(SessionExitBody))]
 [JsonSerializable(typeof(SessionExitResponse))]
 [JsonSerializable(typeof(CaptureRule))]
 // Two LaunchId types meet here: the collector's looser one (Core.Launch) and the engine's 'LCH-…' one the launch events carry (SYSLIB1031).

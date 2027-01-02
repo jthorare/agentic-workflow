@@ -1,6 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
-using Aw.Sindri.Ui.Api.Quota;
+using Aw.Sindri.Contracts.Quota;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -13,5 +12,5 @@ internal sealed partial class SindriApiClient
     /// <inheritdoc />
     public Task<Result<ExtraUsageView>> DecideExtraUsage(Uri api, ExtraUsageDecisionBody decision, CancellationToken cancellationToken) =>
         Call<ExtraUsageView>(api, HttpMethod.Post, "/sindri/quota/extra-usage-decision", cancellationToken,
-            new CallOptions(Content: AwJson.Serialize(decision, Json)));
+            new CallOptions(Content: Payload.From(decision, Json)));
 }

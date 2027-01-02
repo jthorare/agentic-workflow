@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Reviews;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Navigation;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;

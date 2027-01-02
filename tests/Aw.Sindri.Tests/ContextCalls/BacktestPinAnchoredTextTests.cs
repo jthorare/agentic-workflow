@@ -18,7 +18,7 @@ public sealed class BacktestPinAnchoredTextTests
     [Fact, Trait("Lane", "unit")]
     public void Under_twenty_pin_anchored_questions_print_the_hand_check_note_once()
     {
-        var text = BacktestJobText.Render(Result(pinned: 12));
+        var text = BacktestJobText.Render(CliPayload<Contracts.Jobs.Http.RunContextBacktestResult>.Read(Result(pinned: 12)));
 
         Assert.Contains("    pin-anchored (12 questions): recall@10 0.61, MRR 0.44\n", text, StringComparison.Ordinal);
         _ = Assert.Single(text.Split('\n'), l => l == "fewer than 20 pin-anchored questions: the hand check in tests/fixtures/backtest/pin-questions.md decides");
@@ -27,7 +27,7 @@ public sealed class BacktestPinAnchoredTextTests
     [Fact, Trait("Lane", "unit")]
     public void Twenty_pin_anchored_questions_print_no_note_and_a_source_arm_prints_no_pin_line()
     {
-        var text = BacktestJobText.Render(Result(pinned: 20));
+        var text = BacktestJobText.Render(CliPayload<Contracts.Jobs.Http.RunContextBacktestResult>.Read(Result(pinned: 20)));
 
         Assert.DoesNotContain("hand check", text, StringComparison.Ordinal);
         Assert.Equal(2, text.Split('\n').Count(l => l.Contains("pin-anchored (20 questions)", StringComparison.Ordinal)));

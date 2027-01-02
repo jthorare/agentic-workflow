@@ -13,7 +13,8 @@ internal static class GetLibraryEndpoint
         {
             var library = await service.Handle(new GetLibraryRequest(), ct).ConfigureAwait(false);
             return library.IsError || callers.Current?.Class != CallerClass.Session ? library.ToHttpResult() : fencing.Library(library.Value);
-        });
+        })
+            .WithContract<Contracts.Reviews.LibraryView>();
         return group;
     }
 }

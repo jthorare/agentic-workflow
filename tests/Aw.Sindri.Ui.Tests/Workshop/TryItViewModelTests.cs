@@ -1,9 +1,9 @@
 using System.Net;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Contracts.Workshop;
+using Aw.Sindri.Contracts.Worktrees;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Workshop;
 using Microsoft.Extensions.Time.Testing;

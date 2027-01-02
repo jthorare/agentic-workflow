@@ -96,7 +96,7 @@ public sealed class CatalogFramesTests : IDisposable
     [Fact]
     public Task The_stalled_banner_shows_the_sentence_and_a_ready_rebuild_views() => OnUi(async () =>
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         var (window, shell) = await Connected(s => s.Health.Banner.IsShown);
 
         var banner = Named<Control>(window, "ViewsBanner");
@@ -114,7 +114,7 @@ public sealed class CatalogFramesTests : IDisposable
     [Fact]
     public Task The_rebuilding_banner_is_progress_without_a_button() => OnUi(async () =>
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "rebuilding");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "rebuilding");
         var (window, _) = await Connected(s => s.Health.Banner.IsShown);
 
         var banner = Named<Control>(window, "ViewsBanner");
@@ -128,7 +128,7 @@ public sealed class CatalogFramesTests : IDisposable
     [Fact]
     public Task Rebuild_views_shows_sending_then_its_outcome() => OnUi(async () =>
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         _server.RebuildGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var (window, _) = await Connected(s => s.Health.Banner.IsShown);
         var banner = Named<Control>(window, "ViewsBanner");
@@ -176,7 +176,7 @@ public sealed class CatalogFramesTests : IDisposable
     [Fact]
     public Task A_refused_rebuild_keeps_focus_on_the_control_and_announces_the_refusal() => OnUi(async () =>
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         _server.RebuildGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _server.Rebuild = RouteAnswer.Problem(System.Net.HttpStatusCode.Conflict, "SND-API-010", "Views are rebuilding (fix: retry after the rebuild)");
         var (window, _) = await Connected(s => s.Health.Banner.IsShown);
@@ -205,13 +205,13 @@ public sealed class CatalogFramesTests : IDisposable
     [Fact]
     public Task Focus_moves_sensibly_when_the_banner_with_the_control_hides() => OnUi(async () =>
     {
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "stalled");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "stalled");
         var (window, shell) = await Connected(s => s.Health.Banner.IsShown);
         var run = Named<Button>(Named<Control>(window, "ViewsBanner"), "RunButton");
         Assert.True(run.Focus(NavigationMethod.Tab));
 
         run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        _server.ServiceView = RouteAnswer.SpecShaped("services", "fixture");
+        _server.ServiceView = RouteAnswer.UiScenarios("services", "fixture");
         _server.Push(A.Event(1, "views.rebuilt"));
         for (var i = 0; i < 2000 && shell.Health.Banner.IsShown; i++)
         {

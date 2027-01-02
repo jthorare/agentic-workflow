@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -54,5 +55,5 @@ internal static class A
     /// <param name="scenario">The scenario.</param>
     /// <returns>The detail.</returns>
     internal static string Detail(string slug, string scenario) =>
-        System.Text.Json.JsonDocument.Parse(GoldenFiles.SpecShaped(slug, scenario)).RootElement.GetProperty("detail").GetString()!;
+        System.Text.Json.JsonDocument.Parse(GoldenFiles.UiScenarios(slug, scenario)).RootElement.GetProperty("detail").GetString()!;
 }

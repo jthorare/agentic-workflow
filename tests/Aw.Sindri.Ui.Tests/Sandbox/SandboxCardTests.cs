@@ -14,7 +14,7 @@ public sealed class SandboxCardTests
 
     private async Task Read(string scenario)
     {
-        _bed.Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", scenario);
+        _bed.Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", scenario);
         await _bed.Card.Refresh(SandboxTestBed.Api, SandboxTestBed.Token);
     }
 

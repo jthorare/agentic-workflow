@@ -21,7 +21,8 @@ internal static class LinearProjectWriteEndpoints
             var refused = callers.Current?.Class == CallerClass.Session ? fencing.NewProject(request.Name, request.Description) : null;
             var created = refused is null ? await service.Handle(request, ct).ConfigureAwait(false) : refused;
             return created.IsError ? created.ToHttpResult() : TypedResults.Created("/sindri/projects/" + Uri.EscapeDataString(created.Value.Project.Project), created.Value);
-        });
+        })
+            .WithContract<Contracts.Linear.Http.CreateLinearProjectRequest, Contracts.Linear.Http.CreateLinearProjectResponse>();
         MapChange(group);
         MapUpdate(group);
         return group;
@@ -55,7 +56,8 @@ internal static class LinearProjectWriteEndpoints
 
             var posted = await service.Handle(sent.Value.ToRequest(project), ct).ConfigureAwait(false);
             return !posted.IsError && session ? fencing.Updated(posted.Value) : posted.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Linear.Http.PostLinearProjectUpdateResponse>();
 
     /// <remarks>The options come from the request's services, not SindriJsonContext, so Endpoints never depends on the host namespace (ARCH-CYCLE-001).</remarks>
     private static (JsonElement Fields, JsonElement Project) Plain(LinearProjectChangeConflict conflict, JsonSerializerOptions json) => (

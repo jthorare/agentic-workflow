@@ -16,18 +16,21 @@ internal static class SessionStartEndpoints
     internal static RouteGroupBuilder MapGetLastStart(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/sessions/last-start", static async (IService<GetLastStartRequest, LastStartView> service, CancellationToken ct)
-            => (await service.Handle(new GetLastStartRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetLastStartRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sessions.AgentLastStartView>();
         return group;
     }
 
     internal static RouteGroupBuilder MapSessionStarts(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/sessions", static async (StartSessionRequest request, IService<StartSessionRequest, StartedSession> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sessions.StartAgentRequest, Contracts.Sessions.AgentStartedView>();
         _ = group.MapDelete("/sessions/{actId}/worktree", static async (string actId, IService<RemoveSessionWorktreeRequest, RemovedWorktree> service, CancellationToken ct)
             => ActId.TryFrom(actId, out var act)
                 ? (await service.Handle(new RemoveSessionWorktreeRequest(act), ct).ConfigureAwait(false)).ToHttpResult()
-                : HttpResults.Problem(Core.SindriErrors.InvalidInput.With("an act id is 1 to 64 characters")));
+                : HttpResults.Problem(Core.SindriErrors.InvalidInput.With("an act id is 1 to 64 characters")))
+            .WithContract<Contracts.Sessions.RemovedSessionWorktree>();
         return group;
     }
 }

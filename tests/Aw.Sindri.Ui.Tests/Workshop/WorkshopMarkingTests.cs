@@ -1,8 +1,8 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Workshop;
-using Aw.Sindri.Ui.Api.Worktrees;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Workshop;
+using Aw.Sindri.Contracts.Worktrees;
 using Aw.Sindri.Ui.Platform;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Board;

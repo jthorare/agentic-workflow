@@ -1,8 +1,8 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.ProofFiles;
-using Aw.Sindri.Features.AttachArtifact;
 
 namespace Aw.Sindri.Host.Commands;
 

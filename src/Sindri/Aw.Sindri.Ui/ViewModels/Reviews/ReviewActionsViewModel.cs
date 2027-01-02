@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Text;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Reviews;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Reviews;
 using Aw.Sindri.Ui.Platform;
 
 namespace Aw.Sindri.Ui.ViewModels.Reviews;

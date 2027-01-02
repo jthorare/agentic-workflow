@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.GetLaunchPicks;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -16,7 +17,7 @@ internal sealed class LaunchPicksVerb(ControlPlaneClient client, Output output)
 {
     internal const string Usage = "launch picks [--item X] [--json]";
 
-    private const string Route = "/sindri/launch/picks";
+    private const string Route = SindriRoutes.LaunchPicks;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -66,7 +67,8 @@ internal sealed class LaunchPicksVerb(ControlPlaneClient client, Output output)
 
         foreach (var rate in picks.Escalation ?? [])
         {
-            _ = text.Append(rate.State).Append("  ").Append(rate.Model).Append("  ").Append(rate.Sentence).Append('\n');
+            _ = text.Append(rate.State).Append("  ").Append(rate.Model).Append("  ")
+                .Append(CultureInfo.InvariantCulture, $"retried on a stronger model in {rate.Retried} of {rate.Runs} runs").Append('\n');
         }
 
         return text.ToString();
@@ -88,7 +90,7 @@ internal sealed class LaunchPicksVerb(ControlPlaneClient client, Output output)
     private static string Cost(LaunchPickView pick) =>
         pick.CostUsd is { } usd ? "$" + usd.ToString("0.00", CultureInfo.InvariantCulture) : pick.InputTokens + pick.OutputTokens > 0 ? "cost unknown" : "-";
 
-    private static string Jev(Core.Events.ModelPicked? pick) => pick switch
+    private static string Jev(Contracts.Http.ModelPicked? pick) => pick switch
     {
         null => "-",
         { JevCalls: 0 } => "jev not asked",

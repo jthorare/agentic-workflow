@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Reviews;
 
 namespace Aw.Sindri.Ui.Api.Reviews;
 

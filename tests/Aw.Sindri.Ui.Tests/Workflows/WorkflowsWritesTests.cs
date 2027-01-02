@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Workflows;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.Workflows;
@@ -107,7 +107,7 @@ public sealed class WorkflowsWritesTests
     public async Task A_queued_run_says_so_and_is_not_opened()
     {
         var page = await OnRuns();
-        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "queued");
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.UiScenarios("workflows-slug-runs", "queued");
 
         await page.RunNow(Token);
 
@@ -118,7 +118,7 @@ public sealed class WorkflowsWritesTests
     public async Task A_second_Run_now_while_a_run_is_in_flight_says_so_in_one_line_and_opens_that_run()
     {
         var page = await OnRuns();   // the runs list has morning-check@1:3 running
-        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "skipped");
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.UiScenarios("workflows-slug-runs", "skipped");
 
         await page.RunNow(Token);
 
@@ -130,7 +130,7 @@ public sealed class WorkflowsWritesTests
     {
         var page = await OnRuns();
         _f.ServeRuns("list-empty");
-        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "skipped");
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.UiScenarios("workflows-slug-runs", "skipped");
 
         await page.RunNow(Token);
 
@@ -142,7 +142,7 @@ public sealed class WorkflowsWritesTests
     {
         var page = await OnRuns();
         _f.Server.StartWorkflowRunGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _f.Server.StartWorkflowRunAnswer = RouteAnswer.SpecShaped("workflows-slug-runs", "skipped");
+        _f.Server.StartWorkflowRunAnswer = RouteAnswer.UiScenarios("workflows-slug-runs", "skipped");
 
         var first = page.RunNow(Token);
         Assert.True(page.Runs.IsStarting);

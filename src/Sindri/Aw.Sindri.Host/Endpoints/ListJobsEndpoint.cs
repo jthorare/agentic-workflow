@@ -19,7 +19,8 @@ internal static class ListJobsEndpoint
             return parsedKind.IsError
                 ? parsedKind.ToHttpResult()
                 : (await service.Handle(new ListJobsRequest(parsedState.Value, parsedKind.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Jobs.JobList>();
         return group;
     }
 }

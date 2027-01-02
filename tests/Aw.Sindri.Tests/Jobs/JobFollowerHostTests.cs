@@ -29,7 +29,7 @@ public sealed class JobFollowerHostTests
                 CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), tokens, _ => ValueTask.FromResult((RepoName?)null)));
             using var stdout = new SignalWriter("echo");   // the first line arrived: the follower is on the stream
             using var stderr = new StringWriter();
-            var follow = Task.Run(() => new JobFollower(client, new Output(stdout, stderr, SliceHarness.Json), TimeProvider.System).Follow(started, json: false, default, default), ct);
+            var follow = Task.Run(() => new JobFollower(client, new Output(stdout, stderr, SliceHarness.Json), TimeProvider.System).Follow(CliPayload<Contracts.Jobs.Http.JobStartedResponse>.Read(started), json: false, default, default), ct);
 
             await stdout.Seen.WaitAsync(ct);
 

@@ -1,14 +1,15 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.PinConcepts;
 using Aw.Sindri.Host.Commands.Pins;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -53,7 +54,7 @@ internal sealed class ContextPinVerbs(ControlPlaneClient client, Output output, 
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var started = await client.Post<PinConceptsRequest, JobStartedResponse>("/sindri/context/pins", request.Value, interrupt).ConfigureAwait(false);
+        var started = await client.Post<PinConceptsRequest, JobStartedResponse>(SindriRoutes.JobPinConcepts, request.Value, interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return ContextExit.For(started.Error, await output.Error(started.Error).ConfigureAwait(false));
@@ -85,6 +86,7 @@ internal sealed class ContextPinVerbs(ControlPlaneClient client, Output output, 
     // What the flags ask the job to write: a flag left out keeps the stored value (null), a given list replaces it, --clear-* empties it.
     private async Task<Result<PinConceptsRequest>> Request(ContextPinArguments.Parsed line, CancellationToken ct)
     {
+        Contracts.Ids.ProfileHash? hash = line.IfHash is { } checkedHash ? Contracts.Ids.ProfileHash.From(checkedHash.Value) : null;
         if (line.Verb == ContextPinArguments.Verb.Remove)
         {
             if (line.Id is not { } id)
@@ -92,17 +94,18 @@ internal sealed class ContextPinVerbs(ControlPlaneClient client, Output output, 
                 return SindriErrors.InvalidInput.With("context pin remove takes one pin id");
             }
 
-            return new PinConceptsRequest(Remove: [id], IfHash: line.IfHash, WithFolderRules: line.WithFolderRules);
+            return new PinConceptsRequest(Remove: [Contracts.Ids.ConceptPinId.From(id.Value)], IfHash: hash, WithFolderRules: line.WithFolderRules);
         }
 
         if (line.FromFile is { } path)
         {
             var read = await FromFile(path, ct).ConfigureAwait(false);
-            return read.IsError ? read.Error : new PinConceptsRequest(Set: read.Value, IfHash: line.IfHash);
+            return read.IsError ? read.Error : new PinConceptsRequest(Set: read.Value, IfHash: hash);
         }
 
-        var set = new PinSet(line.Name, line.Id, line.Summary, Replacement(line.ClearAliases, line.Aliases), Replacement(line.ClearFeatures, line.Features));
-        return new PinConceptsRequest(Set: [set], IfHash: line.IfHash);
+        var set = new PinSet(line.Name, line.Id is { } pin ? Contracts.Ids.ConceptPinId.From(pin.Value) : null,
+            line.Summary, Replacement(line.ClearAliases, line.Aliases), Replacement(line.ClearFeatures, line.Features));
+        return new PinConceptsRequest(Set: [set], IfHash: hash);
     }
 
     // A flag left out is null (keep the stored list), a given list replaces it, --clear-* is the empty list.

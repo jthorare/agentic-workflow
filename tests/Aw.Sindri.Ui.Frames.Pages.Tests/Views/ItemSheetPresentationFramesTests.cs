@@ -19,7 +19,7 @@ public sealed class ItemSheetPresentationFramesTests : FrameHost
     [Fact]
     public Task Blocked_section_has_no_empty_line_between_its_heading_and_nothing_blocked() => OnUi(async () =>
     {
-        Server.SandboxDenialsAnswer = RouteAnswer.SpecShaped("sandbox-denials", "none");
+        Server.SandboxDenialsAnswer = RouteAnswer.UiScenarios("sandbox-denials", "none");
         var (window, shell) = await Connected();
         shell.OpenItem(A.NewItem);
         await Until(window, () => shell.Item.HasItem && shell.Item.Blocked.IsShown);

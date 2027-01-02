@@ -1,7 +1,7 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Projects;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 

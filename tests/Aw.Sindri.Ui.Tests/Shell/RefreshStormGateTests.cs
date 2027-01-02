@@ -1,6 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -233,7 +233,7 @@ public sealed class RefreshStormGateTests
 
         // Next tick with no new events and < 60 s elapsed must retry all three because none succeeded.
         api.ReviewsAnswer = RouteAnswer.Api("reviews", "some");
-        api.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "ready");
+        api.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "ready");
         api.MapPublishAnswer = RouteAnswer.Api("context-map-publish", "published");
         await shell.Health.RefreshViews(_url, Ct);
         Assert.Equal((2, 2, 2), (api.ReviewsCalls, api.SandboxStatusCalls, api.MapPublishCalls));

@@ -17,7 +17,8 @@ internal static class MergeEndpoints
         _ = group.MapPost("/board-cards/merge-permission", static async (SetCardMergePermissionRequest request, IService<SetCardMergePermissionRequest, SetCardMergePermissionResponse> service, CancellationToken ct)
             => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapPost("/board-cards/merge", static async (MergeCardRequest request, IService<MergeCardRequest, MergeCardResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardMergeBody, Contracts.Boards.CardMergeResult>();
         return group;
     }
 

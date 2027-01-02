@@ -30,7 +30,8 @@ internal static class ChangeLinearIssueEndpoint
                 : result.Value.Conflict is { } conflict ? Conflict(conflict, fenced ? fencing.Conflict(conflict) : Plain(conflict, http.RequestServices.GetRequiredService<JsonSerializerOptions>()))
                 : fenced && result.Value.Applied is { } applied ? fencing.Changed(applied)
                 : TypedResults.Ok(result.Value.Applied);
-        });
+        })
+            .WithContract<Contracts.Linear.LinearChangeBody, Contracts.Linear.LinearChangeApplied>();
         return group;
     }
 

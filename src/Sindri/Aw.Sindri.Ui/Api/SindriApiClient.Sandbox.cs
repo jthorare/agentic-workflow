@@ -1,6 +1,6 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
-using Aw.Sindri.Ui.Api.Sandbox;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sandbox;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -9,11 +9,11 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<SandboxStatusView>> SandboxStatus(Uri api, CancellationToken cancellationToken) =>
-        Get<SandboxStatusView>(api, "/sindri/sandbox/status", cancellationToken);
+        Get<SandboxStatusView>(api, SindriRoutes.SandboxStatus, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<SandboxCheckView>> SandboxCheck(Uri api, CancellationToken cancellationToken) =>
-        Get<SandboxCheckView>(api, "/sindri/sandbox/check", cancellationToken);
+        Get<SandboxCheckView>(api, SindriRoutes.SandboxCheck, cancellationToken);
 
     /// <inheritdoc />
     public Task<Result<DenialsView>> SandboxDenials(Uri api, string item, CancellationToken cancellationToken) =>
@@ -21,5 +21,5 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<AllowView>> SandboxAllow(Uri api, AllowRequest request, CancellationToken cancellationToken) =>
-        Call<AllowView>(api, HttpMethod.Post, "/sindri/sandbox/allow", cancellationToken, new CallOptions(Content: AwJson.Serialize(request, Json)));
+        Call<AllowView>(api, HttpMethod.Post, SindriRoutes.SandboxAllow, cancellationToken, new CallOptions(Content: Payload.From(request, Json)));
 }

@@ -1,9 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.CardContracts.Settings;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -36,8 +34,8 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         }
 
         var route = "/sindri/boards/" + Uri.EscapeDataString(board) + "/settings";
-        var body = new BoardEndpoints.SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(), command.Runner());
-        var answer = await client.Post<BoardEndpoints.SetBoardSettingsBody, BoardSettingsResponse>(route, body, ct).ConfigureAwait(false);
+        var body = new SetBoardSettingsBody(command.AutoMove, command.MaxAgents, command.AutoMergeProven, command.Policy(), command.Runner());
+        var answer = await client.Post<SetBoardSettingsBody, BoardSettingsResponse>(route, body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -45,7 +43,7 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
 
         return command.Json
             ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
-            : await output.Text(answer.Value.Value.Line() + "\n", 0).ConfigureAwait(false);
+            : await output.Text(Line(answer.Value.Value.Board) + "\n", 0).ConfigureAwait(false);
     }
 
     // the settings that take a value; null for one that is given twice or has a value it can't take
@@ -113,6 +111,13 @@ internal sealed class BoardSettingsVerb(ControlPlaneClient client, Output output
         "off" or "false" => false,
         _ => null,
     };
+
+    private static string Line(BoardRow board)
+    {
+        var limit = board.MaxConcurrentAgents is { } most ? " maxConcurrentAgents="
+            + most.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        return $"board {board.Id.Value} autoMove={(board.AutoMove ? "on" : "off")}{limit}";
+    }
 
     private sealed record Parsed(string? Board, bool? AutoMove, int? MaxAgents, bool Json, bool NoStart)
     {

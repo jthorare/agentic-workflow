@@ -12,7 +12,8 @@ internal static class GetIndexStatusEndpoint
         {
             var answer = await status.Handle(new GetIndexStatusRequest(), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Sources.IndexStatusView>();
         return group;
     }
 }

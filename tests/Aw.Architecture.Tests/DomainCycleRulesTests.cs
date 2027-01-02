@@ -24,7 +24,15 @@ public sealed class DomainCycleRulesTests
     }
 
     [Theory]
+    [InlineData("Ui.Api", "Contracts.Boards", "BoardView")]
+    [InlineData("Contracts.Projects.Http", "Contracts.Boards.Http", "ProjectCard")]
+    public void A_board_record_on_the_wire_may_be_read_by_any_domain(string from, string to, string target) =>
+        Assert.False(DomainCycleRules.Forbidden("Aw.Sindri." + from, "Aw.Sindri." + to, target));
+
+    [Theory]
     [InlineData("Core.Sandbox.Plan", "Core.Launch", "LaunchRequest")]
+    [InlineData("Contracts.Sessions", "Core.Boards", "BoardNumbersFold")]
+    [InlineData("Ui.Api", "Features.Boards", "BoardCards")]
     [InlineData("Host.Sandbox", "Core.Views", "IViewReader")]
     [InlineData("Host.Sandbox", "Core.Views", "IViewLookup")]
     [InlineData("Core.CardContracts", "Core.Profile", "IApprovedProfile")]

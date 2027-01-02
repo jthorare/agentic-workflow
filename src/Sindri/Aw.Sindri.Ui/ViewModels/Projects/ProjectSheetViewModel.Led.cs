@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Projects;
+using Aw.Sindri.Contracts.Projects;
 
 namespace Aw.Sindri.Ui.ViewModels.Projects;
 

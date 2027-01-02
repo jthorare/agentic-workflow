@@ -34,12 +34,12 @@ public sealed class StartMissingProfileTests : IDisposable
         return (await service.Handle(new GetStatusRequest(), Token)).Value;
     }
 
-    private static string Render(GetStatusResponse status) => SummaryText.Render(status, _endpoint, ui: null).ReplaceLineEndings("\n");
+    private static string Render(GetStatusResponse status) => SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: null).ReplaceLineEndings("\n");
 
     private async Task<int> Exit(GetStatusResponse status)
     {
         var command = new StartCommand(_probe, new FakeControlPlaneLauncher(), _client, new Output(TextWriter.Null, TextWriter.Null, SliceHarness.Json), _clock);
-        return await command.Report(status, _endpoint);
+        return await command.Report(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint);
     }
 
     [Fact, Trait("Lane", "unit")]

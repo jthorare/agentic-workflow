@@ -13,7 +13,7 @@ namespace Aw.Sindri.Ui.Tests.Shell;
 public sealed partial class ShellEdgeTabTests
 {
     private readonly InMemoryEndpointRecords _records = new();
-    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.SpecShaped("queue", "extra-p4-waiting"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
+    private readonly FakeSindriApi _server = new() { Catalog = RouteAnswer.Api("commands", "catalog"), QueueView = RouteAnswer.UiScenarios("queue", "extra-p4-waiting"), NeedsYouView = RouteAnswer.Api("needs-you", "empty") };
     private readonly FakeTimeProvider _clock = new(A.Noon);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -36,7 +36,7 @@ public sealed partial class ShellEdgeTabTests
     [Fact]
     public Task An_item_sheets_edge_tab_reads_the_word_Item_then_the_items_title() => UiThread.Run(async () =>
     {
-        _server.Items[UnlistedItem] = RouteAnswer.SpecShaped("items-id", "new");
+        _server.Items[UnlistedItem] = RouteAnswer.UiScenarios("items-id", "new");
         var shell = await Connected();
         var gate = _server.ItemGates[UnlistedItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -53,7 +53,7 @@ public sealed partial class ShellEdgeTabTests
     [Fact]
     public Task An_item_sheets_edge_tab_name_reads_Reopen_item_then_the_items_title_never_the_address() => UiThread.Run(async () =>
     {
-        _server.Items[UnlistedItem] = RouteAnswer.SpecShaped("items-id", "new");
+        _server.Items[UnlistedItem] = RouteAnswer.UiScenarios("items-id", "new");
         var shell = await Connected();
         var gate = _server.ItemGates[UnlistedItem] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 

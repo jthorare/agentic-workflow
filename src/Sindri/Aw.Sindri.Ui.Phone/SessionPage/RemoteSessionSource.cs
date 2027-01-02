@@ -1,7 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.SessionPage;

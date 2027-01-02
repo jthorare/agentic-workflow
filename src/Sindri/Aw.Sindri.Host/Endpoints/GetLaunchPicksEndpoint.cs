@@ -30,7 +30,8 @@ internal static class GetLaunchPicksEndpoint
             }
 
             return (await service.Handle(new GetLaunchPicksRequest(itemRef.Value, address.Value), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.LaunchPicksView>();
         return group;
     }
 

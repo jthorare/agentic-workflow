@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
-using Aw.Sindri.Features.GetItem;
-using Aw.Sindri.Features.GetLaunch;
-using Aw.Sindri.Features.OpenItem;
-using Aw.Sindri.Host.Endpoints;
-using Aw.Workshop.Core;
+using LaunchMode = Aw.Sindri.Contracts.Sessions.Http.LaunchMode;
+using LaunchState = Aw.Sindri.Contracts.Sessions.Http.LaunchState;
+using ViewerOutcomeKind = Aw.Sindri.Contracts.Sessions.Http.ViewerOutcomeKind;
+using WorkshopErrors = Aw.Workshop.Core.WorkshopErrors;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -54,7 +54,8 @@ internal sealed class OpenCommand(ControlPlaneClient client, Output output, Func
             version = read.Value.Value.Version;
         }
 
-        var asked = await client.Post<OpenItemBody, LaunchRequested>(route + "/open", new OpenItemBody(open.Mode, version.Value, open.Agent), ct).ConfigureAwait(false);
+        var asked = await client.Post<OpenItemBody, LaunchRequested>(route + "/open", new OpenItemBody(
+            (LaunchMode)open.Mode, version.Value, open.Agent is { } agent ? Contracts.Ids.AgentId.From(agent.Value) : null), ct).ConfigureAwait(false);
         if (asked.IsError)
         {
             return await output.Error(asked.Error).ConfigureAwait(false);

@@ -29,7 +29,7 @@ internal static class ScanReposEndpoint
 
             var scan = await service.Handle(new ScanReposRequest(root, levels), ct).ConfigureAwait(false);
             return scan.IsSuccess ? new RepoScanResult(scan.Value, json) : HttpResults.Problem(scan.Error);
-        });
+        }).WithStreamContract<Contracts.Setup.RepoScanLineView>("application/x-ndjson");
         return group;
     }
 }

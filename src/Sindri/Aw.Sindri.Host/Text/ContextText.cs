@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core.Results;
-using Aw.Context.Core.Sources;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Ids;
 
 namespace Aw.Sindri.Host.Text;
 
@@ -77,16 +77,27 @@ internal static class ContextText
     private static string Escaped(string path) =>
         string.Concat(path.Select(ch => char.IsControl(ch) ? Invariant($"\\x{(int)ch:x2}") : ch.ToString()));
 
-    internal static string Render(SourcesView view)
+    internal static string Render(Context.Core.Results.SourcesView view) =>
+        RenderSources(view.SessionsEnabled, view.Sources.Select(static row =>
+            (row.Source.Value, row.Repo?.Value, (SourceState)row.State, row.Detail, row.LastSync)));
+
+    internal static string Render(SourcesView view) =>
+        RenderSources(view.SessionsEnabled, view.Sources.Select(static row =>
+            (row.Source.Value, row.Repo?.Value, row.State, row.Detail, row.LastSync)));
+
+    private static string RenderSources(bool sessionsEnabled, IEnumerable<(string Source, string? Repo, SourceState State,
+        string Detail, DateTimeOffset? LastSync)> sources)
     {
-        var text = new StringBuilder(Invariant($"sessions: {(view.SessionsEnabled ? "on" : "off")} (context.sessions.enabled)\n"));
-        foreach (var row in view.Sources)
+        var text = new StringBuilder(Invariant($"sessions: {(sessionsEnabled ? "on" : "off")} (context.sessions.enabled)\n"));
+        var any = false;
+        foreach (var (source, repo, state, detail, lastSync) in sources)
         {
-            var sync = row.LastSync is { } at ? Invariant($", last sync {at:O}") : string.Empty;
-            _ = text.AppendLine(Invariant($"{row.Source.Value,-10} {row.Repo?.Value ?? "-",-16} {Word(row.State),-11} {row.Detail}{sync}"));
+            any = true;
+            var sync = lastSync is { } at ? Invariant($", last sync {at:O}") : string.Empty;
+            _ = text.AppendLine(Invariant($"{source,-10} {repo ?? "-",-16} {Word(state),-11} {detail}{sync}"));
         }
 
-        return view.Sources.Count == 0 ? text.AppendLine("no sources: the profile maps no repo").ToString() : text.ToString();
+        return any ? text.ToString() : text.AppendLine("no sources: the profile maps no repo").ToString();
     }
 
     private static void Section(StringBuilder text, ResultSection section)
