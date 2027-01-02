@@ -57,6 +57,9 @@ internal sealed partial class ReviewPageViewModel
     /// <param name="returnTo">Where the request came from.</param>
     internal void ReturnFromFix(ReviewFocus returnTo) => Focus = Exists(returnTo) ? returnTo : new ReviewFocus(ReviewFocusRegion.StripFirst);
 
+    /// <summary>The person opened the page: focus goes into it (the title, while it loads), so the keys reach the page and not the list row that just hid.</summary>
+    internal void FocusOnOpen() => Focus = new ReviewFocus(ReviewFocusRegion.StripFirst);
+
     /// <summary>The view reports where focus really is (a click or Tab put it there): o and Enter act on it. Raises no move.</summary>
     /// <param name="region">A diff line or a group header.</param>
     /// <param name="key">The line's or the header's key.</param>

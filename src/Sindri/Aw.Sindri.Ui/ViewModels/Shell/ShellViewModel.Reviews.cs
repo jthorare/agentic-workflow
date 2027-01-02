@@ -43,6 +43,7 @@ internal sealed partial class ShellViewModel
         GoTo(PageId.Reviews);
         ReviewPageOpen = true;
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
+        ReviewPage.FocusOnOpen();   // why: the list row the press came from hides now; the keys must reach the page
         var url = Health.ApiUrl();
         if (url is null || State is ShellState.NotRunning or ShellState.Unreadable)
         {
@@ -90,6 +91,12 @@ internal sealed partial class ShellViewModel
         ReviewPage.Cancel();
         ReviewCameFrom(from: null);
         ReviewPageOpen = false;
+        if (ReviewPage.ShowsNext)
+        {
+            Reviews.ShowPlace(ReviewPage.Trail, ReviewPage.Shown.Repo, ReviewPage.Shown.Number);
+        }
+
+        ReviewPage.Trail = [];
         Changed(nameof(IsReviewPageShown), nameof(IsPagesShown));
     }
 
@@ -137,6 +144,17 @@ internal sealed partial class ShellViewModel
     /// <summary>Opens Reviews from Home's waiting line.</summary>
     internal void OpenReviews() => GoTo(PageId.Reviews);
 
+    // A press on a row remembers the list's order, which "Next pull request" walks (issue 2980).
+    private void InitReviewNext()
+    {
+        Reviews.OpenRequested += (_, e) =>
+        {
+            ReviewPage.Trail = Reviews.QueueOrder();
+            Navigate(e.Link);
+        };
+        ReviewPage.NextRequested += (_, e) => Navigate(DeepLink.ForReview(e.Repo, e.Number));
+    }
+
     [MemberNotNull(nameof(Reviews), nameof(ReviewPage), nameof(ReviewFix))]
     private void InitReviews(WindowPorts ports)
     {
@@ -153,7 +171,7 @@ internal sealed partial class ShellViewModel
         };
         InitReviewFix();
         ReviewPage.BackRequested += (_, _) => LeaveReviewPage();
-        Reviews.OpenRequested += (_, e) => Navigate(e.Link);
+        InitReviewNext();
         Reviews.ConnectRequested += (_, e) => Navigate(e.Link);
         Reviews.ConnectionsRequested += (_, _) => GoTo(PageId.Connections);
         FollowReviews();

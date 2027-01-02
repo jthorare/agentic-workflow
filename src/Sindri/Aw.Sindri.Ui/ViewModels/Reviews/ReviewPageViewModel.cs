@@ -171,6 +171,7 @@ internal sealed partial class ReviewPageViewModel : ObservableObject, IDisposabl
     {
         var shown = State == ReviewPageState.Ready && url == _url && number == _number && string.Equals(repo, _repo, StringComparison.Ordinal);
         (_url, _repo, _number) = (url, repo, number);
+        TrailChanged();
         if (shown)
         {
             MarkOld(Labels.ReviewReadingAgain);

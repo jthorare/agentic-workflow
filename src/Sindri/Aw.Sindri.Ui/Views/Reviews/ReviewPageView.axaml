@@ -93,6 +93,8 @@
         </StackPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.XS}" VerticalAlignment="Top">
           <TextBlock Classes="caption subtle" VerticalAlignment="Center" Text="{Binding SettingsText}" />
+          <TextBlock x:Name="ReviewPlace" Classes="caption subtle" VerticalAlignment="Center" Text="{Binding PlaceText}" IsVisible="{Binding ShowsNext}" />
+          <Button x:Name="ReviewNext" Click="OnNext" Content="{Binding NextText}" IsVisible="{Binding ShowsNext}" AutomationProperties.Name="{Binding NextText}" />
           <Button x:Name="ReviewOpenGitHub" Click="OnOpenGitHub" Content="{Binding OpenOnGitHubArrowText}" AutomationProperties.Name="{Binding OpenOnGitHubText}" />
         </StackPanel>
       </Grid>

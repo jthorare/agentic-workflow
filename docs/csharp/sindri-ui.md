@@ -1095,6 +1095,10 @@ Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate off
 
 **Linear links.** The header's issue chips now also name keys found in the PR title, body and head branch (see `GET /sindri/reviews/{owner}/{repo}/{number}`); each chip opens the issue's sheet.
 
+### Reviews: the next pull request (#2980)
+
+The review page shows its place in the list it was opened from (`2 of 7`) and the button **Next pull request** (`]`). The next one of the same list opens, and the list keeps its place. On the last one the button reads **Back to the list**.
+
 ### The Workshop: a local app's page inside Sindri (#7046)
 
 The palette and System's Workshop link open the page. You type an address, and the app's page shows under it.
