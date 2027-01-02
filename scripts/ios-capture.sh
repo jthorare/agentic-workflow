@@ -61,6 +61,8 @@ start_folding() {
 pose() {
   local want=$1 i=0 starts=1
   case "$want" in closed | open) ;; *) die "a pose is closed or open" ;; esac
+  # the test answers a change only
+  if [ "$(got hinge/posed)" = "$want" ] && folding; then return 0; fi
   mkdir -p "$S/hinge"; rm -f "$S/hinge/posed"; echo "$want" >"$S/hinge/asked"; mv "$S/hinge/asked" "$S/hinge/pose"
   folding || start_folding
   while [ "$(got hinge/posed)" != "$want" ]; do
@@ -70,6 +72,8 @@ pose() {
       [ $starts -lt 3 ] || die "the folding test ended $starts times: $(grep -E 'error' "$S/fold.log" | tail -n 1)"
       starts=$((starts + 1)); start_folding
     fi
+    # right after a start of the simulator Xcode can lose its service and wait for ever
+    if [ $i = 300 ] && [ $starts -lt 3 ]; then kill "$(got hinge.pid)" 2>/dev/null; while folding; do sleep 0.2; done; i=0; starts=$((starts + 1)); start_folding; fi
     [ $i -lt 900 ] || die "the phone was not $want after 3 minutes"
     sleep 0.2
   done

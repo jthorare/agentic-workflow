@@ -72,7 +72,7 @@ public static class PhoneLayout
 
         foreach (var text in shown.Texts.Where(static t => !t.InControl))
         {
-            findings.AddRange(controls.Where(c => Inset(c.Seen).Overlaps(Inset(text.Seen)))
+            findings.AddRange(controls.Where(c => !ReferenceEquals(c.Node, text.Node) && Inset(c.Seen).Overlaps(Inset(text.Seen)))
                 .Select(c => new LintFinding(LintRule.Overlap, $"{Label(text.Node)} / {Label(c.Node)}", "a control lies over a text beside it")));
         }
 

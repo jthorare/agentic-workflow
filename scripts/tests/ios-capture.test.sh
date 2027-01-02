@@ -76,6 +76,7 @@ cap picture "$T/a.png" "$T/a.json"; expect "takes its picture" 0
 check "the outer screen when closed" called xcrun "screenshot --display=OUTER $T/a.png"
 check "saves the tree" grep -q '"id":"0"' "$T/a.json"
 calls_reset; cap pose open; cap picture "$T/b.png" "$T/b.json"; check "the inner screen when open" called xcrun "screenshot --display=INNER $T/b.png"
+echo open >"$AW_IOS_CAPTURE_DIR/hinge/pose"; calls_reset; cap pose open; expect "the pose it has is answered at once" 0; check_not "without asking the phone again" called xcrun "simctl io DUO enumerate"
 check_not "the app keeps running over the fold" called xcrun "simctl launch"
 check "one folding test for both poses" test "$(cat "$AW_IOS_CAPTURE_DIR/hinge.pid")" = "$p"
 cap show 6c-card --keyboard "Reply to the agent"; expect "puts the keyboard up" 0; check "by the focus" called driver "action --name Reply to the agent --do focus"
