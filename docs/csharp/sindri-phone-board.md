@@ -6,6 +6,18 @@ The Boards tab of `src/Sindri/Aw.Sindri.Ui.Phone`. [sindri-ui.md](sindri-ui.md) 
 
 `CardLook` makes the desktop's `BoardCardViewModel` from each served card. So both apps show the same step rail, status and run steps.
 
+## Picking a board
+
+One row holds the board's name and its columns, however many boards there are. On the closed phone "More" has the search and "Add card". A tap on the name opens `BoardPickerSheet`: the favorites, the boards opened last, then the rest, with a search box.
+
+- **Known boards**: `BoardPicks` keeps the ids of the last 5 opened boards and of the favorites for each computer. The tab asks for the last one first.
+- **Going back**: `RecentBoards` holds the last 6 boards that were read. Such a board draws at the tap, before Sindri answers.
+- **What waits**: Sindri serves no count for each board. While the picker is open it reads the boards one after the other, and skips those read in the last minute. Closing it stops that.
+
+## Moving a card
+
+The card stands in its new column from the tap on. When Sindri refuses the move, the card goes back and the page says why.
+
 ## Columns view
 
 From 700 points "Columns view" shows the columns side by side. Each column draws only the cards in view. When you fold the phone, it shows the list with the same card.

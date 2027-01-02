@@ -67,7 +67,6 @@ Aw.Sindri.Core.Attachments.IAgentScreen
 Aw.Sindri.Core.Attachments.IAttachmentStore
 Aw.Sindri.Core.Billing.IProxyCallWriter
 Aw.Sindri.Core.Billing.IQuotaLedgerStore
-Aw.Sindri.Core.Boards.ICardWakeHistory
 Aw.Sindri.Core.CardContracts.ICardReplyAttempt
 Aw.Sindri.Core.CardContracts.ICardReplyStore
 Aw.Sindri.Core.CardContracts.ICardWakes
@@ -140,7 +139,7 @@ Aw.Sindri.Core.Launch.ILaunchStartup
 Aw.Sindri.Core.Launch.IModelPickHistory
 Aw.Sindri.Core.Launch.IModelPickSettings
 Aw.Sindri.Core.Launch.IPrHead
-Aw.Sindri.Core.Launch.ISandboxLaunch
+Aw.Sindri.Core.Launch.ISandboxExecPort
 Aw.Sindri.Core.Launch.ISessionNudges
 Aw.Sindri.Core.Launch.ISessionPanes
 Aw.Sindri.Core.Launch.ISkillResultFolders
@@ -156,6 +155,7 @@ Aw.Sindri.Core.Launches.IProxyUsage
 Aw.Sindri.Core.Launches.IStepResumes
 Aw.Sindri.Core.Launches.IUsageReader
 Aw.Sindri.Core.Launches.IWorkFolders
+Aw.Sindri.Core.Ledger.IWakeEventWriter
 Aw.Sindri.Core.Leftovers.ILeftoverFiles
 Aw.Sindri.Core.Leftovers.IPurgeDocker
 Aw.Sindri.Core.Leftovers.IPurgeKeychain
@@ -197,10 +197,8 @@ Aw.Sindri.Core.Reviews.Readiness.IReadinessPolicySource
 Aw.Sindri.Core.Reviews.Readiness.IReviewReceipts
 Aw.Sindri.Core.Sandbox.Credentials.ISandboxLogin
 Aw.Sindri.Core.Sandbox.Denials.IDenialFiles
-Aw.Sindri.Core.Sandbox.Denials.ILaunchOwners
 Aw.Sindri.Core.Sandbox.Denials.ISandboxDenials
 Aw.Sindri.Core.Sandbox.ICgroupStats
-Aw.Sindri.Core.Sandbox.ILearnHistory
 Aw.Sindri.Core.Sandbox.IMemoryKills
 Aw.Sindri.Core.Sandbox.IScopeControl
 Aw.Sindri.Core.Sandbox.IScopeRelease

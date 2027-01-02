@@ -20,7 +20,8 @@ namespace Aw.Sindri.Testing;
 /// <summary>
 /// The contract every <see cref="IViewStore"/> (with its <see cref="IViewReader"/>) honours (API spec §2.3): a page
 /// folds each event through the projections that handle it, a failing event stops the page there and keeps the events
-/// before it, a reset empties the views and the cursor, and rows round-trip through JSON.
+/// before it, a reset empties the views and the cursor, and rows round-trip through JSON. The reader is also the
+/// board's <see cref="IBoardViewReader"/> and the <see cref="IViewLookup"/>.
 /// </summary>
 public abstract class ViewStoreContract
 {

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Aw.Sindri.Testing.Launch;
 
-/// <summary>The contract every <see cref="ILauncher"/> honours: the fake passes it now; the real launcher (U7) is red until it does.</summary>
+/// <summary>The contract every <see cref="ILauncher"/> honours, and its stop alone as <see cref="ILaunchStop"/>: the fake passes it now; the real launcher (U7) is red until it does.</summary>
 public abstract class LauncherContract
 {
     /// <summary>The launcher under test.</summary>

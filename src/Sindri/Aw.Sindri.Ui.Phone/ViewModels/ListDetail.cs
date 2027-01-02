@@ -45,6 +45,7 @@ internal sealed class ListDetail : ObservableObject
             {
                 field = value;
                 Update();
+                OnChanged(nameof(IsWide));
             }
         }
     }

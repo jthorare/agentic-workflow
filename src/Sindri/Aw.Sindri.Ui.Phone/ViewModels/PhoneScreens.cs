@@ -86,6 +86,7 @@ internal sealed partial class PhoneScreens
                 text => _book.NoteStartPrompt(computer.Id, text),
                 () => _book.Find(computer.Id)?.StartSent,
                 sent => _book.NoteStartSent(computer.Id, sent)),
+            Boards = new(() => _book.Find(computer.Id)?.Boards ?? BoardPicks.None, picks => _book.NoteBoards(computer.Id, picks)),
             ChatFolder = _ports.Store.ChatFolder,
             Snapshots = new ComputerSnapshots(_book.Snapshots, computer.Id.Value),
         };

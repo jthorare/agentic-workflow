@@ -173,9 +173,9 @@ internal static class ServeCommand
         var runtime = app.Services.GetRequiredService<TemporalRuntime>();
         using var working = CancellationTokenSource.CreateLinkedTokenSource(either.Token);
 
-        // the Temporal worker polls the dev server until serve stops, and stops before the lease goes
+        // the Temporal watch runs the worker on the dev server, and starts a server that died again, until serve stops; it stops before the lease goes
         var worker = started.Temporal is { } temporal
-            ? app.Services.GetRequiredService<ITemporalWorker>().Run(temporal, working.Token)
+            ? app.Services.GetRequiredService<TemporalWatch>().Run(temporal, grant.Holder.Pid, working.Token)
             : Task.CompletedTask;
         runtime.Track(worker, working.Cancel);   // StopProcess waits for it before it stops the dev server
 

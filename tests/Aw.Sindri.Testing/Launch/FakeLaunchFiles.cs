@@ -343,9 +343,6 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     }
 
     /// <inheritdoc/>
-    public bool IsOpen(LaunchId launch) => _open.ContainsKey(launch);
-
-    /// <inheritdoc/>
     public IReadOnlyList<LaunchId> Launches() => [.. _open.Keys];
 
     /// <inheritdoc/>
