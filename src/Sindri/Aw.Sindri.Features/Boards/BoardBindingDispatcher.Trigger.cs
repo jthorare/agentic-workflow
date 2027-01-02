@@ -6,7 +6,8 @@ namespace Aw.Sindri.Features.Boards;
 
 internal sealed partial class BoardBindingDispatcher
 {
-    private static string BuildTriggerJson(BoardBindingRow binding, BoardCardRow card, string transitionEvent, IReadOnlyDictionary<string, string> inputs, long moveSequence)
+    private static string BuildTriggerJson(BoardBindingRow binding, BoardCardRow card, string transitionEvent,
+        IReadOnlyDictionary<string, string> inputs, long moveSequence)
     {
         var payload = new JsonObject();
         foreach (var (key, value) in inputs)
