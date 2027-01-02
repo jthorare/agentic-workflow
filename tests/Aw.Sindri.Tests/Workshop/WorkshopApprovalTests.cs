@@ -67,6 +67,22 @@ public sealed class WorkshopApprovalTests
     }
 
     [Fact]
+    public async Task Changed_steps_come_with_the_ones_a_person_approved_before()
+    {
+        using var rig = await WorkshopRig.Create();
+        var first = (await rig.Get()).Value;
+        Assert.Null(first.Previous);
+        _ = (await rig.Approve(first.Hash)).Value;
+        Assert.Null((await rig.Get()).Value.Previous);
+
+        WorkshopRig.Write(rig.Repo.Path, WorkshopRig.File.Replace("api.py", "api2.py", StringComparison.Ordinal));
+        var changed = (await rig.Get()).Value;
+
+        Assert.False(changed.Approved);
+        Assert.Equal(["python3", "api.py", "{port}"], changed.Previous?[0].Run);
+    }
+
+    [Fact]
     public async Task A_changed_step_asks_again_and_the_old_steps_stay_approved()
     {
         using var rig = await WorkshopRig.Create();
