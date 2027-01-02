@@ -19,7 +19,7 @@ public sealed class HttpJsonProfileTests
 
         // Exactly ASP.NET's ProblemDetails context, then ours in SindriJson's order: no reflection resolver, so a missing [JsonSerializable]
         // fails here as it would in the NativeAOT host.
-        Assert.Equal(SindriJson.Contexts, http.TypeInfoResolverChain.Skip(1));
+        Assert.Equal(SindriJson.Resolvers, http.TypeInfoResolverChain.Skip(1));
         Assert.DoesNotContain(http.TypeInfoResolverChain, r => r is DefaultJsonTypeInfoResolver);
         Assert.NotNull(http.TypeInfoResolver?.GetTypeInfo(typeof(ProblemDetails), http));   // error results serialize
         Assert.Equal(profile.PropertyNamingPolicy, http.PropertyNamingPolicy);

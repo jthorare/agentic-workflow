@@ -1,6 +1,7 @@
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Home;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Home;
-using Aw.Sindri.Ui.Api.Sessions;
 using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 

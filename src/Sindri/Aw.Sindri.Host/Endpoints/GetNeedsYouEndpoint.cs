@@ -21,7 +21,8 @@ internal static class GetNeedsYouEndpoint
             }
 
             return result.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.NeedsYouList>();
         return group;
     }
 }

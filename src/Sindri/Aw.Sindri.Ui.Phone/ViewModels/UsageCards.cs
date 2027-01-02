@@ -1,6 +1,6 @@
 using System.Globalization;
-using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Sessions;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Lease;
-using Aw.Sindri.Features.GetOpenRuns;
-using Aw.Sindri.Features.RestartProcess;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -41,7 +41,7 @@ internal sealed class RestartCommand(ControlPlaneClient client, IControlPlanePro
         var named = new HashSet<string>(StringComparer.Ordinal);
         while (true)
         {
-            var restarted = await client.Post<RestartProcessRequest, RestartProcessResponse>("/sindri/restart", body: null, ct).ConfigureAwait(false);
+            var restarted = await client.Post<RestartProcessRequest, RestartProcessResponse>(SindriRoutes.ServiceRestart, body: null, ct).ConfigureAwait(false);
             if (restarted.IsSuccess)
             {
                 return await Restart(restarted.Value.Value.Pid, ct).ConfigureAwait(false);

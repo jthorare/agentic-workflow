@@ -1,17 +1,16 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Items;
 using Aw.Sindri.Core.Items.Vocabulary;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.CreateItem;
-using Aw.Sindri.Features.GetItem;
-using Aw.Sindri.Features.GetQueue;
-using Aw.Sindri.Features.ListItems;
-using Aw.Sindri.Host.Endpoints;
+using CloseReason = Aw.Sindri.Contracts.Home.Http.CloseReason;
+using CommandAccepted = Aw.Sindri.Contracts.Http.CommandAccepted;
+using ItemSummary = Aw.Sindri.Contracts.Home.Http.ItemSummary;
+using QueueGroup = Aw.Sindri.Contracts.Home.Http.QueueGroup;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -53,7 +52,7 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
 
     private async Task<int> Queue(ItemVerbArguments.Parsed command, CancellationToken ct)
     {
-        var answer = await client.GetView<QueueResponse>("/sindri/queue", ct).ConfigureAwait(false);
+        var answer = await client.GetView<QueueResponse>(SindriRoutes.Queue, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -70,7 +69,7 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
     {
         var query = UrlQuery.Of([("state", command.State), ("repo", command.Repo)]);
 
-        var answer = await client.GetView<ListItemsResponse>("/sindri/items" + query, ct).ConfigureAwait(false);
+        var answer = await client.GetView<ListItemsResponse>(SindriRoutes.Items + query, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
@@ -96,10 +95,16 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
             repo = name;
         }
 
-        var created = await client.Post<CreateItemRequest, ItemCreatedResponse>("/sindri/items", new CreateItemRequest(command.Text, repo), ct).ConfigureAwait(false);
-        return created.IsError
-            ? await output.Error(created.Error).ConfigureAwait(false)
-            : await output.Text(string.Create(CultureInfo.InvariantCulture, $"{created.Value.Value.ItemId.Value} created (sequence {created.Value.Value.Accepted.Sequence})\n"), 0).ConfigureAwait(false);
+        var request = new Contracts.CreateItemRequest(command.Text, repo?.Value);
+        var created = await client.Post<Contracts.CreateItemRequest, Contracts.ItemCreatedView>(SindriRoutes.Items, request, ct).ConfigureAwait(false);
+        if (created.IsError)
+        {
+            return await output.Error(created.Error).ConfigureAwait(false);
+        }
+
+        var item = created.Value.Value;
+        return await output.Text(string.Create(CultureInfo.InvariantCulture, $"{item.ItemId} created (sequence {item.Accepted.Sequence})\n"), 0)
+            .ConfigureAwait(false);
     }
 
     private async Task<int> Close(ItemVerbArguments.Parsed command, CancellationToken ct)
@@ -152,7 +157,9 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
             _ = text.AppendLine(GroupName(group.Group));
             _ = group.Items.Count > 0
                 ? text.Append(Lines(group.Items, indent: "  "))
-                : group.Empty is { } said && said == queue.Empty ? text : text.Append("  ").AppendLine(group.Empty ?? EmptyText.Group(group.Group));   // the stall sentence is said once, at the top
+                // the stall sentence is said once, at the top
+                : group.Empty is { } said && said == queue.Empty ? text : text.Append("  ").AppendLine(group.Empty ?? EmptyText.Group(
+                    (Core.Items.Vocabulary.QueueGroup)group.Group));
         }
 
         return text.ToString();
@@ -165,7 +172,8 @@ internal sealed class ItemVerbs(ControlPlaneClient client, Output output, Func<b
         {
             var repo = item.Repo is { } r ? $"  [{r.Value}]" : string.Empty;
             _ = text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{indent}{item.Id.Value}  {item.Title}{repo}  {ItemStateNames.Of(item.State)}  since {item.Since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"));
+                $"{indent}{item.Id.Value}  {item.Title}{repo}  {ItemStateNames.Of((Core.Items.Vocabulary.ItemState)item.State)}"
+                + $"  since {item.Since.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}"));
         }
 
         return text.ToString();

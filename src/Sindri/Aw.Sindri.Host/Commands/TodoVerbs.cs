@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
-using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Todos;
-using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.GetTodo;
-using Aw.Sindri.Features.GetTodoNote;
-using Aw.Sindri.Features.ListTodos;
-using Aw.Sindri.Host.Endpoints;
+using AsOf = Aw.Sindri.Contracts.Http.AsOf;
+using TodoId = Aw.Sindri.Contracts.Ids.TodoId;
+using TodoItem = Aw.Sindri.Contracts.Home.Http.TodoItem;
+using TodoListState = Aw.Sindri.Contracts.Home.Http.TodoListState;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -24,7 +24,7 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="noteKey">Reads the live profile's 'todo.obsidian' for 'todo note import'; null: the import verb answers SND-TODO-002.</param>
 internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null, Func<bool>? stdoutIsTerminal = null, Func<DateOnly>? today = null, Func<CancellationToken, Task<Result<TodoNoteTarget>>>? noteKey = null)
 {
-    private const string Root = "/sindri/todos";
+    private const string Root = SindriRoutes.TodoRoot;
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
@@ -171,7 +171,9 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
     private async Task<Result<TodoId>> Resolve(string typed, TodoCliVerb verb, CancellationToken ct)
     {
         var all = await client.GetView<ListTodosResponse>(Root + "?state=all", ct).ConfigureAwait(false);
-        return all.IsError ? all.Error : TodoPrefix.Resolve(typed, verb, [.. all.Value.Value.Todos.Select(static t => new TodoCandidate(t.Id, t.DoneAt is not null, t.Removed))]);
+        return all.IsError ? all.Error : TodoPrefix.Resolve(typed, verb, [.. all.Value.Value.Todos.Select(static t =>
+            new TodoCandidate(Core.Ids.TodoId.From(t.Id.Value), t.DoneAt is not null, t.Removed))])
+            .Map(static id => TodoId.From(id.Value));
     }
 
     /// <summary>The version a write sends: the one typed, or the todo's own, read now (as 'item close' does).</summary>
@@ -272,7 +274,7 @@ internal sealed partial class TodoVerbs(ControlPlaneClient client, Output output
         return text.ToString();
     }
 
-    private static string Side(Core.Events.TodoSide side) =>
+    private static string Side(TodoSide side) =>
         side.Removed ? "removed" : $"{(side.Done ? "[done] " : string.Empty)}{side.Text}{(side.Due is { } due ? " due " + due.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : string.Empty)}";
 
     private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

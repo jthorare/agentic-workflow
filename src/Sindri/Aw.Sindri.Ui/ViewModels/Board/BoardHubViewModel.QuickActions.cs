@@ -1,9 +1,9 @@
 using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Workflows;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Boards;
-using Aw.Sindri.Ui.Api.Workflows;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
 

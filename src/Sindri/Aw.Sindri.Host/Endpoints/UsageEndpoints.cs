@@ -10,9 +10,11 @@ internal static class UsageEndpoints
     internal static RouteGroupBuilder MapUsageReads(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/usage-limits", static async (IService<ListUsageLimitsRequest, ListUsageLimitsResponse> service, CancellationToken ct) =>
-            (await service.Handle(new ListUsageLimitsRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new ListUsageLimitsRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.UsageLimitsView>();
         _ = group.MapGet("/agent-choices", static async (IService<ListAgentChoicesRequest, ListAgentChoicesResponse> service, CancellationToken ct) =>
-            (await service.Handle(new ListAgentChoicesRequest(), ct).ConfigureAwait(false)).ToHttpResult());
+            (await service.Handle(new ListAgentChoicesRequest(), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.AgentChoicesView>();
         return group;
     }
 }

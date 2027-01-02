@@ -1,4 +1,4 @@
-using Aw.Sindri.Ui.Api.Linear;
+using Aw.Sindri.Contracts.Linear;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.ViewModels;
 

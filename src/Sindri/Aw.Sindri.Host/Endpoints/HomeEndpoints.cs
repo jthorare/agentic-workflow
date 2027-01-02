@@ -31,7 +31,8 @@ internal static class HomeEndpoints
 
             var page = await service.Handle(request.Value, ct).ConfigureAwait(false);
             return FencePage(page, fence, callers) ? fencing.Rows(page.Value) : page.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.HomeView>();
         _ = group.MapGet("/home/rows/{id}", static async Task<IResult> (string id, string? fence, IService<GetHomeRowRequest, GetHomeRowResponse> service, ICallerContextAccessor callers, IHomeFencing fencing, CancellationToken ct) =>
         {
             var rowId = RowId(id);
@@ -42,7 +43,8 @@ internal static class HomeEndpoints
 
             var read = await service.Handle(new GetHomeRowRequest(rowId.Value), ct).ConfigureAwait(false);
             return ShouldFence(read, callers, fence) ? fencing.Decision(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.HomeRowOne>();
         _ = group.MapGet("/home/done", static async Task<IResult> (IService<ListHomeDoneRequest, ListHomeDoneResponse> service, CancellationToken ct) =>
             (await service.Handle(new ListHomeDoneRequest(), ct).ConfigureAwait(false)).ToHttpResult());
         _ = group.MapGet("/home/rank/{id}", static async Task<IResult> (string id, IService<GetHomeRankRequest, GetHomeRankResponse> service, CancellationToken ct) =>
@@ -70,7 +72,8 @@ internal static class HomeEndpoints
             }
 
             return (await service.Handle(new ActOnDecisionRequest(rowId.Value, body?.Action, body?.Expect, body?.Choice, body?.Text, body?.Until), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Home.DecisionActBody, Contracts.Home.DecisionActedView>();
         return group;
     }
 

@@ -25,7 +25,7 @@ public sealed class SetupFormsFramesTests : FrameHost
 {
     private async Task<(ShellWindow Window, ShellViewModel Shell)> OnSettings(System.Text.Json.Nodes.JsonNode list, double width)
     {
-        Server.Catalog = RouteAnswer.SpecShaped("commands", "extra-setup-ready");
+        Server.Catalog = RouteAnswer.UiScenarios("commands", "extra-setup-ready");
         Server.SetupAnswer = new RouteAnswer(System.Net.HttpStatusCode.OK, list.ToJsonString());
         var (window, shell) = await Connected(s => s.Setup.Steps.Count > 0 && s.Health.Catalog.For("AddRepo") is not null, width, 900);
         window.SettingsSlot.Content = new SettingsView { DataContext = new SettingsViewModel(new Preferences(new InMemoryPreferencesStore()), Motion, _ => { }, shell.Setup) };

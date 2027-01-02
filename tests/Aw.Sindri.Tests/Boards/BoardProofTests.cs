@@ -30,7 +30,8 @@ public sealed class BoardProofTests
         await h.Record(EventTypes.BoardPrObserved, new BoardPrObserved("acme/web", 7, "merged", "d", "merged", observed), "merged");
         await h.Rebuild();
         var detail = await h.Detail(_card);
-        Assert.Equal("proof recorded", BoardCardVerbs.Words(Assert.Single(detail.History, static l => l.Change == BoardCardChange.ProofRecorded)));
+        var proof = Assert.Single(detail.History, static l => l.Change == BoardCardChange.ProofRecorded);
+        Assert.Equal("proof recorded", BoardCardVerbs.Words(CliPayload<Contracts.Boards.Http.BoardCardHistoryRow>.Read(proof)));
         var summary = detail.Card.ProofSummary!;
         Assert.Equal(expected, summary.TerminalProven);
         Assert.Equal(expected ? observed : null, summary.MergedAtCommit);

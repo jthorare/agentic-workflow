@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 using Aw.Sindri.Ui.Views.Context.Whole;

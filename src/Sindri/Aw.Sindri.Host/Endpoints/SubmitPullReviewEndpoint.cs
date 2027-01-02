@@ -16,7 +16,8 @@ internal static class SubmitPullReviewEndpoint
                 SubmitPullReviewBody body,
                 IService<SubmitPullReviewRequest, SubmitPullReviewResponse> service,
                 CancellationToken ct)
-                => (await service.Handle(body.ToRequest(owner, repo, number), ct).ConfigureAwait(false)).ToHttpResult());
+                => (await service.Handle(body.ToRequest(owner, repo, number), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Reviews.SubmitPullReviewSend, Contracts.Reviews.SubmitPullReviewResult>();
         return group;
     }
 }

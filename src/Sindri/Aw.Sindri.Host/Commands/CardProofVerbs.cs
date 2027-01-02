@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Jobs;
-using Aw.Sindri.Features.Boards.FixProofs;
+using ProofAge = Aw.Sindri.Contracts.Home.Http.ProofAge;
+using ProofAnswer = Aw.Sindri.Contracts.Home.Http.ProofAnswer;
+using ProofSide = Aw.Sindri.Contracts.Home.Http.ProofSide;
+using ProofTally = Aw.Sindri.Contracts.Home.Http.ProofTally;
+using ProofVerdict = Aw.Sindri.Contracts.Home.Http.ProofVerdict;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -112,6 +116,10 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         return text.ToString();
     }
 
+    // why Sindri's own rule: the words must name the command only when Sindri would take it
+    private static bool Waits(ProofVisualBaselineSummary v) =>
+        new Core.FixProofs.ProofVisualBaselineSummary(v.BaselineKey, v.DiffScore, v.PageLintCount, v.JudgeVerdict, v.AfterSha256, v.AcceptedAt).CanAccept();
+
     private static string Seen(ProofVisualBaselineSummary visual) =>
         (visual.DiffScore is { } score ? string.Create(CultureInfo.InvariantCulture, $"{score * 100:0.0}% changed") : "no accepted picture yet")
         + ", " + visual.JudgeVerdict + (visual.AcceptedBy is { } by ? ", accepted by " + by : string.Empty);
@@ -129,7 +137,7 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
             _ = text.AppendLine(CultureInfo.InvariantCulture, $"  screen {visual.BaselineKey}: {Seen(visual)}");
         }
 
-        if (proof.VisualBaselines?.Any(static v => v.CanAccept()) == true)
+        if (proof.VisualBaselines?.Any(Waits) == true)
         {
             _ = text.AppendLine(CultureInfo.InvariantCulture,
                 $"look at the new pictures, then: sindri board card proof-accept-baseline {proof.Card.Value} --head {proof.NewCommit} --accept-all");

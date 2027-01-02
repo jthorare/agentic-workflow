@@ -2,6 +2,7 @@ using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Host.Sandbox;
+using SandboxGhReadBody = Aw.Sindri.Contracts.Sandbox.Http.SandboxGhReadBody;
 
 namespace Aw.Sindri.Host.Endpoints;
 

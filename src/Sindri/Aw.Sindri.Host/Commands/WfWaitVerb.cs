@@ -1,10 +1,10 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Features.GetWorkflowRun;
+using WorkflowRunId = Aw.Sindri.Contracts.Ids.WorkflowRunId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -79,12 +79,14 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
 
     // a run that goes on is asked again at once; a lost or stopping Sindri after a pause
     private Task BeforeRetry(Result<ApiAnswer<WaitForWorkflowRunResponse>> answer, CancellationToken ct) =>
-        answer.IsError || string.Equals(answer.Value.Value.Reason, WaitForWorkflowRunResponse.Stopping, StringComparison.Ordinal) ? Task.Delay(_pause, TimeProvider.System, ct) : Task.CompletedTask;
+        answer.IsError || string.Equals(answer.Value.Value.Reason, "stopping", StringComparison.Ordinal) ? Task.Delay(_pause,
+            TimeProvider.System, ct) : Task.CompletedTask;
 
     private static bool Away(Error error) => error.Code == SindriErrors.NotRunning.Code || error.Code == SindriErrors.ApiTimeout.Code;
 
     private static ApiAnswer<WaitForWorkflowRunResponse> Gone(Arguments wanted) =>
-        new(WaitForWorkflowRunResponse.CallAgain(wanted.Run, WaitForWorkflowRunResponse.Unreachable, wanted.Seconds), ReadOnlyMemory<byte>.Empty);
+        new(new WaitForWorkflowRunResponse(wanted.Run, "unknown", [], Outputs: null, Error: null,
+            TimedOut: true, Reason: "unreachable", wanted.Seconds), ReadOnlyMemory<byte>.Empty);
 
     // why: whole seconds, rounded up, so a try never asks for 0; a call cap (AW_SINDRI_CLI_TIMEOUT) shortens each try, not the wait
     private string Route(Arguments wanted, TimeSpan left)
@@ -165,12 +167,12 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
     // the run first, then the flags in any order
     private static Arguments? Parse(string[] args)
     {
-        if (args is not [var first, ..] || !WorkflowRunId.TryFrom(first, out var run))
+        if (args is not [var first, ..] || !Core.Graph.Ids.WorkflowRunId.TryFrom(first, out var run))
         {
             return null;
         }
 
-        Arguments? wanted = new(run, WaitForWorkflowRunRequest.DefaultTimeoutSeconds, After: null, Json: false);
+        Arguments? wanted = new(WorkflowRunId.From(run.Value), 300, After: null, Json: false);
         for (var i = 1; i < args.Length && wanted is not null; i++)
         {
             var flag = args[i];
@@ -201,7 +203,7 @@ internal sealed class WfWaitVerb(ControlPlaneClient client, Output output, TimeS
         }
 
         var seconds = count * (minutes ? 60L : 1L);
-        return seconds is >= 1 and <= WaitForWorkflowRunRequest.MaxTimeoutSeconds ? (int)seconds : null;
+        return seconds is >= 1 and <= 600 ? (int)seconds : null;
     }
 
     private sealed record Arguments(WorkflowRunId Run, int Seconds, long? After, bool Json);

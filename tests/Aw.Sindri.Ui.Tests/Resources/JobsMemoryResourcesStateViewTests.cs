@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Resources;
+using Aw.Sindri.Contracts.Resources;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.Tests.Memory;

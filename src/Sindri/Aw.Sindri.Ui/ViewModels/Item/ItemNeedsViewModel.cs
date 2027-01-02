@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.ViewModels.Controls;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;

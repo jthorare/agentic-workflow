@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Text;
-using Aw.Context.Core.Eval.Backtest;
-using Aw.Sindri.Features.ContextCalls;
+using Aw.Sindri.Contracts.Context.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using BacktestScoring = Aw.Context.Core.Eval.Backtest.BacktestScoring;
 
 namespace Aw.Sindri.Host.Text;
 

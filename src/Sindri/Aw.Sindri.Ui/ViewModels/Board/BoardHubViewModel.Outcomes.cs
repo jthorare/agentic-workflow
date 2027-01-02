@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Aw.Sindri.Contracts.Boards;
 using Aw.Sindri.Ui.Api.Boards;
 
 namespace Aw.Sindri.Ui.ViewModels.Board;
@@ -81,7 +82,7 @@ internal sealed partial class BoardHubViewModel
         }
 
         List<BoardCardOutcomeView> served = [.. (read.Value.Outcomes ?? []).DistinctBy(static o => o.Card, StringComparer.Ordinal)];
-        (_outcomesGated, _provenCount) = (read.Value.IsGated, read.Value.ProvenCount);
+        (_outcomesGated, _provenCount) = (read.Value.IsGated(), read.Value.ProvenCount);
         _outcomes = served.ToDictionary(static o => o.Card, StringComparer.Ordinal);
 
         // why the same instance: the lists keep the control of an item that didn't change, and the focus on it

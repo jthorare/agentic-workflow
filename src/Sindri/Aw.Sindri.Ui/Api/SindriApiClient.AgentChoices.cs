@@ -1,5 +1,6 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Contracts.Boards;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -8,5 +9,5 @@ internal sealed partial class SindriApiClient
 {
     /// <inheritdoc />
     public Task<Result<AgentChoicesView>> AgentChoices(Uri api, CancellationToken cancellationToken) =>
-        Get<AgentChoicesView>(api, "/sindri/agent-choices", cancellationToken, view: false);
+        Get<AgentChoicesView>(api, SindriRoutes.AgentChoices, cancellationToken, view: false);
 }

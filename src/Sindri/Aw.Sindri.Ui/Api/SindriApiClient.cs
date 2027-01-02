@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Json;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Ui.Platform;
 using Microsoft.Extensions.Logging;
@@ -35,18 +36,20 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     internal static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(120);
 
     /// <summary>The app's JSON options (the AwJson profile over the app's context).</summary>
-    internal static JsonSerializerOptions Json { get; } = AwJson.CreateOptions(SindriUiJsonContext.Default);
+    internal static JsonSerializerOptions Json { get; } = AwJson.CreateOptions(SindriUiJsonContext.Resolver);
 
     public Task<Result<PingView>> Ping(Uri api, CancellationToken cancellationToken) => Get<PingView>(api, SindriRoutes.Ping, cancellationToken);
 
-    public Task<Result<StatusView>> Status(Uri api, CancellationToken cancellationToken) => Get<StatusView>(api, "/sindri/status", cancellationToken, view: true);
+    public Task<Result<StatusView>> Status(Uri api, CancellationToken cancellationToken) => Get<StatusView>(api, SindriRoutes.Status,
+        cancellationToken, view: true);
 
-    public Task<Result<CommandList>> Commands(Uri api, CancellationToken cancellationToken) => Get<CommandList>(api, "/sindri/commands", cancellationToken);
+    public Task<Result<CommandList>> Commands(Uri api, CancellationToken cancellationToken) => Get<CommandList>(api, SindriRoutes.Commands, cancellationToken);
 
-    public Task<Result<ServiceList>> Services(Uri api, CancellationToken cancellationToken) => Get<ServiceList>(api, "/sindri/services", cancellationToken, view: true);
+    public Task<Result<ServiceList>> Services(Uri api, CancellationToken cancellationToken) => Get<ServiceList>(api,
+        SindriRoutes.Services, cancellationToken, view: true);
 
     public Task<Result<CommandAcceptedView>> RebuildViews(Uri api, CancellationToken cancellationToken) =>
-        Call<CommandAcceptedView>(api, HttpMethod.Post, "/sindri/views/rebuild", cancellationToken);
+        Call<CommandAcceptedView>(api, HttpMethod.Post, SindriRoutes.ViewsRebuild, cancellationToken);
 
     // LANE ANCHOR U3': a U3' call that fits this file goes here; the Needs you, decision and request calls are in SindriApiClient.NeedsYou.cs (this file is near its cap) and their routes in NeedsYouRoutes, like WorkflowRoutes. Insert immediately above this marker, never between the markers.
     // LANE ANCHOR U8: the U8 public sends; the workflow reads already have their routes in WorkflowRoutes. Insert immediately below this marker, never between the markers.
@@ -68,7 +71,7 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     // does, or at once when it didn't answer 2xx.
     private async IAsyncEnumerable<SseItem<string>?> Frames(Uri url, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var opened = await Open(url, "text/event-stream", limit: null, cancellationToken).ConfigureAwait(false);
+        var opened = await Open<EventView>(url, "text/event-stream", limit: null, cancellationToken).ConfigureAwait(false);
         if (opened.IsError)
         {
             yield break;
@@ -97,13 +100,14 @@ internal sealed partial class SindriApiClient(HttpClient http, IHumanTokenSource
     }
 
     // An open streamed response (owned by the caller), or why there is none. The limit, when there is one, covers the answer's headers only.
-    private async Task<Result<HttpResponseMessage>> Open(Uri url, string accept, TimeSpan? limit, CancellationToken cancellationToken)
+    private async Task<Result<HttpResponseMessage>> Open<TFrame>(Uri url, string accept, TimeSpan? limit, CancellationToken cancellationToken)
     {
         try
         {
             for (var attempt = 1; ; attempt++)
             {
                 using var request = await Request(HttpMethod.Get, url, after: 0, cancellationToken).ConfigureAwait(false);
+                SetContract<TFrame>(request, body: null);
                 request.Headers.Accept.ParseAdd(accept);
                 using var timeout = limit is { } most ? new CancellationTokenSource(most, clock) : new CancellationTokenSource();
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);

@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Text;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.CardContracts;
-using Aw.Sindri.Features.Boards;
+using BoardCardRow = Aw.Sindri.Contracts.Boards.Http.BoardCardRow;
+using BoardPrStatus = Aw.Sindri.Contracts.Boards.Http.BoardPrStatus;
+using BoardRow = Aw.Sindri.Contracts.Boards.Http.BoardRow;
+using ComposedBoard = Aw.Sindri.Contracts.Boards.Http.ComposedBoard;
+using SessionLinkRow = Aw.Sindri.Contracts.Boards.Http.SessionLinkRow;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -97,7 +101,7 @@ internal sealed class BoardVerbs(ControlPlaneClient client, Output output, Func<
         string[] asked = [
             .. fenced ? ["fence=1"] : Array.Empty<string>(),
             .. command.Finished is { } finished ? [string.Create(CultureInfo.InvariantCulture, $"finished={finished}")] : Array.Empty<string>()];
-        return "/sindri/boards"
+        return SindriRoutes.BoardRoot
             + (command.Board is null ? string.Empty : "/" + Uri.EscapeDataString(command.Board))
             + (asked.Length > 0 ? "?" + string.Join('&', asked) : string.Empty);
     }

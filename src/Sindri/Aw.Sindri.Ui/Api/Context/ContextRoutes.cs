@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Text;
+using Aw.Sindri.Contracts.Context;
+using Aw.Sindri.Contracts.Routes;
 
 namespace Aw.Sindri.Ui.Api.Context;
 
 /// <summary>The paths of the context routes (context spec §8). A key, a path or an anchor is only ever a query value, escaped, never a path segment.</summary>
 internal static class ContextRoutes
 {
-    private const string Root = "/sindri/context";
+    private const string Root = SindriRoutes.ContextRoot;
 
     /// <summary>POST and GET /sindri/context/map/review.</summary>
     internal const string Review = Root + "/map/review";

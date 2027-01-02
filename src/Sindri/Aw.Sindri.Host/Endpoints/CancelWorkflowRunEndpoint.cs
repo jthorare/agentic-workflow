@@ -21,7 +21,8 @@ internal static class CancelWorkflowRunEndpoint
 
             var by = callers.Current?.Actor ?? "owner";
             return (await service.Handle(new CancelWorkflowRunRequest(parsed, by), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.WorkflowRunCancelled>();
         return group;
     }
 }

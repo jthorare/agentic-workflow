@@ -1,8 +1,11 @@
 using Aw.Kernel.Services;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Setup.Http;
+using Aw.Sindri.Contracts.Workflows.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Features.GetSetup;
-using Aw.Sindri.Features.SkipSetupStep;
+using SetupState = Aw.Sindri.Contracts.Http.SetupState;
+using SetupStep = Aw.Sindri.Contracts.Workflows.Http.SetupStep;
+using SetupStepId = Aw.Sindri.Contracts.Workflows.Http.SetupStepId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -17,7 +20,8 @@ namespace Aw.Sindri.Host.Commands;
 /// <param name="client">The API client.</param>
 /// <param name="output">Where the verb writes.</param>
 /// <param name="offline">The setup list without the control plane: what 'sindri setup' prints while Sindri isn't running (first-run spec decision 8).</param>
-internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<GetSetupOfflineRequest, GetSetupResponse> offline)
+internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IService<Features.GetSetup.GetSetupOfflineRequest,
+    Features.GetSetup.GetSetupResponse> offline)
 {
     internal const string Usage = "setup [--json] | " + SetupApplyVerb.Usage + " | setup scan [--root DIR] [--depth N] [--json] | setup skip accounts|first-workflow [--undo] [--json]";
 
@@ -39,7 +43,7 @@ internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IServ
             return await output.Error(SindriErrors.InvalidInput.With($"'setup' takes no argument but --json ({Usage})")).ConfigureAwait(false);
         }
 
-        var answer = await client.Get<GetSetupResponse>("/sindri/setup", ct).ConfigureAwait(false);
+        var answer = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);
         if (answer.IsError && answer.Error.Code == SindriErrors.NotRunning.Code)
         {
             return await Offline(answer.Error, json: args.Length > 0, ct).ConfigureAwait(false);
@@ -60,7 +64,7 @@ internal sealed class SetupVerbs(ControlPlaneClient client, Output output, IServ
     private async Task<int> Offline(Kernel.Error notRunning, bool json, CancellationToken ct)
     {
         _ = await output.Error(notRunning).ConfigureAwait(false);
-        var steps = await offline.Handle(new GetSetupOfflineRequest(), ct).ConfigureAwait(false);
+        var steps = await offline.Handle(new Features.GetSetup.GetSetupOfflineRequest(), ct).ConfigureAwait(false);
         if (steps.IsError)
         {
             return await output.Error(steps.Error).ConfigureAwait(false);

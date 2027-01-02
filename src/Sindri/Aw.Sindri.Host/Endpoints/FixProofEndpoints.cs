@@ -19,27 +19,33 @@ internal static class FixProofEndpoints
         {
             var read = await service.Handle(new GetFixProofRequest(card), ct).ConfigureAwait(false);
             return read.IsSuccess && BoardEndpoints.Fenced(callers, fence) ? fencing.Proof(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.CardProofView>();
         _ = group.MapGet("/board-cards/{card}/proof/{side}",
             static async (string card, string side, string? key, IService<GetProofPictureRequest, GetProofPictureResponse> service, CancellationToken ct)
-            => (await service.Handle(new GetProofPictureRequest(card, side, key), ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(new GetProofPictureRequest(card, side, key), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.ProofPictureView>();
         return group;
     }
 
     internal static RouteGroupBuilder MapFixProofWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/board-cards/proof-check", static async (FreezeProofCheckRequest body, IService<FreezeProofCheckRequest, FreezeProofCheckResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.FreezeProofCheckRequest, Contracts.Home.Http.FreezeProofCheckResponse>();
         _ = group.MapPost("/board-cards/proof-ingest", static async (
             IngestProofPackRequest body, IService<IngestProofPackRequest, ProveFixResult> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.IngestProofPackRequest, Contracts.Home.Http.ProveFixResult>();
         _ = group.MapPost("/board-cards/proof-policy", static async (
             SetCardProofPolicyRequest body, IService<SetCardProofPolicyRequest, SetCardProofPolicyResponse> service, CancellationToken ct)
-            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.Http.SetCardProofPolicyRequest, Contracts.Boards.Http.SetCardProofPolicyResponse>();
         _ = group.MapPost("/board-cards/{card}/proof/accept-baseline", static async (
             string card, AcceptProofBaselineBody body, IService<AcceptProofBaselineRequest, AcceptProofBaselineResponse> service, CancellationToken ct)
             => (await service.Handle(new AcceptProofBaselineRequest(card, body.Head, body.BaselineKey, body.AcceptAll),
-                ct).ConfigureAwait(false)).ToHttpResult());
+                ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.Http.AcceptProofBaselineBody, Contracts.Boards.Http.AcceptProofBaselineResponse>();
         return group.MapJob<ProveFixRequest, ProveFixResult>("/board-cards/prove").MapJob<RunBoardProofRequest, ProveFixResult>("/board-cards/proof-run");
     }
 

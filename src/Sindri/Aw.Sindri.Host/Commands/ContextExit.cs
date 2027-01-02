@@ -1,4 +1,4 @@
-using Aw.Context.Core;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Host.Commands;
 

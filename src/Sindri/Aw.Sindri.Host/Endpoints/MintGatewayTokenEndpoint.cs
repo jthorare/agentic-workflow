@@ -12,7 +12,8 @@ internal static class MintGatewayTokenEndpoint
         {
             http.Response.Headers.CacheControl = "no-store";   // the answer holds a bearer token
             return (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Home.Http.MintGatewayTokenRequest, Contracts.Home.Http.MintGatewayTokenResponse>();
         return group;
     }
 }

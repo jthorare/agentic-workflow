@@ -1,9 +1,9 @@
 using System.Globalization;
-using Aw.Context.Core;
-using Aw.Context.Core.Engine;
-using Aw.Context.Core.Results;
+using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
+using Aw.Sindri.Host.Commands.Context;
 using Aw.Sindri.Host.Text;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -133,22 +133,24 @@ internal sealed class ContextVerbs(ControlPlaneClient client, Output output)
         private static Kernel.Error? Misspelled(List<(string Key, string Value)> pairs)
         {
             var range = pairs.Find(p => p.Key == "diff").Value;
-            if (range is not null && DiffRange.Parse(range).IsError)
+            if (range is not null && !ContextQueryFlags.IsRange(range))
             {
-                return DiffRange.Parse(range).Error;
+                return ContextErrors.QueryInvalid.With(ContextQueryFlags.DiffMessage);
             }
 
-            return range is null && pairs.Exists(p => p.Key == "repo") ? ContextErrors.QueryInvalid.With(QueryRules.RepoMessage + " (CLI: --diff BASE..HEAD --repo R)") : null;
+            return range is null && pairs.Exists(p => p.Key == "repo")
+                ? ContextErrors.QueryInvalid.With(ContextQueryFlags.RepoMessage + " (CLI: --diff BASE..HEAD --repo R)") : null;
         }
 
         private static Kernel.Result<string> EncodedQuery(List<(string Key, string Value)> pairs)
         {
             foreach (var (key, value) in pairs)
             {
-                if (!QueryRules.FitsQueryUrl(value))
+                if (!ContextQueryFlags.FitsQueryUrl(value))
                 {
+                    var flag = key == "q" ? "the question" : "--" + key;
                     return ContextErrors.QueryInvalid.With(string.Create(CultureInfo.InvariantCulture,
-                        $"{(key == "q" ? "the question" : "--" + key)} is over {QueryRules.MaxEncodedText} characters once percent-encoded for the query (shorten it)"));
+                        $"{flag} is over {ContextQueryFlags.MaxEncodedText} characters once percent-encoded for the query (shorten it)"));
                 }
             }
 

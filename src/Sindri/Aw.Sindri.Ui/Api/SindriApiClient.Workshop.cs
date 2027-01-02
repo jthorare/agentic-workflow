@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Kernel.Json;
+using Aw.Sindri.Contracts.Workshop;
 using Aw.Sindri.Ui.Api.Workshop;
 
 namespace Aw.Sindri.Ui.Api;
@@ -17,11 +17,11 @@ internal sealed partial class SindriApiClient
 
     /// <inheritdoc />
     public Task<Result<WorkshopApprovalView>> ApproveWorkshop(Uri api, ApproveWorkshopBody body, CancellationToken cancellationToken) =>
-        Call<WorkshopApprovalView>(api, HttpMethod.Post, WorkshopRoutes.Approve, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<WorkshopApprovalView>(api, HttpMethod.Post, WorkshopRoutes.Approve, cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkshopRunView>> StartWorkshop(Uri api, StartWorkshopBody body, CancellationToken cancellationToken) =>
-        Call<WorkshopRunView>(api, HttpMethod.Post, WorkshopRoutes.Start, cancellationToken, new CallOptions(Content: AwJson.Serialize(body, Json)));
+        Call<WorkshopRunView>(api, HttpMethod.Post, WorkshopRoutes.Start, cancellationToken, new CallOptions(Content: Payload.From(body, Json)));
 
     /// <inheritdoc />
     public Task<Result<WorkshopRunList>> ListWorkshopRuns(Uri api, CancellationToken cancellationToken) =>

@@ -24,7 +24,7 @@ public sealed class StatusTextTests
     private static HealthReport Healthy() => new(HealthWord.Healthy, [], Sentence: null);
 
     private static string Render(GetStatusResponse status) =>
-        SummaryText.Render(status, _endpoint, ui: null).ReplaceLineEndings("\n");
+        SummaryText.Render(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status), _endpoint, ui: null).ReplaceLineEndings("\n");
 
     [Fact, Trait("Lane", "unit")]
     public void Fresh_views_and_a_healthy_word_print_one_line_each()
@@ -78,6 +78,6 @@ public sealed class StatusTextTests
     {
         var status = Status(Fresh(), new HealthReport(word, [], Sentence: null));
 
-        Assert.Equal(expected, Verbs.StatusExitCode(status));
+        Assert.Equal(expected, Verbs.StatusExitCode(CliPayload<Contracts.Home.Http.GetStatusResponse>.Read(status)));
     }
 }

@@ -1,9 +1,10 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Handoff;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Features.CreateHandoffItem;
+using ColdSwitchBrief = Aw.Sindri.Contracts.Home.Http.ColdSwitchBrief;
+using HandoffLink = Aw.Sindri.Contracts.Home.Http.HandoffLink;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -72,7 +73,9 @@ internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Fun
             return repo.IsError ? repo.Error : prompt.Error;
         }
 
-        var request = new CreateHandoffItemRequest(string.Join(' ', flags.Title), flags.Values.GetValueOrDefault("--source", "local"), flags.Values.GetValueOrDefault("--offer"), repo.Value,
+        var request = new CreateHandoffItemRequest(string.Join(' ', flags.Title), flags.Values.GetValueOrDefault("--source",
+            "local"), flags.Values.GetValueOrDefault("--offer"),
+            WireRepo(repo.Value),
             flags.Values.GetValueOrDefault("--branch"), prompt.Value, flags.Links.Count == 0 ? null : flags.Links.ConvertAll(LinkOf), flags.Labels.Count == 0 ? null : flags.Labels, BriefOf(flags));
         return (request, flags.Json, flags.NoStart);
     }
@@ -126,6 +129,9 @@ internal sealed class HandoffVerbs(ControlPlaneClient client, Output output, Fun
         var equals = text.IndexOf('=', StringComparison.Ordinal);
         return equals > 0 && (scheme < 0 || equals < scheme) ? new HandoffLink(text[..equals], text[(equals + 1)..]) : new HandoffLink(text, text);
     }
+
+    private static Contracts.Ids.RepoName? WireRepo(RepoName? repo) =>
+        repo is { } name ? Contracts.Ids.RepoName.From(name.Value) : null;
 
     private static Result<RepoName?> RepoOf(string text) =>
         RepoName.TryFrom(text, out var name) ? name : SindriErrors.InvalidInput.With($"'{text}' isn't a repo name");

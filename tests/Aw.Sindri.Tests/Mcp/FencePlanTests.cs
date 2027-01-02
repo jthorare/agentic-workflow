@@ -1,5 +1,5 @@
 using System.Reflection;
-using Aw.Sindri.Host.Mcp;
+using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Tests.Mcp;
 
@@ -10,7 +10,7 @@ public sealed class FencePlanTests
     public void No_plan_names_a_field_twice()
     {
         var plans = typeof(FencePlan)
-            .GetProperties(BindingFlags.Static | BindingFlags.NonPublic)
+            .GetProperties(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
             .Where(static property => property.PropertyType == typeof(FencePlan))
             .Select(static property => (property.Name, Plan: (FencePlan)property.GetValue(obj: null)!))
             .ToArray();

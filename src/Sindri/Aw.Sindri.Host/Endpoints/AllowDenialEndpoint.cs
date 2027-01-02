@@ -9,7 +9,8 @@ internal static class AllowDenialEndpoint
     internal static RouteGroupBuilder MapAllowDenial(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/sandbox/allow", static async (AllowDenialRequest request, IService<AllowDenialRequest, AllowDenialResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Sandbox.AllowRequest, Contracts.Sandbox.AllowView>();
         return group;
     }
 }

@@ -3,7 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Aw.Kernel;
 using Aw.RemoteLink.Core;
-using Aw.Sindri.Ui.Api.Sessions;
+using Aw.Sindri.Contracts.Sessions;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Terminal;

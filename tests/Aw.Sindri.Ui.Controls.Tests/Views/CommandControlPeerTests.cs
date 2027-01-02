@@ -5,7 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Contracts;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels.Controls;
 using Aw.Sindri.Ui.Views.Controls;

@@ -1,21 +1,24 @@
+using Aw.Sindri.Contracts.Jobs;
+using Aw.Sindri.Contracts.Routes;
+
 namespace Aw.Sindri.Ui.Api.Jobs;
 
 /// <summary>The paths of the job calls (API P6). Each path segment is escaped, so a slash in an id never becomes a segment.</summary>
 internal static class JobRoutes
 {
-    private const string Root = "/sindri/jobs";
+    private const string Root = SindriRoutes.JobRoot;
 
     /// <summary>The map refresh's start (a job route; the map step's Retry).</summary>
-    internal const string RefreshContextMap = "/sindri/context/map/refresh";
+    internal const string RefreshContextMap = SindriRoutes.JobRefreshContextMap;
 
     /// <summary>The map build's start (a job route; the Context page's "Build the map").</summary>
-    internal const string BuildContextMap = "/sindri/context/map/build";
+    internal const string BuildContextMap = SindriRoutes.JobBuildContextMap;
 
     /// <summary>The pin write's start (a job route; the pin sheet's Pin).</summary>
-    internal const string PinConcepts = "/sindri/context/pins";
+    internal const string PinConcepts = SindriRoutes.JobPinConcepts;
 
     /// <summary>The page write's start (a job route; the page sheet's Save).</summary>
-    internal const string SetContextPages = "/sindri/context/pages";
+    internal const string SetContextPages = SindriRoutes.JobSetContextPages;
 
     internal static string List(JobQuery query)
     {

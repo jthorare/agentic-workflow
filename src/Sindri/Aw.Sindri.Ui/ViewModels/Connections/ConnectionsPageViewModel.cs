@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Connections;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Connections;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Platform;
 

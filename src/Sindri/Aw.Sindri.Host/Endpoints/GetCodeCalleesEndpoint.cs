@@ -12,7 +12,8 @@ internal static class GetCodeCalleesEndpoint
         {
             var answer = await callees.Handle(new GetCodeCalleesRequest(@ref ?? string.Empty, depth ?? 1, repo), ct).ConfigureAwait(false);
             return answer.IsError ? HttpResults.Problem(answer.Error) : TypedResults.Ok(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Context.Http.CodeCallsView>();
         return group;
     }
 }

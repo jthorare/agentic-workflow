@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Profile;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.LinearConnection;
 using ModelContextProtocol.Protocol;

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Kernel;
 using Aw.Kernel.Services;
+using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetWorkflowRun;
 using Aw.Sindri.Host.Endpoints;
 using ModelContextProtocol.Protocol;

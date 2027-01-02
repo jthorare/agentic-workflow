@@ -1,8 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.CardContracts.Settings;
-using Aw.Sindri.Features.Boards;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -27,8 +25,8 @@ internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output outpu
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var body = new BoardEndpoints.EnableProofGateBody(command.AutoMerge, command.Sweeps, command.LivePack, command.Runner());
-        var answer = await client.Post<BoardEndpoints.EnableProofGateBody, EnableBoardProofGateResponse>(
+        var body = new EnableProofGateBody(command.AutoMerge, command.Sweeps, command.LivePack, command.Runner());
+        var answer = await client.Post<EnableProofGateBody, EnableBoardProofGateResponse>(
             "/sindri/boards/" + Uri.EscapeDataString(board) + "/proof-gate", body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {

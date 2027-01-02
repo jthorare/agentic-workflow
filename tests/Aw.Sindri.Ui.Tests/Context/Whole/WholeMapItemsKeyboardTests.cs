@@ -6,7 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Ui.Api.Context;
+using Aw.Sindri.Contracts.Context;
 using Aw.Sindri.Ui.ViewModels.Context.Whole;
 using MapView = Aw.Sindri.Ui.Views.Context.Whole.WholeMapView;
 

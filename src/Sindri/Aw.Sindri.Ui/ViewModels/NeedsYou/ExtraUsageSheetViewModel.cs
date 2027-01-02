@@ -1,6 +1,6 @@
 using System.Globalization;
+using Aw.Sindri.Contracts.Quota;
 using Aw.Sindri.Ui.Api;
-using Aw.Sindri.Ui.Api.Quota;
 using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.NeedsYou;

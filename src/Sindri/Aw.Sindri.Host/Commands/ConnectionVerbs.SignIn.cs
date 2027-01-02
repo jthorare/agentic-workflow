@@ -1,7 +1,6 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Connections.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Features.AddConnection;
-using Aw.Sindri.Features.GetConnection;
 
 namespace Aw.Sindri.Host.Commands;
 

@@ -1,10 +1,12 @@
 using System.Security.Cryptography;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Routes;
+using Aw.Sindri.Contracts.Sessions.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Sessions;
-using Aw.Sindri.Features.RemoveSessionWorktree;
-using Aw.Sindri.Features.StartSession;
+using ActId = Aw.Sindri.Contracts.Ids.ActId;
+using AgentId = Aw.Sindri.Contracts.Ids.AgentId;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -31,7 +33,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return 2;
         }
 
-        var answer = await client.Post<StartSessionRequest, StartedSession>("/sindri/sessions", parsed.Value, ct).ConfigureAwait(false);
+        var answer = await client.Post<StartSessionRequest, StartedSession>(SindriRoutes.SessionRoot, parsed.Value, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await Refused(answer.Error).ConfigureAwait(false);
@@ -53,7 +55,7 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
 
     internal async Task<int> RemoveWorktree(string[] args, bool json, CancellationToken ct)
     {
-        if (args is not [{ Length: > 0 } actText] || !ActId.TryFrom(actText, out var actId))
+        if (args is not [{ Length: > 0 } actText] || !Core.Ids.ActId.TryFrom(actText, out var actId))
         {
             _ = await output.Error(SindriErrors.InvalidInput.With("the one argument is the act id of the start (" + RemoveUsage + ")")).ConfigureAwait(false);
             return 2;
@@ -114,14 +116,15 @@ internal sealed class AgentStartVerbs(ControlPlaneClient client, Output output)
             return SindriErrors.InvalidInput.With($"'{repo}' is not a repo name");
         }
 
-        if (!AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
+        if (!Core.Ids.AgentId.TryFrom(agent == "agy" ? "antigravity" : agent, out var agentId))
         {
             return SindriErrors.InvalidInput.With($"'{agent}' is not an agent id");
         }
 
         var actText = values.GetValueOrDefault("--act-id") ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6));
-        return ActId.TryFrom(actText, out var act)
-            ? new StartSessionRequest(repoName, agentId, values.GetValueOrDefault("--prompt"), worktree, act, values.GetValueOrDefault("--model"))
+        return Core.Ids.ActId.TryFrom(actText, out var act)
+            ? new StartSessionRequest(Contracts.Ids.RepoName.From(repoName.Value), AgentId.From(agentId.Value),
+                values.GetValueOrDefault("--prompt"), worktree, ActId.From(act.Value), values.GetValueOrDefault("--model"))
             : SindriErrors.InvalidInput.With($"'{actText}' is not an act id");
     }
 }

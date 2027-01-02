@@ -4,6 +4,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.RunWorkflow;
+using RunWorkflowBody = Aw.Sindri.Contracts.Workflows.Http.RunWorkflowBody;
 
 namespace Aw.Sindri.Host.Endpoints;
 
@@ -21,7 +22,8 @@ internal static class RunWorkflowEndpoint
 
             var by = callers.Current?.Actor ?? "owner";
             return (await service.Handle(new RunWorkflowRequest(parsed, body?.Payload, by, body?.Revision), ct).ConfigureAwait(false)).ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Workflows.RunWorkflowBody, Contracts.Workflows.WorkflowRunStarted>();
         return group;
     }
 }

@@ -7,6 +7,9 @@ internal static class DomainCycleRules
 {
     private const string Prefix = "Aw.Sindri.";
 
+    // The wire records (ARCH-CONTRACT-001) reference no server project, so nothing that reads them can close a cycle.
+    private const string Contracts = "Aw.Sindri.Contracts.";
+
     private static readonly HashSet<string> _launch = new(StringComparer.Ordinal) { "Launch", "Launches" };
     private static readonly HashSet<string> _boardInternals = new(StringComparer.Ordinal) { "SqliteLedger", "IViewReader", "ILedgerStore", "ILauncher", "ILaunchFiles" };
     private static readonly HashSet<string> _cardDependencies = new(StringComparer.Ordinal) { "Launch", "Launches", "Sandbox", "Profile", "Views", "Reviews" };
@@ -25,7 +28,7 @@ internal static class DomainCycleRules
 
     internal static bool Forbidden(string from, string to, string target, string origin = "")
     {
-        if (!from.StartsWith(Prefix, StringComparison.Ordinal) || !to.StartsWith(Prefix, StringComparison.Ordinal))
+        if (!from.StartsWith(Prefix, StringComparison.Ordinal) || !to.StartsWith(Prefix, StringComparison.Ordinal) || to.StartsWith(Contracts, StringComparison.Ordinal))
         {
             return false;
         }

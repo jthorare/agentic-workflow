@@ -164,7 +164,7 @@ public sealed class SystemActionsColumnsFramesTests : FrameHost
     public Task A_never_checked_sandbox_shows_Check_again() => OnUi(async () =>
     {
         Server.IndexStatusAnswer = new RouteAnswer(HttpStatusCode.OK, Typical);
-        Server.SandboxStatusAnswer = RouteAnswer.SpecShaped("sandbox-status", "never-checked");
+        Server.SandboxStatusAnswer = RouteAnswer.UiScenarios("sandbox-status", "never-checked");
         var (window, shell) = await Connected(width: 1280);
         shell.GoTo(PageId.System);
         await Until(window, () => Server.SandboxStatusCalls > 0, "the Sandbox card never read its status");

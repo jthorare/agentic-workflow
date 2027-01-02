@@ -9,7 +9,7 @@ public sealed class IndexTextTests
     private static readonly IndexSourceRow _linear = new("linear", "incremental", Usable: true, Complete: true, new DateTimeOffset(2026, 10, 27, 12, 0, 0, TimeSpan.Zero), LastCode: null);
     private const string LinearLine = "linear  complete · last sync 2026-10-27 12:00:00Z\n";
 
-    private static string Text(IndexConceptsView? concepts) => IndexText.Status(new IndexStatusView([_linear]) { Concepts = concepts });
+    private static string Text(IndexConceptsView? concepts) => IndexText.Status(CliPayload<Contracts.Context.Http.IndexStatusView>.Read(new IndexStatusView([_linear]) { Concepts = concepts }));
 
     [Fact, Trait("Lane", "unit")]
     public void A_server_without_concepts_prints_the_feed_rows_only() => Assert.Equal(LinearLine, Text(concepts: null));
@@ -50,7 +50,7 @@ public sealed class IndexTextTests
     [Fact, Trait("Lane", "unit")]
     public void With_no_record_source_the_concepts_line_still_follows_the_hint()
     {
-        var text = IndexText.Status(new IndexStatusView([]) { Concepts = new IndexConceptsView(Enabled: false) });
+        var text = IndexText.Status(CliPayload<Contracts.Context.Http.IndexStatusView>.Read(new IndexStatusView([]) { Concepts = new IndexConceptsView(Enabled: false) }));
 
         Assert.Equal("no record source is set up (fix: add one to the profile's context section)\nconcepts: off (context.conceptSynthesis or labeling is off)\n", text);
     }
@@ -60,7 +60,7 @@ public sealed class IndexTextTests
     {
         var view = new IndexStatusView([_linear]) { Store = new IndexStoreView("warn", "context.db 41 GB, its log 3.0 GB", "sindri context checkpoint") };
 
-        Assert.Equal(LinearLine + "store: context.db 41 GB, its log 3.0 GB (fix: sindri context checkpoint)\n", IndexText.Status(view));
+        Assert.Equal(LinearLine + "store: context.db 41 GB, its log 3.0 GB (fix: sindri context checkpoint)\n", IndexText.Status(CliPayload<Contracts.Context.Http.IndexStatusView>.Read(view)));
     }
 
     [Fact, Trait("Lane", "unit")]
@@ -68,10 +68,10 @@ public sealed class IndexTextTests
     {
         var view = new IndexStatusView([_linear]) { Store = new IndexStoreView("ok", "context.db 2.4 GB, its log 12.0 MB", Fix: null) };
 
-        Assert.Equal(LinearLine, IndexText.Status(view));
+        Assert.Equal(LinearLine, IndexText.Status(CliPayload<Contracts.Context.Http.IndexStatusView>.Read(view)));
     }
 
     [Fact, Trait("Lane", "unit")]
     public void A_server_without_a_store_row_prints_no_store_line() =>
-        Assert.Equal(LinearLine, IndexText.Status(new IndexStatusView([_linear]) { Store = null }));
+        Assert.Equal(LinearLine, IndexText.Status(CliPayload<Contracts.Context.Http.IndexStatusView>.Read(new IndexStatusView([_linear]) { Store = null })));
 }

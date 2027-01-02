@@ -18,7 +18,8 @@ internal static class GetSessionEndpoint
 
             var view = await service.Handle(new GetSessionRequest(session.Value), ct).ConfigureAwait(false);
             return !view.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.One(view.Value) : view.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Sessions.SessionView>();
         return group;
     }
 }

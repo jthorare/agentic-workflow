@@ -1,0 +1,57 @@
+using Aw.Sindri.Contracts.Ids;
+
+namespace Aw.Sindri.Contracts.Home.Http;
+
+/// <summary>What Sindri found when it ran a card's check on two commits. It belongs to that check and to the new commit, and is never changed.</summary>
+/// <param name="Card">The card.</param>
+/// <param name="CheckHash">The hash of the check that ran.</param>
+/// <param name="OldCommit">The commit before the repair.</param>
+/// <param name="NewCommit">The commit with the repair.</param>
+/// <param name="At">When Sindri looked up the two commits, before the first run.</param>
+/// <param name="Verdict">The verdict.</param>
+/// <param name="Reason">What it rests on.</param>
+/// <param name="Runs">Every run, the old commit first.</param>
+/// <param name="Pictures">The commits a picture was kept of.</param>
+public sealed record FixProof(
+    BoardCardId Card,
+    string CheckHash,
+    string OldCommit,
+    string NewCommit,
+    DateTimeOffset At,
+    ProofVerdict Verdict,
+    string Reason,
+    IReadOnlyList<ProofRun> Runs,
+    IReadOnlyList<ProofSide> Pictures)
+{
+    /// <summary>The check that ran, in plain words: a line per step with what it expects.</summary>
+    public IReadOnlyList<string> Steps { get; init; } = [];
+    /// <summary>Who named the old commit by hand, or null when Sindri took the one the repair branched from.</summary>
+    public string? OldNamedBy { get; init; }
+
+    /// <summary>Older rows are checks.</summary>
+    public ProofKind Kind { get; init; } = ProofKind.FixCheck;
+
+    /// <summary>SHA-256 of the staged verification pack.</summary>
+    public string? PackDigest { get; init; }
+
+    /// <summary>The Sindri runner that collected this evidence.</summary>
+    public string? Provenance { get; init; }
+
+    /// <summary>At most eight comparisons.</summary>
+    public IReadOnlyList<ProofOutcome> Outcomes { get; init; } = [];
+
+    /// <summary>The comparison that needs a person's judgment.</summary>
+    public ProofOutcomeKind? PendingSubjectiveKind { get; init; }
+
+    /// <summary>Who approved the subjective evidence.</summary>
+    public string? SubjectiveApprovedBy { get; init; }
+
+    /// <summary>When the person approved it.</summary>
+    public DateTimeOffset? SubjectiveApprovedAt { get; init; }
+
+    /// <summary>Whether a picture of this proof is gone from disk: old screenshots are deleted, the comparisons stay.</summary>
+    public bool ArtifactPruned { get; init; }
+
+    /// <summary>The proof's screens, or null when it has none.</summary>
+    public IReadOnlyList<ProofVisualBaselineSummary>? VisualBaselines { get; init; }
+}

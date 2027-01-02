@@ -1,5 +1,6 @@
 using System.Net;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Linear;
 using Aw.Sindri.Ui.Api.Linear;
 
 namespace Aw.Sindri.Ui.Testing;
@@ -34,8 +35,8 @@ internal sealed partial class FakeSindriApi
         get { lock (_gate) { return [.. _linearTriageOnCallChanges]; } }
     }
 
-    public Task<Result<LinearTriageQueue>> LinearTriage(Uri api, CancellationToken cancellationToken) =>
-        Task.FromResult(Answer<LinearTriageQueue>(api, LinearRoutes.Triage, LinearTriageAnswer));
+    public Task<Result<LinearTriagePage>> LinearTriage(Uri api, CancellationToken cancellationToken) =>
+        Task.FromResult(Answer<LinearTriagePage>(api, LinearRoutes.Triage, LinearTriageAnswer));
 
     public Task<Result<LinearTriageActResult>> ActLinearTriage(Uri api, string key, LinearTriageActBody body, CancellationToken cancellationToken)
     {

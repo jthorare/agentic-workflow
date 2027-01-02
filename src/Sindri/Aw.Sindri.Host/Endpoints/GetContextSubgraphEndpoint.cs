@@ -15,9 +15,11 @@ internal static class GetContextSubgraphEndpoint
     internal static RouteGroupBuilder MapGetContextSubgraph(this RouteGroupBuilder group)
     {
         _ = group.MapGet("/context/subgraph", static async (string[]? nodes, int? depth, string? mapVersion, IService<GetContextSubgraphRequest, SubgraphView> subgraph, CancellationToken ct) =>
-            (await subgraph.Handle(new GetContextSubgraphRequest(nodes ?? [], depth, mapVersion, FromUrl: true), ct).ConfigureAwait(false)).ToHttpResult());
+            (await subgraph.Handle(new GetContextSubgraphRequest(nodes ?? [], depth, mapVersion, FromUrl: true), ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.Http.SubgraphView>();
         _ = group.MapGroup(string.Empty).WithMetadata(BodyQueryRouteMetadata.Instance).MapMethods("/context/subgraph", [HttpMethods.Query], static async (GetContextSubgraphRequest request, IService<GetContextSubgraphRequest, SubgraphView> subgraph, CancellationToken ct) =>
-            (await subgraph.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            (await subgraph.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Context.Http.GetContextSubgraphRequest, Contracts.Context.Http.SubgraphView>();
         return group;
     }
 }

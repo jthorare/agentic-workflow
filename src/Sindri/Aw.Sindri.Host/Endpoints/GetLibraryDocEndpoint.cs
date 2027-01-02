@@ -13,7 +13,8 @@ internal static class GetLibraryDocEndpoint
         {
             var answer = await service.Handle(new GetLibraryDocRequest(doc), ct).ConfigureAwait(false);
             return answer.IsError || callers.Current?.Class != CallerClass.Session ? answer.ToHttpResult() : fencing.Doc(answer.Value);
-        });
+        })
+            .WithContract<Contracts.Home.Http.GetLibraryDocResponse>();
         return group;
     }
 }

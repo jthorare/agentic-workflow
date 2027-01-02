@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts;
 
 namespace Aw.Sindri.Ui.Api;
 
@@ -22,12 +23,12 @@ internal partial interface ISindriApi
     /// <param name="request">The pins to set or remove and the profile hash the sheet read.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The started job, SND-CONTEXT-171..177 for a refused pin, SND-PROFILE-003 when the profile moved, or SND-UI-002/003 (an agent session may start it too).</returns>
-    public Task<Result<JobStarted>> PinConcepts(Uri api, Context.PinConceptsBody request, CancellationToken cancellationToken);
+    public Task<Result<JobStarted>> PinConcepts(Uri api, Contracts.Context.PinConceptsBody request, CancellationToken cancellationToken);
 
     /// <summary>POST /sindri/context/pages (SetPages, job class): writes the pages to the profile and never approves. Sent once; the app never retries on its own.</summary>
     /// <param name="api">The base URL.</param>
     /// <param name="request">The pages to set or remove and the profile hash the sheet read.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The started job, SND-CONTEXT-250..256 for a refused page, SND-PROFILE-003 when the profile moved, or SND-UI-002/003 (an agent session may start it too).</returns>
-    public Task<Result<JobStarted>> SetContextPages(Uri api, Context.PagesSetBody request, CancellationToken cancellationToken);
+    public Task<Result<JobStarted>> SetContextPages(Uri api, Contracts.Context.PagesSetBody request, CancellationToken cancellationToken);
 }

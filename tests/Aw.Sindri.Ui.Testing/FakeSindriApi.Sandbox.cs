@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Ui.Api.Sandbox;
+using Aw.Sindri.Contracts.Sandbox;
 
 namespace Aw.Sindri.Ui.Testing;
 
@@ -12,16 +12,16 @@ internal sealed partial class FakeSindriApi
     private int _sandboxCheckCalls;
 
     /// <summary>GET /sindri/sandbox/status' answer: ready by default.</summary>
-    public RouteAnswer SandboxStatusAnswer { get; set; } = RouteAnswer.SpecShaped("sandbox-status", "ready");
+    public RouteAnswer SandboxStatusAnswer { get; set; } = RouteAnswer.UiScenarios("sandbox-status", "ready");
 
     /// <summary>GET /sindri/sandbox/check's answer: still failing by default.</summary>
-    public RouteAnswer SandboxCheckAnswer { get; set; } = RouteAnswer.SpecShaped("sandbox-check", "still-failing");
+    public RouteAnswer SandboxCheckAnswer { get; set; } = RouteAnswer.UiScenarios("sandbox-check", "still-failing");
 
     /// <summary>GET /sindri/sandbox/denials' answer: a few denials by default.</summary>
-    public RouteAnswer SandboxDenialsAnswer { get; set; } = RouteAnswer.SpecShaped("sandbox-denials", "some");
+    public RouteAnswer SandboxDenialsAnswer { get; set; } = RouteAnswer.UiScenarios("sandbox-denials", "some");
 
     /// <summary>POST /sindri/sandbox/allow's answer: needs your approval by default.</summary>
-    public RouteAnswer SandboxAllowAnswer { get; set; } = RouteAnswer.SpecShaped("sandbox-allow", "allowed");
+    public RouteAnswer SandboxAllowAnswer { get; set; } = RouteAnswer.UiScenarios("sandbox-allow", "allowed");
 
     /// <summary>Held open until set: a Check again received while it was set waits for it.</summary>
     public TaskCompletionSource? SandboxCheckGate { get; set; }

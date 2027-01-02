@@ -14,16 +14,19 @@ internal static class WakeEndpoints
         {
             var read = await service.Handle(new GetCardAgentRequest(card), ct).ConfigureAwait(false);
             return !read.IsError && BoardEndpoints.Fenced(callers, fence) ? fencing.Seat(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Boards.Http.CardAgentSeat>();
         return group;
     }
 
     internal static RouteGroupBuilder MapWakeWrites(this RouteGroupBuilder group)
     {
         _ = group.MapPost("/agents/wake", static async (WakeCardAgentRequest request, IService<WakeCardAgentRequest, WakeCardAgentResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardWakeBody, Contracts.Boards.CardWakeResult>();
         _ = group.MapPost("/agents/wake/cancel", static async (CancelCardWakeRequest request, IService<CancelCardWakeRequest, CancelCardWakeResponse> service, CancellationToken ct)
-            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult());
+            => (await service.Handle(request, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Boards.CardWakeCancelBody, Contracts.Boards.CardWakeCancelResult>();
         return group;
     }
 }

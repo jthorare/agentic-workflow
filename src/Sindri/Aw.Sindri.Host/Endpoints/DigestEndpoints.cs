@@ -13,7 +13,8 @@ internal static class DigestEndpoints
         {
             var read = await service.Handle(new GetDigestRequest(), ct).ConfigureAwait(false);
             return !read.IsError && TodoEndpoints.Fenced(callers, fence) ? fencing.Digest(read.Value) : read.ToHttpResult();
-        });
+        })
+            .WithContract<Contracts.Home.Http.GetDigestResponse>();
         return group;
     }
 }

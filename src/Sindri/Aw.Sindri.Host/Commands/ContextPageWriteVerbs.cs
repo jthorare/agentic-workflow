@@ -1,12 +1,13 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Aw.Context.Core;
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Home.Http;
+using Aw.Sindri.Contracts.Jobs.Http;
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Features.GetJob;
-using Aw.Sindri.Features.SetPages;
+using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
+using JobStartedResponse = Aw.Sindri.Contracts.Jobs.Http.JobStartedResponse;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -44,7 +45,7 @@ internal sealed partial class ContextPageWriteVerbs(ControlPlaneClient client, O
             return await output.Error(down).ConfigureAwait(false);
         }
 
-        var started = await client.Post<SetPagesRequest, JobStartedResponse>("/sindri/context/pages", request.Value, interrupt).ConfigureAwait(false);
+        var started = await client.Post<SetPagesRequest, JobStartedResponse>(SindriRoutes.JobSetContextPages, request.Value, interrupt).ConfigureAwait(false);
         if (started.IsError)
         {
             return ContextExit.For(started.Error, await output.Error(started.Error).ConfigureAwait(false));
@@ -88,12 +89,19 @@ internal sealed partial class ContextPageWriteVerbs(ControlPlaneClient client, O
         if (line.FromFile is { } path)
         {
             var read = await FromFile(path, ct).ConfigureAwait(false);
-            return read.IsError ? read.Error : new SetPagesRequest(Set: read.Value, IfHash: line.IfHash, DryRun: line.DryRun);
+            return read.IsError ? read.Error : new SetPagesRequest(Set: [.. read.Value.Select(ToContract)], IfHash: line.IfHash, DryRun: line.DryRun);
         }
 
-        var page = new PageSettings(line.Id, line.Name, line.Repo, line.Surface, line.Actions.Count == 0 ? null : line.Actions);
+        var page = new Contracts.Setup.Http.PageSettings(line.Id, line.Name, line.Repo, line.Surface, Actions(line.Actions));
         return new SetPagesRequest(Set: [page], IfHash: line.IfHash, DryRun: line.DryRun);
     }
+
+    private static Contracts.Setup.Http.PageSettings ToContract(PageSettings page) =>
+        new(page.Id is { } id ? Contracts.Ids.PagePinId.From(id.Value) : null, page.Name, page.Repo, page.Surface, Actions(page.Actions));
+
+    private static List<Contracts.Setup.Http.PageActionSettings>? Actions(IReadOnlyList<PageActionSettings>? actions) =>
+        actions is not { Count: > 0 } ? null : [.. actions.Select(static action => new Contracts.Setup.Http.PageActionSettings(
+            action.Id is { } id ? Contracts.Ids.PageActionPinId.From(id.Value) : null, action.Name, action.Action, action.Concepts))];
 
     // The file is a profile fragment: 'index: pages: [...]' (the shape the profile has) or a bare 'pages:' list. It is read with the profile's own reader, so a typo is named with its key path.
     private async Task<Result<IReadOnlyList<PageSettings>>> FromFile(string path, CancellationToken ct)

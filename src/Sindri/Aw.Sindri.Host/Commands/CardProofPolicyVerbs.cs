@@ -1,10 +1,7 @@
 using Aw.Kernel;
+using Aw.Sindri.Contracts.Boards.Http;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.CardContracts;
-using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.FixProofs;
-using Aw.Sindri.Features.Boards.FixProofs;
-using Aw.Sindri.Host.Endpoints;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -72,17 +69,14 @@ internal sealed class CardProofPolicyVerbs(ControlPlaneClient client, Output out
 
     private async Task<int> Accept(BoardCardArgs parsed, CancellationToken ct)
     {
-        var body = new FixProofEndpoints.AcceptProofBaselineBody((parsed.Value("--head") ?? string.Empty).ToLowerInvariant(), parsed.Value("--baseline-key"),
+        var body = new AcceptProofBaselineBody((parsed.Value("--head") ?? string.Empty).ToLowerInvariant(), parsed.Value("--baseline-key"),
             parsed.Has("--accept-all"));
         var route = "/sindri/board-cards/" + Uri.EscapeDataString(parsed.Words[0]) + "/proof/accept-baseline";
-        var answer = await client.Post<FixProofEndpoints.AcceptProofBaselineBody, AcceptProofBaselineResponse>(route, body, ct).ConfigureAwait(false);
+        var answer = await client.Post<AcceptProofBaselineBody, AcceptProofBaselineResponse>(route, body, ct).ConfigureAwait(false);
         return answer.IsError ? await Say(answer.Error).ConfigureAwait(false)
             : parsed.Has("--json") ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
             : await output.Text($"accepted {string.Join(", ", answer.Value.Value.Accepted)}\n", 0).ConfigureAwait(false);
     }
-
-    // what the card's history says about a policy or an accepted picture
-    internal static string Words(BoardCardHistoryRow line) => line.Change == BoardCardChange.ProofPolicySet ? "proof policy" : "new picture accepted";
 
     private Task<int> Say(Error error) => End(
         error, Array.Exists(_refusals, p => error.Code.StartsWith(p, StringComparison.Ordinal)) && error.Code != SindriErrors.ProofStoreUnusable.Code
