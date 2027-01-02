@@ -254,7 +254,7 @@ public sealed class LibraryRootsTests
 
         await card.Form.Save(Token);
 
-        Assert.Contains("a session can't change them", card.Form.FormError, StringComparison.Ordinal);
+        Assert.Contains("Only the owner may do this", card.Form.FormError, StringComparison.Ordinal);
         Assert.Contains("SND-AUTH-002", card.Form.FormError, StringComparison.Ordinal);
         Assert.Equal((true, true, string.Empty), (card.Form.IsOpen, card.Form.HasFormError, card.Form.NameError));
     }

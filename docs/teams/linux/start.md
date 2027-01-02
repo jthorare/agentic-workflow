@@ -22,7 +22,8 @@ The owner starts this team with one line: "Read docs/teams/linux/start.md and go
 - [delivery.md](../delivery.md) names the skill for each kind of work. The skill files of the checkout count, also when the installed ones are older. A builder pushes after every built piece.
 - **Clawban's polish and experience are the measure for each screen.** Read "How it must look and feel" in [the protocol](../protocol.md#how-it-must-look-and-feel) before you draw or review one, and put it into the brief. A card with a counterpart in Clawban is ported by [the porting rule](../protocol.md#porting-from-clawban).
 - A new helper that wrote none of the code reviews the exact head. For a screen, another one looks at the real app and uses it. The builder repairs what blocks.
-- Only you merge, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
+- Only you merge, also where the order says a builder merges, and only that exact head ([the protocol](../protocol.md), section 5). Then comment `done` on the issue and take the next card.
+- When work changes engine files (`Workflows/**`, `Features/Launching/**`), read that exact head within an hour.
 - After each of these steps, update your note ([handoff.md](../handoff.md)).
 - Never end a turn waiting for the owner. Ask in your session, and go on with other work.
 

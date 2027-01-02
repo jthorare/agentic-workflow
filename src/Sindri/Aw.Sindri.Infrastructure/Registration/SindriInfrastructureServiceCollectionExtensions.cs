@@ -395,7 +395,7 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
     // 'profile set' (#1740): the in-place key writer and the reader that checks its result before it is written.
     private static IServiceCollection AddProfileEditing(this IServiceCollection services, Func<string, string?> environment)
         => services
-            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>().AddSingleton<IProfileListWriter, YamlProfileKeyWriter>()
+            .AddSingleton<IProfileKeyWriter, YamlProfileKeyWriter>().AddSingleton<IProfileListWriter, YamlProfileKeyWriter>().AddSingleton<IProfileVaultWriter, YamlProfileKeyWriter>()
             .AddSingleton<IProfileTextParser>(sp =>
                 new YamlProfileTextParser(sp.GetRequiredService<JsonSerializerOptions>(), () =>
                     HeavyCap.Read(environment, sp.GetRequiredService<SindriSettings>().StateDirectory)));

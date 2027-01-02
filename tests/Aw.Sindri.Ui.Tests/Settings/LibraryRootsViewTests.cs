@@ -129,7 +129,7 @@ public sealed class LibraryRootsViewTests
         Settle(window);
 
         Assert.Equal((true, false, false), (Find<TextBlock>(window, "LibraryFormNameError").IsEffectivelyVisible, Find<TextBlock>(window, "LibraryFormPathError").IsEffectivelyVisible, Find<TextBlock>(window, "LibraryFormError").IsEffectivelyVisible));
-        Assert.Contains("isn't a name", Find<TextBlock>(window, "LibraryFormNameError").Text, StringComparison.Ordinal);
+        Assert.Contains("isn't a vault name", Find<TextBlock>(window, "LibraryFormNameError").Text, StringComparison.Ordinal);
         Assert.True(Find<Border>(window, "LibraryForm").IsEffectivelyVisible);
     });
 

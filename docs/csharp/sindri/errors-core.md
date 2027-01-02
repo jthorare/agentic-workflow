@@ -17,7 +17,7 @@ Part of the [Sindri C# contract](../sindri.md).
 | `SND-LEASE-003` | A write carried a stale epoch |
 | `SND-LEASE-004` | Nothing is saved right now: the ledger was too busy to renew the lease. Sindri goes on by itself |
 | `SND-LIB-001` | A bad `context.sources.library` key (the message names the key path and the allowed values), including a root at `/`, the home folder, or (for a vault) a folder holding `$AW_SINDRI_HOME`, or a root inside another |
-| `SND-LIB-404` | No design doc the caller may read has that id: "No design doc '<id>'; `sindri library list` names them" (`GET /sindri/library/{doc}`, 404; PR review page spec §9) |
+| `SND-LIB-404` | No design doc the caller may read has that id: "No design doc '<id>'; `sindri library list` names them" (`GET /sindri/library/{doc}`, 404; PR review page spec §9). Also a remove that names no added folder |
 | `SND-LINEAR-002` | A Linear write with no usable write key (403): "Sindri has no Linear write key (fix: Settings, Connections, Linear, add a write key)" |
 | `SND-LINEAR-003` | `GET /sindri/linear/lookups/{team}` for a team Context holds nothing for while the profile picks teams (403): "Sindri only reads teams you picked; OPS isn't one (fix: Settings, Connections, Linear, add OPS)" |
 | `SND-LINEAR-006` | A Linear edit, comment or new issue named an id the issue's team doesn't have, or an edit changed a field without sending the value it opened (400): "stateId isn't one of ENG's states (fix: read the lookups again and pick a state from them)", "title has no opened value (fix: send the value you opened with each field you change)" |
