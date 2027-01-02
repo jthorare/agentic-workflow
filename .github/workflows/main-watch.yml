@@ -1,0 +1,156 @@
+# Main watch — every 6 hours every C# test but Lane=heavy on main, and the whole solution's format check. A pull request runs only
+# what it can reach (ci.yml), so this finds what two merges break together and what a test reads at run time. No quarantined test is left
+# out here: the reports are what quarantine.yml reads (docs/testing/quarantine.md). main-build.yml builds every push to main.
+#
+# It is not scripts/main-watch.sh, the loop on the team's linux computer: that one names the commit to blame and marks good versions.
+# Same workflow rules as ci.yml, with one exception: the alert job may write issues, and it runs no code of the repo.
+name: Main watch
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-watch
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Every .NET test (main)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: dotnet build
+        run: dotnet build AgenticWorkflow.slnx --no-restore --configuration Release -warnaserror
+      - name: Every test has a lane (LANE-TEST-002)
+        run: bash scripts/ci/check-test-lanes.sh
+      - name: Fetch the pinned Temporal binaries
+        run: |
+          scripts/binaries-lock.sh fetch temporal
+          scripts/binaries-lock.sh fetch temporal-test-server
+      - name: Git does no maintenance behind a test
+        # ci.yml says why: a detached 'git maintenance run --auto' can delete a folder that a test is just making.
+        run: git config --global maintenance.auto false
+      - name: Install zsh for the ssh link script tests
+        run: command -v zsh || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+      - name: dotnet test
+        id: test
+        # The command of ci.yml without the quarantine's filter.
+        run: >-
+          bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh --
+          dotnet test --solution AgenticWorkflow.slnx --no-build --configuration Release --results-directory TestResults
+          --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+      - name: Test reports lost to a name clash
+        run: bash scripts/ci/lost-reports.sh TestResults Release
+      - name: Per-test lane cap (LANE-TEST-001/002)
+        run: dotnet run --project tests/Aw.LaneCap.Testing --configuration Release --no-build -- TestResults
+      - name: Lane budgets per package
+        if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
+        run: node scripts/ci/lane-budgets.mjs --from-results TestResults
+      - name: Keep main's test reports
+        # Two weeks of main's reports, so a test that fails now and then can be found. The names in them are the runner's.
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-ctrf
+          path: TestResults/*.ctrf
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: The native judge, for the hooks in the sandbox
+        run: bash src/Judge/aot-smoke/run.sh
+      - name: Install bubblewrap and socat
+        # After the steps above, as in ci.yml: they run on the runner as it ships. The profile is explained there.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n  include if exists <local/bwrap>\n}\n' | sudo tee /etc/apparmor.d/bwrap >/dev/null
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+          bwrap --ro-bind / / --unshare-user --unshare-net true && echo "bwrap: user namespace ok"
+      - name: Sindri host smoke
+        run: bash src/Sindri/aot-smoke/run.sh
+      - name: Tests that need a real sandbox
+        # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
+        # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
+        run: |
+          bash providers/claude/install-hooks.sh
+          stamp="$HOME/.agentic-workflow/bin/cs/ci-sandbox"
+          mkdir -p "$stamp"
+          cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
+          ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
+          bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
+
+  format:
+    name: .NET format (main)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: NuGet package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/packages.lock.json') }}
+      - name: dotnet restore (locked, signature-verified)
+        run: bash scripts/dotnet-verify-packages.sh
+      - name: Build the DI generator for dotnet format
+        # On a clean checkout the formatter needs the analyzer DLL to see generated references to board handlers (MA0182).
+        run: bash scripts/heavy.sh --light dotnet build src/Aw.Generators/Aw.Generators.csproj --no-restore -warnaserror
+      - name: dotnet format
+        run: dotnet format AgenticWorkflow.slnx --verify-no-changes -v q
+
+  alert:
+    name: Open an issue
+    needs: [test, format]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # No checkout and no action: nothing from the repo runs beside a token that can write.
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, or add the run to the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The 6-hourly test run failed on main"
+          body="main-watch.yml failed: $RUN_URL"
+          open="$(gh issue list --state open --limit 200 --json number,title,author \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t and .author.is_bot)][0].number // empty')"
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

@@ -11,7 +11,7 @@ namespace Aw.Sindri.Tests.WorkflowsPageP1e;
 public sealed class WorkflowTemplatesRouteTests
 {
     [Fact(Timeout = 60_000)]
-    public async Task The_templates_route_answers_A_B_and_C_with_the_fields_the_start_screen_shows()
+    public async Task The_templates_route_answers_every_template_with_the_fields_the_start_screen_shows()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var host = await GoldenHost.Start(temporary: true, ct, SeededMcp.Profile);
@@ -20,12 +20,12 @@ public sealed class WorkflowTemplatesRouteTests
 
         Assert.Equal(System.Net.HttpStatusCode.OK, answer.Status);
         var rows = JsonDocument.Parse(answer.Body).RootElement.GetProperty("templates").EnumerateArray().ToList();
-        Assert.Equal(["A", "B", "C"], rows.Select(static r => r.GetProperty("id").GetString()), StringComparer.Ordinal);
+        Assert.Equal(["A", "B", "C", "D"], rows.Select(static r => r.GetProperty("id").GetString()), StringComparer.Ordinal);
         Assert.All(rows, r =>
         {
             Assert.False(string.IsNullOrWhiteSpace(r.GetProperty("title").GetString()));
             Assert.True(r.GetProperty("steps").GetInt32() >= 2);
-            Assert.Equal("connection:github", Assert.Single(r.GetProperty("needs").EnumerateArray()).GetString());
+            Assert.Equal(r.GetProperty("id").GetString() == "D" ? [] : ["connection:github"], r.GetProperty("needs").EnumerateArray().Select(static n => n.GetString()), StringComparer.Ordinal);
             Assert.Equal(JsonValueKind.Null, r.GetProperty("lastRunAt").ValueKind);
         });
     }

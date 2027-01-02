@@ -18,11 +18,12 @@ internal static class PhoneTabs
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards) { Id = PhoneTabId.Boards },
         Placeholder(PhoneTabId.Projects, "Projects", PhoneIcons.Projects),
         Placeholder(PhoneTabId.Reviews, "Reviews", PhoneIcons.Reviews),
-        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock),
+        new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock, c.Snapshots),
             static () => new NeedsYouView(), PhoneIcons.NeedsYou) { Id = PhoneTabId.NeedsYou },
         new("Mate", Mate, static () => new PhoneMateView(), PhoneIcons.Mate) { Id = PhoneTabId.Mate, Beside = static () => new MateRowView() },
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall) { Id = PhoneTabId.Wall },
-        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock), static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
+        new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, c.Snapshots),
+            static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
     ]);
 
     private static PhoneTabKind Placeholder(PhoneTabId id, string label, string icon) =>
@@ -86,7 +87,7 @@ internal static class PhoneTabs
             CanReview = () => context.ReviewRequested is not null,
             Mate = context.OpenMateWithPrompt,
             Explain = error => context.FeatureMismatch(status: null, error.Code, "this board action") ?? error.Message,
-        }, context.Clock);
+        }, context.Clock, context.Snapshots);
         context.BoardRequested = boards.Request;
         return boards;
     }

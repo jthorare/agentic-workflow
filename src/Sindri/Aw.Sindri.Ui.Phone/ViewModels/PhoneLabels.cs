@@ -78,6 +78,9 @@ internal static class PhoneLabels
 
     internal static string StillStarting(string name) => $"{name} is still starting. This phone tries again by itself.";
 
+    /// <summary>Under a tab that shows what was kept on the phone, until the computer was read again.</summary>
+    internal static string Kept(string time) => $"As of {time}. Buttons work after the next read.";
+
     internal static string Reconnecting(string name) => $"Reconnecting to {name}…";
 
     internal const string NoAnswerYet = "no answer yet";

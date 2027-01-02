@@ -190,7 +190,7 @@ internal sealed partial class CardTalk
 
     private async Task Free()
     {
-        if (_askedRelease is not { } reply)
+        if (IsHeld || _askedRelease is not { } reply)
         {
             return;
         }

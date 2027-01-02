@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Snapshots;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -11,6 +12,9 @@ internal sealed class PhoneBook(IPhoneStore store)
 {
     private readonly Lock _lock = new();
     private PhoneData _data = store.Load();
+
+    /// <summary>Gets what the tabs of the saved computers showed last. It goes with the computer.</summary>
+    internal SnapshotCache Snapshots { get; } = new(store.Snapshots);
 
     /// <summary>Gets what is kept.</summary>
     internal PhoneData Data
@@ -38,12 +42,17 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
-            if (Find(computer.Id) is null)
+            if (Find(computer.Id) is not { } known)
             {
                 Save(_data with { Computers = [.. _data.Computers, new SavedComputer(computer)] });
             }
             else
             {
+                if (!SamePlace(known.Computer, computer))
+                {
+                    Snapshots.Wipe(computer.Id.Value);   // why: another address may be another computer
+                }
+
                 Change(computer.Id, saved => (saved.Computer.User == computer.User ? saved : Moved(saved, new KeyLeft(saved.Computer.User, KeyHost(saved)))) with
                 {
                     Computer = computer,
@@ -117,6 +126,7 @@ internal sealed class PhoneBook(IPhoneStore store)
     {
         lock (_lock)
         {
+            Snapshots.Wipe(id.Value);   // first: an app that is killed in between leaves no snapshot without its computer
             Save(_data with { Computers = [.. _data.Computers.Where(c => c.Computer.Id != id)] });
             store.ForgetChats(id.Value);
         }
@@ -141,6 +151,8 @@ internal sealed class PhoneBook(IPhoneStore store)
             Save(_data with { LockOn = on, LockAfter = after });
         }
     }
+
+    private static bool SamePlace(Computer one, Computer other) => one.Host == other.Host && one.User == other.User && one.Port == other.Port;
 
     private static string KeyHost(SavedComputer saved) => saved.PinnedHost ?? saved.Computer.Host;
 

@@ -14,8 +14,19 @@ internal static partial class PhoneFixtures
         ["6c-boards-nineteen"] = static () => Home(LinkState.Connected(7415), sample: new Sample { BoardCount = 19 }),
         ["6q-boards-card-gone"] = CardGone,
         ["6r-card-link-failed"] = LinkFailed,
+        ["6n-boards-kept"] = static () => Kept("Boards"),
+        ["7n-needs-you-kept"] = static () => Kept("Needs You"),
+        ["10n-usage-kept"] = static () => Kept("Usage"),
         ["L3b-lock-settings-refused"] = LockRefused,
     };
+
+    private static HomeViewModel StillAway(LinkFailure why)
+    {
+        var home = Home(LinkState.Failed(why));
+        // why: a next try long past reads "Trying now", so the picture shows that line and doesn't change with the clock
+        home.Follow(LinkState.Reconnecting(6, detail: null, why) with { NextTry = DateTimeOffset.UnixEpoch });
+        return home;
+    }
 
     private static KeyLineViewModel CopyRefused()
     {

@@ -103,7 +103,7 @@ STUB
 # the two wrappers only run the command after --
 chmod +x "$WORK/bin/dotnet"
 mkdir -p "$WORK/ci"
-cp "$SCRIPT" "$ROOT/scripts/ci/affected-tests.sh" "$WORK/ci/"
+cp "$SCRIPT" "$ROOT/scripts/ci/affected-tests.sh" "$ROOT/scripts/ci/affected-projects.mjs" "$WORK/ci/"
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\nshift\nexec "$@"\n' | tee "$WORK/ci/shm-tmp.sh" > "$WORK/ci/tmp-leak-check.sh"
 export WORK

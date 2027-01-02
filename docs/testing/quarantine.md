@@ -13,7 +13,7 @@ A test that fails now and then on main stops every pull request it meets. The qu
 
 ## What happens
 
-1. `ci.yml` runs every test on main and keeps the reports for 14 days (`main-ctrf`).
+1. Every 6 hours `.github/workflows/main-watch.yml` runs every test on main and keeps the reports for 14 days (`main-ctrf`).
 2. Every 6 hours `.github/workflows/quarantine.yml` reads them. It compares them with `.github/quarantine.json` on main.
 3. When the list has to change, the workflow moves the branch `ci/quarantine-sync` and opens or updates one pull request. It opens an issue per listed test, and closes the issue when the test leaves.
 4. The owner merges the pull request.

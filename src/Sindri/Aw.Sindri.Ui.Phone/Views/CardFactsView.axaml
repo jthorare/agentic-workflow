@@ -13,7 +13,7 @@
         <TextBlock Classes="phone-strong" Text="{Binding Face.Pull.Heading}" TextWrapping="Wrap" />
         <TextBlock Classes="phone-caption" Text="{Binding Face.Pull.Line}" TextWrapping="Wrap" />
         <Button Classes="phone small" Content="Open in Reviews" Command="{Binding Review}" IsVisible="{Binding CanReview}" />
-        <Button Classes="phone small primary" Content="Merge…" Command="{Binding Merge}" IsVisible="{Binding CanMerge}" />
+        <Button Classes="phone small primary" Content="Merge…" Command="{Binding Merge}" IsVisible="{Binding CanMerge}" IsEnabled="{Binding IsConfirmed}" />
       </StackPanel>
     </Border>
 

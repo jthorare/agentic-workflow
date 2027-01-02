@@ -7,7 +7,7 @@ using Aw.Sindri.Ui.ViewModels.Agents;
 namespace Aw.Sindri.Ui.ViewModels.Mate;
 
 /// <summary>
-/// The Centralized Mate's drawer (Boards PR 8): a layer over the page, opened by Cmd+Shift+M (Ctrl+Shift+M elsewhere), that holds one live terminal on the Mate's session (<c lang="text">claude-code/snd-mate</c>).
+/// The Centralized Mate's drawer (Boards PR 8): a panel beside the page, opened by Cmd+Shift+M (Ctrl+Shift+M elsewhere), that holds one live terminal on the Mate's session (<c lang="text">claude-code/snd-mate</c>).
 /// Opening reads GET /sindri/mate; when the session runs, the terminal attaches, and when it doesn't, the drawer offers Start (POST /sindri/mate/restart). Closing cancels the read and the stream, never the Mate:
 /// its session stays up for the next open, and a start in flight finishes (it has its own limit; closing the drawer must not leave the Mate half replaced).
 /// Keys, pastes and the fitted size go to the session's socket through <see cref="SendKey"/>, <see cref="SendPaste"/> and <see cref="Fit"/>.

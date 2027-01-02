@@ -95,7 +95,9 @@ public static class ChildEnvironment
         return start;
     }
 
-    private static Dictionary<string, string> Current() =>
+    /// <summary>This process's variables.</summary>
+    /// <returns>A copy by name.</returns>
+    internal static Dictionary<string, string> Current() =>
         Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
             .Select(static e => (Name: (string)e.Key, Value: e.Value as string))
             .Where(static e => e.Value is not null)

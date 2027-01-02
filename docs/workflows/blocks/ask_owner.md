@@ -9,6 +9,7 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 | `question` | text | The question. |
 | `choices` | list of text, optional | The answers to pick from. With choices, an answer must be one of them, unless `freeText` is on. |
 | `freeText` | true or false, optional | With choices, also take a typed answer. The card and the run page show the buttons and a text box. Off by default. |
+| `humanOnly` | true or false, optional | Only you may answer, at this computer: an agent session, the home Mate, a service and a paired phone are refused with `SND-AUTH-002`, and the question stays open. The inbox triage is not asked about it. Write `true` or `false` out; a reference is refused. Off by default. |
 | `timeout` | text, optional | How long to wait: `90s`, `15m`, `2h`, `1d`, `1h30m`. Without it the node waits until someone answers or the run is cancelled. |
 | `default` | text, optional | What `answer` holds when the node times out (empty text when missing). With choices it must be one of them. |
 | `observed` | text, optional | What was seen and led to the question. |
@@ -25,13 +26,14 @@ Asks a question and waits for the answer. The question is a row on the Needs-you
 |---|---|---|
 | `answer` | string | The answer, or the `default` at a timeout. |
 | `answeredBy` | string | `human:<client>` (a person, e.g. `human:cli`), `session:launch:<launch id>` (a session Sindri launched), `session:<client>` (any other session, e.g. `session:mcp`), or `timeout`. |
+| `humanOnly` | boolean | `true` when only you could answer. Missing otherwise. |
 | `note` | string | The note sent with the answer. Empty without one, and at a timeout. |
 
 Branches: `answered` and `timeout`.
 
 ## Answering
 
-Anyone may answer, and the answer is attributed to the one who gave it:
+Anyone may answer a question without `humanOnly`, and the answer is attributed to the one who gave it:
 
 - `sindri answer <run>/<node> --text "ship it"` or `--choice yes`, with an optional `--note "after the freeze"` (`POST /sindri/workflow-runs/{run}/nodes/{node}/answer`); for a node in a `for_each` loop add `--item <n>` (the body's optional `item`; the note is the body's optional `note`);
 - the MCP tool `workflow_answer` with `run`, `node`, one of `text` or `choice`, an optional `note`, and `item` for a node in a loop.

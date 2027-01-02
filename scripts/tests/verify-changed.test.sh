@@ -494,7 +494,7 @@ assert_eq "a dry run produces no gate input" "" "$(cat "$TMPROOT/plan.json")"
 
 # The stock command pins cwd and invokes the toolkit by absolute path.
 mkdir -p "$TMPROOT/broken-checkout" "$SCRATCH_REPO/scripts/ci"
-cp "$REPO/scripts/ci/affected-tests.sh" "$SCRATCH_REPO/scripts/ci/"
+cp "$REPO/scripts/ci/affected-tests.sh" "$REPO/scripts/ci/affected-projects.mjs" "$SCRATCH_REPO/scripts/ci/"
 cp "$SCRIPT" "$SCRATCH_REPO/scripts/verify-changed.sh"
 rc=0
 (cd "$TMPROOT/broken-checkout" && /bin/bash "$SCRATCH_REPO/scripts/verify-changed.sh" --base HEAD --json --report-only --roi-log "$metrics") \
@@ -530,7 +530,8 @@ assert_not_contains "metrics omit tool output" "$(cat "$metrics")" "Aw.Slop"
 
 make_scratch_repo "report-launch"
 echo "# changed" >> "$SCRATCH_REPO/deps.yaml"
-printf '%s\n' '#!/bin/bash' 'exit 127' > "$SCRATCH_BIN/node"
+# only the check can't start: the choice of test projects runs on node too
+printf '%s\n' '#!/bin/bash' 'case "$1" in */check-deps.mjs|check-deps.mjs) exit 127 ;; esac' "exec '$(command -v node)' \"\$@\"" > "$SCRATCH_BIN/node"
 chmod +x "$SCRATCH_BIN/node"
 rc=0
 PATH="$SCRATCH_BIN:$PATH" /bin/bash "$SCRIPT" --root "$SCRATCH_REPO" --no-fetch --report-only \
@@ -544,7 +545,7 @@ make_scratch_repo "report-runner"
 report_tools="$TMPROOT/report-tools"
 mkdir -p "$report_tools/ci"
 cp "$SCRIPT" "$report_tools/verify-changed.sh"
-cp "$REPO/scripts/ci/affected-tests.sh" "$report_tools/ci/"
+cp "$REPO/scripts/ci/affected-tests.sh" "$REPO/scripts/ci/affected-projects.mjs" "$report_tools/ci/"
 echo 'exit 2' > "$SCRATCH_REPO/scripts/tests/example.test.sh"
 runner_args=(--root "$SCRATCH_REPO" --no-fetch --json --report-only)
 for mode in missing crashed no-result bad-result sandbox; do

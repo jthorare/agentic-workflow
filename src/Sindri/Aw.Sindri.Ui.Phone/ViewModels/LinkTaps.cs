@@ -1,5 +1,6 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
+using Aw.Sindri.Ui.Phone.Snapshots;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Calls">Makes the one client that a computer's tabs and their live reads share.</param>
 /// <param name="Pages">Makes a computer's tabs.</param>
 /// <param name="Live">Makes what keeps them current.</param>
+/// <param name="Snapshots">What the tabs of each computer showed last.</param>
 /// <param name="Clock">Times how long the link has been away.</param>
 internal sealed record LinkTaps(
     Func<Task> Stop,
@@ -28,4 +30,5 @@ internal sealed record LinkTaps(
     Func<Computer, SindriApiClient> Calls,
     Func<Computer, SindriApiClient, Func<Uri>, Action<PhonePage>, IReadOnlyList<PhonePage>> Pages,
     Func<SindriApiClient, Func<Uri>, Func<Task<long>>, LiveReads> Live,
+    SnapshotCache Snapshots,
     TimeProvider Clock);

@@ -4,6 +4,10 @@ Agentic Workflow gives AI coding agents the same 64 native skills in **Claude Co
 
 There is one canonical core: skills, hook logic, MCP servers, and judge. Each provider gets a thin adapter on top. Skills describe *capabilities* ("ask the user", "spawn a subagent", "call an MCP tool"), and each provider maps those to its own tools. See [Providers](#providers) and [`planning/PROVIDERS.md`](planning/PROVIDERS.md).
 
+[![Watch the Sindri walkthrough: a board with agents at work (55-second video)](docs/images/sindri-walkthrough.jpg)](https://github.com/jthorare/agentic-workflow/releases/download/media-sindri-demo/sindri-walkthrough.mp4)
+
+*Sindri on the desktop and on an iPhone Duo, in 55 seconds. Everything in the video is seeded demo data.*
+
 > **New here?** Start with the onboarding guide: [`ONBOARDING.md`](ONBOARDING.md), or the visual walkthrough in [`docs/onboarding.html`](docs/onboarding.html) (open it in a browser).
 
 > **Invoking skills:** the examples below use `/<name>` (Claude Code, Cursor). In Codex, use `$<name>`. For example, `$review` instead of `/review`.
