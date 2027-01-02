@@ -58,4 +58,21 @@ mine --dir "$reviews" --min-count 1 > "$tmp/second"
 cmp "$tmp/first" "$tmp/second"
 jq -e '.candidateCount == 12 and (.candidates | length == 10) and
   [.candidates[].count][:3] == [4,3,1] and [.candidates[].samplePaths[]] == ["src/a.cs"]' "$tmp/first" >/dev/null
+
+# Repeated reviews of one pull request are one occurrence, also those saved before it had a number.
+rounds="$tmp/rounds"
+mkdir "$rounds"
+round() {
+  review "$rounds/$1.json" "Same finding" "src/$1.cs"
+  jq --argjson pr "$2" '.pr = $pr' "$rounds/$1.json" > "$tmp/round" && mv "$tmp/round" "$rounds/$1.json"
+}
+round 7 '{"number":7,"issue":70,"title":"fix: one change"}'
+round 7.second '{"number":7,"title":"fix: one change, renamed"}'
+round branch-early '{"number":null,"issue":70,"title":"fix: its first commit"}'
+round branch-a '{"number":null,"title":"fix: one change"}'
+round branch-b '{"number":null,"title":"fix: one change"}'
+mine --dir "$rounds" | jq -e '.scannedFiles == 5 and .candidateCount == 0' >/dev/null
+round 8 '{"number":8,"title":"fix: another change"}'
+round branch-c '{"number":null,"title":"fix: a change without a number"}'
+mine --dir "$rounds" | jq -e '.topCandidate.count == 3' >/dev/null
 echo "mine-review-papercuts passed"
