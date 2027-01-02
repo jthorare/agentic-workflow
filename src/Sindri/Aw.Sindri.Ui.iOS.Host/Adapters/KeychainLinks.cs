@@ -7,7 +7,7 @@ namespace Aw.Sindri.Ui.iOS.Host.Adapters;
 
 /// <summary>
 /// The keychain: what a link stores for one computer, and this phone's key for it. Both stay on this phone (no backup, no iCloud) and open only while the phone
-/// is unlocked. Removing a computer removes both.
+/// is unlocked. Removing a computer removes both. Every call here takes the calling thread, so the app reads through its KeptSecrets.
 /// </summary>
 internal sealed class KeychainLinks : ILinkSecrets, ILinkKeys
 {

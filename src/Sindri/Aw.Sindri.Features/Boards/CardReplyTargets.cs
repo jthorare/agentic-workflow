@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Finds the one place a card's reply goes, from trusted records: first the question the card's run is waiting on, else the terminal of a live launch
 /// (<see cref="Pick"/> says which). Never a new session.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardReplyTargets(IViewReader views, IWorkflowRunStore runs, ILedgerReader ledger, EventFactory events, ICardReplyTerminal terminal, ILaunchFiles files, CardRunIndex? cardRuns = null)
 {
     internal const string QuestionRoute = "question";

@@ -1,5 +1,6 @@
 using System.Net;
 using Aw.Kernel.Testing;
+using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Navigation;
 using Aw.Sindri.Ui.Testing;
 using Aw.Sindri.Ui.ViewModels;
@@ -17,10 +18,12 @@ public sealed class ShellWorkflowDefinitionEventsTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private readonly FakeTimeProvider _clock = new(A.Noon);
+
     private async Task<ShellViewModel> OpenOnWorkflows()
     {
         _records.Write(A.Record());
-        var shell = new ShellViewModel(_records, _server, new FakeTimeProvider(A.Noon), new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
+        var shell = new ShellViewModel(_records, _server, _clock, new Preferences(new InMemoryPreferencesStore()), new FakeClipboard());
         await shell.Restore(Token);
         _ = shell.Run(Token);
         await Until(() => shell.State == ShellState.Normal);
@@ -84,4 +87,71 @@ public sealed class ShellWorkflowDefinitionEventsTests
 
         Assert.Equal(lists, _server.WorkflowsCalls);
     }, Token);
+
+    // The list as Sindri serves it after the first workflow was deleted elsewhere.
+    private static RouteAnswer WithoutTheFirst()
+    {
+        var list = WorkflowsFixture.Golden("workflows", "list-two");
+        list["workflows"]!.AsArray().RemoveAt(0);
+        return new RouteAnswer(HttpStatusCode.OK, list.ToJsonString());
+    }
+
+    [Fact]
+    public Task A_delete_whose_read_the_dropped_stream_cancelled_shows_after_the_reconnect() => UiThread.Run(async () =>
+    {
+        var shell = await OpenOnWorkflows();
+        var lists = _server.WorkflowsCalls;
+        _server.WorkflowsGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _server.Push(A.Event(83, "workflow.archived"));
+        await Until(() => _server.WorkflowsCalls > lists);
+
+        _server.WorkflowsGate = null;   // only the read on its way is held; the stream drops under it
+        _server.WorkflowsAnswer = WithoutTheFirst();
+        _server.Drop();
+
+        await Until(() => shell.Workflows.Rows.Count == 1);
+    }, Token);
+
+    [Theory]
+    [InlineData("""{"title":"SND-API-001","detail":"Sindri is stopping"}""")]   // a refusal Sindri explains: the page says the read failed
+    [InlineData("{}")]   // a bare 500: the page says the answer can't be read
+    public Task A_delete_whose_read_failed_shows_after_the_next_event_of_any_type(string body) => UiThread.Run(async () =>
+    {
+        var shell = await OpenOnWorkflows();
+        _server.WorkflowsAnswer = new RouteAnswer(HttpStatusCode.InternalServerError, body);
+        _server.Push(A.Event(84, "workflow.archived"));
+        await Until(() => shell.Workflows.IsFailed || shell.Workflows.IsUnreadable);
+
+        _server.WorkflowsAnswer = WithoutTheFirst();
+        await NextRound(shell, A.Event(85, "item.created"));
+
+        await Until(() => shell.Workflows.Rows.Count == 1 && !shell.Workflows.IsFailed && !shell.Workflows.IsUnreadable);
+    }, Token);
+
+    [Fact]
+    public Task A_delete_shows_after_another_views_read_was_cancelled() => UiThread.Run(async () =>
+    {
+        var shell = await OpenOnWorkflows();
+        var cancels = 0;
+        shell.Health.Follow((_, _) => cancels++ == 0 ? Task.FromCanceled(new CancellationToken(canceled: true)) : Task.CompletedTask);
+        _server.Push(A.Event(86, "item.created"));
+        await Until(() => cancels == 1);
+
+        _server.WorkflowsAnswer = WithoutTheFirst();
+        await NextRound(shell, A.Event(87, "workflow.archived"));
+
+        await Until(() => shell.Workflows.Rows.Count == 1);
+    }, Token);
+
+    // The follower waits 250 ms of its clock between two rounds: push the event, then move the clock until its round has read or the time is up.
+    private async Task NextRound(ShellViewModel shell, EventView e)
+    {
+        var reads = shell.Health.ViewReads;
+        _server.Push(e);
+        for (var i = 0; i < 20 && shell.Health.ViewReads == reads; i++)
+        {
+            _clock.Advance(HealthViewModel.RefreshEvery);
+            await Task.Delay(5, Token);
+        }
+    }
 }

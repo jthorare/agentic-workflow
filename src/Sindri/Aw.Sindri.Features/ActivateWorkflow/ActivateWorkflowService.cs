@@ -50,6 +50,11 @@ internal sealed class ActivateWorkflowService(IWorkflowStore workflows, IWorkflo
             return SindriErrors.AuthRefused.With(refusedActivation);
         }
 
+        if (OwnerOnlySteps.Refusal(callers, revision.Value.Spec, "turning on") is { } notOwner)
+        {
+            return notOwner;
+        }
+
         if (await FindingsOf(record.Slug, revision.Value.Spec, cancellationToken).ConfigureAwait(false) is { } findings)
         {
             return findings;

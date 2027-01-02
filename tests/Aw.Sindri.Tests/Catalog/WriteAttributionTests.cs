@@ -52,6 +52,8 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/instructions"] = "writes a file under Sindri's home for the owner only and refuses every agent session (SetStandingInstructionsService.cs): writes no ledger event",
         ["POST /sindri/board-cards/proof-check"] = "keeps the check in a file under Sindri's home with the caller's name in it (FreezeProofCheckService): writes no ledger event",
         ["POST /sindri/board-cards/prove"] = "starts the job ProveFix and writes its proof to a file under Sindri's home (ProveFixService): its only events are the job's own",
+        ["POST /sindri/board-cards/proof-run"] = "refused for every agent (DeterministicProofRunnerTests); it starts the job RunBoardProof",
+        ["POST /sindri/board-cards/proof-ingest"] = "refused for every agent (DeterministicProofRunnerTests); the recorded proof names the owner",
         ["POST /sindri/board-cards/merge"] = "refused for every agent (MergeCardServiceTests); the owner's merge is on GitHub, and only the command.handled audit row names the caller",
         ["POST /sindri/board-cards/answer"] = "a contract stub (work W9): refuses SND-BOARD-012 and writes no event until W9 builds it",
         ["POST /sindri/boards/{board}/definition"] = "a contract stub (work seam C): refuses SND-BOARD-012 and writes no event until W3 builds it",

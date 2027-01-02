@@ -6,7 +6,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Worktrees;
 

@@ -83,9 +83,9 @@ internal static class Usage
         "       sindri sandbox login <claude-code|codex>   sign the agent in to its own home, the one Steps use when sandbox.login.source is separate-login: "
             + "makes the home, installs the toolkit hooks into it, then runs the agent's sign-in on this terminal; an agent session may run it too; exit code "
             + "is the sign-in's, 2 for usage or a refusal",
-        "       sindri gateway stdio [--repo <name>]   a stdio MCP server for a provider to register: forwards to /sindri/mcp, reconnects across Sindri "
-            + "restarts with bounded backoff, answers SND-GW-002 after 30 s, sends tools/list_changed when the tools change; never starts Sindri; stdin "
-            + "ending exits 0",
+        "       sindri gateway stdio [--repo <name>] [--surface compact|full]   a stdio MCP server for a provider to register: forwards to /sindri/mcp, "
+            + "reconnects across Sindri restarts with bounded backoff, answers SND-GW-002 after 30 s, sends tools/list_changed when the tools change; "
+            + "never starts Sindri; stdin ending exits 0",
         "       sindri items [--state <s>] [--repo <r>] [--json] [--no-start]   the item list, the oldest first",
         "       sindri item add <title> [--repo <r>] [--no-start]   create an item: 'ITM-… created (sequence N)'",
         "       sindri handoff send <title> [--source <s>] [--repo <r>] [--branch <b>] [--prompt <text> | --prompt-file <file>] --goal <t> --current-state "
@@ -168,6 +168,9 @@ internal static class Usage
             + "twice; take a waiting message back; read who sits there (exit 0 delivered or waiting, 3 delivery unknown, 2 refused and nothing sent; on a "
             + "card where no agent runs the ended one is resumed or the card's first agent starts, --repo names its repo when the card has none and --agent "
             + "the agent a person chooses for it; SND-WAKE-099 is a case that is not built)",
+        "       sindri " + CardProofRunVerbs.Usage
+            + "   the owner's proof verbs: run the board's own proof command on the card's live head, as a job; record a pack made elsewhere; merge the "
+            + "card's PR at that whole commit, which must still be its live head",
         "       sindri session links [--json] [--fence | --no-fence] [--no-start]   every session tied to a card, issue or PR, newest first (session wrap and "
             + "the other session verbs are unchanged)",
         "       sindri session focus-rex <block> [--json] [--no-start]   ask the Rex app to focus a block (an agent session may run it; exit 0 focused, 1 not "
@@ -178,10 +181,14 @@ internal static class Usage
         "       sindri gateway token [--json] [--no-start]   mint a one-hour bearer token for /sindri/gateway/mcp, scoped to the profiled repo that holds the "
             + "current directory (a person or an agent session; SND-GATEWAY-001 while harness.gateway.enabled is off, SND-GATEWAY-002 outside every profiled "
             + "repo)",
-        "       sindri board show <board> [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card holds as "
-            + "PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
+        "       sindri board show <board> [--finished <n>] [--json] [--fence | --no-fence] [--no-start]   one board: each column's cards, the open PRs no card "
+            + "holds as PR-only cards, and the 'PRs left behind' count (exit 1 while the views stall or rebuild)",
         "       sindri " + BoardNumbersVerb.Usage
             + "   one board's numbers for a period (default 7d): finished cards, rescues by hand, waits, steps run again; --public prints no name or title",
+        "       sindri " + BoardOutcomesVerb.Usage
+            + "   what each card on the board proved, before -> after (exit 0 only when every card is proven)",
+        "       sindri " + BoardSettingsVerb.Usage
+            + "   set what the board does by itself; --proof-runner-cmd takes every word after it, so it comes last",
         "       sindri board wall <board> [--rebuild] [--json] [--no-start]   sync the board's live tmux panes horizontally into a dedicated Rex Wall session "
             + "(<board>-wall) via `rex split --split=right --ratio round(100*remaining/(remaining+1))`; external non-tmux Rex blocks are focused separately "
             + "with SND-BOARD-006 (exit 0 synced, 1 not running or SND-BOARD-005, 2 refused or invalid)",
@@ -378,8 +385,8 @@ internal static class Usage
             + "and nothing otherwise, always exits 0; read-only, runs without the control plane",
         "       sindri sandbox learn off [--repo <repo>] [--json]   end network learn mode early for a repo, or every repo without --repo: a tightening, so "
             + "no approval; the next launch plans enforce mode (exit 0 done, 1 not running, 2 refused or invalid)",
-        "       sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json]   the per-repo registration of /sindri/mcp for "
-            + "Claude Code, Codex and Cursor (Claude Code alone without --providers; --apply writes them)",
+        "       sindri mcp register [--repo NAME] [--providers claude,codex,cursor|all] [--apply] [--json] [--transport stdio|http]   the per-repo "
+            + "registration of /sindri/mcp for Claude Code, Codex and Cursor (Claude Code alone without --providers; --apply writes them)",
         "       sindri context query <text> [--node K | --item I | --symbol S | --diff BASE..HEAD [--repo R]] [--depth N] [--hops H] [--concept ID] [--budget "
             + "N (ignored)] [--draft | --map-version V] [--limit N] [--offset N] [--json]   cited context from the running control plane; --limit/--offset "
             + "read only that page of ranked records, none = the whole answer (exit 1: not running, unknown anchor, refused)",

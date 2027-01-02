@@ -4,7 +4,7 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CI="$ROOT/.github/workflows/ci.yml"
-LONG="bash-tests dotnet dotnet-format dotnet-budgets scaffold tla"
+LONG="bash-tests-linux bash-tests-macos dotnet dotnet-format scaffold tla"
 fails=0
 ok()   { echo "PASS: $1"; }
 fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
@@ -13,11 +13,9 @@ fail() { echo "FAIL: $1"; fails=$((fails + 1)); }
 job() { awk -v id="  $1:" '$0 == id {on=1; next} on && /^  [a-z-]+:$/ {exit} on' "$CI"; }
 
 grep -qF 'types: [opened, synchronize, reopened, ready_for_review]' "$CI" && ok "ready_for_review starts a run" || fail "no ready_for_review type"
-for id in bash-tests dotnet dotnet-format tla; do
+for id in bash-tests-linux bash-tests-macos dotnet dotnet-format tla; do
   grep -qF 'if: ${{ !github.event.pull_request.draft }}' <<<"$(job "$id")" && ok "$id skips a draft" || fail "$id runs on a draft"
 done
-grep -qF "if: \${{ github.event_name != 'pull_request' }}" <<<"$(job dotnet-budgets)" \
-  && ok "lane budgets run on no pull request" || fail "dotnet-budgets does not skip pull requests"
 grep -qF "if: \${{ !github.event.pull_request.draft && needs.changes.outputs.scaffold == 'true' }}" <<<"$(job scaffold)" \
   && ok "scaffold skips a draft and a change it can't see" || fail "scaffold's condition"
 grep -qF 'scaffold: ${{ steps.detect.outputs.scaffold }}' <<<"$(job changes)" && ok "changes hands scaffold on" || fail "no scaffold output"
@@ -56,14 +54,12 @@ is() { local want="$1" what="$2"; shift 2; [ "$(result "$@")" = "$want" ] && ok 
 is 0 "a draft with skipped long jobs passes" true pull_request true "$LONG"
 is 1 "a draft with a red quick job fails" true pull_request true "$LONG" failure
 is 0 "a ready PR with every job green passes" false pull_request true ""
-is 0 "a ready PR passes without lane budgets" false pull_request true "dotnet-budgets"
-is 0 "a ready PR passes without a scaffold run it didn't need" false pull_request false "dotnet-budgets scaffold"
+is 0 "a ready PR passes without a scaffold run it didn't need" false pull_request false "scaffold"
 is 1 "a scaffold job that had to run and was skipped is red" false pull_request true "scaffold"
 is 1 "a scaffold skip with no answer from changes is red" false pull_request "" "scaffold"
-for id in bash-tests dotnet dotnet-format tla; do
+for id in bash-tests-linux bash-tests-macos dotnet dotnet-format tla; do
   is 1 "a ready PR with $id skipped is red" false pull_request false "$id"
 done
-is 1 "skipped lane budgets on a push are red" false push true "dotnet-budgets"
 is 1 "a skipped scaffold job on a push is red" false push false "scaffold"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }

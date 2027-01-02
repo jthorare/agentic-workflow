@@ -14,6 +14,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     private const char Dim = 'd';
     private const char Reverse = 'r';
     private const string Placeholder = "Try\"";
+    private const int MaxColumns = 1000;
 
     /// <summary>Reads a capture.</summary>
     /// <param name="styled">The captured text with its escape sequences.</param>
@@ -103,6 +104,10 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
             {
                 (dim, muted, reverse) = Style(sgr.Value.Split(';'), dim, muted, reverse);
             }
+            else if (escape.Groups["right"] is { Success: true } right)
+            {
+                Add(new string(' ', Blanks(right.Value)));
+            }
         }
 
         Add(styled.AsSpan(at));
@@ -138,7 +143,7 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
             var colon = codes[i].IndexOf(':', StringComparison.Ordinal);
             var code = Number(colon >= 0 ? codes[i][..colon] : codes[i]);
             dim = Turned(dim, code, on: 2, off: 22);
-            muted = Muted(muted, code);
+            muted = Muted(muted, code) || IsBrightBlack(codes, i);
             reverse = Turned(reverse, code, on: 7, off: 27);
             i += colon < 0 && code is 38 or 48 or 58 ? ColorLength(codes, i + 1) : 0;
         }
@@ -149,6 +154,13 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
     // why: Antigravity draws its empty-box placeholder in bright black (SGR 90) rather than SGR 2 dim
     private static bool Muted(bool was, int code) =>
         code == 90 || (was && code is not (0 or (>= 30 and <= 39) or (>= 91 and <= 97)));
+
+    // why: `rex capture` writes the same bright black as number 8 of the 256 colors (38;5;8 or 38:5:8)
+    private static bool IsBrightBlack(string[] codes, int at) =>
+        codes[at..] is ["38:5:8", ..] or ["38", "5", "8", ..];
+
+    // why: `rex capture` can write blanks as a move to the right, also the one behind the prompt mark; no move is wider than a screen
+    private static int Blanks(string columns) => Math.Clamp(Number(columns), 1, MaxColumns);
 
     private static int Number(string code)
     {
@@ -173,7 +185,11 @@ internal sealed partial record PromptScreen(string Text, string? Typed, PromptMo
         return codes[kind] switch { "5" => 2, "2" => 4, _ => 0 };
     }
 
-    // a style, any other CSI sequence, a string such as a link's address, or a short escape
-    [GeneratedRegex("\u001b(?:\\[(?<sgr>[0-9;:]*)m|\\[[ -?]*[@-~]|[\\]P_^X][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    // a style, a move to the right, any other CSI sequence, a string such as a link's address, or a short escape
+    [GeneratedRegex(
+        "\u001b(?:\\[(?<sgr>[0-9;:]*)m|\\[(?<right>[0-9]*)C|\\[[ -?]*[@-~]"
+        + "|[\\]P_^X][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
     private static partial Regex Escape { get; }
 }

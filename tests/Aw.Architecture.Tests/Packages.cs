@@ -14,6 +14,7 @@ internal static class Packages
     [
         "Aw.Kernel",
         "Aw.Kernel.Data",
+        "Aw.Kernel.Platform",
         "Aw.Kernel.Telemetry",
         "Aw.UiDriver.Core",
         "Aw.UiDriver.Avalonia",
@@ -74,6 +75,9 @@ internal static class Packages
         "Aw.RemoteLink.Core",
         "Aw.RemoteLink.Features",
         "Aw.RemoteLink.Infrastructure",
+        "Aw.Workshop.Core",
+        "Aw.Workshop.Features",
+        "Aw.Workshop.Infrastructure",
     ];
 
     /// <summary>

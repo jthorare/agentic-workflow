@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Memory;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features;
 /// <param name="search">The memory search handler.</param>
 /// <param name="clock">The clock bounding recall duration so a stalled embedder never holds locks or wake delivery.</param>
 /// <param name="logger">Logs when recall times out and degrades.</param>
+[AwService(AwServiceLifetime.Scoped, typeof(IColumnMemoryRecall))]
 internal sealed partial class ColumnMemoryRecall(SearchMemoryService search, TimeProvider clock, ILogger<ColumnMemoryRecall> logger) : IColumnMemoryRecall
 {
     private const int MaxFetchLimit = 50;

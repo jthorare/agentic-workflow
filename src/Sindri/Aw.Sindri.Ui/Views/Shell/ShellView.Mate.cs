@@ -63,12 +63,14 @@ internal sealed partial class ShellView
 
         if (mate.IsOpen)
         {
-            _beforeMate = FocusManager?.GetFocusedElement();
+            _beforeMate = FocusManager?.GetFocusedElement();   // before Fit: a sheet that starts to cover the page disables it, and focus leaves
             _mateEntry = true;
+            Fit(Bounds.Width);
             Dispatcher.UIThread.Post(FocusMate, DispatcherPriority.Loaded);
             return;
         }
 
+        Fit(Bounds.Width);
         var back = _beforeMate as Control;
         _beforeMate = null;
         Dispatcher.UIThread.Post(() => _ = (back is { IsEffectivelyVisible: true } ? back : this.Get<Control>("Page")).Focus(), DispatcherPriority.Loaded);

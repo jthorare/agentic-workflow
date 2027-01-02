@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// </summary>
 /// <param name="room">Whether there is memory for one more agent.</param>
 /// <param name="clock">The clock.</param>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class TogetherPace(IMemoryRoom room, TimeProvider clock)
 {
     /// <summary>The source of the messages that ask the agents back.</summary>

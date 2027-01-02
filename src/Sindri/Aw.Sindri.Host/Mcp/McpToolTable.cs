@@ -61,10 +61,9 @@ internal static class McpToolTable
     // why: a profile that cannot be read lists everything, today's behavior, rather than hiding tools on an error
     private static async ValueTask<bool> Compact(IServiceProvider? services, CancellationToken cancellationToken)
     {
-        var headers = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers;
-        if (headers is not null && string.Equals(headers[CatalogHeader].ToString(), McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
+        if (CatalogOverride(services) is { } compact)
         {
-            return false;
+            return compact;
         }
 
         if (services?.GetService<IApprovedProfile>() is not { } approved)
@@ -74,6 +73,17 @@ internal static class McpToolTable
 
         var latest = await approved.Latest(cancellationToken).ConfigureAwait(false);
         return latest.IsSuccess && McpProfileSettings.IsCompact(latest.Value?.Profile.Mcp);
+    }
+
+    private static bool? CatalogOverride(IServiceProvider? services)
+    {
+        var value = services?.GetService<IHttpContextAccessor>()?.HttpContext?.Request.Headers[CatalogHeader].ToString();
+        if (string.Equals(value, McpProfileSettings.Full, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(value, McpProfileSettings.Compact, StringComparison.OrdinalIgnoreCase) ? true : null;
     }
 
     /// <summary>tools/call: the named tool, or SND-CONTEXT-023.</summary>
@@ -153,8 +163,7 @@ internal static class McpToolTable
             SindriTools.Handoff => SindriTools.CallHandoff(services, call.Arguments, cancellationToken),
             SindriTools.Todos => SindriTools.CallTodos(services, call.Arguments, cancellationToken),
             SindriTools.Todo => SindriTools.CallTodo(services, call.Arguments, cancellationToken),
-            BoardTools.List or BoardTools.Get or BoardTools.PrRadar or BoardTools.Create or BoardTools.SyncLinear or BoardTools.CardGet or BoardTools.CardUpsert or BoardTools.CardLink or BoardTools.CardMove or BoardTools.CardFinish or BoardTools.CardReopen or BoardTools.CardRemove or BoardTools.CardHandsOff or BoardTools.CardReply or BoardTools.BindingsList or BoardTools.BindingSave or BoardTools.BindingSetState or BoardTools.SettingsUpdate or BoardTools.Archive or BoardTools.AgentWake or BoardTools.AgentGet or BoardTools.CardDetails or BoardTools.RepoList or BoardTools.LinearTeamList
-                => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
+            _ when BoardTools.Has(call.Name) => BoardTools.Call(call.Name, services, call.Arguments, cancellationToken),
             ConnectionTools.List or ConnectionTools.Get or ConnectionTools.Add or ConnectionTools.SignIn or ConnectionTools.Test or ConnectionTools.Remove => ConnectionTools.Call(call.Name, services, call.Arguments, cancellationToken),
             WorkflowAnswerTool.Name => WorkflowAnswerTool.Call(services, call.Arguments, cancellationToken),
             BindAgentTool.Name => BindAgentTool.Call(services, call.Arguments, cancellationToken),

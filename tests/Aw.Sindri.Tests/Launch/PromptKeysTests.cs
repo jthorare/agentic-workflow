@@ -32,6 +32,30 @@ public sealed class PromptKeysTests
         Assert.Equal((CardReplySend.Sent, Line + "\n", ""), (sent, claude.Sent, claude.Box));
     }
 
+    // why: the box scrolls, and the rule above it then has both the hidden rows and the session's name
+    [Theory(Timeout = 60_000)]
+    [InlineData("")]
+    [InlineData("snd-LCH-ffa2edfaad4f370390219938d961eb06")]
+    public async Task A_line_too_long_for_the_box_is_submitted(string name)
+    {
+        using var claude = new FakeClaudePrompt("insert", name: name);
+        var line = string.Concat(Enumerable.Repeat("Read the card and its pull request. ", 16)) + "Then drive the checks to green.";
+
+        var sent = await claude.Host.SendReply(_session, line, TestContext.Current.CancellationToken);
+
+        Assert.Equal((CardReplySend.Sent, line + "\n", ""), (sent, claude.Sent, claude.Box));
+    }
+
+    // why: a draft that Sindri doesn't see gets the wake typed behind it, and both go out as one message
+    [Fact(Timeout = 60_000)]
+    public async Task A_long_draft_in_a_named_session_is_left_alone()
+    {
+        using var claude = new FakeClaudePrompt("insert", box: new string('d', 500));
+
+        Assert.Equal(CardReplySend.Draft, await claude.Host.SendReply(_session, Line, TestContext.Current.CancellationToken));
+        Assert.Empty(claude.Keys);
+    }
+
     [Theory(Timeout = 60_000)]
     [InlineData("normal")]
     [InlineData("visual")]

@@ -219,7 +219,7 @@ public sealed class AskOwnerBlockTests
         Assert.Empty(block.Config.Check(example));
         Assert.Empty(block.CheckConfig(example));
         var outputs = block.OutputsFor(example);
-        Assert.Equal(["answer", "answeredBy", "note"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+        Assert.Equal(["answer", "answeredBy", "humanOnly", "note"], outputs.Fields.Keys.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         Assert.Equal(["answered", "timeout"], outputs.BranchNames);
     }
 

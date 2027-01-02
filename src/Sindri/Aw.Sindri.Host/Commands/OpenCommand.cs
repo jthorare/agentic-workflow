@@ -8,13 +8,14 @@ using Aw.Sindri.Features.GetItem;
 using Aw.Sindri.Features.GetLaunch;
 using Aw.Sindri.Features.OpenItem;
 using Aw.Sindri.Host.Endpoints;
+using Aw.Workshop.Core;
 
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
 /// 'sindri open &lt;item&gt; [--agent &lt;id&gt;] [--attach | --resume] [--version N] [--no-wait] [--json] [--no-start]' (UI spec E-11, API P10a): asks for a
 /// launch and then follows it, because a launch is the launcher service's work: it reads the item's version when none is given (as 'item close' does),
-/// posts the open, and polls the launch until it started or failed (the launcher answers within 30 s). A started launch prints how the viewer fared and,
+/// posts the open, and polls the launch until it started or failed (it may first wait for other agents to start). A started launch prints how the viewer fared and,
 /// when no window opened, the command that attaches. Exit 0 started (or accepted with --no-wait), 1 not running or no outcome yet, 2 refused, failed or invalid.
 /// </summary>
 /// <param name="client">The API client.</param>
@@ -101,7 +102,8 @@ internal sealed class OpenCommand(ControlPlaneClient client, Output output, Func
         if (view.State == LaunchState.Failed)
         {
             var code = view.Code ?? SindriErrors.LaunchInterrupted.Code;
-            var kind = SindriErrors.All.FirstOrDefault(d => string.Equals(d.Code, code, StringComparison.Ordinal))?.Kind ?? ErrorKind.Unavailable;
+            var kind = SindriErrors.All.Concat(WorkshopErrors.All)
+                .FirstOrDefault(d => string.Equals(d.Code, code, StringComparison.Ordinal))?.Kind ?? ErrorKind.Unavailable;
             return await output.Error(new Error(code, kind, view.Detail ?? "the launch failed")).ConfigureAwait(false);
         }
 

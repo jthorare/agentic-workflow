@@ -43,14 +43,14 @@ The setup script performs the following (per-provider steps live in `providers/<
 
 ```bash
 cd ~/repos/agentic-workflow
-dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8
+bash scripts/verify-changed.sh          # format, prose and the tests your diff affects; CI runs all of them
 bash scripts/ci/bash-tests.sh
 ```
 
 ## Building
 
 ```bash
-dotnet build -warnaserror               # whole solution, zero warnings
+heavy --light dotnet build <project.csproj> -warnaserror   # one project, zero warnings; CI builds the whole solution
 scripts/install-cs.sh --publish         # publish the C# binaries into $AW_STATE_DIR/bin/cs/<stamp>/ (only the binaries whose inputs changed; --rebuild publishes all)
 scripts/install-cs.sh --link            # point bin/cs/current at the newest build and write the ~/.local/bin wrappers
 ```

@@ -98,6 +98,11 @@ namespace Aw.Sindri.Host;
 // the proof of a repair (issue 7049)
 [JsonSerializable(typeof(Features.Boards.FixProofs.FreezeProofCheckRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.FreezeProofCheckResponse))]
+[JsonSerializable(typeof(Features.Boards.GetBoardOutcomesRequest))]
+[JsonSerializable(typeof(Features.Boards.GetBoardOutcomesResponse))]
+[JsonSerializable(typeof(Features.Boards.BoardProofStatus))]
+[JsonSerializable(typeof(Features.Boards.FixProofs.RunBoardProofRequest))]
+[JsonSerializable(typeof(Features.Boards.FixProofs.IngestProofPackRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixResult))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetFixProofRequest))]
@@ -118,9 +123,9 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(SubmitPullReviewBody))]
 [JsonSerializable(typeof(ReviewSubmitted))]
 // workshop_* MCP tools (S11)
-[JsonSerializable(typeof(Core.Workshop.WorkshopMapSnapshot))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopEvidenceResult))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopCapsuleResult))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopCompareSnapshot))]
-[JsonSerializable(typeof(Core.Workshop.WorkshopRunOperation))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopMapSnapshot))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopEvidenceResult))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopCapsuleResult))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopCompareSnapshot))]
+[JsonSerializable(typeof(Aw.Workshop.Core.WorkshopRunOperation))]
 internal sealed partial class SindriBoardsJsonContext : JsonSerializerContext;

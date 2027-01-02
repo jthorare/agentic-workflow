@@ -8,6 +8,8 @@ The C# tests (xUnit v3 on Microsoft.Testing.Platform) follow `.agents/rules/csha
 
 ## Running Tests
 
+Run `bash scripts/verify-changed.sh` before each push. It builds and tests only what your diff affects. CI does the same for the pull request, and runs the whole solution on main every 6 hours. A local `--solution` run is only for a held change or a repair of main.
+
 ```bash
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=unit" --ignore-exit-code 8          # unit lane
 dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --ignore-exit-code 8   # integration lane
@@ -22,9 +24,21 @@ The full list, with what each suite covers, is in `docs/testing/bash-suites.md`.
 
 ## CI on main
 
-`.github/workflows/ci.yml` runs the whole gate on every pull request and every push to main. On main one run works at a time and only the newest one waits, so a replaced commit shows `cancelled` and gets no verdict. Don't read "green" from one fixed commit: take the newest commit whose `CI result` passed. `.github/workflows/main-build.yml` runs only the restore and the `-warnaserror` build on each push to main, so a main that doesn't compile turns red soon.
+`.github/workflows/ci.yml` runs on pull requests and merge groups, not on a push to main. It builds, tests and formats what the change can reach. `scripts/ci/affected-projects.mjs` decides that from the project files. A change that can reach everything, such as `Directory.Packages.props`, a lock file, `deps.yaml` or a workflow, runs the whole solution. To run the whole solution on every pull request again, set the repository variable `AW_CI_FULL_SOLUTION` to `1`.
 
-When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group. It never cancels a run on main.
+Main has three workflows of its own:
+
+| Workflow | When | What |
+|---|---|---|
+| `main-build.yml` | each push | the restore and the `-warnaserror` build, so a main that doesn't compile turns red soon |
+| `main-watch.yml` | every 6 hours | every C# test, the sandbox tests and the whole format check; keeps the test reports for 14 days |
+| `nightly-heavy.yml` | 03:00 UTC | the NativeAOT smokes, the hook contracts, the scaffold generators and each package's lane times |
+
+The last two open an issue when they fail. They run no bash suite, TLA+ spec or gate check on main: `scripts/main-watch.sh --full` on the linux computer does (`docs/teams/protocol.md` section 6).
+
+A test that reads a file at run time isn't in the build graph. If the file is outside `src/` and `tests/`, add it to `READ_AT_RUN_TIME` in `scripts/ci/affected-projects.mjs`. Otherwise only `main-watch.yml` finds the break.
+
+When you merge or close a pull request, `.github/workflows/ci-cancel.yml` cancels its `ci.yml` run that is still going. The two files share one concurrency group.
 
 ## Skill evals
 

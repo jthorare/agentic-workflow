@@ -18,7 +18,7 @@
       <StackPanel Spacing="6">
         <TextBlock Classes="phone-strong" Text="{Binding Title}" />
         <!-- Right under the title, so a move needs no scrolling on the closed phone. -->
-        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}">
+        <Expander Header="Move to" CornerRadius="{DynamicResource Radius.MD}" FontSize="{DynamicResource Phone.Size.Caption}" HorizontalAlignment="Left" IsVisible="{Binding CanMove}" IsEnabled="{Binding IsConfirmed}">
           <ItemsControl ItemsSource="{Binding Moves}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PhoneChoice">
@@ -37,6 +37,16 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Face.Badges}" IsVisible="{Binding !!Face.Badges.Count}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PhoneChip">
+              <Border Classes="chip" Margin="0,0,6,4" Classes.warning="{Binding IsWarning}"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <v:CardRail DataContext="{Binding Face}" />
+        <TextBlock Classes="phone-caption" Text="{Binding Face.Status}" TextWrapping="Wrap" IsVisible="{Binding Face.Status, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="phone-caption" Text="{Binding Line}" IsVisible="{Binding Line, Converter={x:Static ObjectConverters.IsNotNull}}" />
       </StackPanel>
     </Border>
@@ -49,7 +59,7 @@
     </Border>
     <Button Classes="phone small primary" Content="Answer in Needs You" Command="{Binding AnswerThere}" IsVisible="{Binding IsInNeedsYou}" />
 
-    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding HasTalk}" IsEnabled="{Binding IsConfirmed}">
       <StackPanel Spacing="8">
         <StackPanel Spacing="4" IsVisible="{Binding Talk.LastMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock Classes="phone-caption" Text="The agent said" />
@@ -108,6 +118,8 @@
       </StackPanel>
     </Border>
 
+    <v:CardFactsView />
+
     <!-- Below the reply box and the buttons: notes can be long, and they push nothing a finger needs off the closed phone. -->
     <Border Classes="phone-card" Padding="12" IsVisible="{Binding Notes, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Spacing="8">
@@ -142,5 +154,7 @@
         </ItemsControl>
       </StackPanel>
     </Border>
+
+    <v:CardManageView />
   </StackPanel>
 </UserControl>

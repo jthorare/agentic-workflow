@@ -214,7 +214,7 @@ Every skill name and description a provider loads costs tokens in every session,
 
 | Pack | Flag | Skills |
 |------|------|--------|
-| `core` | always | The daily skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `verify-changed`, `verify-app`, `ui-evidence`, `empirical-research`, plus `bootstrap` (20 + `bootstrap`) |
+| `core` | always | The daily skills: `simplify`, `split-to-prs`, `attach-diagram-to-pr`, `rootCause`, `bugHunt`, `officeHours`, `withInterview`, `enhancePrompt`, `review`, `postReview`, `addressReview`, `prChampion`, `specToProvenPR`, `shipRelease`, `landAndDeploy`, `canary`, `harvest-check`, `verify-changed`, `verify-app`, `ui-evidence`, `empirical-research`, plus `bootstrap` (21 + `bootstrap`) |
 | `planning` | `--with-planning` | Plan reviews and design docs: `autoplan`, `productReview`, `archReview`, `planDesignReview`, `planDevexReview`, `cso`, `system-design`, `system-design-video`, `formal-verify` (9) |
 | `scaffolds` | `--with-scaffolds` | The C# generators: `new-package`, `new-slice`, `new-toolkit` (3) |
 | `design` | `--with-design` (also turns on `external`) | The web and desktop design pipeline: `design-analyze`, `design-language`, `design-mockup`, `design-implement`, `design-refine`, `design-shotgun`, `design-verify` and their web members, plus `clickable-prototype` (13) |

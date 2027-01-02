@@ -169,7 +169,7 @@ public sealed class ToolkitSupervisorTests : IAsyncDisposable
         Assert.True(condition());
     }
 
-    private sealed class FakeLauncher : IToolkitProcessLauncher
+    internal sealed class FakeLauncher : IToolkitProcessLauncher
     {
         private readonly List<(string Name, FakeProcess Process)> _all = [];
         private readonly Dictionary<string, TaskCompletionSource> _blocks = new(StringComparer.Ordinal);
@@ -201,7 +201,7 @@ public sealed class ToolkitSupervisorTests : IAsyncDisposable
         }
     }
 
-    private sealed class FakeProcess : IToolkitProcess
+    internal sealed class FakeProcess : IToolkitProcess
     {
         private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

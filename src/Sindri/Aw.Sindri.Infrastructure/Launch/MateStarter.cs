@@ -52,6 +52,11 @@ internal sealed class MateStarter(
             return SindriErrors.MateStartFailed.With($"the agent catalog has no {target.Value} entry");
         }
 
+        if (!MateArguments.CanRun(agent))
+        {
+            return SindriErrors.MateStartFailed.With($"{agent.Label} can't be the Mate (fix: sindri mate switch <claude-code|codex|antigravity>)");
+        }
+
         var told = await choices.Told(watching ? Prompt + WatchRules : Prompt, cancellationToken).ConfigureAwait(false);
         if (told.IsError)
         {
@@ -86,7 +91,9 @@ internal sealed class MateStarter(
         }
 
         var started = await StartHost(agent.Id, files.Value.Folder, argv.Value, expecting.Value, cancellationToken).ConfigureAwait(false);
-        return started.IsError ? started.Error : new MateRecord(Wanted: true, agent.Id, conversation.Id, conversation.Note);
+        return started.IsError
+            ? started.Error
+            : new MateRecord(Wanted: true, agent.Id, conversation.Id, conversation.Note) { RexBlock = started.Value?.Block };
     }
 
     private sealed record StartSetup(int ForwarderPort, string Instructions, bool Watching);
@@ -118,7 +125,8 @@ internal sealed class MateStarter(
         _ => null,
     };
 
-    private async ValueTask<Result<HostRef>> StartHost(AgentId target, string folderPath, string[] argv, MateStartExpected expected, CancellationToken cancellationToken)
+    private async ValueTask<Result<MateRexBlock?>> StartHost(
+        AgentId target, string folderPath, string[] argv, MateStartExpected expected, CancellationToken cancellationToken)
     {
         if (rexHost is not null)
         {
@@ -131,7 +139,7 @@ internal sealed class MateStarter(
 
             if (rexStarted.Value is not null)
             {
-                return new HostRef(HostKind.Tmux, MateSession.Name);
+                return rexStarted;
             }
         }
 
@@ -148,7 +156,7 @@ internal sealed class MateStarter(
             return SindriErrors.MateStartFailed.With(started.Error.Message);
         }
 
-        return started.Value;
+        return Results.Success<MateRexBlock?>(value: null);
     }
 
     private static Dictionary<string, string> RexEnv() => new(StringComparer.Ordinal)

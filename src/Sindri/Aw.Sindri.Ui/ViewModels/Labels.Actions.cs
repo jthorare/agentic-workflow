@@ -38,6 +38,8 @@ internal static partial class Labels
         ["ArchiveBoard"] = "Archive board",
         ["FreezeProofCheck"] = "Hand in a check",
         ["ProveFix"] = "Prove a repair",
+        ["RunBoardProof"] = "Run a board's proof command",
+        ["IngestProofPack"] = "Hand in a proof",
         ["MoveBoardCard"] = "Move board card",
         ["FinishColumnSkill"] = "Report a column skill's end",
         ["SetBoardCardDetails"] = "Save card details",

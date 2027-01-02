@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -9,6 +10,7 @@ using Aw.Sindri.Core.Usage;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Usage and daily budget checks for a card's successor agent before switching (issue 5696).</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardAgentUsage(IEnumerable<IUsageLimitReader> left, ILaunchSpend spend, IApprovedProfile profile, TimeProvider clock)
 {
     /// <summary>SND-WAKE-010 when a usage figure says the agent is out of usage, or SND-LAUNCH-010 when it is past its daily budget; null otherwise.</summary>

@@ -7,6 +7,8 @@ internal sealed partial class BoardsViewModel
         _generation++;
         _requestedBoard = true;
         (_boardId, _requestedCard, _radar) = (boardId, cardId, false);
+        EndSearch();
+        _wantsKanban = _wantsKanban && cardId is null;
         Panes.Forget();
     }
 

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Aw.Evidence.Core.Data;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 
@@ -32,6 +33,18 @@ internal static class CommandOutput
     {
         Console.Out.WriteLine(markdown);
         return Ok;
+    }
+
+    /// <summary>A run's end: its summary document as written to summary.json on stdout, the refusal or error line on stderr, then its exit code.</summary>
+    internal static int Summary(string document, CodedMessage? coded, int exit)
+    {
+        Console.Out.Write(document);
+        if (coded is not null)
+        {
+            Message($"{coded.Code} {coded.Message}");
+        }
+
+        return exit;
     }
 
     // One line whatever the text carries (a step target, a path, a JSON value): callers parse stderr line by line.

@@ -874,6 +874,39 @@
     }
   },
   {
+    "name": "board_outcomes",
+    "description": "Read what every card of one Sindri board proved, finished cards included: proven, unproven, stale or waiting for a person's look, with the first before and after value. Read-only: no tool makes or hands in a proof. Titles and values are fenced as untrusted.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "board": {
+          "type": "string",
+          "description": "The board's id, e.g. brd_0123456789abcdef"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "How many items to keep from each list (default 100)",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "description": "How many items to skip in each list (default 0)",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "board"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": null,
+      "idempotentHint": null,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "board_create",
     "description": "Create a Sindri board with the default columns (Backlog, To Do, In Progress, Drafts, In Review, Done) or custom column names. Optionally scope it to a profile repo or link it to a Linear project so its issues sync onto the board.",
     "inputSchema": {
@@ -1374,7 +1407,7 @@
   },
   {
     "name": "board_binding_save",
-    "description": "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. With 'skills' and event 'enter': the first skill is typed to the card's agent. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
+    "description": "Create or update a board column rule. With 'workflow': a column-to-workflow binding that pins the workflow's active revision and spec hash; self-trigger loops and inactive workflows are refused. Only a person saves or changes a rule with a workflow; an agent session is refused with SND-AUTH-002. With 'skills' and event 'enter': the first skill is typed to the card's agent. With both: the workflow runs first, its run_outcome 'needs_skill' sends the first skill, 'done' moves the card to outcomeDestination when auto-move is on, and any other end leaves the card. A move by a person, an agent or a run sends it, and so does a pull request that moves the card to In Review. Linear sync, a pasted issue, adding a card and accepting from triage don't. A skill name is checked only when the board has a repo with a checkout on this computer; else it is saved unchecked and the card says when its agent has no such skill. Claude Code, Codex and Antigravity can run one.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -1398,7 +1431,14 @@
         },
         "workflow": {
           "type": "string",
-          "description": "Active workflow slug to dispatch, e.g. bug-to-pr; leave out with 'skills'"
+          "description": "Owner-only: active workflow slug to dispatch, e.g. bug-to-pr. With 'skills' it runs before them. On a column's own rule, left out keeps the rule's workflow and an empty string takes it away"
+        },
+        "workflowOrder": {
+          "type": "string",
+          "description": "When the workflow of a column's own rule runs; it is the default. Given without 'skills', it adds the workflow to the column's saved rule",
+          "enum": [
+            "beforeSkills"
+          ]
         },
         "skills": {
           "type": "array",
@@ -1438,14 +1478,14 @@
         },
         "workflows": {
           "type": "array",
-          "description": "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
+          "description": "Slugs of active workflows the column offers its card's agent, 20 at most; for a column's own rule. Left out, the list stays; empty, it is cleared. The column's guidance is written by a person only.",
           "items": {
             "type": "string"
           }
         },
         "memoryNames": {
           "type": "array",
-          "description": "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule, so without 'workflow'. Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
+          "description": "Owner-only: memory names recalled into the column's brief, 5 at most; for a column's own rule. Left out, the list stays; empty clears both memoryNames and memoryLimit. Agent sessions are refused with SND-AUTH-002.",
           "items": {
             "type": "string"
           }
@@ -1466,7 +1506,7 @@
         },
         "outcomeDestination": {
           "type": "string",
-          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': the column for 'done' of the last skill, whatever auto-move says"
+          "description": "Optional column to move the card to when the bound workflow succeeds and auto-move is enabled. With 'skills': also the column for 'done' of the last skill, whatever auto-move says"
         },
         "outcomeRoutes": {
           "type": "object",
@@ -2270,7 +2310,7 @@
   },
   {
     "name": "workflow_create",
-    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, board-auto-fill, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
+    "description": "Make a workflow, off, at revision 1, from a spec object or a starter template (weekday-check, daily-digest, manual-notify, hello-sindri, pr-review, pr-failed-logs, board-project-stage, board-plan-build, board-pr-follow-up, deterministic-proof-gate, board-auto-fill, steering-miner, steering-miner-payload, skill-proposer, review-learning-v1, toolkit-maintenance-v1). Give exactly one of spec and template. The graph must pass the draft checks; activate it afterwards.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -3009,7 +3049,7 @@
         },
         "agent": {
           "type": "string",
-          "description": "claude-code or codex"
+          "description": "claude-code, codex or antigravity"
         },
         "prompt": {
           "type": "string",

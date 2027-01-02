@@ -18,7 +18,7 @@ internal sealed partial class ProjectsView : UserControl
     {
         InitializeComponent();
         Beside.ItemTemplate = new FuncDataTemplate<PhoneProjectSheetViewModel>(static (_, _) => new ProjectSheetView());
-        PickList.Follow(this, Rows, Side, Beside, () => (DataContext as ProjectsViewModel)?.Panes);
+        PickList.Follow(this, new PickListParts(Rows, Rows, Side, Beside), () => (DataContext as ProjectsViewModel)?.Panes);
         DataContextChanged += (_, _) => Follow(DataContext as ProjectsViewModel);
     }
 

@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.BoardSettingsView"
+             x:DataType="vm:BoardSettingsSheet">
+  <StackPanel Spacing="12" IsEnabled="{Binding IsIdle}">
+    <TextBlock Classes="phone-strong" Text="{Binding Heading}" TextWrapping="Wrap" />
+    <TextBlock Classes="phone-caption" Text="{Binding GateLabel, StringFormat='Each change here asks first: {0}'}" TextWrapping="Wrap" />
+    <Border Classes="phone-card" Padding="12">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Auto-move" />
+        <TextBlock Classes="phone-text" Text="{Binding AutoMoveLine}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-problem" Text="{Binding Circles}" TextWrapping="Wrap" IsVisible="{Binding Circles, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <Button Classes="phone small" Content="{Binding AutoMoveLabel}" Command="{Binding ToggleAutoMove}" />
+      </StackPanel>
+    </Border>
+    <Border Classes="phone-card" Padding="12">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="What runs in each column" />
+        <TextBlock Classes="phone-text" Text="Nothing runs by itself yet." TextWrapping="Wrap" IsVisible="{Binding HasNoRules}" />
+        <Button Classes="phone small" Content="Try again" Command="{Binding Again}" IsVisible="{Binding IsUnread}" />
+        <ItemsControl ItemsSource="{Binding Rules}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:BoardRuleRow">
+              <StackPanel Spacing="4" Margin="0,0,0,12">
+                <TextBlock Classes="phone-strong" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="phone-caption" Text="{Binding Line}" TextWrapping="Wrap" />
+                <v:AnswerRow>
+                  <Button Classes="phone small" Content="{Binding ToggleLabel}" Command="{Binding Toggle}" AutomationProperties.Name="{Binding ToggleSpoken}" />
+                  <Button Classes="phone small danger" Content="Remove" Command="{Binding Remove}" AutomationProperties.Name="{Binding RemoveSpoken}" />
+                </v:AnswerRow>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+    <Border Classes="phone-card" Padding="12">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="phone-caption" Text="Run a workflow in a column" />
+        <TextBox Classes="phone" Text="{Binding Workflow}" PlaceholderText="Workflow name" AutomationProperties.Name="Workflow name" />
+        <v:PickOneView DataContext="{Binding Column}" />
+        <v:PickOneView DataContext="{Binding When}" />
+        <v:PickOneView DataContext="{Binding Then}" />
+        <Button Classes="phone small primary" Content="Save" Command="{Binding Save}" IsEnabled="{Binding CanSave}" AutomationProperties.Name="Save the workflow for this column" />
+      </StackPanel>
+    </Border>
+    <Border Classes="phone-card" Padding="12" Margin="0,16,0,0">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Archive board" />
+        <TextBlock Classes="phone-text" Text="Hides this board and stops its workflows and its Linear sync. Its history stays." TextWrapping="Wrap" />
+        <Button Classes="phone small danger" Content="Archive board…" Command="{Binding AskArchive}" IsVisible="{Binding !AsksArchive}" />
+        <StackPanel Spacing="8" IsVisible="{Binding AsksArchive}">
+          <Button Classes="phone small primary" Content="Keep board" Command="{Binding KeepBoard}" />
+          <Button Classes="phone small danger" Content="Archive board" Command="{Binding Archive}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

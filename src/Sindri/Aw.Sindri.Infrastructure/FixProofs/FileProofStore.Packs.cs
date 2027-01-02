@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Aw.Kernel;
@@ -10,9 +9,7 @@ namespace Aw.Sindri.Infrastructure.FixProofs;
 
 internal sealed partial class FileProofStore
 {
-    private const int PackLimit = 512 * 1024;
-
-    // The runner owns proofs/staging/<run>/pack.json. No caller-supplied path is opened.
+    // FileProofPacks owns proofs/staging/<run>/. No caller-supplied path is opened.
     private async ValueTask<Result<Unit>> ValidatePack(FixProof proof, CancellationToken cancellationToken)
     {
         if (!proof.Outcomes.Any(static o => o.Kind == ProofOutcomeKind.Objective))
@@ -27,27 +24,19 @@ internal sealed partial class FileProofStore
             return mismatch;
         }
 
-        var path = home.Path;
-        foreach (var part in new[] { "proofs", "staging", provenance["sindri:".Length..], "pack.json" })
-        {
-            path = Path.Combine(path, part);
-            if (!Path.Exists(path) || File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            {
-                return mismatch;
-            }
-        }
-
-        var stream = File.OpenRead(path);
-        await using var lifetime = stream.ConfigureAwait(false);
-        if (stream.Length is <= 0 or > PackLimit)
+        var run = provenance[ProofSources.Prefix.Length..];
+        var folder = Path.Combine(FileProofPacks.Root(home), run);
+        var pack = await CanonicalProofPath.Read(folder, FileProofPacks.PackFile, PackOutcomeExtractor.MaxBytes, cancellationToken).ConfigureAwait(false);
+        var signature = await CanonicalProofPath.Read(folder, FileProofPacks.SignatureFile, 64, cancellationToken).ConfigureAwait(false);
+        if (pack.IsError || signature.IsError || key is null)
         {
             return mismatch;
         }
 
-        var bytes = new byte[stream.Length];
-        await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
-        var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
-        return string.Equals(proof.PackDigest, digest, StringComparison.Ordinal) && MatchesPack(bytes, proof) ? Unit.Value : mismatch;
+        // why the signature: any program of this user can write the folder, and only this process has the key
+        var digest = FileProofPacks.DigestOf(pack.Value);
+        return string.Equals(proof.PackDigest, digest, StringComparison.Ordinal) && key.Holds(signature.Value, proof.Card, proof.NewCommit, digest, run)
+            && MatchesPack(pack.Value, proof) ? Unit.Value : mismatch;
     }
 
     private static bool ValidPackRow(FixProof proof) =>
@@ -59,8 +48,9 @@ internal sealed partial class FileProofStore
     private static bool ValidSource(string? packDigest, string? provenance) =>
         packDigest is { Length: 71 } digest && digest.StartsWith("sha256:", StringComparison.Ordinal)
         && digest[7..].All(char.IsAsciiHexDigitLower)
-        && provenance is { Length: > 7 and <= 128 } source && source.StartsWith("sindri:", StringComparison.Ordinal)
-        && source[7..].All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
+        && provenance is { Length: <= 128 } source
+        && source.Length > ProofSources.Prefix.Length && source.StartsWith(ProofSources.Prefix, StringComparison.Ordinal)
+        && source[ProofSources.Prefix.Length..].All(static ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_');
 
     private static bool MatchesPack(byte[] bytes, FixProof proof)
     {

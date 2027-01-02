@@ -2,13 +2,15 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 using Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// The Needs You tab. What was read stays on the screen while the link is gone, with its buttons off. Nothing is kept on disk. An answer is sent once per tap:
+/// The Needs You tab. What was read stays on the screen while the link is gone, with its buttons off. Only its words are kept for the next start, with no answer
+/// to tap, see <see cref="SnapshotCache"/>. An answer is sent once per tap:
 /// after a call that failed the tab reads what Sindri holds, and never sends again by itself.
 /// </summary>
 internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
@@ -16,18 +18,21 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     private readonly SindriApiClient _api;
     private readonly Func<Uri> _address;
     private readonly IAppLock _owner;
+    private readonly TimeProvider _clock;
+    private readonly ComputerSnapshots _snapshots;
     private readonly SteadyCards _list;
     private readonly Dictionary<string, TapNote> _why = new(StringComparer.Ordinal);
     private Dictionary<string, NeedsYouCard> _questions = new(StringComparer.Ordinal);
     private bool _answering;
     private int _generation;
 
-    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock)
+    internal NeedsYouViewModel(SindriApiClient api, Func<Uri> address, IAppLock owner, TimeProvider clock, ComputerSnapshots? snapshots = null)
     {
-        (_api, _address, _owner) = (api, address, owner);
+        (_api, _address, _owner, _clock, _snapshots) = (api, address, owner, clock, snapshots ?? ComputerSnapshots.None);
         _list = new SteadyCards(clock);
         Panes = new ListDetail(_list.Shown);
         Reload = new PhoneCommand(Load);
+        ShowKept();
     }
 
     /// <summary>Gets what waits.</summary>
@@ -41,6 +46,12 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
     /// <inheritdoc />
     long? IPhoneTab.Head => Head;
+
+    /// <inheritdoc />
+    public bool Follows(string type) => EventReach.NeedsYou(type);
+
+    /// <inheritdoc />
+    public TimeSpan GoodFor => ReadPace.GoodFor;
 
     /// <summary>Gets a value indicating whether nothing was read yet and a read is under way.</summary>
     public bool IsLoading
@@ -105,8 +116,9 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         var generation = ++_generation;
-        IsLoading = !WasRead;
-        var rows = await _api.NeedsYou(_address(), CancellationToken.None).ConfigureAwait(true);
+        IsLoading = !WasRead && Kept is null;
+        var turn = _snapshots.Turn;
+        var rows = await _api.NeedsYouIfChanged(_address(), CancellationToken.None).ConfigureAwait(true);
         var listed = await Unjoined(rows).ConfigureAwait(true);
         if (generation != _generation)
         {
@@ -123,14 +135,18 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
 
         WasRead = true;
         Head = rows.Value.AsOf.Cursor;
-        Problem = null;
-        var previous = _questions;
+        (Problem, Kept) = (null, null);
+        Keep(rows.Value.Rows, listed.Value, turn);
+        var (previous, badge) = (_questions, Badge);
         _questions = new(StringComparer.Ordinal);
-        _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, row.Decision ?? (row.Subject is { } subject ? listed.Value.GetValueOrDefault(subject.Id) : null)))]);
+        _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, Joined(row, listed.Value)))]);
         Unseat(rows.Value.Rows);
         Panes.Update();
         OnChanged(nameof(IsEmpty));
-        OnChanged(nameof(Badge));
+        if (!string.Equals(Badge, badge, StringComparison.Ordinal))
+        {
+            OnChanged(nameof(Badge));
+        }
     }
 
     // why: a decision row carries its decision (#2789); the list is read only for a Sindri from before that, and after the rows, so it is never older than they are
