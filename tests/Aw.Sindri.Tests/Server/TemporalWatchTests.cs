@@ -53,7 +53,7 @@ public sealed class TemporalWatchTests : IDisposable
         _server.StartFailure = FakeTemporalServer.MissingBinary();
 
         _server.Die();
-        await Until(() => _server.Refused >= 2, ct);
+        await Until(() => _server.Refused >= 2 && _worker.Running == 0, ct);
 
         Assert.Equal((0, 1), (_worker.Running, _worker.Polled.Count));
         Assert.Null((await _file.Read(ct)).Value?.Temporal);   // why: TemporalFrontend refuses at once on a record without a server
@@ -69,7 +69,7 @@ public sealed class TemporalWatchTests : IDisposable
 
         _server.Die();
         var from = _clock.GetUtcNow();
-        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(10), ct);
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(10) && _server.Refused >= 10, ct);
 
         Assert.InRange(_server.Refused, 10, 16);   // why: 1+2+4+8+16+32 s, then one a minute
         Assert.Equal(2, _log.Lines.Count);         // why: the outage and the first reason; ten minutes must not fill serve.log
@@ -85,7 +85,7 @@ public sealed class TemporalWatchTests : IDisposable
 
         _server.Die();
         var from = _clock.GetUtcNow();
-        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(10), ct);
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(10) && _server.Starts >= 10, ct);
 
         Assert.InRange(_server.Starts, 10, 17);
         _ = Assert.Single(_log.Lines, static l => l.Contains("starting it again", StringComparison.Ordinal));
@@ -110,6 +110,28 @@ public sealed class TemporalWatchTests : IDisposable
     }
 
     [Fact(Timeout = 30_000), Trait("Lane", "unit")]
+    public async Task An_outage_warns_once_about_the_worker_and_once_about_the_server()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (_, run) = await Start(ct);
+
+        _worker.EndByItself();
+        await Until(() => _worker.Polled.Count == 2, ct);
+        _server.Die();
+        _worker.EndByItself();   // wakes the watch without the clock, so the death stays within the minute on any runner
+        await Until(() => _server.Starts == 2 && _worker.Polled.Count == 3, ct);
+        _worker.EndByItself();
+        await Until(() => _worker.Polled.Count == 4, ct);
+        _server.Die();
+        _worker.EndByItself();
+        await Until(() => _server.Starts == 3 && _worker.Polled.Count == 5, ct);
+
+        _ = Assert.Single(_log.Lines, static l => l.Contains("The Temporal server", StringComparison.Ordinal));
+        _ = Assert.Single(_log.Lines, static l => l.Contains("The Temporal worker stopped", StringComparison.Ordinal));
+        await Stop(run, ct);
+    }
+
+    [Fact(Timeout = 30_000), Trait("Lane", "unit")]
     public async Task No_server_starts_while_the_lease_is_paused()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -120,7 +142,7 @@ public sealed class TemporalWatchTests : IDisposable
 
         _server.Die();
         var from = _clock.GetUtcNow();
-        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(2), ct);
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(2) && _log.Lines.Count > 0, ct);
         var paused = _server.Starts;
         Assert.True(_held.ResumeWrites(grant with { Epoch = 2 }, _clock.GetUtcNow()));
         await Until(() => _server.Starts == 2, ct);
@@ -157,12 +179,10 @@ public sealed class TemporalWatchTests : IDisposable
         Assert.Null((await _file.Read(ct)).Value?.Temporal);
         Assert.Equal(1, _worker.Running);
         _server.StartFailure = null;
-        var from = _clock.GetUtcNow();
-        await Until(() => _server.Starts == 2 && _clock.GetUtcNow() - from >= TimeSpan.FromSeconds(40), ct);
+        await Until(() => Logged("server runs again") && Logged("has not stopped"), ct);
 
         Assert.Equal(_server.Running, (await _file.Read(ct)).Value?.Temporal);
-        Assert.Equal((1, 1), (_worker.Running, _worker.Polled.Count));
-        Assert.Contains(_log.Lines, static l => l.Contains("has not stopped", StringComparison.Ordinal));
+        Assert.Equal((2, 1, 1), (_server.Starts, _worker.Running, _worker.Polled.Count));
         _worker.ReleaseStops();
         await Until(() => _worker.Polled.Count == 2, ct);
         Assert.Equal(_server.Running, _worker.Polled[1]);
@@ -180,9 +200,9 @@ public sealed class TemporalWatchTests : IDisposable
 
         _server.Die();
         var from = _clock.GetUtcNow();
-        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(3), ct);
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(3) && _server.Starts >= 5, ct);
         _worker.ReleaseStops();
-        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(6), ct);
+        await Until(() => _clock.GetUtcNow() - from >= TimeSpan.FromMinutes(6) && _server.Starts >= 8, ct);
 
         Assert.InRange(_server.Starts, 8, 13);   // why: 1+2+4+8+16+32 s, then one a minute
         _ = Assert.Single(_log.Lines, static l => l.Contains("starting it again", StringComparison.Ordinal));
@@ -224,6 +244,8 @@ public sealed class TemporalWatchTests : IDisposable
         await Stop(run, ct);
         Assert.False(ended);
     }
+
+    private bool Logged(string part) => _log.Lines.Any(l => l.Contains(part, StringComparison.Ordinal));
 
     private async Task<(TemporalEndpoint First, Task Run)> Start(CancellationToken ct)
     {

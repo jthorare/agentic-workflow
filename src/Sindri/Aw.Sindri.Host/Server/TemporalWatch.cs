@@ -26,6 +26,8 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
     private int _tries;       // the tries of this outage
     private bool _saidWhy;    // this outage already logged why a start failed
     private bool _saidThrew;  // this outage already logged what threw
+    private bool _saidServerDown;   // this outage already logged that the server stopped
+    private bool _saidWorkerDown;   // this outage already logged that the worker stopped
 
     /// <summary>Runs the worker on <paramref name="endpoint"/>, and on each server that replaces it, until <paramref name="stopping"/> is cancelled.</summary>
     /// <param name="endpoint">The dev server serve started or adopted.</param>
@@ -111,7 +113,7 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
         {
             if (clock.GetElapsedTime(up) >= Longest)   // here, so the drain that may follow doesn't count as time up
             {
-                (_tries, _saidWhy, _saidThrew) = (0, false, false);
+                (_tries, _saidWhy, _saidThrew, _saidServerDown, _saidWorkerDown) = (0, false, false, false, false);
             }
 
             await looking.CancelAsync().ConfigureAwait(false);   // drops the timer
@@ -151,9 +153,10 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
 
     private async Task<TemporalEndpoint> ReplaceServer(TemporalEndpoint gone, int pid, CancellationToken stopping)
     {
-        if (_tries == 0)
+        if (!_saidServerDown)
         {
-            LogServerDown(log, gone.Pid, gone.Port);   // once per outage
+            _saidServerDown = true;
+            LogServerDown(log, gone.Pid, gone.Port);
         }
 
         await Record(pid, temporal: null).ConfigureAwait(false);
@@ -166,8 +169,9 @@ internal sealed partial class TemporalWatch(ITemporalServer server, ITemporalWor
     /// <summary>Waits before the worker runs again. The server answers, so nothing is done to it: the adopt probe of a start would kill a slow one.</summary>
     private async Task<TemporalEndpoint> RestartWorker(TemporalEndpoint endpoint, CancellationToken stopping)
     {
-        if (_tries == 0)
+        if (!_saidWorkerDown)
         {
+            _saidWorkerDown = true;
             LogWorkerDown(log, endpoint.Pid, endpoint.Port);
         }
 
