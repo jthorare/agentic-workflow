@@ -122,6 +122,18 @@ public sealed class StepRunnerTests
         Assert.Empty(log.All);
     }
 
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(false, StepStatus.Failed)]
+    [InlineData(true, StepStatus.Broken)]
+    public async Task A_text_that_is_not_there_fails_only_when_the_page_still_answers(bool dead, StepStatus expected)
+    {
+        var session = Session(p => p.Dead = dead);
+
+        var (status, _) = await Run(session, new ScriptStep(StepAction.ExpectVisible, new TextVisible("Saved"), "Saved"), FakeJudge.Unavailable);
+
+        Assert.Equal(expected, status);
+    }
+
     [Fact, Trait("Lane", "unit")]
     public async Task A_proposal_naming_no_visible_candidate_is_not_tried()
     {
@@ -202,16 +214,16 @@ public sealed class StepRunnerTests
     }
 
     [Theory, Trait("Lane", "unit")]
-    [InlineData(StepAction.ExpectVisible, "Missing")]
-    [InlineData(StepAction.Goto, "//evil.example")]
-    public async Task Only_click_and_fill_are_ever_repaired(StepAction action, string target)
+    [InlineData(StepAction.ExpectVisible, "Missing", StepStatus.Failed)]
+    [InlineData(StepAction.Goto, "//evil.example", StepStatus.Broken)]
+    public async Task Only_click_and_fill_are_ever_repaired(StepAction action, string target, StepStatus expected)
     {
         var judge = new FakeJudge().Repairs(Choose(0));
         var session = Session(static p => p.Candidates.Add(new Candidate(0, "a", "x", TestId: null, "x")));
 
         var (status, _) = await Run(session, new ScriptStep(action, target, new TextVisible("x")), judge);
 
-        Assert.Equal(StepStatus.Broken, status);
+        Assert.Equal(expected, status);
         Assert.Empty(judge.RepairRequests);
         Assert.DoesNotContain(session.Calls, static c => c.StartsWith("goto", StringComparison.Ordinal));
     }

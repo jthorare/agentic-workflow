@@ -14,7 +14,8 @@ namespace Aw.Evidence.Core.Steps;
 /// on it and re-check the expectation (only a repaired action that fails gets another attempt; one that runs settles the
 /// step: passed, or failed when the expectation misses); where writes are refused, a candidate that reads like a write is never acted on
 /// (it counts as no candidate). The action passing but the expectation failing is a behaviour failure:
-/// <see cref="StepStatus.Failed"/>, never repaired or masked by a model.
+/// <see cref="StepStatus.Failed"/>, never repaired or masked by a model. An expect-visible has no action but its wait, so a text
+/// that didn't show is <see cref="StepStatus.Failed"/> too, as long as the page still answers.
 /// </summary>
 /// <param name="judge">The judge that proposes repairs.</param>
 /// <param name="clock">Times the repair calls.</param>
@@ -30,9 +31,16 @@ public sealed class StepRunner(IJudge judge, TimeProvider clock)
     public async ValueTask<StepStatus> RunAsync(
         IBrowserSession session, ScriptStep step, StepRunOptions options, InvocationLog log, CancellationToken cancellationToken)
     {
-        var acted = await PerformAsync(session, step, TargetOf(step), options.ActionTimeout, cancellationToken).ConfigureAwait(false);
+        var target = TargetOf(step);
+        var acted = await PerformAsync(session, step, target, options.ActionTimeout, cancellationToken).ConfigureAwait(false);
         if (acted.IsError)
         {
+            // why: an expect-visible only looks, so a text that didn't show is a miss (issue 7612). A page that still answers says so; one that doesn't leaves the step broken
+            if (step.Action == StepAction.ExpectVisible && target is not null)
+            {
+                return (await session.ExpectAbsentNowAsync(target, cancellationToken).ConfigureAwait(false)).IsSuccess ? StepStatus.Failed : StepStatus.Broken;
+            }
+
             // No judge wired: no repair is tried, and no model call is recorded. A role: or text: target is the planner's to fix: a model never picks a replacement.
             return options.AllowRepair && RepairRules.IsRepairable(step.Action) && !StepTarget.IsPrefixed(step.Target) && judge.IsAvailable
                 ? await RepairAsync(session, step, options, log, cancellationToken).ConfigureAwait(false)

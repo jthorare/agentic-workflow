@@ -89,7 +89,7 @@ public sealed class FakeBrowserSession(FakePage page, BrowserSessionOptions opti
     public ValueTask<Result<Unit>> WaitVisibleAsync(Locator target, TimeSpan timeout, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Page.Has(target) ? Ok() : Fail($"{FakePage.KeyOf(target)} not visible");
+        return !Page.Dead && Page.Has(target) ? Ok() : Fail($"{FakePage.KeyOf(target)} not visible");
     }
 
     /// <inheritdoc/>
@@ -168,7 +168,8 @@ public sealed class FakeBrowserSession(FakePage page, BrowserSessionOptions opti
     public ValueTask<Result<Unit>> ExpectAbsentNowAsync(Locator target, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Page.Has(target) ? Fail($"{FakePage.KeyOf(target)} is visible") : Ok();
+        return Page.Dead ? Fail("the browser is gone")
+            : Page.Has(target) ? Fail($"{FakePage.KeyOf(target)} is visible") : Ok();
     }
 
     /// <inheritdoc/>
