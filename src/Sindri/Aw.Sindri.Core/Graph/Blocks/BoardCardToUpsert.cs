@@ -11,6 +11,7 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="Workspace">Linear workspace slug for display, or null.</param>
 /// <param name="LocalKey">Stable key for local work without a Linear issue, or null.</param>
 /// <param name="Notes">Text that replaces the card's notes, or null to leave them as they are.</param>
+/// <param name="Evidence">The file or link the card stands for, or null. A card of other work that holds it already is the answer, unchanged, and no card is added. It needs a Linear issue or a local key.</param>
 public sealed record BoardCardToUpsert(
     BoardId Board,
     string Title,
@@ -19,4 +20,5 @@ public sealed record BoardCardToUpsert(
     string? IssueKey = null,
     string? Workspace = null,
     string? LocalKey = null,
-    string? Notes = null);
+    string? Notes = null,
+    string? Evidence = null);
