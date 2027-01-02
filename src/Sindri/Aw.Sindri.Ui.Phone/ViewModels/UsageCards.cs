@@ -26,7 +26,7 @@ internal static class UsageCards
         return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + time.Past(seen) : "time not known", old, [.. found.Windows.Select(w => Bar(w, time))]);
     }
 
-    private static string Live(string name, IReadOnlyList<SessionRowView> sessions)
+    private static string Live(string name, List<SessionRowView> sessions)
     {
         if (sessions.Count == 0)
         {
