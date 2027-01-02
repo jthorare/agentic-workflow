@@ -5,6 +5,7 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Digests;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Features.GetDigest;
+using Aw.Sindri.Host.Mcp;
 
 namespace Aw.Sindri.Host.Commands;
 
@@ -102,6 +103,6 @@ internal sealed class DigestVerb(ControlPlaneClient client, Output output, Func<
 
     private static string Time(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
 
-    // why: server-fenced titles add the <untrusted> wrapper around already-bounded titles, so allow room for the wrapper without truncating its closing tag
-    private static string SafeLine(string text) => SafeText.Line(SafeText.Escape(text), 600);
+    // why: the server fences titles and headings for a piped run, so the fence is opened before the cut
+    private static string SafeLine(string text) => FencedLine.Of(text, 600, FencePlan.Digest.Source, FencePlan.Digest.Source, fence: false);
 }
