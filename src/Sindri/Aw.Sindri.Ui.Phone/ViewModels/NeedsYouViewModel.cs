@@ -4,7 +4,6 @@ using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
-using Aw.Sindri.Ui.ViewModels.NeedsYou;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -147,21 +146,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         {
             OnChanged(nameof(Badge));
         }
-    }
 
-    // why: a decision row carries its decision (#2789); the list is read only for a Sindri from before that, and after the rows, so it is never older than they are
-    private async Task<Result<Dictionary<string, NeedsYouDecisionView>>> Unjoined(Result<NeedsYouList> rows)
-    {
-        var none = new Dictionary<string, NeedsYouDecisionView>(StringComparer.Ordinal);
-        if (rows.IsError || !rows.Value.Rows.Any(static r => r.Decision is null && string.Equals(r.Kind, NeedsYouKinds.Decision, StringComparison.Ordinal)))
-        {
-            return none;
-        }
-
-        var read = await _api.Decisions(_address(), pending: true, item: null, CancellationToken.None).ConfigureAwait(true);
-        return read.IsError
-            ? read.Error
-            : read.Value.Decisions.ToDictionary(static d => d.Id, static d => new NeedsYouDecisionView(d.Id, d.Question, d.FiledBy, d.Recommended, d.Options), StringComparer.Ordinal);
+        await Settle(rows.Value.Rows, generation).ConfigureAwait(true);
     }
 
     // The one note of a row, for every card that row has had.

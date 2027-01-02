@@ -88,7 +88,8 @@ public sealed record WidgetSnapshot(
             CleanItems(raw.NeedsYou, raw.ComputerId, name, redactor, maxItems),
             CleanItems(raw.Reviews, raw.ComputerId, name, redactor, maxItems),
             CleanItems(raw.Boards, raw.ComputerId, name, redactor, maxItems),
-            raw.IsOnline);
+            raw.IsOnline,
+            raw.AsOf?.ToUniversalTime());
     }
 
     private static List<WidgetItemSummary> CleanItems(
@@ -132,7 +133,8 @@ public sealed record WidgetSnapshot(
             urgentNeedsYou,
             reviews,
             boards,
-            computers.Any(static c => c.IsOnline));
+            computers.Any(static c => c.IsOnline),
+            computers.Min(static c => c.AsOf));
     }
 
     private static List<WidgetItemSummary> TrimItems(IReadOnlyList<WidgetItemSummary> items, int maxItems, int maxTitleChars, bool dropSubtitles) =>

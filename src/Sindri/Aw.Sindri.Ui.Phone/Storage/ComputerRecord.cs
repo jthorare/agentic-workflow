@@ -16,4 +16,8 @@ internal sealed record ComputerRecord(
     IReadOnlyList<KeyLeft>? KeysElsewhere = null,
     string? PinnedHost = null,
     string? StartPrompt = null,
-    SentStart? StartSent = null);
+    SentStart? StartSent = null,
+    bool WantsNotices = false,
+    bool MayHoldAddress = false,
+    bool AddressConfirmed = false,
+    bool LacksAppleKey = false);

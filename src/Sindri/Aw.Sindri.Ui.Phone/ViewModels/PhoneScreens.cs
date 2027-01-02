@@ -44,9 +44,11 @@ internal sealed partial class PhoneScreens
             Live,
             book.Snapshots,
             ports.Clock));
-        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
+        _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside, OpenNotices);
+        Notices = new NoticeSender(ports, book, session) { Listener = NoticesMoved };
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
         ShowComputers();
+        _ = ShowNotices();
     }
 
     private LiveReads Live(SindriApiClient api, Func<Uri> address, Func<Task<long>> readAll) =>
@@ -68,7 +70,11 @@ internal sealed partial class PhoneScreens
     internal void NetworkChanged() => _link.NetworkChanged();
 
     /// <summary>The app is back on the screen.</summary>
-    internal void Returned() => _link.Away(away: false);
+    internal void Returned()
+    {
+        _link.Away(away: false);
+        _ = ShowNotices();
+    }
 
     private List<PhonePage> Pages(Computer computer, SindriApiClient api, Func<Uri> address, Action<PhonePage> show)
     {
@@ -84,6 +90,7 @@ internal sealed partial class PhoneScreens
             Snapshots = new ComputerSnapshots(_book.Snapshots, computer.Id.Value),
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => kind.Page(context))];
+        pages.ForEach(p => p.Arrive = context.Arrive);
         context.Select = id => show(pages.Single(p => p.Id == id));
         context.BringUp = model => pages.Where(p => ReferenceEquals(p.Model, model)).ToList().ForEach(show);
         context.NeedsYou.Show = () => pages.Where(p => ReferenceEquals(p.Model, context.NeedsYou.Tab)).ToList().ForEach(show);
@@ -135,7 +142,10 @@ internal sealed partial class PhoneScreens
         }
     }
 
-    private void Fill() => _computers.Show([.. _book.Data.Computers.Select(Row)], PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data.LockAfter), _book.Data.SetAside);
+    private void Fill() =>
+        _computers.Show([.. _book.Data.Computers.Select(Row)],
+        PhoneLabels.LockAfter(_book.Data.LockOn && _ports.Lock.IsAvailable, _book.Data
+        .LockAfter), _book.Data.SetAside, NoticesLine());
 
     private void SeenSetAside()
     {
@@ -237,6 +247,12 @@ internal sealed partial class PhoneScreens
             }
         }
 
+        if (state.Failure == LinkFailure.AccessEnded)
+        {
+            _book.NoteAccessEnded(id);
+        }
+
+        Notices.Follow(id, state.Phase);
         Fill();
         Follow();
     }
