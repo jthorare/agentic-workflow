@@ -12,4 +12,7 @@ public sealed record IdleInputs(DateTimeOffset Now, DateTimeOffset? TurnEnded, D
 {
     /// <summary>When a message was last typed into the session (a card's wake); null when none was. The idle time counts from it.</summary>
     public DateTimeOffset? Delivered { get; init; }
+
+    /// <summary>Whether the session is a card's agent that is still to report its column's skill: a turn that ended is then nudged once before it counts as idle for good.</summary>
+    public bool Unreported { get; init; }
 }

@@ -120,6 +120,26 @@ A deliberate empty state passes: a fixture with `"expected": 0` and `"observed":
 }
 ```
 
+## The pack of a board's proof command
+
+Sindri can run a command that proves a board card (`proof_evaluate`, `docs/workflows/blocks/proof_evaluate.md`). That command writes a pack with three more fields. Other packs leave them out.
+
+```json
+{
+  "schema": "evidence-pack/v1", "verdict": "PASS",
+  "card_id": "<$SINDRI_PROOF_CARD>", "head": "<$SINDRI_PROOF_HEAD>",
+  "needs_subjective": false,
+  "outcomes": [ { "headline": "Bundle is smaller", "metric": "Bundle", "before": "65.8", "after": "9.4", "delta": "-86%",
+                  "unit": "KB", "kind": "objective | subjective", "shape": "metricDelta | invariant", "improved": true,
+                  "evidenceRef": "pack.json" } ]
+}
+```
+
+- Write it to `$SINDRI_PROOF_DIR/pack.json`, at most 512 KiB, with `before.png` and `after.png` beside it when there are pictures.
+- At least one outcome is `objective`, and there are at most 8. All values are text. Measure `before` and `after`; never estimate them.
+- Set `needs_subjective` to `true` when a person must look at the result. Sindri then asks the owner.
+- Exit with 0 only when the proof passed. After any other exit code Sindri reads nothing.
+
 ## Producer/consumer contract
 
 | Role | Skill | Obligation |

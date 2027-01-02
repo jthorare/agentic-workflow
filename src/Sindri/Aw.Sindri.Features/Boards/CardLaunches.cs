@@ -20,18 +20,18 @@ internal sealed class CardLaunches
 
     private readonly Dictionary<BoardCardId, List<Agent>> _byCard;
 
-    private CardLaunches(Dictionary<BoardCardId, List<Agent>> byCard, IReadOnlySet<string> claimed, IReadOnlySet<string> starting)
+    private CardLaunches(Dictionary<BoardCardId, List<Agent>> byCard, IReadOnlySet<string> claimed, IReadOnlySet<string> working)
     {
         _byCard = byCard;
         Claimed = claimed;
-        Starting = starting;
+        Working = working;
     }
 
     /// <summary>Every name these agents go by, so no other card takes one of them by its issue key.</summary>
     public IReadOnlySet<string> Claimed { get; }
 
-    /// <summary>The agents that start and that no scan saw yet. The card's seat calls them starting or working, so they count as running.</summary>
-    public IReadOnlySet<string> Starting { get; }
+    /// <summary>The agents that work though no scan says so: one that starts and was not seen yet, and one in a turn whose state the scan could not read. The card's seat calls them starting or working, so they count as running.</summary>
+    public IReadOnlySet<string> Working { get; }
 
     /// <summary>Every launch read; empty when no card's link can name one that runs or ended.</summary>
     public IReadOnlyList<LaunchRow> Launches { get; private init; } = [];
@@ -51,8 +51,10 @@ internal sealed class CardLaunches
             ? last.OutcomeAt ?? last.RequestedAt
             : null;
 
-    /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>.</summary>
-    public static async ValueTask<Result<CardLaunches>> Read(IViewReader views, IReadOnlyList<BoardCardRow> cards, SessionSnapshot? scan, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>Reads the launches and the card links once for all of <paramref name="cards"/>. <paramref name="live"/> is the last scan and the launches' marker files, which answer for an agent that the scan could not read; null asks none.</summary>
+    public static async ValueTask<Result<CardLaunches>> Read(
+        IViewReader views, IReadOnlyList<BoardCardRow> cards, (SessionSnapshot? Scan, ILaunchFiles? Files) live,
+        DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (cards.Count == 0)
         {
@@ -61,13 +63,13 @@ internal sealed class CardLaunches
 
         var launches = await views.List<LaunchRow>(ViewNames.Launches, cancellationToken).ConfigureAwait(false);
         if (launches.IsError
-            || (!launches.Value.Any(l => l.StartedProcess || l.State == LaunchState.Failed || Alive(l, now)) && scan is not { Sessions.Count: > 0 }))
+            || (!launches.Value.Any(l => l.StartedProcess || l.State == LaunchState.Failed || Alive(l, now)) && live.Scan is not { Sessions.Count: > 0 }))
         {
             return launches.IsError ? launches.Error : _none;
         }
 
         var lines = await ReadHistory(views, cards, cancellationToken).ConfigureAwait(false);
-        return lines.IsError ? lines.Error : Of(cards, lines.Value, launches.Value, scan, now);
+        return lines.IsError ? lines.Error : Of(cards, lines.Value, launches.Value, live, now);
     }
 
     // why: view_board_card_history indexes card, so single-card and normal board reads avoid scanning all historical rows
@@ -108,25 +110,27 @@ internal sealed class CardLaunches
     /// <summary>Whether an agent runs under this launch, or may any moment.</summary>
     internal static bool Alive(LaunchRow launch, DateTimeOffset now) => launch.Mode != LaunchMode.Attach && (launch.Live || LaunchRules.InFlight(launch, now));
 
-    private static CardLaunches Of(IReadOnlyList<BoardCardRow> cards, IReadOnlyList<BoardCardHistoryRow> lines, IReadOnlyList<LaunchRow> launches, SessionSnapshot? scan, DateTimeOffset now)
+    private static CardLaunches Of(
+        IReadOnlyList<BoardCardRow> cards, IReadOnlyList<BoardCardHistoryRow> lines, IReadOnlyList<LaunchRow> launches,
+        (SessionSnapshot? Scan, ILaunchFiles? Files) live, DateTimeOffset now)
     {
         var wanted = cards.Select(static c => c.Id).ToHashSet();
         var byCard = new Dictionary<BoardCardId, List<Agent>>();
         var linked = new Dictionary<BoardCardId, HashSet<string>>();
         var claimed = new HashSet<string>(StringComparer.Ordinal);
-        var starting = new HashSet<string>(StringComparer.Ordinal);
+        var working = new HashSet<string>(StringComparer.Ordinal);
         foreach (var links in lines.Where(l => wanted.Contains(l.Card) && CardSessionLinks.IsLink(l)).GroupBy(static l => l.Card))
         {
             // why: IsLink is true only for a line that names a target
             var ids = links.Select(static l => CardSessionLinks.Id(BoardCardTarget.Reference(l.Target!))).ToHashSet(StringComparer.Ordinal);
             var followed = CardSessionLinks.Follow(launches, ids);
-            var agents = followed.Where(l => Alive(l, now)).Select(l => Of(l, scan, now, starting)).ToList();
-            AddObservedLinks(agents, ids, followed, scan, now);
+            var agents = followed.Where(l => Alive(l, now)).Select(l => Of(l, live, now, working)).ToList();
+            AddObservedLinks(agents, ids, followed, live.Scan, now);
             (byCard[links.Key], linked[links.Key]) = (agents, ids);
             claimed.UnionWith(agents.SelectMany(static a => a.Names));
         }
 
-        return new CardLaunches(byCard, claimed, starting) { Launches = launches, Links = linked };
+        return new CardLaunches(byCard, claimed, working) { Launches = launches, Links = linked };
     }
 
     // why: a live session linked by hand with no launch row (for example an external terminal session) still shows on the card while observed
@@ -155,16 +159,29 @@ internal sealed class CardLaunches
     }
 
     // why: the session a scan saw goes by the ref the session list has; before that, by the ref the card's link and seat have
-    private static Agent Of(LaunchRow launch, SessionSnapshot? scan, DateTimeOffset now, HashSet<string> starting)
+    private static Agent Of(LaunchRow launch, (SessionSnapshot? Scan, ILaunchFiles? Files) live, DateTimeOffset now, HashSet<string> working)
     {
-        var seen = ObservedFor(launch, scan, now);
+        var seen = ObservedFor(launch, live.Scan, now);
         if (seen is null && now - (launch.OutcomeAt ?? launch.RequestedAt) < LaunchRules.LostAfter)
         {
-            _ = starting.Add(LaunchSessionName.For(launch.Id));
+            _ = working.Add(LaunchSessionName.For(launch.Id));
+        }
+        else if (seen is not null && !WasRead(seen, live.Scan, now) && InTurn(launch, live.Files))
+        {
+            working.UnionWith(NamesOf(launch, seen));
         }
 
         return new Agent(seen?.Ref.ToString() ?? $"{launch.Target.Value}/{LaunchSessionName.For(launch.Id)}", NamesOf(launch, seen));
     }
+
+    // why: on a busy computer a pass often can't read a process, and its state is then unknown or a guess from the transcript's age; neither says that the agent rests
+    private static bool WasRead(ObservedSession seen, SessionSnapshot? scan, DateTimeOffset now) =>
+        BoardWorkingSessions.Fresh(scan, now) is not null && seen.Source != StateSource.None && !(seen.Estimated && seen.State == SessionState.Idle);
+
+    // the files the card's seat reads (CardSeats.Live), without a look at the terminal
+    private static bool InTurn(LaunchRow launch, ILaunchFiles? files) =>
+        files is not null && launch.Live && CardAgents.ReportsTurns(files, launch.Id, launch.Target.Value)
+        && files.Started(launch.Id) && !files.OwnerWaiting(launch.Id) && CardAgentTurns.End(files, launch.Id) is null;
 
     private static ObservedSession? ObservedFor(LaunchRow launch, SessionSnapshot? scan, DateTimeOffset now) =>
         scan?.Sessions.FirstOrDefault(s => s.LaunchId == launch.Id)

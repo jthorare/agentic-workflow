@@ -22,6 +22,10 @@ public sealed partial record FencePlan
         [new("check[]"), new("proof.steps[]"), new("proof.reason"), new("proof.oldNamedBy"), new("proof.runs[].reason"),
             new("proof.provenance"), new("proof.subjectiveApprovedBy"), .. OutcomeTexts("proof.outcomes[].")]);
 
+    /// <summary>A board's outcomes: the card titles and every comparison text come from people and programs.</summary>
+    public static FencePlan BoardOutcomes { get; } = new("sindri:board",
+        [new("outcomes[].cardTitle"), new("outcomes[].provenance"), .. OutcomeTexts("outcomes[].outcome.")]);
+
     private static IEnumerable<FenceField> OutcomeTexts(string prefix) =>
         OutcomeFields.Names.Select(name => new FenceField(prefix + name));
 

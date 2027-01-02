@@ -84,7 +84,7 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         }
 
         var read = answer.Value.Value;
-        var code = read is { Age: ProofAge.Current, Proof.Verdict: ProofVerdict.Fixed } ? 0 : 1;
+        var code = read.Status == ProofStatus.Proven ? 0 : 1;
         return parsed.Has("--json") ? await output.Raw(answer.Value.Body, code).ConfigureAwait(false) : await output.Text(Text(read), code).ConfigureAwait(false);
     }
 
@@ -96,6 +96,11 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
         }
 
         var text = new StringBuilder().AppendLine(CultureInfo.InvariantCulture, $"{Word(proof.Verdict)}{Age(read.Age)}  {proof.Reason}");
+        if (proof.Kind == ProofKind.VerificationPack)
+        {
+            return Pack(text, proof);
+        }
+
         _ = text.AppendLine(CultureInfo.InvariantCulture, $"old {proof.OldCommit[..12]}  new {proof.NewCommit[..12]}  check {proof.CheckHash[..12]}  {proof.At:u}");
         if (proof.OldNamedBy is { } by)
         {
@@ -110,6 +115,20 @@ internal sealed class CardProofVerbs(ControlPlaneClient client, Output output, F
 
         return text.ToString();
     }
+
+    private static string Pack(StringBuilder text, FixProof proof)
+    {
+        _ = text.AppendLine(CultureInfo.InvariantCulture, $"commit {proof.NewCommit[..12]}  by {proof.Provenance}  {proof.At:u}");
+        foreach (var outcome in proof.Outcomes)
+        {
+            _ = text.Append("  ").AppendLine(Line(outcome));
+        }
+
+        return text.Append(proof.PendingSubjectiveKind is null ? string.Empty : "a person must still look at it\n").ToString();
+    }
+
+    internal static string Line(ProofOutcome outcome) =>
+        $"{outcome.Headline}: {outcome.Before} -> {outcome.After}{(outcome.Unit is null ? string.Empty : " " + outcome.Unit)}";
 
     private static string Lines(IReadOnlyList<string> steps) => string.Concat(steps.Select(static s => "  " + s + "\n"));
 

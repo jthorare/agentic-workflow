@@ -1067,6 +1067,8 @@ dotnet build src/Sindri/Aw.Sindri.Ui.iOS.Host/Aw.Sindri.Ui.iOS.Host.csproj -c De
 
 Click **Mate** on the Work page or press `Cmd+Shift+M` (`Ctrl+Shift+M` off macOS) to toggle the drawer on any page. The button shows the shortcut. It works inside the terminal too. On macOS, AppKit routes it through **Mate → Centralized Mate**.
 
+The drawer docks at the right, under the top bar. It takes its width from the page, so it never covers board settings, a card's details, the detail sheet or the New agent form. It is 560 px wide (`Size.Mate`). In a window under 1140 px it narrows, down to 420 px (`Size.MateMin`), to leave the page 580 px (`Size.PageMin`). The detail sheet covers the page when the room beside the drawer is under 1100 px (`ShellView.Fit`, `MateDrawerDockTests`). To add a right-hand panel, put it in the page or in the shell's content panel, never over the window.
+
 Opening `MateDrawer` in `ShellView` reads `GET /sindri/mate`. A stopped Mate offers **Start the Mate** (`POST /sindri/mate/restart`). A running Mate shows its `snd-mate` terminal. Scroll horizontally to see wide Rex rows. The header’s `ModelPickerButton` shows the active agent and model and switches them through `POST /sindri/mate/switch`. Page keys pause while the drawer is open. Esc goes to the terminal. Closing cancels the read and stream and leaves the Mate running. Tests cover `MateDrawerViewModel` in `MateDrawerTests` and `MateDrawerModelPickerTests`.
 
 ### Reviews: the Files pane and the updated flags (#5525 R2)

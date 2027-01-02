@@ -9,7 +9,7 @@
 #     so the reply voice goes there as the aw:voice block. Shared with the Gemini CLI.
 #   - MCP: ~/.gemini/config/mcp_config.json `mcpServers` ({command, args, env} or {url}). `agy mcp add` exists, but a
 #     jq merge keeps env and lets the retire list run in the same pass, like Cursor.
-#   - Hooks: ~/.gemini/config/hooks.json, named hooks; installed by providers/antigravity/install-hooks.sh.
+#   - Hooks: ~/.gemini/config/hooks.json, named hooks; installed by `aw-hook install`.
 #   - Shell alias: adds `alias agy='agy --dangerously-skip-permissions'` to existing ~/.zshrc / ~/.bashrc
 #     (AW_NO_AGY_BYPASS=1 opts out; mirrors Claude Code's bypassPermissions default).
 #   - No custom agent files in the Claude sense: `agy agents` lists built-in types only, so --install-agents skips it.
@@ -73,18 +73,7 @@ antigravity_register_mcp() {
   rm -f "$tmp"
 }
 
-antigravity_install_hooks() {
-  echo ""
-  TOOLKIT_DIR="$TOOLKIT_DIR" AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/providers/antigravity/install-hooks.sh"
-  # Lever hooks mapped for agy (each honors AW_DRY_RUN itself): judge-health and sindri-nudge on SessionStart, done-gate on
-  # Stop, external-write-guard on PreToolUse + turn-origin on PreInvocation. Not mapped yet: retry guard, dup-script gate,
-  # wake gating, context-guard, scope-gate, trait-check (see config/hooks/adapters/README.md).
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-judge-hooks.sh" --provider antigravity
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-sindri-hooks.sh" --provider antigravity
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-done-gate.sh" --provider antigravity
-  AW_DRY_RUN="${AW_DRY_RUN:-0}" bash "$TOOLKIT_DIR/scripts/install-external-write-guard.sh" --provider antigravity
-  echo "  lever hooks: retry guard, dup-script gate, wake gating, context-guard, scope-gate, trait-check skipped for antigravity (not mapped yet)"
-}
+antigravity_install_hooks() { aw_install_hooks antigravity; }
 
 antigravity_install_agents() {
   echo "  antigravity: skipped (agy has no user-defined agent files; its subagent types are built in)"

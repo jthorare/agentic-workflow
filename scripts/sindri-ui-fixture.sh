@@ -1696,6 +1696,10 @@ sessions_up() {
   sessions_remove "$d" || return
   mkdir -p "$d" || return
   cp -a "$src/proc" "$d/proc" && cp -a "$src/claude-sessions" "$d/claude-sessions" || die "sessions up: can't copy the fixture tree"
+  local link target
+  while IFS=$'\t' read -r link target; do
+    mkdir -p "$d/proc/$(dirname "$link")" && ln -s "$target" "$d/proc/$link" || die "sessions up: can't make the fixture's link $link"
+  done < "$src/proc-links.tsv"
   mkdir -p "$d/ended" && mkdir -m 700 "$d/fleet" && : > "$d/fleet/.aw-fleet" || return
   printf '{"schema":1}\n' > "$d/launcher.json"
   sessions_restart

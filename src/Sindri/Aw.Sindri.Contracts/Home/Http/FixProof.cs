@@ -27,4 +27,25 @@ public sealed record FixProof(
     public IReadOnlyList<string> Steps { get; init; } = [];
     /// <summary>Who named the old commit by hand, or null when Sindri took the one the repair branched from.</summary>
     public string? OldNamedBy { get; init; }
+
+    /// <summary>Older rows are checks.</summary>
+    public ProofKind Kind { get; init; } = ProofKind.FixCheck;
+
+    /// <summary>SHA-256 of the staged verification pack.</summary>
+    public string? PackDigest { get; init; }
+
+    /// <summary>The Sindri runner that collected this evidence.</summary>
+    public string? Provenance { get; init; }
+
+    /// <summary>At most eight comparisons.</summary>
+    public IReadOnlyList<ProofOutcome> Outcomes { get; init; } = [];
+
+    /// <summary>The comparison that needs a person's judgment.</summary>
+    public ProofOutcomeKind? PendingSubjectiveKind { get; init; }
+
+    /// <summary>Who approved the subjective evidence.</summary>
+    public string? SubjectiveApprovedBy { get; init; }
+
+    /// <summary>When the person approved it.</summary>
+    public DateTimeOffset? SubjectiveApprovedAt { get; init; }
 }

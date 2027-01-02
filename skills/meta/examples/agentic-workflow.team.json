@@ -34,7 +34,7 @@
       },
       "bash-lib": {
         "paths": ["config/**"],
-        "steps": [ { "name": "bash-lib", "run": ["bash", "-c", "r=0; for t in config/lib/tests/*.test.sh config/hooks/tests/*.test.sh; do bash \"$t\" >/dev/null 2>&1 || { echo \"FAILED $t\"; r=1; }; done; exit $r"], "heavy": true } ]
+        "steps": [ { "name": "bash-lib", "run": ["bash", "-c", "r=0; for t in $(bash scripts/ci/bash-tests.sh --list | grep ^config/); do bash \"$t\" >/dev/null 2>&1 || { echo \"FAILED $t\"; r=1; }; done; exit $r"], "heavy": true } ]
       },
       "bash-scripts": {
         "paths": ["scripts/**", "providers/**", "setup.sh"],

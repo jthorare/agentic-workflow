@@ -22,7 +22,7 @@ internal sealed partial class CardTalk
 
     private async Task TakeBack(string id)
     {
-        if (Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
+        if (IsHeld || Listed.FirstOrDefault(w => Is(w.ReplyId, id)) is not { } entry)
         {
             return;
         }

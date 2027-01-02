@@ -1,28 +1,45 @@
 using System.Globalization;
 using Aw.Sindri.Contracts;
+using Aw.Sindri.Contracts.Sessions;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>Turns what Sindri answered into one card per provider, with every time in the phone's own zone.</summary>
 internal static class UsageCards
 {
-    private const string NotKnown = "Sindri doesn't know how much is left.";
     private static readonly TimeSpan _old = TimeSpan.FromMinutes(30);
 
-    internal static IReadOnlyList<UsageCard> From(UsageLimitsView limits, TimeProvider clock) =>
-        [Card("Codex", "codex", limits, clock), Card("Claude", "claude-code", limits, clock)];
+    internal static IReadOnlyList<UsageCard> From(UsageLimitsView limits, SessionList? sessions, TimeProvider clock) =>
+        [Card("Codex", "codex", limits, sessions, clock), Card("Claude", "claude-code", limits, sessions, clock)];
 
-    private static UsageCard Card(string name, string provider, UsageLimitsView limits, TimeProvider clock)
+    private static UsageCard Card(string name, string provider, UsageLimitsView limits, SessionList? sessions, TimeProvider clock)
     {
         var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
         if (found is null || !string.Equals(found.State, "ok", StringComparison.Ordinal))
         {
-            return new(name, NotKnown, AsOf: null, IsOld: false, []);
+            var live = sessions?.Sessions.Where(s => string.Equals(s.Provider, provider, StringComparison.Ordinal)).ToList();
+            return new(name, $"No limit figure for {name} yet.", AsOf: null, IsOld: false, [], live is null ? null : Live(name, live));
         }
 
         var time = PhoneTime.Of(clock);
         var old = found.ObservedAt is not { } at || time.Now - at > _old;
         return new(name, Unknown: null, found.ObservedAt is { } seen ? "as of " + time.Past(seen) : "time not known", old, [.. found.Windows.Select(w => Bar(w, time))]);
+    }
+
+    private static string Live(string name, List<SessionRowView> sessions)
+    {
+        if (sessions.Count == 0)
+        {
+            return $"No {name} sessions running.";
+        }
+
+        (string State, string Words)[] states = [("running", "running"), ("asking", "waiting on you"), ("idle", "idle")];
+        var parts = states.Select(s => (Count: sessions.Count(r => string.Equals(r.State, s.State, StringComparison.Ordinal)), s.Words))
+            .Where(static p => p.Count > 0)
+            .Select(static p => string.Create(CultureInfo.InvariantCulture, $"{p.Count} {p.Words}"))
+            .ToList();
+        var all = string.Create(CultureInfo.InvariantCulture, $"{sessions.Count} live {(sessions.Count == 1 ? "session" : "sessions")}");
+        return parts.Count == 0 ? all : all + ": " + string.Join(", ", parts);
     }
 
     // why: a share read before the window started over says nothing about the new one, so there is no bar
@@ -41,11 +58,9 @@ internal static class UsageCards
 
         if (window.UsedPct is not { } used)
         {
-            return new(name, Used: null, NotKnown);
+            return new(name, Used: null, "No figure yet.");
         }
 
-        var share = string.Create(CultureInfo.InvariantCulture, $"{used:0}% used, ");
-        var resets = window.ResetsAt is { } at ? "resets " + time.Coming(at) : "reset time not known";
-        return new(name, used, share + resets);
+        return new(name, Math.Round(used, MidpointRounding.AwayFromZero), window.ResetsAt is { } at ? "Resets " + time.Coming(at) : "Reset time not known");
     }
 }

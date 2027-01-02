@@ -111,7 +111,7 @@ internal sealed class OpenPrBoardComposer(
         // why: a card read asks for one card, so an assigned board composes it even when its assignment no longer shows it
         var boardCards = stored.Where(c => board.Shows(c.Id) || (c.Id == only && !c.Removed)).ToList();
         var unbound = Unbound(board, open, local, inputs.Mine);
-        var launched = await CardLaunches.Read(views, boardCards, sources.Sessions.Current, now, cancellationToken).ConfigureAwait(false);
+        var launched = await CardLaunches.Read(views, boardCards, (sources.Sessions.Current, sources.Files), now, cancellationToken).ConfigureAwait(false);
         if (launched.IsError)
         {
             return launched.Error;
@@ -121,7 +121,8 @@ internal sealed class OpenPrBoardComposer(
         var asks = new BoardLiveSessionInputs(board, boardCards, unbound, local, inputs.Repos, clones) { Launched = launched.Value.Claimed };
         var live = BoardLiveSessions.Resolve(asks, sources.Sessions.Current, sources.Fleet, cancellationToken);
         var statuses = new Dictionary<string, BoardPrStatus>(StringComparer.Ordinal);
-        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now).Union(launched.Value.Starting, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        var running = BoardWorkingSessions.Running(sources.Sessions.Current, now)
+            .Union(launched.Value.Working, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
 
         var alive = Alive(sources.Sessions.Current, launched.Value.Claimed);
         var bound = Bound(boardCards, only, open);

@@ -62,10 +62,8 @@ test_every_serial_suite_is_listed_and_has_a_reason() {
 test_the_timing_sensitive_suites_are_serial() {
   local serial s
   serial="$(bash "$RUNNER" --serial | cut -f1)"
-  for s in scripts/tests/agent-token.test.sh config/hooks/tests/failopen.test.sh config/lib/tests/failopen.test.sh \
-           config/lib/tests/statusline.test.sh config/hooks/tests/sindri-nudge.test.sh config/lib/tests/prompt-sort.test.sh \
-           config/lib/tests/aw-state-dir-isolation.test.sh \
-           config/lib/tests/installed-hooks-smoke.test.sh config/lib/tests/install-wake-gating.test.sh \
+  for s in scripts/tests/agent-token.test.sh \
+           config/lib/tests/statusline.test.sh \
            scripts/tests/formal-verify-tlc.test.sh scripts/tests/meta-launch.test.sh; do
     printf '%s\n' "$serial" | has -xF "$s" || fail "timing-sensitive or shared-state suite is not serial: $s"
   done
@@ -119,7 +117,9 @@ test_the_two_platforms_split_the_list() {
 $(diff <(printf '%s\n' "$linux" "$macos" | sort) <(printf '%s\n' "$all") || true)"
   [ "$(printf '%s\n' "$(bash "$RUNNER" --platform linux --serial)" "$(bash "$RUNNER" --platform macos --serial)" | sort)" = "$(bash "$RUNNER" --serial | sort)" ] \
     || fail "the two platforms' serial suites don't add up to the serial list"
-  printf '%s\n' "$macos" | has -xF config/hooks/tests/failopen.test.sh || fail "the hooks don't run on macOS"
+  # The hook suites need a built aw-hook, so they run in the .NET job through run-native.sh.
+  printf '%s\n' "$macos" | has -xF config/lib/tests/statusline.test.sh || fail "the statusline doesn't run on macOS"
+  if printf '%s\n' "$all" | has -xF config/hooks/tests/failopen.test.sh; then fail "a hook suite is listed without a built aw-hook"; fi
   if bash "$RUNNER" --platform windows --list >/dev/null 2>&1; then fail "an unknown platform is accepted"; fi
   if bash "$RUNNER" --platform >/dev/null 2>&1; then fail "--platform without a value is accepted"; fi
   echo "PASS: test_the_two_platforms_split_the_list"
@@ -169,7 +169,9 @@ test_a_platform_runs_only_its_own_suites() {
 }
 
 test_ci_runs_both_platforms() {
-  local ci="$ROOT/.github/workflows/ci.yml" p job
+  local ci="$ROOT/.github/workflows/ci.yml" p job native
+  native="$(bash "$ROOT/config/hooks/tests/run-native.sh" --list)"
+  has -E 'bash config/hooks/tests/run-native\.sh$' "$ci" || fail "ci.yml doesn't run the hook suites"
   for p in linux macos; do
     job="$(awk -v id="  bash-tests-$p:" '$0 == id {on=1; next} on && /^  [a-z-]+:$/ {exit} on' "$ci")"
     printf '%s\n' "$job" | has -F "scripts/ci/bash-tests.sh --platform $p" || fail "ci.yml has no job that runs the $p suites"
@@ -177,7 +179,9 @@ test_ci_runs_both_platforms() {
   done
   while IFS= read -r p; do
     case "$p" in scripts/tests/lane-cap-sindri.test.sh) continue ;; esac   # by hand, under heavy
-    has -F "bash $p" "$ci" || fail "excluded, and ci.yml runs it nowhere: $p"
+    # A hook suite runs through run-native.sh: its default list, or named after it.
+    if printf '%s\n' "$native" | has -xF "$p"; then continue; fi
+    has -E "(^|[[:space:]])bash (config/hooks/tests/run-native\.sh )?$p\$" "$ci" || fail "excluded, and ci.yml runs it nowhere: $p"
   done < <(bash "$RUNNER" --excluded | cut -f1)
   echo "PASS: test_ci_runs_both_platforms"
 }

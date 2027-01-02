@@ -130,7 +130,7 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
     [LibraryImport("libc", EntryPoint = "access", StringMarshalling = StringMarshalling.Utf8)]
     private static partial int Access(string path, int mode);
 
-    private static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows() || Access(path, 1) == 0);
+    internal static bool CanExecute(string path) => File.Exists(path) && (OperatingSystem.IsWindows() || Access(path, 1) == 0);
 
     public void Prune() => StateRetentionGc.Run(settings, clock.GetUtcNow());
     public void PruneSessions() => StateRetentionGc.PruneSessions(settings, clock.GetUtcNow());
@@ -138,6 +138,6 @@ internal sealed partial class HookState(HooksSettings settings, TimeProvider clo
     public void Notify() => WinchNotifier.Notify(settings);
     public bool OwnAgent() => Ancestors.OwnAgent(settings);
     public (int? Pid, long? Start) Agent(string provider) => Ancestors.Agent(provider);
-    public IReadOnlyList<string> Images(string cwd, IReadOnlyList<string> paths) => ImagePathCollector.Collect(this, settings, cwd, paths);
-    public IReadOnlyList<string> Images(string cwd, string text) => ImagePathCollector.Collect(this, settings, cwd, text);
+    public IReadOnlyList<string> Images(string hook, string cwd, IReadOnlyList<string> paths) => ImagePathCollector.Collect(this, settings, hook, cwd, paths);
+    public IReadOnlyList<string> Images(string hook, string cwd, string text) => ImagePathCollector.Collect(this, settings, hook, cwd, text);
 }

@@ -53,8 +53,21 @@ internal sealed partial class ControlPlaneFollower
             health.ShowViews(view: null);   // before P2 there's no such route: no banner
         }
 
-        await health.RefreshViews(url, cancellationToken).ConfigureAwait(true);   // the queue and the open item (U2)
+        await RefreshViews(url, cancellationToken).ConfigureAwait(true);   // the queue and the open item (U2)
         return Refreshed.Shown;
+    }
+
+    // why: a view that cancelled its own read does not end the follow. Let out, that ended every later re-read while the stream and the pings kept the app looking live.
+    private async Task RefreshViews(Uri url, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await health.RefreshViews(url, cancellationToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The other views' reads have ended too; the next event reads them all again.
+        }
     }
 
     // #2778: with nothing received yet (a fresh connect, a new epoch or another process), the stream opens at the ledger

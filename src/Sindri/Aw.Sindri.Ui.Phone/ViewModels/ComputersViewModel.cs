@@ -10,10 +10,12 @@ internal sealed class ComputersViewModel : ObservableObject
     /// <param name="edited">What happens after Edit or Done: the rows are made again.</param>
     /// <param name="openLock">Opens the lock's settings.</param>
     /// <param name="seenSetAside">What Got it does on the note about computers that couldn't be read.</param>
-    internal ComputersViewModel(Action add, Action edited, Action openLock, Action seenSetAside)
+    /// <param name="openNotices">Opens the notifications page.</param>
+    internal ComputersViewModel(Action add, Action edited, Action openLock, Action seenSetAside, Func<Task> openNotices)
     {
         Add = new PhoneCommand(add);
         OpenLock = new PhoneCommand(openLock);
+        OpenNotices = new PhoneCommand(openNotices);
         SeenSetAside = new PhoneCommand(seenSetAside);
         ToggleEdit = new PhoneCommand(() =>
         {
@@ -30,11 +32,15 @@ internal sealed class ComputersViewModel : ObservableObject
         {
             Set(ref field, value);
             OnChanged(nameof(IsEmpty));
+            OnChanged(nameof(HasConnected));
         }
     } = [];
 
     /// <summary>Gets a value indicating whether no computer is saved.</summary>
     public bool IsEmpty => Rows.Count == 0;
+
+    /// <summary>Gets a value indicating whether a computer is connected: adding another one is then no main thing here.</summary>
+    public bool HasConnected => Rows.Any(static r => r.IsConnected);
 
     /// <summary>Gets a value indicating whether a row's tap edits it.</summary>
     public bool IsEditing
@@ -52,6 +58,13 @@ internal sealed class ComputersViewModel : ObservableObject
 
     /// <summary>Gets when the app locks, in words.</summary>
     public string LockLine
+    {
+        get;
+        private set => Set(ref field, value);
+    } = string.Empty;
+
+    /// <summary>Gets where notifications stand, in a word.</summary>
+    public string NoticesLine
     {
         get;
         private set => Set(ref field, value);
@@ -83,13 +96,17 @@ internal sealed class ComputersViewModel : ObservableObject
     /// <summary>Gets what the Lock row does.</summary>
     public PhoneCommand OpenLock { get; }
 
+    /// <summary>Gets what the Notifications row does.</summary>
+    public PhoneCommand OpenNotices { get; }
+
     /// <summary>Puts new rows in.</summary>
     /// <param name="rows">The rows.</param>
     /// <param name="lockLine">When the app locks.</param>
     /// <param name="setAside">The kept file of computers that couldn't be read, or null.</param>
-    internal void Show(IReadOnlyList<ComputerRow> rows, string lockLine, string? setAside)
+    /// <param name="notices">Where notifications stand, in a word.</param>
+    internal void Show(IReadOnlyList<ComputerRow> rows, string lockLine, string? setAside, string notices = "Off")
     {
-        (Rows, LockLine) = (rows, lockLine);
+        (Rows, LockLine, NoticesLine) = (rows, lockLine, notices);
         SetAsideLine = setAside is null ? string.Empty : PhoneLabels.SetAside(setAside);
         if (rows.Count == 0)
         {

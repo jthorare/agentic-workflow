@@ -43,6 +43,7 @@ internal static class BoardEndpoints
             => (await service.Handle(new ListBoardAgentsRequest(board), ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Boards.BoardAgentsView>();
         _ = group.MapBoardNumbers();
+        _ = group.MapBoardOutcomes();
         _ = group.MapGet("/board-cards/{card}/merge", static async (string card, IService<GetCardMergeRequest, GetCardMergeResponse> service, CancellationToken ct)
             => (await service.Handle(new GetCardMergeRequest(card), ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Boards.CardMergeView>();
@@ -52,6 +53,19 @@ internal static class BoardEndpoints
             return !read.IsError && Fenced(callers, fence) ? fencing.Card(read.Value) : read.ToHttpResult();
         })
             .WithContract<Contracts.Boards.CardReplyDetailView>();
+        return group;
+    }
+
+    private static RouteGroupBuilder MapBoardOutcomes(this RouteGroupBuilder group)
+    {
+        _ = group.MapGet("/boards/{board}/outcomes", static async Task<IResult> (
+            string board, string? fence, IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse> service,
+            ICallerContextAccessor callers, IBoardFencing fencing, CancellationToken ct) =>
+        {
+            var read = await service.Handle(new GetBoardOutcomesRequest(board), ct).ConfigureAwait(false);
+            return !read.IsError && Fenced(callers, fence) ? fencing.Outcomes(read.Value) : read.ToHttpResult();
+        })
+            .WithContract<Contracts.Boards.Http.GetBoardOutcomesResponse>();
         return group;
     }
 

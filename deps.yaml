@@ -261,11 +261,6 @@ packages:
     note: "the Avalonia desktop app (readiness spec §4a UI): Aw.Sindri.Ui (views, view models, the typed API client, platform ports) and the thin Aw.Sindri.Ui.Desktop head (NativeAOT, binary sindri-ui). Of Sindri it references only the wire contract (SindriContracts) and holds no logic: Sindri's HTTP API and two files under AW_SINDRI_HOME, the endpoint record (control.json) and the per-start human token (auth/human.token), are its only contract (docs/csharp/sindri-ui.md). It owns its own files in a ui/ directory (0700) of Sindri's home: the local preferences and the single-instance lock and socket (instance.sock falls back to an owner-only temp directory when its path is too long for sun_path). Bare `sindri` starts sindri-ui: that Sindri -> SindriUi launch is declared as a cli edge (status planned only because check-deps does not scan C# for cli edges) and closes a cycle with the http edge, so it carries a DEPS-CYCLE-001 exception (owner decision 2026-10-12): the launch only spawns a separate process, shares no code or data, and the HTTP API (with control.json and auth/human.token) stays the app's only contract"
 
   # ---- outside the tiers: code that stays bash and calls the CLIs (§4a) ----
-  - id: Hooks
-    kind: shell
-    src: null
-    scan: [config/hooks]
-    note: "safety and context hooks, per-provider adapters"
   - id: Statusline
     kind: shell
     src: null
@@ -362,11 +357,6 @@ edges:
     kind: cli
     status: planned
     note: "bugfix-state runs the sibling ui-evidence entry point (same tier, through its CLI contract)"
-  - from: Hooks
-    to: Meta
-    kind: cli
-    status: current
-    note: "the meta Stop gate runs aw-meta stop-check and the SendMessage outbox hook runs aw-meta outbox-record (docs/csharp/meta.md)"
   - from: Sindri
     to: SandboxTools
     kind: cli
@@ -382,26 +372,6 @@ edges:
     kind: file
     status: current
     note: "sindri index builds take a slot of the box-wide heavy-job lock (the same lock directory Evidence's IMachineLocks adapter takes)"
-  - from: Hooks
-    to: Judge
-    kind: cli
-    status: current
-    note: "done-gate, subagent-start-map, judge-health, prompt-sort, send-gate and scope-gate call judge"
-  - from: Hooks
-    to: Judge
-    kind: file
-    status: current
-    note: "external-write-guard, done-gate and turn-origin read judge/sessions; outbox-flush and send-gate use judge/outbox; send-gate, record-teammate-name and subagent-start-map keep judge/teammate-names.jsonl, hook-only state inside judge's namespace that moves with judge's port"
-  - from: Hooks
-    to: Sindri
-    kind: cli
-    status: current
-    note: "sindri-nudge runs sindri at SessionStart"
-  - from: Hooks
-    to: Sindri
-    kind: file
-    status: current
-    note: "the aw:fleet hook (config/hooks/fleet-state.sh, session collector CO-1) writes one state file per session under $AW_FLEET_DIR (default $AW_STATE_DIR/fleet), which Sindri's collector reads and prunes (spec 2026-10-16-sindri-session-collector-design.md §5). ~/.claude/sessions and the provider folders are outside the state root, so not edges"
   - from: Statusline
     to: Judge
     kind: cli

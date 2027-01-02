@@ -15,4 +15,8 @@ public sealed record BoardNumbers(
     int? ContinuedBySindri,
     BoardWait WaitForPerson,
     BoardWait WaitForMachine,
-    BoardRepeats Repeats);
+    BoardRepeats Repeats)
+{
+    /// <summary>Ledger-only proof counts for this period.</summary>
+    public BoardProofNumbers? Proofs { get; init; }
+}

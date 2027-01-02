@@ -82,14 +82,11 @@ public sealed class WorkshopProxyChaosAndLifecycleTests
 
     private static async Task WaitUntilGatePauses(Task<HttpResponseMessage> pending, FakeTimeProvider clock, TimeSpan advance, CancellationToken ct)
     {
-        for (var i = 0; i < 40 && !pending.IsCompleted; i++)
+        // why: nothing says that the request waits, and a step of the clock before it does is lost, so the clock goes on
+        while (!pending.IsCompleted)
         {
-            await Task.Delay(15, ct);
-            if (i >= 2)
-            {
-                clock.Advance(advance);
-                break;
-            }
+            await Task.Delay(45, ct);
+            clock.Advance(advance);
         }
     }
 

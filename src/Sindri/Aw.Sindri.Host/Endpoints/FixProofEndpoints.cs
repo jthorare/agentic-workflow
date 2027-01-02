@@ -31,6 +31,10 @@ internal static class FixProofEndpoints
         _ = group.MapPost("/board-cards/proof-check", static async (FreezeProofCheckRequest body, IService<FreezeProofCheckRequest, FreezeProofCheckResponse> service, CancellationToken ct)
             => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
             .WithContract<Contracts.Home.Http.FreezeProofCheckRequest, Contracts.Home.Http.FreezeProofCheckResponse>();
-        return group.MapJob<ProveFixRequest, ProveFixResult>("/board-cards/prove");
+        _ = group.MapPost("/board-cards/proof-ingest", static async (
+            IngestProofPackRequest body, IService<IngestProofPackRequest, ProveFixResult> service, CancellationToken ct)
+            => (await service.Handle(body, ct).ConfigureAwait(false)).ToHttpResult())
+            .WithContract<Contracts.Home.Http.IngestProofPackRequest, Contracts.Home.Http.ProveFixResult>();
+        return group.MapJob<ProveFixRequest, ProveFixResult>("/board-cards/prove").MapJob<RunBoardProofRequest, ProveFixResult>("/board-cards/proof-run");
     }
 }

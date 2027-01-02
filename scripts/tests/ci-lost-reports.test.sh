@@ -29,7 +29,10 @@ run --filter-not-method A.B
 [ "$RC" = 0 ] && [ "$(wc -l < "$W/calls" | tr -d ' ')" = 1 ] && has -F 'Aw.Two.Tests.csproj' "$W/calls" && ok "only the project without a report runs again" || fail "rc=$RC $OUT $(cat "$W/calls")"
 has -F -e '--filter-not-trait Lane=heavy --ignore-exit-code 8 --filter-not-method A.B' "$W/calls" && ok "with the arguments of the first run" || fail "arguments: $(cat "$W/calls")"
 run; [ "$RC" = 0 ] && [ ! -s "$W/calls" ] && ok "with every report there, nothing runs" || fail "rc=$RC $OUT"
-rm "$W/res/two-again.ctrf"; export TEST_RC=1; run; unset TEST_RC
+rm "$W/res/two-again.ctrf"
+: > "$W/calls"; OUT="$(W="$W" PATH="$W/bin:$PATH" LOST_REPORTS_ROOT="$W" bash "$LOST" --projects tests/Aw.One.Tests "$W/res" Release 2>&1)"; RC=$?
+[ "$RC" = 0 ] && [ ! -s "$W/calls" ] && ok "a project that was not in the run is not missed" || fail "rc=$RC $OUT"
+export TEST_RC=1; run; unset TEST_RC
 [ "$RC" = 1 ] && ok "a failure in the second run is red" || fail "rc=$RC $OUT"
 rm "$W/res/two-again.ctrf"; export NO_REPORT=1; run; unset NO_REPORT
 [ "$RC" = 1 ] && has -F 'still no report' <<<"$OUT" && ok "a report lost twice is red" || fail "rc=$RC $OUT"

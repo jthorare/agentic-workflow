@@ -55,6 +55,7 @@ DROP="$XDG_CONFIG_HOME/systemd/user.conf.d/10-oom-continue.conf"
 NEIGH="$XDG_CONFIG_HOME/systemd/user.conf.d/50-mine.conf"
 WANT=$'[Manager]\nDefaultOOMPolicy=continue'
 fresh() { rm -rf "$XDG_CONFIG_HOME"; : > "$WORK/systemctl.log"; }
+printf '#!/usr/bin/env bash\n' > "$WORK/aw-hook"; chmod +x "$WORK/aw-hook"; export AW_HOOK_BIN="$WORK/aw-hook"   # the hooks have their own tests
 inst() { PATH="$1" bash "$DIR/install-meta.sh" --provider claude > "$WORK/out" 2>&1; echo $?; }
 yes_if() { if [ "$1" -gt 0 ] 2> /dev/null; then echo yes; else echo no; fi; }
 written() { if [ -e "$DROP" ]; then echo written; else echo none; fi; }

@@ -17,4 +17,5 @@ public sealed record SaveBoardBindingBody(
     IReadOnlyList<string>? Workflows = null,
     IReadOnlyList<string>? MemoryNames = null,
     int? MemoryLimit = null,
-    bool ClearMemoryNames = false);
+    bool ClearMemoryNames = false,
+    EnterWorkflowOrder? WorkflowOrder = null);

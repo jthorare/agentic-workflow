@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Core.Setup;
 
@@ -7,6 +8,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="sessions">The collector's snapshot.</param>
 /// <param name="folders">Resolves a folder's real path: a process reports the real one.</param>
 /// <param name="clock">Tells how old the snapshot is.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorktreeAgents(ISessionSnapshot sessions, IRepoScanTree folders, TimeProvider clock)
 {
     // why: the collector looks every few seconds; after a minute without a look it has stopped, and a session that started since is not in the snapshot

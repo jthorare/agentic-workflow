@@ -53,6 +53,20 @@ internal sealed partial class LinkSession
         }
     }
 
+    /// <summary>Holds a computer's place for a removal that has something to do first. Cancel and a lock of the app stop it, as they stop the removal itself.</summary>
+    /// <param name="computer">Which computer.</param>
+    /// <returns>The removal; give it to <see cref="EndRemoval"/>.</returns>
+    internal Removal BeginRemoval(Computer computer)
+    {
+        var removal = new Removal(computer);
+        _removals.Add(removal);
+        return removal;
+    }
+
+    /// <summary>That removal's first step is over.</summary>
+    /// <param name="removal">What <see cref="BeginRemoval"/> gave.</param>
+    internal void EndRemoval(Removal removal) => _ = _removals.Remove(removal);
+
     /// <summary>The person went back while the line was being removed: the call stops. With none running, every link stays as it is.</summary>
     /// <returns>Ends when the call stopped.</returns>
     internal async Task StopRemoval()
@@ -108,7 +122,7 @@ internal sealed partial class LinkSession
         }
     }
 
-    private sealed class Removal(Computer computer)
+    internal sealed class Removal(Computer computer)
     {
         internal Computer Computer { get; } = computer;
 

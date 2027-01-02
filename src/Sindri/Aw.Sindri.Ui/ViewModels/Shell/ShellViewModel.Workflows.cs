@@ -8,7 +8,7 @@ namespace Aw.Sindri.Ui.ViewModels.Shell;
 
 /// <summary>
 /// The Workflows page in the shell (<see cref="ShellViewModel"/>, continued; #2258 PR 17 part 1): it reads when it becomes the page shown (and once on connect when it
-/// was shown before Sindri answered), returns to its list when left, and while shown reads again (the list and the level open) after a 'workflow.run.*' or 'workflow.node.*' event,
+/// was shown before Sindri answered), returns to its list when left, and while shown reads again (the list and the level open) after a 'workflow.run.*' or 'workflow.node.*' event or a change of a workflow (created, revised, activated, paused, archived),
 /// at the follower's pace (one re-read per 250 ms burst). A tab after Projects; G W and the palette open it too.
 /// </summary>
 internal sealed partial class ShellViewModel
@@ -85,12 +85,17 @@ internal sealed partial class ShellViewModel
     private long _workflowEventsSeen;
     private int _workflowsConnection;
 
-    // Shown before connect: its first read, or the run a link asked for. A run moved, or Sindri is back: read again.
-    private Task FollowWorkflows(Uri url, CancellationToken cancellationToken)
+    // Shown before connect: its first read, or the run a link asked for. A run or a workflow moved, or Sindri is back: read again.
+    // An event counts as seen once its read has ended: a read the follow's end cancelled is made again after the reconnect, and a list read that failed on the next round.
+    private async Task FollowWorkflows(Uri url, CancellationToken cancellationToken)
     {
         var (heard, connection) = (Health.WorkflowEvents, Health.ConnectionEpoch);
         var moved = heard != _workflowEventsSeen || connection != _workflowsConnection;
+        if (IsWorkflows && (moved || Workflows.IsReading || Workflows.HasLinkedRun || (Workflows.IsList && (Workflows.IsFailed || Workflows.IsUnreadable))))
+        {
+            await Workflows.Show(url, cancellationToken).ConfigureAwait(true);
+        }
+
         (_workflowEventsSeen, _workflowsConnection) = (heard, connection);
-        return IsWorkflows && (Workflows.IsReading || Workflows.HasLinkedRun || moved) ? Workflows.Show(url, cancellationToken) : Task.CompletedTask;
     }
 }

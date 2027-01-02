@@ -107,4 +107,8 @@ public sealed record LaunchRequest(
     /// <summary>Null, or the resolved non-protected head branch name of a PR-scoped skill Step (e.g. 'pr-champion', 'address-review'): allowed in the sandbox pre-push hook and exposed as <see cref="PrReference.HeadBranchVariable"/>. Never serialized.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PrHeadBranch { get; init; }
+
+    /// <summary>Called with true just before the launcher makes the launch's worktree and with false once that is over, also when it failed; null when nobody times it. Not called for a folder that is there already. Never serialized.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Action<bool>? MakingWorktree { get; init; }
 }

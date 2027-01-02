@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Forge;
@@ -13,6 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="forges">The forge repository of a checkout.</param>
 /// <param name="pulls">The forge.</param>
 /// <param name="time">Says how old a pull request is.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BranchPulls(BoardRepos repos, IForgeRepos forges, IPullRequests pulls, TimeProvider time)
 {
     // why beside the forge's default branch: the port does not say which branches are protected

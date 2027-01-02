@@ -2,7 +2,7 @@
 
 The rule that points here: `.agents/rules/hooks-protocol.md`.
 
-`trait-check.sh` checks a repo's **traits** against what an agent changed. A trait is one rule per file. It lives in `<repo>/.agents/traits/<name>.yaml`, which is shared, or in `~/.agentic-workflow/traits/<repo>/<name>.yaml`, a private draft overlay that wins when the names match. `<repo>` is the main checkout's directory name, so worktrees share the overlay.
+`trait-check` checks a repo's **traits** against what an agent changed. A trait is one rule per file. It lives in `<repo>/.agents/traits/<name>.yaml`, which is shared, or in `~/.agentic-workflow/traits/<repo>/<name>.yaml`, a private draft overlay that wins when the names match. `<repo>` is the main checkout's directory name, so worktrees share the overlay.
 
 ```yaml
 version: 1                                       # file format version; only 1 is read
@@ -27,4 +27,4 @@ severity: block                                  # block | warn
 - A repo with no traits costs one `git rev-parse`. Jev being down or the key missing fails open (`jev-unavailable`). Every hook assessment is logged to `~/.agentic-workflow/judge/trait-check/log.jsonl`, and so is every repo or file the check passed over: `{"event":"skipped","mode","repo"|"path","reason"}` with reason `not-in-a-repo`, `no-traits`, `no-file-in-scope` (no edited file matches a trait's `paths`), `no-change-in-scope` or `operation-in-progress` (a merge or rebase).
 - **Scan** (by hand, not a hook): `judge trait-check --scan [--path <pathspec>...] [--trait <name>...]` judges whole tracked files as if newly added, to find existing debt. It reports both severities at `p ≥ 0.8`, one JSON line per finding on stdout, and logs no assessments.
 
-Install with `scripts/install-trait-check.sh --provider claude|codex|cursor` (`--uninstall` to remove it). `setup.sh` never runs this lever.
+Install with `aw-hook install --packs trait-check --provider claude|codex|cursor` (`--uninstall` to remove it). `setup.sh` never runs this lever.

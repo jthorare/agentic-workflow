@@ -14,6 +14,9 @@ internal static class FixProofServiceCollectionExtensions
     internal static IServiceCollection AddFixProofAdapters(this IServiceCollection services, Func<string, string?> environment)
     {
         return services
+            .AddSingleton<ProofAttestationKey>()
+            .AddSingleton<IProofPacks, FileProofPacks>()
+            .AddSingleton<IProofCommands>(static sp => new CheckoutProofCommands(sp.GetRequiredService<ISindriHome>(), new ProcessToolRunner()))
             .AddSingleton<IProofStore, FileProofStore>()
             .AddSingleton<IProofGit, ProofGit>()
             .AddSingleton<IProofCommits>(static _ => new GitProofCommits(new ProcessToolRunner()))

@@ -1,3 +1,4 @@
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Worktrees;
 
@@ -5,6 +6,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary><see cref="ITerraformClaims"/> from the radar's cache (#5511 PR 4): the roots a launch's worktree changes, and which other worktree of the repo changed files inside them. No git call.</summary>
 /// <param name="cache">What the radar last read.</param>
+[AwService(AwServiceLifetime.Singleton, typeof(ITerraformClaims))]
 internal sealed class TerraformClaims(WorktreeChangeCache cache) : ITerraformClaims
 {
     public ValueTask<TerraformClaim?> Conflict(string worktreePath, CancellationToken cancellationToken)

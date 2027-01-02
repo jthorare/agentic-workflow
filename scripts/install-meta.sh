@@ -26,14 +26,11 @@
 #    stamped <commit>-dirty, the publish must have produced aw-meta, and the installed binary must report the stamped commit (else
 #    "install didn't take", exit 1). The installed version is printed from `aw-meta version`; scripts/meta-launch.sh warns when the
 #    installed binary is older than the Meta sources it is launched from. A failed publish exits 1 and leaves the installed binary alone.
-# 2. Hooks, per provider:
-#    claude: Stop → meta-stop-gate.sh, PostToolUse with matcher SendMessage → meta-outbox.sh. Both pass straight through for
-#      every session but the registered meta one. UserPromptSubmit and PostToolUse (every tool) → meta-board-line.sh, which prints
-#      `aw-meta board-line` as additionalContext in a lane (AW_META_TEAM and AW_META_LANE set) and passes through elsewhere.
-#    codex, cursor (the lane hooks for non-Claude Meta lanes, docs/csharp/meta.md "Non-Claude lanes"; user-wide, through the
-#      provider adapters in $AW_STATE_DIR/hooks): session-id-report.sh at SessionStart, meta-lane-gate.sh at UserPromptSubmit
-#      and Stop (Codex) or sessionStart, postToolUse, afterAgentResponse (the reply text) and stop (Cursor). Both pass straight through for every session that is
-#      not a lane (AW_META_TEAM and AW_META_LANE, set by scripts/meta-lane.sh). Codex records trust against each hook's hash:
+# 2. Hooks: `aw-hook install --provider <p> --packs meta` (docs/csharp/hooks.md holds which event each one runs on).
+#    claude: meta-stop-gate, meta-outbox and meta-board-line. The first two pass straight through for every session but the
+#      registered meta one; the third prints `aw-meta board-line` as context in a lane (AW_META_TEAM and AW_META_LANE set).
+#    codex, cursor: session-id-report and meta-lane-gate, the lane hooks for non-Claude Meta lanes (docs/csharp/meta.md "Non-Claude
+#      lanes"). Both pass straight through for every session that is not a lane. Codex records trust against each hook's hash:
 #      the install prints the /hooks step.
 # 3. Links aw-meta and aw-meta-launch (scripts/meta-launch.sh) into CLAUDE_LOCAL_BIN. aw-meta-launch points into the canonical
 #    checkout only. Before anything is built or written: when the team config (team.json, $AW_META_CONFIG or
@@ -50,8 +47,8 @@
 # The /meta skill itself is linked by setup.sh with the other skills.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-# shellcheck source=../config/hooks/adapters/install-lib.sh
-source "$SCRIPT_DIR/config/hooks/adapters/install-lib.sh"
+# shellcheck source=../providers/lib.sh
+source "$SCRIPT_DIR/providers/lib.sh"
 aw_parse_provider_args "$@" || exit 1
 set -- ${AW_ARGS[@]+"${AW_ARGS[@]}"}
 allow_worktree=0
@@ -194,60 +191,18 @@ fi
 [ -x "$BIN/aw-meta" ] && echo "  meta: $(meta_version_line "$BIN/aw-meta")"
 
 # 2. Hooks.
-# sq <text>: the text as one single-quoted shell word (a ' inside becomes '\''), so a path with a space, a $, a backtick or a
-# quote reaches the hook's shell as exactly that path. Every hook command below goes through it.
-sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-aw_hooks_init "$AW_PROVIDER"
-hooks_before="$(cat "$AW_HOOKS_CONFIG" 2> /dev/null || true)"
-if [ "$AW_PROVIDER" = claude ]; then
-  if dry; then
-    echo "  [dry-run] would install meta-stop-gate (Stop), meta-outbox (PostToolUse SendMessage) and meta-board-line (UserPromptSubmit, PostToolUse) in $AW_HOOKS_CONFIG"
-  else
-    mkdir -p "$AW_HOOKS_INSTALL_DIR/lib"
-    for h in meta-stop-gate.sh meta-outbox.sh meta-board-line.sh; do
-      cp "$SCRIPT_DIR/config/hooks/$h" "$AW_HOOKS_INSTALL_DIR/$h"
-      chmod +x "$AW_HOOKS_INSTALL_DIR/$h"
-    done
-    cp "$SCRIPT_DIR/config/lib/failopen.sh" "$AW_HOOKS_INSTALL_DIR/lib/failopen.sh"
-    stop=$(jq -nc --arg c "$(sq "$AW_HOOKS_INSTALL_DIR/meta-stop-gate.sh") # aw:meta-stop-gate" '{hooks:[{type:"command",command:$c,timeout:20}]}')
-    out=$(jq -nc --arg c "$(sq "$AW_HOOKS_INSTALL_DIR/meta-outbox.sh") # aw:meta-outbox" '{matcher:"SendMessage",hooks:[{type:"command",command:$c,timeout:10}]}')
-    board=$(jq -nc --arg c "$(sq "$AW_HOOKS_INSTALL_DIR/meta-board-line.sh") # aw:meta-board-line" '{hooks:[{type:"command",command:$c,timeout:10}]}')
-    merge_hook "$AW_HOOKS_CONFIG" Stop aw:meta-stop-gate "$stop"
-    merge_hook "$AW_HOOKS_CONFIG" UserPromptSubmit aw:meta-board-line "$board"
-    merge_hook "$AW_HOOKS_CONFIG" PostToolUse aw:meta-board-line "$board"
-    merge_hook "$AW_HOOKS_CONFIG" PostToolUse aw:meta-outbox "$out"
-    echo "  meta: hooks installed in $AW_HOOKS_CONFIG"
-  fi
+AW_HOOK="${AW_HOOK_BIN:-$STATE/bin/cs/current/aw-hook}"
+if dry; then
+  echo "  [dry-run] would run aw-hook install --provider $AW_PROVIDER --packs meta"
+elif [ ! -x "$AW_HOOK" ]; then
+  echo "install-meta: $AW_HOOK is missing (fix: ./setup.sh, or scripts/install-cs.sh)" >&2
+  exit 1
 else
-  if dry; then
-    echo "  [dry-run] would install session-id-report and meta-lane-gate (lane hooks) for $AW_PROVIDER in $AW_HOOKS_CONFIG"
-  else
-    mkdir -p "$(dirname "$AW_HOOKS_CONFIG")"
-    aw_hooks_stage
-    # the adapter and the script are single-quoted in the command (a HOME with a space or a $), which aw_hook_set does not do
-    lane_hook() { # lane_hook <event> <id> <script> <timeout>
-      aw_hook_set_cmd "$1" "$2" "$(sq "$AW_HOOKS_INSTALL_DIR/adapters/$AW_HOOK_PROVIDER.sh") ${AW_HOOK_ADAPTER_FLAGS:+$AW_HOOK_ADAPTER_FLAGS }$(sq "$AW_HOOKS_INSTALL_DIR/$3")" "" "$4"
-    }
-    if [ "$AW_PROVIDER" = codex ]; then
-      lane_hook SessionStart aw:session-id-report session-id-report.sh 10
-      lane_hook UserPromptSubmit aw:meta-lane-gate meta-lane-gate.sh 10
-      lane_hook Stop aw:meta-lane-gate meta-lane-gate.sh 20
-    else
-      lane_hook sessionStart aw:session-id-report session-id-report.sh 10
-      lane_hook sessionStart aw:meta-lane-gate meta-lane-gate.sh 10
-      lane_hook postToolUse aw:meta-lane-gate meta-lane-gate.sh 10
-      lane_hook afterAgentResponse aw:meta-lane-gate meta-lane-gate.sh 20
-      lane_hook stop aw:meta-lane-gate meta-lane-gate.sh 20
-    fi
-    echo "  meta: lane hooks installed in $AW_HOOKS_CONFIG"
-  fi
-  # Codex records trust against each hook's hash and runs only trusted hooks: after every install (a changed command needs it again).
-  if [ "$AW_PROVIDER" = codex ]; then
-    if ! dry && [ "$(cat "$AW_HOOKS_CONFIG" 2> /dev/null || true)" != "$hooks_before" ]; then
-      echo "  meta: the hook commands changed in $AW_HOOKS_CONFIG (the hook text is what Codex's trust hash covers): trust them again"
-    fi
-    echo "  meta: open \`codex\` and run \`/hooks\` to trust the \`aw:*\` hooks (until then a Codex lane shows \"hooks not running\" in aw-meta health)"
-  fi
+  "$AW_HOOK" install --provider "$AW_PROVIDER" --packs meta || exit 1
+fi
+# Codex records trust against each hook's hash and runs only trusted hooks: after every install (a changed command needs it again).
+if [ "$AW_PROVIDER" = codex ]; then
+  echo "  meta: open \`codex\` and run \`/hooks\` to trust the \`aw:*\` hooks (until then a Codex lane shows \"hooks not running\" in aw-meta health)"
 fi
 
 # 3. Links.

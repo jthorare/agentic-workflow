@@ -25,7 +25,7 @@ namespace Aw.Sindri.Host.Commands;
 internal sealed class OpenCommand(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>> ensureRunning, TimeProvider clock)
 {
     private static readonly TimeSpan _poll = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan _patience = LaunchRules.Deadline + LaunchRules.StopGrace + TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _patience = LaunchRules.SettledWithin + TimeSpan.FromSeconds(5);
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {

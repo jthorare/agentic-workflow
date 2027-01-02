@@ -234,12 +234,12 @@ internal sealed partial class HookCall
         SessionStart when provider == "claude-code" && Field(Input, "source") == "compact" => Tokens.OneOf(old, "idle", "asking", "running") ? "" : "running",
         SessionStart or Stop => "idle",
         SessionEnd => "ended",
-        UserPromptSubmit => "running",
+        UserPromptSubmit or PreInvocation => "running",
         Notification => Field(Input, "notification_type") == "idle_prompt" ? "idle" : "asking",
         PermissionRequest => "asking",
         PostToolUse when old == "asking" => "running",
         PreToolUse => "running",
-        PostToolUseFailure or SubagentStart or SubagentStop or TeammateIdle or AfterAgentResponse or BeforeMcpExecution or PreInvocation => "",
+        PostToolUseFailure or SubagentStart or SubagentStop or TeammateIdle or AfterAgentResponse or BeforeMcpExecution => "",
         _ => "",
     };
 

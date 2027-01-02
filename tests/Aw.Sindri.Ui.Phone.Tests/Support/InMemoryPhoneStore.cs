@@ -30,4 +30,6 @@ internal sealed class InMemoryPhoneStore : IPhoneStore
     }
 
     public string? ChatFolder { get; set; }
+
+    public IProtectedFiles? Snapshots { get; set; }
 }

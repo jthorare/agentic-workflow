@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Net.Sockets;
 using System.Text;
@@ -9,6 +10,7 @@ internal static class HttpWire
     internal const int MaxHeaderBytes = 65_536;
     internal const int MaxRequestBodyBytes = 16 * 1024 * 1024;
     private const int CopyBufferSize = 16_384;
+    private static readonly byte[] _continue = "HTTP/1.1 100 Continue\r\n\r\n"u8.ToArray();
 
     internal static async ValueTask<HttpRequestHead?> ReadRequestHeadAsync(BufferedSocketStream stream, CancellationToken cancellationToken)
     {
@@ -46,6 +48,15 @@ internal static class HttpWire
         }
 
         return new HttpResponseHead(statusLine, statusCode, HttpHeaderValidation.ParseHeaders(lines));
+    }
+
+    /// <summary>Answers an Expect header here, because the proxy reads the whole body before it contacts the app.</summary>
+    internal static async ValueTask AllowExpectedBodyAsync(NetworkStream client, HttpRequestHead head, CancellationToken cancellationToken)
+    {
+        if (head.ExpectsContinue())
+        {
+            await client.WriteAsync(_continue, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     internal static async ValueTask<byte[]> ReadRequestBodyAsync(BufferedSocketStream stream, HttpRequestHead head, int maxBytes, CancellationToken cancellationToken)
@@ -186,17 +197,19 @@ internal static class HttpWire
 
     private static async ValueTask StreamUntilEofAsync(BufferedSocketStream upstream, NetworkStream client, CancellationToken cancellationToken)
     {
-        var buffer = new byte[CopyBufferSize];
-        while (true)
+        var buffer = ArrayPool<byte>.Shared.Rent(CopyBufferSize);
+        try
         {
-            var read = await upstream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (read == 0)
+            int read;
+            while ((read = await upstream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                return;
+                await client.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                await client.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            await client.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            await client.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }

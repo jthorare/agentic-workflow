@@ -75,16 +75,21 @@ cp -R "$d/tests/fixtures/sessions/proc/211" "$d/tests/fixtures/sessions/proc/424
 run "$d"; expect_rc "a process directory missing from the manifest fails" 1; expect_out "names it" "proc/4242: not listed in manifest.json"
 
 d="$(copy proc-link)"
-ln -sfn / "$d/tests/fixtures/sessions/proc/211/cwd"
-run "$d"; expect_rc "a cwd symlink to a real directory fails (tools that glob the repo follow it)" 1; expect_out "names the link" "proc/211/cwd: symlink target / is a directory"
+ln -s /nonexistent-fixture-root "$d/tests/fixtures/sessions/proc/211/cwd"
+run "$d"; expect_rc "a symlink in the tree fails (/review refuses a repo that tracks one)" 1; expect_out "names the link" "proc/211/cwd: is a symlink; list it in proc-links.tsv"
+
+d="$(copy proc-link-lines)"
+printf '211/cwd\t/nonexistent-fixture-root\n4242/exe\t/nonexistent-fixture-root\n../x\t/nonexistent-fixture-root\n' >> "$d/tests/fixtures/sessions/proc-links.tsv"
+run "$d"; expect_rc "bad lines in proc-links.tsv fail" 1; expect_out "a link listed twice" "211/cwd: listed twice"
+expect_out "a link of an unlisted process" "4242/exe: process 4242 is not listed"; expect_out "a path that is no proc link" "../x: each line is"
 
 d="$(copy proc-incomplete)"
 rm "$d/tests/fixtures/sessions/proc/311/environ"
 run "$d"; expect_rc "a process directory without environ fails" 1; expect_out "names the file" "proc/311: no environ file"
 
 d="$(copy proc-link-outside)"
-ln -sfn /nonexistent-elsewhere/repo "$d/tests/fixtures/sessions/proc/211/cwd"
-run "$d"; expect_rc "a cwd symlink outside the fixture root fails (it may exist on another box)" 1; expect_out "names the link" "proc/211/cwd: symlink target /nonexistent-elsewhere/repo is outside /nonexistent-fixture-root"
+perl -pi -e 's#^(211/cwd\t).*#$1/nonexistent-elsewhere/repo#' "$d/tests/fixtures/sessions/proc-links.tsv"
+run "$d"; expect_rc "a target outside the fixture root fails (it may exist on another box)" 1; expect_out "names the link" "211/cwd: target /nonexistent-elsewhere/repo is outside /nonexistent-fixture-root"
 
 echo "shared Ajv install (scripts/lib/ensure-scripts-deps.sh)"
 # Two suites that need Ajv at once: a stub npm (slow, counting its calls) in a scratch package dir.

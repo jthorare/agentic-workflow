@@ -78,8 +78,8 @@ public sealed partial class SandboxBox : IDisposable
     /// <summary>Gets the fake login copy's directory.</summary>
     public string LoginCopy { get; }
 
-    /// <summary>Gets a value indicating whether the box has the owner's installed hooks and C# binaries, so the hook canary can run.</summary>
-    public bool HasHooks => File.Exists(Home + "/.claude/hooks/block-destructive.sh") && CsBinDir().Length > 0;
+    /// <summary>Gets a value indicating whether the box has an installed C# build with aw-hook in it, so the hook canary can run.</summary>
+    public bool HasHooks => CsBinDir() is { Length: > 0 } build && File.Exists(build + "/aw-hook");
 
     /// <summary>Gets a value indicating whether git and the .NET SDK the restore fixture needs are on this box.</summary>
     public bool HasDotnet => File.Exists(Home + "/.dotnet/dotnet") || Environment.GetEnvironmentVariable("DOTNET_ROOT") is { Length: > 0 };

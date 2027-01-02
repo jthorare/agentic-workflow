@@ -152,8 +152,8 @@ public sealed class HomeFlowTests
     {
         await home.OpenComputers.Run();
         var rows = _rig.On<ComputersViewModel>().Rows;
-        Assert.Equal(("joi@studio-mac.local · connected", PhoneTone.Ok), (rows[0].Line, rows[0].Tone));
-        Assert.Equal("joi@work-mbp.local · never connected", rows[1].Line);
+        Assert.Equal(("joi@studio-mac.local", "connected", PhoneTone.Ok), (rows[0].Address, rows[0].Status, rows[0].Tone));
+        Assert.Equal("joi@work-mbp.local, never connected", rows[1].Spoken.Split(", ", 2)[1]);
         await _rig.Tap();
         Assert.Same(home, await _rig.Until<HomeViewModel>());
         Assert.Equal(1, _rig.Transport.SessionsOpened);

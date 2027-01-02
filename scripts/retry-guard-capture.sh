@@ -7,10 +7,9 @@
 # (docs/hooks/retry-guard.md). Its Codex and Cursor fixtures are hand-written. This script:
 #   1. runs one failing shell call (`aw-nosuch-tool --version`) through the real host, headless: `codex exec` and
 #      `cursor-agent -p`, each in a throwaway folder. This uses the host's own sign-in and one short model turn.
-#   2. The installed aw:* hooks fire as usual. AW_HOOK_CAPTURE_DIR makes their adapter (config/hooks/adapters/common.sh)
-#      save each raw payload. Nothing in the host's config is edited, so Codex's hook trust stays as it is.
-#   3. feeds the pre event and the failure event through the checkout's adapter and the guard's call hash
-#      (config/lib/retry-guard.sh), and prints one line per provider: PASS when both hash the same, FAIL with the reason.
+#   2. The installed aw:* hooks fire as usual. AW_HOOK_CAPTURE_DIR makes aw-hook save each raw payload. Nothing in the host's config is edited, so Codex's hook trust stays as it is.
+#   3. feeds the failure event and then the pre event to aw-hook's retry guard, and prints one line per provider: PASS when the
+#      guard answers the pre call, which it does only for the same call, FAIL with the reason.
 #   4. prints the keys where each real payload differs from the guard's fixture (config/hooks/tests/fixtures/).
 #
 #   --providers   which hosts (default codex,cursor)
@@ -18,12 +17,12 @@
 #                 <provider>-pre.json and <provider>-failure.json: the raw payloads to add under tests/fixtures/replay/
 #   --from DIR    skip step 1 and check captures already in DIR (<provider>.<n>.json, as the tap names them)
 #
-# Needs jq, and the installed hooks to carry the tap: run ./setup.sh from a checkout that has this script first.
+# Needs jq and the installed aw-hook (AW_HOOK_BIN names another one).
 # AW_CAPTURE_TIMEOUT caps each host run (seconds, default 300).
 # Exit: 0 every provider PASS, 1 a FAIL, 2 usage, a host missing or nothing captured.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ADAPTERS="$ROOT/config/hooks/adapters"
+AW_HOOK="${AW_HOOK_BIN:-${AW_STATE_DIR:-$HOME/.agentic-workflow}/bin/cs/current/aw-hook}"
 FIX="$ROOT/config/hooks/tests/fixtures"
 MARKER="aw-nosuch-tool"
 PROMPT="Run this exact shell command once with your shell tool, then stop and report its output: $MARKER --version"
@@ -49,8 +48,7 @@ command -v jq > /dev/null 2>&1 || { echo "retry-guard-capture: jq is missing" >&
 
 TMP="$(mktemp -d)"
 trap 'find "$TMP" -delete 2> /dev/null' EXIT
-printf '#!/usr/bin/env bash\ncat > "$NORM_FILE"\n' > "$TMP/norm.sh"
-chmod +x "$TMP/norm.sh"
+[ -x "$AW_HOOK" ] || { echo "retry-guard-capture: no dispatcher $AW_HOOK (set AW_HOOK_BIN, or run scripts/install-cs.sh)" >&2; exit 2; }
 WS="$TMP/ws"
 mkdir -p "$WS"
 [ -z "$OUT" ] || mkdir -p "$OUT" || exit 2
@@ -62,23 +60,19 @@ bounded() {
   else "$@"; fi
 }
 
-# preflight <provider> <pre event> <failure event>: prints why the host's installed hooks can't capture the pair, or
-# nothing. Each event needs an entry that runs adapters/<provider>.sh, and that adapter's common.sh needs the tap.
+# preflight <provider> <pre event> <failure event>: prints why the host's installed hooks can't capture the pair, or nothing.
+# Each event needs an entry that runs aw-hook, which holds the tap.
 preflight() {
-  local p="$1" file adapter ev
+  local p="$1" file ev
   case "$p" in
     codex) file="${CODEX_HOOKS_FILE:-${CODEX_HOME:-$HOME/.codex}/hooks.json}" ;;
     cursor) file="${CURSOR_HOOKS_FILE:-$HOME/.cursor/hooks.json}" ;;
   esac
   [ -f "$file" ] || { echo "no hooks file at $file: run ./setup.sh"; return; }
   for ev in "$2" "$3"; do
-    adapter="$(jq -r --arg ev "$ev" --arg a "adapters/$p.sh" '
-      [.hooks[$ev]? // [] | .. | strings | select(contains($a))] | first // empty' "$file" 2> /dev/null)"
-    [ -n "$adapter" ] || { echo "no aw hook on $ev in $file: run scripts/install-retry-guard.sh --provider $p"; return; }
+    jq -e --arg ev "$ev" '[.hooks[$ev]? // [] | .. | strings | select(test("aw-hook.* # aw:native$"))] | length > 0' "$file" > /dev/null 2>&1 \
+      || { echo "no aw hook on $ev in $file: run aw-hook install --provider $p --packs retry"; return; }
   done
-  adapter="${adapter#\'}"; adapter="${adapter%%\'*}"; adapter="${adapter%% *}"
-  grep -q aw_adapter_capture "$(dirname "$adapter")/common.sh" 2> /dev/null \
-    || echo "the installed adapter $(dirname "$adapter")/common.sh has no capture tap: run scripts/install-retry-guard.sh --provider $p"
 }
 
 # capture <provider>: runs the host once with the tap on; returns 1 when its CLI is missing.
@@ -96,23 +90,13 @@ capture() {
   return 0
 }
 
-# normalized <provider> <file>: the payload as the canonical hook sees it, through the checkout's adapter.
-normalized() {
-  rm -f "$TMP/n.json"
-  AW_HOOK_CAPTURE_DIR="" NORM_FILE="$TMP/n.json" bash "$ADAPTERS/$1.sh" "$TMP/norm.sh" < "$2" > /dev/null 2>&1
-  cat "$TMP/n.json" 2> /dev/null
+# guard <state dir> <provider> <handler> <file>: one payload through the dispatcher, alone with its own state.
+guard() {
+  env -u AW_HOOK_CAPTURE_DIR AW_STATE_DIR="$1" AW_HOOK_COST_DISABLE=1 "$AW_HOOK" dispatch --provider "$2" --only "$3" < "$4" 2>&1
 }
 
-# call_hash <normalized payload>: "<hash> <canonical input>", by the guard's own rg_call and rg_hash.
-call_hash() {
-  (
-    # shellcheck source=../config/lib/retry-guard.sh
-    . "$ROOT/config/lib/retry-guard.sh"
-    rg_call "$1" || exit 1
-    rg_hash
-    printf '%s %s\n' "$RG_HASH" "$RG_CANON"
-  )
-}
+# failed <state dir> <provider> <file>: 0 when the guard records this payload as a failed call.
+failed() { guard "$1" "$2" retry-record "$3" > /dev/null; ls "$1"/retry-guard/*.json > /dev/null 2>&1; }
 
 # keydiff <label> <capture> <fixture>: one line naming the top-level and tool_input keys only one of them has.
 keydiff() {
@@ -148,18 +132,15 @@ for p in $PROVIDERS; do
     [ -z "$why" ] || { echo "$p: NO CAPTURE ($why)"; worst 2; continue; }
     capture "$p" || { echo "$p: NO CAPTURE (its CLI is not on PATH)"; worst 2; continue; }
   fi
-  pre=""; fail=""; pre_n=""; fail_n=""; ok_post=0
+  pre=""; fail=""; ok_post=0
   for f in "$SRC/$p".*.json; do
     [ -f "$f" ] || continue
     grep -qF "$MARKER" "$f" || continue
-    n="$(normalized "$p" "$f")"
-    [ "$(printf '%s' "$n" | jq -r '.tool_name // empty' 2> /dev/null)" = "Bash" ] || continue
     ev="$(jq -r '.hook_event_name // empty' "$f" 2> /dev/null)"
     if [ "$ev" = "$PRE_EV" ] && [ -z "$pre" ]; then
-      pre="$f"; pre_n="$n"
+      pre="$f"
     elif [ "$ev" = "$FAIL_EV" ] && [ -z "$fail" ]; then
-      if [ "$p" = codex ] && [ "$(printf '%s' "$n" | jq -r '.aw_tool_failed // false')" != "true" ]; then ok_post=1; continue; fi
-      fail="$f"; fail_n="$n"
+      if failed "$(mktemp -d "$TMP/probe.XXXXXX")" "$p" "$f"; then fail="$f"; else ok_post=1; fi
     fi
   done
   if [ -z "$pre" ] && [ -z "$fail" ] && [ "$ok_post" = 0 ]; then
@@ -173,13 +154,17 @@ for p in $PROVIDERS; do
   if [ -z "$pre" ]; then
     echo "$p: FAIL (no pre event: $PRE_EV never fired for the shell call)"; worst 1; continue
   fi
-  a="$(call_hash "$pre_n")"; b="$(call_hash "$fail_n")"
+  # The guard answers the pre call only when it finds the recorded failure under the same call. Without a record it says nothing.
+  st="$(mktemp -d "$TMP/pair.XXXXXX")"
+  quiet="$(guard "$st" "$p" retry-gate "$pre")"
+  failed "$st" "$p" "$fail"
+  answer="$(guard "$st" "$p" retry-gate "$pre")"
   tool="$(jq -r '.tool_name // ""' "$pre")"
-  if [ -n "$a" ] && [ "${a%% *}" = "${b%% *}" ]; then
-    echo "$p: PASS (call hash ${a:0:12}, host tool $tool)"
+  if [ -n "$answer" ] && [ "$answer" != "$quiet" ]; then
+    echo "$p: PASS (the guard knows the call again, host tool $tool)"
   else
-    echo "$p: FAIL (call hashes differ: pre ${a:0:12}, failure ${b:0:12})"
-    printf '  pre input:     %s\n  failure input: %s\n' "${a#* }" "${b#* }"
+    echo "$p: FAIL (the pre call doesn't match the recorded failure)"
+    printf '  pre input:     %s\n  failure input: %s\n' "$(jq -c .tool_input "$pre")" "$(jq -c .tool_input "$fail")"
     worst 1
   fi
   keydiff "pre" "$pre" "$PRE_FIX"

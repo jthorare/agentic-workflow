@@ -82,7 +82,7 @@ public sealed class PhoneClockTests
     {
         var saved = new SavedComputer(PhoneRig.Studio, LastConnected: _now.AddDays(days));
 
-        Assert.EndsWith(said, ComputerLine.For(saved, LinkState.Idle, _now, dayFirst).Line, StringComparison.Ordinal);
+        Assert.EndsWith(said, ComputerLine.For(saved, LinkState.Idle, _now, dayFirst).Status, StringComparison.Ordinal);
     }
 
     // the app wraps its head's clock once; without that, every screen would write 24 hours on every phone

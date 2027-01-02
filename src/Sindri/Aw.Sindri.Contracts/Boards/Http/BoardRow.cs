@@ -28,4 +28,13 @@ public sealed record BoardRow(
 {
     /// <summary>How many agents of this board's cards may run at a time, on top of the profile's 'boards.maxConcurrentAgents'; null for no limit of its own.</summary>
     public int? MaxConcurrentAgents { get; init; }
+
+    /// <summary>Whether an eligible proven head may merge automatically.</summary>
+    public bool AutoMergeProven { get; init; }
+
+    /// <summary>Evidence required for closing this board.</summary>
+    public BoardClosePolicy? ClosePolicy { get; init; }
+
+    /// <summary>The command pinned by the owner.</summary>
+    public ProofRunnerConfig? ProofRunner { get; init; }
 }

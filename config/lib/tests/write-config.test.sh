@@ -25,13 +25,12 @@ bad() { echo "not ok - $1"; fail=1; }
 PRELUDE='set -euo pipefail
 export TOOLKIT_DIR="$ROOT"
 source "$ROOT/providers/lib.sh"
-source "$ROOT/config/hooks/adapters/install-lib.sh"
+source "$ROOT/config/lib/json-config.sh"
 source "$ROOT/config/lib/claude-bypass.sh"
 source "$ROOT/providers/claude/install.sh"
 source "$ROOT/providers/cursor/install.sh"
 source "$ROOT/providers/antigravity/install.sh"
 AW_MCP_SERVERS="[{\"name\":\"serena\",\"command\":\"s\"}]" AW_MCP_RETIRED=""
-ENTRY="{\"hooks\":[{\"type\":\"command\",\"command\":\"x.sh # aw:x\"}]}"
 done_() { [ "${config_refused:-0}" = 0 ]; }'
 writer() { # a TMPDIR of its own, which has to be empty afterwards
   local t rc=0
@@ -43,14 +42,9 @@ done_" _ "$1" > "$WORK/out" 2>&1 || rc=$?
   return "$rc"
 }
 
-names="merge merge-flat named-set named-unset prism bypass profile cursor-mcp antigravity-mcp claude-mcp-json block prism-block"
+names="bypass profile cursor-mcp antigravity-mcp claude-mcp-json block prism-block"
 code_for() {
   case "$1" in
-    merge) echo 'merge_hook "$1" Stop aw:x "$ENTRY"' ;;
-    merge-flat) echo 'merge_hook_flat "$1" stop aw:x "{\"command\":\"x.sh # aw:x\"}"' ;;
-    named-set) echo 'aw_hook_named_set "$1" Stop aw:x "x.sh # aw:x"' ;;
-    named-unset) echo 'aw_hook_named_unset "$1" Stop aw:x' ;;
-    prism) echo 'aw_retire_prism_hooks "$1" "$WORK/hooks"' ;;
     bypass) echo 'aw_claude_bypass "$1"' ;;
     profile) echo 'source "$ROOT/config/lib/apply-profile.sh"; apply_profile "$1" "$WORK/profile.json" "$WORK/manifest.json"' ;;
     cursor-mcp) echo 'CURSOR_DIR="$(dirname "$1")"; cursor_register_mcp' ;;
@@ -71,8 +65,6 @@ file_for() {
 # A config the writer has something to change in.
 seed_for() {
   case "$1" in
-    named-unset) echo '{"aw:x":{"Stop":[]}}' ;;
-    prism) echo '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"p # aw:prism-context"}]}]}}' ;;
     claude-mcp-json) echo '{"mcpServers":{"xcodebuildmcp":{"command":"x"}}}' ;;
     block) echo 'mine' ;;
     prism-block) printf '<!-- >>> prism connect managed: a -->\nx\n<!-- <<< prism connect managed: a -->\nmine\n' ;;
@@ -102,7 +94,7 @@ for n in $names; do
     if [ "$mode" = "-rw-r-----" ]; then ok "$n: the mode is kept"; else bad "$n: mode $mode"; fi ;;
   esac
 
-  case "$n" in named-unset | prism | prism-block | claude-mcp-json) ;; # nothing to remove behind a missing target
+  case "$n" in prism-block | claude-mcp-json) ;; # nothing to remove behind a missing target
   *) d="$WORK/$n-dangling"; mkdir -p "$d"; f="$d/$base"; ln -s "$d/gone" "$f"
      if ! writer "$f" "$code" && [ -L "$f" ] && [ ! -e "$d/gone" ] && grep -q missing "$WORK/out"; then ok "$n: a link to a missing file is refused"
      else bad "$n: dangling: $(cat "$WORK/out")"; fi ;;
@@ -148,42 +140,17 @@ done
 
 # Nothing to change behind a read-only link is no failure: a rerun on managed dotfiles stays green.
 d="$WORK/rerun"; mkdir -p "$d"; f="$d/settings.json"
-writer "$d/real" "$(code_for merge)"; chmod 400 "$d/real"; ln -s "$d/real" "$f"
-if writer "$f" "$(code_for merge)"; then ok "an unchanged read-only file is not an error"; else bad "rerun: $(cat "$WORK/out")"; fi
+seed_for bypass > "$d/real"; writer "$d/real" "$(code_for bypass)"; chmod 400 "$d/real"; ln -s "$d/real" "$f"
+if writer "$f" "$(code_for bypass)"; then ok "an unchanged read-only file is not an error"; else bad "rerun: $(cat "$WORK/out")"; fi
 
-# The installers that write a config on their own.
-d="$WORK/hooks-link"; mkdir -p "$d" "$HOME/.claude"; echo '{}' > "$d/real"; ln -sfn "$d/real" "$HOME/.claude/settings.json"
-for arg in --install --uninstall; do
-  extra=""; [ "$arg" = --install ] || extra="$arg"
-  if bash "$ROOT/providers/claude/install-hooks.sh" $extra > "$WORK/out" 2>&1 && [ -L "$HOME/.claude/settings.json" ]; then
-    ok "claude install-hooks.sh ($arg) keeps the link"
-  else bad "claude install-hooks.sh ($arg): $(cat "$WORK/out")"; fi
-done
-ln -sfn "$d/gone" "$HOME/.claude/settings.json"
-if ! bash "$ROOT/providers/claude/install-hooks.sh" > "$WORK/out" 2>&1 && [ -L "$HOME/.claude/settings.json" ] && [ ! -e "$d/gone" ]; then
-  ok "claude install-hooks.sh refuses a link to a missing file"
-else bad "claude install-hooks.sh dangling: $(cat "$WORK/out")"; fi
-
-# A broken config stops these installers, so their last line names the file and what to do.
-for p in claude claude-settings codex cursor antigravity; do
-  h="$WORK/last-$p"; case "$p" in
-    claude | claude-settings) f="$h/.claude/settings.json" ;;
-    codex) f="$h/.codex/hooks.json" ;;
-    cursor) f="$h/.cursor/hooks.json" ;;
-    antigravity) f="$h/.gemini/config/hooks.json" ;;
-  esac
-  mkdir -p "$(dirname "$f")"; printf '{}\n{}\n' > "$f"
-  if [ "$p" = claude-settings ]; then
-    HOME="$h" CLAUDE_DIR="$h/.claude" writer "$f" 'claude_install_settings'; rc=$?
-  else
-    HOME="$h" bash "$ROOT/providers/$p/install-hooks.sh" > "$WORK/out" 2>&1; rc=$?
-  fi
-  last="$(tail -n 1 "$WORK/out")"
-  case "$last" in
-    *"$f"*"run setup again"*) if [ "$rc" != 0 ]; then ok "$p: the last line names the broken file and what to do"; else bad "$p: exit 0"; fi ;;
-    *) bad "$p: last line: $last" ;;
-  esac
-done
+# A broken config stops the settings step, and its last line names the file and what to do. `aw-hook install` has its own tests
+# (tests/Aw.Hooks.Tests/Install).
+h="$WORK/last"; f="$h/.claude/settings.json"; mkdir -p "$h/.claude"; printf '{}\n{}\n' > "$f"
+if HOME="$h" CLAUDE_DIR="$h/.claude" writer "$f" 'claude_install_settings'; then bad "claude settings: exit 0"; fi
+case "$(tail -n 1 "$WORK/out")" in
+  *"$f"*"run setup again"*) ok "claude settings: the last line names the broken file and what to do" ;;
+  *) bad "claude settings: last line: $(tail -n 1 "$WORK/out")" ;;
+esac
 
 # setup.sh --install-agents returns early, before its last check: a refused write has to fail it too.
 h="$WORK/setup-agents"; mkdir -p "$h/bin"

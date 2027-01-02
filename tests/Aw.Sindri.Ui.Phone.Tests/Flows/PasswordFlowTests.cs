@@ -127,7 +127,8 @@ public sealed class PasswordFlowTests
     public void Using_a_key_instead_forgets_it() => _rig.Run(async () =>
     {
         var form = await _rig.Form();
-        await form.UseKey.Run();
+        await form.PickKey.Run();
+        await form.Submit.Run();
         _ = await _rig.Until<KeyLineViewModel>();
         Gone(form);
     });
