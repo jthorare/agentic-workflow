@@ -876,7 +876,7 @@
     },
     {
       "id": "ui-evidence-ios-run",
-      "purpose": "Shoot and check every phone screen on the iPhone Duo simulator, closed and open",
+      "purpose": "Shoot and check every phone screen on the iPhone Duo simulator: closed and open, light and dark, large text, with the keyboard and over a live fold",
       "terms": [
         "ios",
         "iphone",

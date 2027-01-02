@@ -53,7 +53,17 @@ internal sealed class FileRunFiles : IRunFiles
 
     /// <inheritdoc/>
     public ValueTask<Result<Unit>> DeleteAsync(string path, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(Attempt("delete", path, () => File.Delete(path)));
+        ValueTask.FromResult(Attempt("delete", path, () =>
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // File.Delete takes a missing file as done, and a missing folder holds none
+            }
+        }));
 
     /// <inheritdoc/>
     public ValueTask<Result<long>> SizeAsync(string path, CancellationToken cancellationToken)
