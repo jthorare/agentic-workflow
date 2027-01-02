@@ -1,0 +1,96 @@
+using Aw.Kernel.Testing;
+using Aw.Sindri.Core.CardContracts.Settings;
+using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Infrastructure.FixProofs;
+using Aw.Sindri.Infrastructure.Processes;
+using Aw.Sindri.Testing;
+using Aw.Sindri.Tests.Ledger;
+using Aw.Sindri.Tests.Workflow.Effects;
+
+namespace Aw.Sindri.Tests.FixProofs;
+
+/// <summary>The board's command on a real checkout: it sees the commit's files and not the worktree's, no secret of Sindri's, and nothing stays behind.</summary>
+[Lane(TestLane.Integration)]
+public sealed class CheckoutProofCommandsTests : IDisposable
+{
+    private readonly TempHome _home = new();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public async Task The_command_runs_on_the_commits_own_files_without_a_shell_or_a_secret()
+    {
+        using var repo = await TempGitRepo.Create();
+        var script = Path.Combine(repo.Path, "prove.sh");
+        await File.WriteAllTextAsync(script, "printf '%s|' \"$1\" \"$SECRET_TOKEN\" \"$NAMED\" \"$SINDRI_PROOF_CARD\" \"$(git rev-parse HEAD)\" \"$(git status --porcelain | wc -l | tr -d ' ')\"\n", Token);
+        _ = await repo.Git("add", ".");
+        await TempGitRepo.GitAs(repo.Path, "commit", "-qm", "prove");
+        var head = (await repo.Git("rev-parse", "HEAD")).Trim();
+        await File.WriteAllTextAsync(script, "echo an agent changed this\n", Token);
+
+        var ran = (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "sh", "prove.sh", "$(whoami)")).Value;
+
+        Assert.Equal(0, ran.ExitCode);
+        Assert.Equal($"$(whoami)|||crd-a|{head}|0|", ran.Stdout);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_home.Path, "proofs", "runs")));
+    }
+
+    [Theory]
+    [InlineData("cp \"$0\" \"$SINDRI_PROOF_DIR/pack.json\"", true)]
+    [InlineData("ln -s /etc/hosts \"$SINDRI_PROOF_DIR/pack.json\"", false)]
+    [InlineData("true", false)]
+    public async Task A_pack_is_read_only_when_it_is_an_ordinary_file_in_the_runs_own_folder(string body, bool reads)
+    {
+        using var repo = await TempGitRepo.Create();
+        await File.WriteAllTextAsync(Path.Combine(repo.Path, "prove.sh"), body + "\n", Token);
+        _ = await repo.Git("add", ".");
+        await TempGitRepo.GitAs(repo.Path, "commit", "-qm", "prove");
+
+        var ran = await Run(repo.Path, (await repo.Git("rev-parse", "HEAD")).Trim(), ProofRunnerMode.UiEvidencePack, "sh", "prove.sh");
+
+        Assert.Equal(reads, ran.IsSuccess);
+        Assert.Equal(reads, ran.IsSuccess && ran.Value.Pack is not null);
+    }
+
+    [Fact]
+    public async Task A_commit_the_repository_lacks_and_a_program_outside_the_checkout_never_run()
+    {
+        using var repo = await TempGitRepo.Create();
+        var head = (await repo.Git("rev-parse", "HEAD")).Trim();
+
+        Assert.Equal("SND-PROOF-007", (await Run(repo.Path, new string('d', 40), ProofRunnerMode.CliStdout, "true")).Error.Code);
+        Assert.Equal("SND-PROOF-009", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "../evil.sh")).Error.Code);
+        Assert.Equal("SND-PROOF-009", (await Run(repo.Path, head, ProofRunnerMode.CliStdout, "no-such-program-here")).Error.Code);
+    }
+
+    [Theory]
+    [InlineData("../pack.json")]
+    [InlineData("/etc/hosts")]
+    [InlineData("file:///etc/hosts")]
+    [InlineData("~/pack.json")]
+    [InlineData("a//pack.json")]
+    [InlineData("link/pack.json")]
+    [InlineData("pack.json\0.png")]
+    public void A_path_that_could_leave_the_folder_is_refused(string path)
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_home.Path, "proofs")).FullName;
+        var evil = Directory.CreateDirectory(Path.Combine(_home.Path, "proofs-evil")).FullName;
+        File.WriteAllText(Path.Combine(evil, "pack.json"), "{}");
+        File.WriteAllText(Path.Combine(root, "pack.json"), "{}");
+        _ = Directory.CreateSymbolicLink(Path.Combine(root, "link"), evil);
+
+        Assert.Equal("SND-PROOF-007", CanonicalProofPath.Find(root, path).Error.Code);
+        Assert.True(CanonicalProofPath.Find(root, "pack.json").IsSuccess);
+    }
+
+    private ValueTask<Kernel.Result<ProofCommandRun>> Run(string repo, string head, ProofRunnerMode mode, params string[] command)
+    {
+        // why set here: the runner removes a variable by name, so the parent must be seen to have it
+        var parent = new Dictionary<string, string>(StringComparer.Ordinal) { ["PATH"] = "x", ["SECRET_TOKEN"] = "x", ["NAMED"] = "x" };
+        return new CheckoutProofCommands(new FakeSindriHome(_home.Path), new ProcessToolRunner(), () => parent)
+            .Run(new ProofCommandAsk(repo, 1, head, BoardCardId.From("crd-a"), "run-1", new ProofRunnerConfig(command, mode, TimeoutSeconds: 30)), Token);
+    }
+}

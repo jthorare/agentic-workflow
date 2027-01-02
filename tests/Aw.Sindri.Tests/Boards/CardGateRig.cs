@@ -55,7 +55,7 @@ internal sealed class CardGateRig
     {
         var rig = new CardGateRig(await BoardCardsHarness.Start());
         var spec = new GraphSpec(Version: 1, Name: "Board plan", Description: null, Concurrency: "unlimited", Resources: null,
-            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
+            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, []), new GraphNode(NodeId.From("approve_merge"), "ask_owner", Title: null, []), new GraphNode(NodeId.From("agent"), "run_agent", Title: null, [])], Edges: []);
         _ = (await rig.Workflows.Create(Workflow, Slug, spec, "owner", Token)).Value;
         return rig;
     }

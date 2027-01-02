@@ -105,6 +105,11 @@ namespace Aw.Sindri.Host;
 // the proof of a repair (issue 7049)
 [JsonSerializable(typeof(Features.Boards.FixProofs.FreezeProofCheckRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.FreezeProofCheckResponse))]
+[JsonSerializable(typeof(Features.Boards.GetBoardOutcomesRequest))]
+[JsonSerializable(typeof(Features.Boards.GetBoardOutcomesResponse))]
+[JsonSerializable(typeof(Features.Boards.BoardProofStatus))]
+[JsonSerializable(typeof(Features.Boards.FixProofs.RunBoardProofRequest))]
+[JsonSerializable(typeof(Features.Boards.FixProofs.IngestProofPackRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixResult))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.GetFixProofRequest))]

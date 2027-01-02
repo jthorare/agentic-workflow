@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Resume;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Features.WorkflowResume;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.WorkflowResume;
 
@@ -35,6 +36,20 @@ public sealed class WorkflowResumeServiceTests
         Assert.Equal(WorkflowResumeKeys.DeliveryKey(run.Id, WorkflowResumeHarness.AskNode, item: null, qSeq), delivered.DeliveryKey);
         Assert.Contains(_h.Slice.Store.Events, e => string.Equals(e.Envelope.Type, EventTypes.WorkflowResumeRequested, StringComparison.Ordinal));
         Assert.Contains(_h.Slice.Store.Events, e => string.Equals(e.Envelope.Type, EventTypes.WorkflowAnswered, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_agent_session_never_answers_a_question_for_the_owner_only(bool humanOnly)
+    {
+        var (_, run, qSeq) = await _h.SeedWaitingRun(Token, humanOnly: humanOnly);
+
+        var result = await _h.CreateService(A.Caller().Session().Build()).Handle(new ResumeWorkflowRequest(run.Id, WorkflowResumeHarness.AskNode, Text: null, Choice: "ship", qSeq), Token);
+
+        Assert.Equal(!humanOnly, result.IsSuccess);
+        Assert.Equal(humanOnly ? 0 : 1, _h.Answerer.Answers.Count);
+        Assert.Equal(!humanOnly, _h.Slice.Store.Events.Any(static e => e.Envelope.Type == EventTypes.WorkflowResumeRequested));
     }
 
     [Fact]

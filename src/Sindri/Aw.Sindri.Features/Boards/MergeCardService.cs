@@ -37,6 +37,68 @@ internal sealed class MergeCardService(ICallerContextAccessor callers, ICardMerg
         return await gate.Owner(card, ct => Held(card, request, caller.Actor, ct), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Merges for a workflow step whose permission <see cref="WorkflowBoardCardMerger"/> checked. Unlike a press it never merges past a missing review.</summary>
+    /// <param name="ask">What to merge, and what allows it.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns>The merge, or why nothing merged.</returns>
+    internal ValueTask<Result<MergeCardResponse>> ForWorkflow(WorkflowMergeAsk ask, CancellationToken cancellationToken) =>
+        gate.Automated(ask.Card, (row, ct) => HeldForWorkflow(row, ask, ct), cancellationToken);
+
+    private async ValueTask<Result<MergeCardResponse>> HeldForWorkflow(BoardCardRow row, WorkflowMergeAsk ask, CancellationToken cancellationToken)
+    {
+        var proven = ask.Proven(row);
+        if (proven.IsError)
+        {
+            return proven.Error;
+        }
+
+        var read = await cards.Get(ask.Card, cancellationToken).ConfigureAwait(false);
+        if (read.IsError || read.Value is not { } detail)
+        {
+            return read.IsError ? read.Error : SindriErrors.CardNotFound.With($"No card {ask.Card.Value}");
+        }
+
+        var found = await look.Find(detail, ask.Head, cancellationToken).ConfigureAwait(false);
+        if (found.IsError)
+        {
+            return found.Error;
+        }
+
+        var pull = found.Value;
+        var done = new MergeCardResponse(pull.Pr, ask.Head, ask.AllowedBy, ask.Card.Value);
+        if (CardMergeLook.IsMergedAt(pull.View, ask.Head))
+        {
+            return done with { AlreadyMerged = true };
+        }
+
+        if (!string.Equals(pull.View.HeadSha, ask.Head, StringComparison.OrdinalIgnoreCase))
+        {
+            return Moved();
+        }
+
+        var clear = await ClearForWorkflow(detail, pull, cancellationToken).ConfigureAwait(false);
+        return clear.IsError ? clear.Error
+            : clear.Value.Unfinished ? SindriErrors.MergeReviewHeld.With("No finished review covers this head; nothing was merged")
+            : await MergeAndRecord(new Press(ask.Card, pull, done, Unreviewed: false)).ConfigureAwait(false);
+    }
+
+    // why the base: a press names the base it was shown, and a workflow shows nobody one, so an agent could point the proven head at another branch
+    private async ValueTask<Result<CardMergeReview>> ClearForWorkflow(BoardCardDetail detail, CardMergeTarget pull, CancellationToken cancellationToken)
+    {
+        if (!BoardPr.TryParse(pull.Pr, out var slug, out _) || slug.Split('/') is not [var owner, var name])
+        {
+            return SindriErrors.MergeNotReady.With($"'{pull.Pr}' is no pull request; nothing was merged");
+        }
+
+        var usual = await pulls.DefaultBranch(new PullRepo(new Uri(pull.Link).Host, owner, name), cancellationToken).ConfigureAwait(false);
+        return usual.IsError ? usual.Error
+            : !string.Equals(usual.Value, pull.View.Base, StringComparison.Ordinal)
+                ? SindriErrors.MergeNotReady.With(
+                    $"It goes into '{pull.View.Base}', and a workflow merges only into '{usual.Value}'; "
+                    + "nothing was merged (fix: press Merge on the card in the app)")
+            : await look.Clear(detail, pull, cancellationToken).ConfigureAwait(false);
+    }
+
     private async ValueTask<Result<MergeCardResponse>> Held(BoardCardId card, MergeCardRequest request, string actor, CancellationToken cancellationToken)
     {
         var head = request.Head;

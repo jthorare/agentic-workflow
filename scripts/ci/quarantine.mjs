@@ -268,7 +268,7 @@ async function evaluate(argv) {
   const main = parseManifest(fs.readFileSync(o.manifest ?? MANIFEST, "utf8"));
   if (main.problems.length > 0) { for (const p of main.problems) console.error(`quarantine: ${p}`); return 1; }
   const waits = o["retry-waits"]?.split(",").map(Number);
-  const history = o.repo ? await fetchHistory(o.repo, o.workflow.length > 0 ? o.workflow : ["ci.yml"], now, waits) : readHistory(o.reports);
+  const history = o.repo ? await fetchHistory(o.repo, o.workflow.length > 0 ? o.workflow : ["main-watch.yml"], now, waits) : readHistory(o.reports);
   // No report is no evidence. Without this, a lost artifact would empty the list.
   if (history.reports.length === 0 && main.entries.length > 0) throw new ToolError("no report of main in the last 14 days; the list stays as it is");
   const plan = decide(main.entries, history, now);

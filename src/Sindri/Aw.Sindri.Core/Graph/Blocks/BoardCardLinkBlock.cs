@@ -12,6 +12,8 @@ namespace Aw.Sindri.Core.Graph.Blocks;
 /// <param name="boards">The board write port (fenced by <see cref="GraphFence.BoardWrites"/> during test runs).</param>
 public sealed partial class BoardCardLinkBlock(IBoardWritePort boards) : IGraphBlock
 {
+    internal const string TypeName = "board_card_link";
+
     private static readonly BlockOutputs _outputs = new(new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["cardId"] = "string",
@@ -21,7 +23,7 @@ public sealed partial class BoardCardLinkBlock(IBoardWritePort boards) : IGraphB
     });
 
     /// <inheritdoc />
-    public string Type => "board_card_link";
+    public string Type => TypeName;
 
     /// <inheritdoc />
     public string Title => "Link board card";
@@ -82,7 +84,7 @@ public sealed partial class BoardCardLinkBlock(IBoardWritePort boards) : IGraphB
             return parsed.Error;
         }
 
-        var linked = await boards.LinkCard(parsed.Value, cancellationToken).ConfigureAwait(false);
+        var linked = await boards.LinkCard(parsed.Value with { Run = context.RunId }, cancellationToken).ConfigureAwait(false);
         if (linked.IsError)
         {
             return linked.Error;

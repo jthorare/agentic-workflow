@@ -5,12 +5,15 @@ using Aw.Sindri.Core;
 using Aw.Sindri.Core.Answers;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Core.TerminalDelivery;
+using Aw.Sindri.Core.Triage;
 using Aw.Sindri.Features.AnswerQuestion;
+using Aw.Sindri.Host.Models;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Workflow;
@@ -122,6 +125,37 @@ public sealed class AnswerQuestionServiceTests
         Assert.Equal(answers, first.IsSuccess);
         Assert.True(again.IsError);
         _ = Assert.Single(_terminal.Sent);
+    }
+
+    [Theory]
+    [InlineData("session:mcp", false)]
+    [InlineData("human:mate", false)]
+    [InlineData("service:triage", false)]
+    [InlineData("human:ui", true)]
+    public async Task A_question_for_the_owner_only_stays_open_until_the_owner_answers_it(string by, bool taken)
+    {
+        var grant = await _h.HoldLease();
+        var run = await Insert(21, WorkflowRunStatus.Running);
+        var node = new AskOwnerBlock(new PostedQuestions(ask => new LedgerQuestionPort(_h.Store, _h.Held, _h.Events, _h.Callers, new RedactingScrubber(Redactor.Default), new ForbiddenTriage(), _h.Store).Post(ask, Token)), _clock);
+        var context = new BlockContext(run.Id, _ask, new JsonObject { ["question"] = "Merge it?", ["humanOnly"] = true }, [], static _ => null);
+        Assert.True((await node.Execute(context, Token)).IsSuccess);
+
+        var answered = await AsHuman(new AnswerQuestionRequest(run.Id, _ask, "merge", Choice: null, by));
+
+        Assert.NotEqual(default, grant);
+        Assert.Equal(taken, answered.IsSuccess);
+        Assert.Equal(taken ? null : SindriErrors.AuthRefused.Code, answered.IsError ? answered.Error.Code : null);
+        Assert.Equal(taken ? 1 : 0, _answerer.Answers.Count);
+    }
+
+    private sealed class PostedQuestions(Func<QuestionAsk, ValueTask<Kernel.Result<Kernel.Unit>>> post) : IQuestionPort
+    {
+        public ValueTask<Kernel.Result<Kernel.Unit>> Post(QuestionAsk ask, CancellationToken cancellationToken) => post(ask);
+    }
+
+    private sealed class ForbiddenTriage : IInboxTriageScheduler
+    {
+        public void Schedule(WorkflowQuestionPayload question, int attempt) => throw new InvalidOperationException("no model is asked about a question for the owner only");
     }
 
     private sealed class TypedReplies : ICardReplyTerminal

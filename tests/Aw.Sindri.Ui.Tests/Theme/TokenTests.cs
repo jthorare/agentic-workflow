@@ -258,7 +258,7 @@ public sealed class TokenTests
     {
         { "Space.XXS", 4 }, { "Space.XS", 8 }, { "Space.XSM", 6 }, { "Space.SM", 12 }, { "Space.MD", 16 }, { "Space.LG", 24 }, { "Space.XL", 32 }, { "Space.XXL", 48 },
         { "Size.PanelHeader", 36 }, { "Size.TopBar", 48 }, { "Size.Sheet", 520 }, { "Size.SheetMin", 420 }, { "Size.SheetMax", 760 },
-        { "Size.SheetCoversBelow", 1100 }, { "Size.WindowMinWidth", 1000 }, { "Size.WindowMinHeight", 600 },
+        { "Size.SheetCoversBelow", 1100 }, { "Size.Mate", 560 }, { "Size.MateMin", 420 }, { "Size.PageMin", 580 }, { "Size.WindowMinWidth", 1000 }, { "Size.WindowMinHeight", 600 },
         { "Size.PanelGap", 16 }, { "Size.Control", 30 }, { "Size.FocusRing", 2 },
         { "Size.Inspector", 480 }, { "Size.InspectorMin", 360 }, { "Size.BoardMin", 1230 }, { "Size.LaneMin", 200 }, { "Size.LaneMinLast", 150 },
     };

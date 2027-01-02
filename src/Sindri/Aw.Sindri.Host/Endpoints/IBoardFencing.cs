@@ -18,6 +18,9 @@ internal interface IBoardFencing
     /// <returns>The JSON answer with the board's name, card titles and step names fenced.</returns>
     public IResult Numbers(GetBoardNumbersResponse numbers);
 
+    /// <summary>A board's outcomes.</summary>
+    public IResult Outcomes(GetBoardOutcomesResponse outcomes);
+
     public IResult Proof(GetFixProofResponse proof);
 
     /// <summary>One card's answer as a fenced caller reads it.</summary>

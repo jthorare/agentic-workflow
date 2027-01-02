@@ -1250,6 +1250,23 @@
       "confirm": null
     },
     {
+      "action": "IngestProofPack",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-ingest",
+      "cli": "sindri board card proof-ingest <card> --pack <path> [--owner-attest]",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "InitProfile",
       "class": "local",
       "allowedCallers": [],
@@ -1558,7 +1575,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/board-cards/merge",
-      "cli": "sindri board card merge",
+      "cli": "sindri board card merge <card> --head <sha> [--json] [--no-start]",
       "ui": "ready",
       "destructive": true,
       "readsViews": false,
@@ -2835,6 +2852,23 @@
       "confirm": null
     },
     {
+      "action": "RunBoardProof",
+      "class": "job",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/board-cards/proof-run",
+      "cli": "sindri board card proof-run <card> --head <sha>",
+      "ui": "cli-only:owner",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "RunContextBacktest",
       "class": "job",
       "allowedCallers": [
@@ -3166,7 +3200,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/boards/{board}/settings",
-      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--json] [--no-start]",
+      "cli": "sindri board settings <board> [--auto-move <enabled>] [--max-agents <n>] [--auto-merge-proven <enabled>] [--require-sweeps <enabled>] [--require-live-app-pack <enabled>] [--proof-runner-mode <mode>] [--proof-runner-timeout <seconds>] [--proof-runner-subjective <enabled>] [--json] [--no-start] [--proof-runner-cmd <program>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": true,

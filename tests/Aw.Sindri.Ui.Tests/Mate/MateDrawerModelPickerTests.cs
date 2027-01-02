@@ -298,7 +298,7 @@ public sealed class MateDrawerModelPickerTests
             _server.MateStatus = status;
             var drawer = new MateDrawerViewModel(_server, static () => _url, connector);
             var view = new MateDrawer { DataContext = drawer };
-            var window = new Window { Content = view, Width = 640, Height = 720 };
+            var window = new Window { Content = view, Width = 560, Height = 720 };
             try
             {
                 window.Show();

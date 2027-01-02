@@ -31,7 +31,8 @@ report() { jq -nc --arg n "$1" --arg m "$2" '{results: {tests: [{name: $n, statu
 check() { # name expected-exit expected-text [env...]
   local name="$1" want="$2" text="$3" got rc=0; shift 3
   rm -rf "$T/out"
-  got="$(env PATH="$T/bin:$PATH" "$@" bash "$S" "$T/main" "$T/out" 2>&1)" || rc=$?
+  # shellcheck disable=SC2086  # OPTS is a list of options
+  got="$(env PATH="$T/bin:$PATH" "$@" bash "$S" ${OPTS:-} "$T/main" "$T/out" 2>&1)" || rc=$?
   if [ "$rc" = "$want" ] && grep -qF "$text" <<<"$got"; then echo "ok - $name"; else echo "not ok - $name (exit $rc)"; printf '%s\n' "$got" | sed 's/^/  | /'; fail=1; fi
 }
 report "Aw.Sindri.Tests.Sandbox.Bubblewrap.BubblewrapSecretsTests.A_test" "bwrap cannot create a sandbox here: x"
@@ -49,6 +50,20 @@ report "$plan.Another_test" "Linux registers bubblewrap"
 check "another test of that class is not expected" 1 "$plan is not listed"
 rm "$T/main/main.ctrf"
 check "no report of the main run fails the step" 1 "no CTRF report"
+ran() { ls "$T/out" | tr '\n' ' '; }
+is() { if [ "$2" = "$3" ]; then echo "ok - $1"; else echo "not ok - $1: '$2', want '$3'"; fail=1; fi; }
+OPTS="--canary-only"
+check "the canary alone needs no report of the main run" 0 "none skipped"
+is "and runs one class" "$(jq -r '.results.tests[].name' "$T"/out/*/report.ctrf)" 'Aw.Sindri.Tests.Sandbox.Bubblewrap.SeparateLoginHooksRunCanaryTests.A_test(x: "a.b")'
+check "a skipped canary fails the step" 1 "skipped: Aw.Sindri.Tests.Sandbox.Bubblewrap.SeparateLogin" STUB_SKIP=SeparateLoginHooksRunCanaryTests
+OPTS="--projects tests/Aw.Context.Tests,Aw.CodeIndex.Tests"
+check "some projects still need the reports of their own run" 1 "no CTRF report"
+report "Aw.Context.Tests.Other.A_test" "the macOS sources run on macOS"
+check "some projects run only their classes" 0 "none skipped"
+is "and no other project" "$(ran)" "Aw.CodeIndex.Tests Aw.Context.Tests "
+OPTS="--projects Aw.Nothing.Tests"
+check "a project without a listed class is refused" 2 "Aw.Nothing.Tests has no listed class"
+OPTS=""
 
 # The listed classes exist in the tree, so a rename can't leave the list behind.
 while read -r project class; do
