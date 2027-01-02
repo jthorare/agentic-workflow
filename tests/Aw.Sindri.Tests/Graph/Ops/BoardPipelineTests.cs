@@ -441,6 +441,7 @@ public sealed class BoardPipelineTests : IClassFixture<RoslynWarmup>
     [InlineData("finished", "false", "stopped", null)]
     [InlineData("idle", null, "nothing", null)]
     [InlineData("expired", null, "stopped", null)]
+    [InlineData("refused", null, "stopped", null)]
     [InlineData("continue_plan", "false", "stopped", "{{decision.answeredBy}}")]
     [InlineData("revise", "true", "stopped", "{{decision.answeredBy}}")]
     public void Every_way_the_plan_run_succeeds_says_how_it_ended(string from, string? output, string kind, string? by)

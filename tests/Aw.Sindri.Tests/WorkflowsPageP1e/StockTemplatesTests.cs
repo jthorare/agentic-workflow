@@ -123,6 +123,16 @@ public sealed class StockTemplatesTests
         Assert.DoesNotContain(validation.Findings, static f => f.Code.StartsWith("GRAPH-BLOCK-", StringComparison.Ordinal));
     }
 
+    // #7655: the plan template has a fan-out to three reviewers, and every reference after it must still be one the validator takes
+    [Fact]
+    public void The_plan_template_with_its_committee_validates_clean_as_a_draft()
+    {
+        var blocks = new Dictionary<string, IGraphBlockType>(Registry().Types, StringComparer.Ordinal) { ["code"] = new CodeBlock(runner: null!) };   // why: validation never runs it
+        var validation = Validator(blocks: blocks).Validate(GraphTemplates.Find("board-plan-build")!.Spec, GraphMode.Draft);
+
+        Assert.Empty(validation.Blocking.Select(static f => f.ToString()));
+    }
+
     [Fact]
     public void The_proof_gate_calls_no_model_and_asks_only_the_owner()
     {
