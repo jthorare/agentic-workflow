@@ -9,6 +9,12 @@ internal static class WorkshopRoutes
     /// <summary>A person's yes to the steps.</summary>
     internal const string Approve = Root + "/approve";
 
+    /// <summary>The drafted file.</summary>
+    internal const string Draft = Root + "/draft";
+
+    /// <summary>The write of the draft a person read.</summary>
+    internal const string DraftWrite = Draft + "/write";
+
     /// <summary>The start.</summary>
     internal const string Start = Root + "/start";
 

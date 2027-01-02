@@ -20,6 +20,9 @@ internal sealed partial class FakeSindriApi
     /// <summary>When set, StartWorkshop records its call and then waits for it (the start stays in flight).</summary>
     public TaskCompletionSource? StartWorkshopGate { get; set; }
 
+    /// <summary>When set, ListWorkshopRuns records its call and then waits for it (the read stays in flight).</summary>
+    public TaskCompletionSource? ListWorkshopRunsGate { get; set; }
+
     /// <summary>The runs.</summary>
     public IReadOnlyList<WorkshopRunView> WorkshopRuns { get; set; } = [];
 
@@ -54,7 +57,16 @@ internal sealed partial class FakeSindriApi
     }
 
     /// <inheritdoc />
-    public Task<Result<WorkshopRunList>> ListWorkshopRuns(Uri api, CancellationToken cancellationToken) => Recorded<WorkshopRunList>("runs", new WorkshopRunList(WorkshopRuns));
+    public async Task<Result<WorkshopRunList>> ListWorkshopRuns(Uri api, CancellationToken cancellationToken)
+    {
+        var answer = Recorded<WorkshopRunList>("runs", new WorkshopRunList(WorkshopRuns));
+        if (ListWorkshopRunsGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return await answer.ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task<Result<WorkshopRunView>> GetWorkshopRun(Uri api, string run, CancellationToken cancellationToken) => Recorded("run " + run, WorkshopRun);
