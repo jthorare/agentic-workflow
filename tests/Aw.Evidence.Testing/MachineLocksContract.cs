@@ -102,6 +102,7 @@ public abstract class MachineLocksContract
     [Theory]
     [InlineData(LockKind.QaStack)]
     [InlineData(LockKind.HeavyJob)]
+    [InlineData(LockKind.IosSimulator)]
     public async Task A_waiter_gets_the_lock_when_it_is_released(LockKind kind)
     {
         var (first, second) = CreatePair();

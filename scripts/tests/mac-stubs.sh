@@ -27,7 +27,7 @@ mac_stubs() {
 {"devices":{
  "com.apple.CoreSimulator.SimRuntime.iOS-26-4":[{"name":"iPhone 17 Pro","udid":"OLD-PRO","state":"Shutdown","isAvailable":true}],
  "com.apple.CoreSimulator.SimRuntime.iOS-27-0":[
-  {"name":"iPad Air","udid":"NEW-PAD","state":"Booted","isAvailable":true},
+  {"name":"iPad Air","udid":"NEW-PAD","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18","udid":"NEW-PLAIN","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro Max","udid":"NEW-MAX","state":"Shutdown","isAvailable":true},
   {"name":"iPhone 18 Pro","udid":"NEW-PRO","deviceTypeIdentifier":"type.iPhone-18-Pro","state":"Shutdown","isAvailable":true}]}}
@@ -98,6 +98,11 @@ shift   # simctl
 case "$1" in
   list) [ -f "$F/no-runtime" ] && { echo '{"devices":{}}'; exit 0; }; cat "$F/devices.json" ;;
   create) echo BOX-SIM ;;
+  # a simulator opens and closes for real in devices.json. boot-hangs: it never gets there. install-waits: an install takes until the file is gone
+  bootstatus | shutdown) [ "$1" = shutdown ] && to=Shutdown || to=Booted
+    sed 's/\("udid":"'"$2"'"[^}]*"state":"\)[^"]*/\1'"$to/" "$F/devices.json" >"$F/devices.$$" && mv "$F/devices.$$" "$F/devices.json"
+    [ "$1" = shutdown ] || [ ! -f "$F/boot-hangs" ] || exec sleep 60 ;;
+  install) while [ -f "$F/install-waits" ]; do sleep 0.1; done; [ ! -f "$F/install.exit" ] || exit "$(cat "$F/install.exit")" ;;
   get_app_container) mkdir -p "$S/container"; echo "$S/container" ;;
   launch) env >"$S/env/xcrun.launch"; [ -f "$F/launch.exit" ] && exit "$(cat "$F/launch.exit")"; echo "com.example.fixture: $(cat "$F/app.pid" 2>/dev/null || echo 1)" ;;
   io) [ "$3" != enumerate ] || { cat "$F/displays" 2>/dev/null; exit 0; }
