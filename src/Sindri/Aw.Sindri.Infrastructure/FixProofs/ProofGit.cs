@@ -1,6 +1,6 @@
-using Aw.Sindri.Core.Forge;
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.FixProofs;
+using Aw.Sindri.Core.Forge;
 
 namespace Aw.Sindri.Infrastructure.FixProofs;
 

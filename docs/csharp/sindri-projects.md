@@ -11,7 +11,7 @@ Sindri's ports are in `Aw.Sindri.Core`. Four projects implement them. Each one i
 
 ## Rules
 
-- Each project references `Aw.Sindri.Core` and tier 0 packages. `Aw.Sindri.Launch` also references `Aw.Sindri.Sandbox`. No other reference between the four is allowed.
+- Each project references `Aw.Sindri.Core` and tier 0 packages. `Aw.Sindri.Launch` also references `Aw.Sindri.Sandbox`. The four have no other reference to each other.
 - Their namespaces stay under `Aw.Sindri.Infrastructure`, so the layer rules cover all four. Their types are internal, except the registration classes.
 - `Aw.Sindri.Infrastructure` stays below 45,000 lines. `SindriAdapterProjectsTests` checks the limit and the references.
 - The Host registers each project: `AddSindriInfrastructure`, `AddSindriLaunch`, `AddSindriPlatformSandbox` and `AddSindriWorkflows`.
