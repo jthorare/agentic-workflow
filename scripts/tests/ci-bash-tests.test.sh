@@ -108,6 +108,80 @@ run_fixture() { # <fixture dir> <mark dir> [runner args...]
     bash "$RUNNER" "$@"
 }
 
+# --platform splits the list over the two CI jobs: no suite in both, none in neither.
+test_the_two_platforms_split_the_list() {
+  local all linux macos
+  all="$(bash "$RUNNER" --list | sort)"
+  linux="$(bash "$RUNNER" --platform linux --list)" || fail "--platform linux --list exits $?"
+  macos="$(bash "$RUNNER" --platform macos --list)" || fail "--platform macos --list exits $?"
+  [ -n "$linux" ] && [ -n "$macos" ] || fail "a platform has no suite"
+  [ "$(printf '%s\n' "$linux" "$macos" | sort)" = "$all" ] || fail "the two platforms don't add up to the whole list:
+$(diff <(printf '%s\n' "$linux" "$macos" | sort) <(printf '%s\n' "$all") || true)"
+  [ "$(printf '%s\n' "$(bash "$RUNNER" --platform linux --serial)" "$(bash "$RUNNER" --platform macos --serial)" | sort)" = "$(bash "$RUNNER" --serial | sort)" ] \
+    || fail "the two platforms' serial suites don't add up to the serial list"
+  printf '%s\n' "$macos" | has -xF config/hooks/tests/failopen.test.sh || fail "the hooks don't run on macOS"
+  if bash "$RUNNER" --platform windows --list >/dev/null 2>&1; then fail "an unknown platform is accepted"; fi
+  if bash "$RUNNER" --platform >/dev/null 2>&1; then fail "--platform without a value is accepted"; fi
+  echo "PASS: test_the_two_platforms_split_the_list"
+}
+
+test_every_macos_entry_matches_a_suite_and_has_a_reason() {
+  local pattern reason listed s hit
+  listed="$(bash "$RUNNER" --list)"
+  while IFS=$'\t' read -r pattern reason; do
+    [ "${#reason}" -ge 20 ] || fail "a macOS entry needs a reason: $pattern"
+    hit=""
+    while IFS= read -r s; do case "$s" in $pattern) hit=1; break ;; esac; done <<<"$listed"
+    [ -n "$hit" ] || fail "a macOS entry matches no suite: $pattern"
+  done < <(bash "$RUNNER" --macos)
+  echo "PASS: test_every_macos_entry_matches_a_suite_and_has_a_reason"
+}
+
+# ci-runner-parity skips its reruns on macOS because the pool there runs the same suites, so they stay in one job.
+test_the_parity_suite_stays_with_the_suites_it_stands_for() {
+  local macos s
+  macos="$(bash "$RUNNER" --platform macos --list)"
+  for s in scripts/tests/ci-runner-parity.test.sh $(sed -n 's/^SUITES="\(.*\)"$/\1/p' "$ROOT/scripts/tests/ci-runner-parity.test.sh"); do
+    printf '%s\n' "$macos" | has -xF "$s" || fail "$s is not on macOS, where ci-runner-parity counts on it"
+  done
+  echo "PASS: test_the_parity_suite_stays_with_the_suites_it_stands_for"
+}
+
+test_a_platform_runs_only_its_own_suites() {
+  local d m out rc=0
+  d="$(mktemp -d)"; m="$(mktemp -d)"
+  make_fixture "$d"
+  export BASH_TESTS_MACOS=$'t/s1.test.sh\tfixture: one exact path\nt/with*\tfixture: a pattern'
+  out="$(run_fixture "$d" "$m" --platform macos 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && printf '%s\n' "$out" | has '2 run, 0 failed' || fail "--platform macos: rc $rc: $out"
+  printf '%s\n' "$out" | has -E '^PASS +ser +t/s1\.test\.sh' || fail "the macOS serial suite did not run serially: $out"
+  printf '%s\n' "$out" | has -E '^PASS +par +t/with space\.test\.sh' || fail "a pattern did not select its suite: $out"
+  out="$(run_fixture "$d" "$m" --platform linux 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && printf '%s\n' "$out" | has '3 run, 0 failed' || fail "--platform linux: rc $rc: $out"
+  # A platform with serial suites alone: the pool is empty, and GNU xargs would run its command once on no input.
+  BASH_TESTS_MACOS=$'t/s?.test.sh\tfixture: only the serial suites'
+  out="$(run_fixture "$d" "$m" --platform macos 2>&1)" || rc=$?
+  [ "$rc" -eq 0 ] && printf '%s\n' "$out" | has '2 run, 0 failed' || fail "--platform with an empty pool: rc $rc: $out"
+  if printf '%s\n' "$out" | has 'START par'; then fail "an empty pool started something: $out"; fi
+  unset BASH_TESTS_MACOS
+  rm -rf "$d" "$m"
+  echo "PASS: test_a_platform_runs_only_its_own_suites"
+}
+
+test_ci_runs_both_platforms() {
+  local ci="$ROOT/.github/workflows/ci.yml" p job
+  for p in linux macos; do
+    job="$(awk -v id="  bash-tests-$p:" '$0 == id {on=1; next} on && /^  [a-z-]+:$/ {exit} on' "$ci")"
+    printf '%s\n' "$job" | has -F "scripts/ci/bash-tests.sh --platform $p" || fail "ci.yml has no job that runs the $p suites"
+    if printf '%s\n' "$job" | has -F 'actions/setup-dotnet@'; then fail "bash-tests-$p installs .NET; a suite that builds .NET belongs in the dotnet job"; fi
+  done
+  while IFS= read -r p; do
+    case "$p" in scripts/tests/lane-cap-sindri.test.sh) continue ;; esac   # by hand, under heavy
+    has -F "bash $p" "$ci" || fail "excluded, and ci.yml runs it nowhere: $p"
+  done < <(bash "$RUNNER" --excluded | cut -f1)
+  echo "PASS: test_ci_runs_both_platforms"
+}
+
 test_pool_runs_in_parallel_and_serial_suites_run_alone() {
   local d m out rc=0
   d="$(mktemp -d)"; m="$(mktemp -d)"
@@ -618,6 +692,11 @@ test_suites_outside_the_old_globs_are_listed
 test_every_exclusion_is_tracked_and_has_a_reason
 test_every_serial_suite_is_listed_and_has_a_reason
 test_the_timing_sensitive_suites_are_serial
+test_the_two_platforms_split_the_list
+test_every_macos_entry_matches_a_suite_and_has_a_reason
+test_the_parity_suite_stays_with_the_suites_it_stands_for
+test_a_platform_runs_only_its_own_suites
+test_ci_runs_both_platforms
 test_pool_runs_in_parallel_and_serial_suites_run_alone
 test_a_failing_suite_fails_the_run_and_shows_its_log
 test_every_suite_gets_its_own_fresh_home_and_state_dir_whatever_the_caller_exported

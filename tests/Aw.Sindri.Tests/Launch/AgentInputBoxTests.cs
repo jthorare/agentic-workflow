@@ -25,6 +25,18 @@ public sealed class AgentInputBoxTests
         Assert.True(AgentInputBox.Holds(screen, LongMessage));
     }
 
+    // as Claude Code 2.1.358 draws it; a narrow pane shortens the name and leaves out the line before it
+    [Theory]
+    [InlineData("─── ↑ 2 more ──────────────────────── snd-LCH-ffa2edfaad4f370390219938d961eb06 ─")]
+    [InlineData("─── ↑ 2 more ──── fix the login page ─")]
+    [InlineData("─── ↑ 10 more  snd-LCH-ffa2edfaad4f370390… ─")]
+    public void A_scrolled_box_of_a_named_session_holds_the_end_of_a_long_message(string topRule)
+    {
+        var screen = "Done.\n" + topRule + "\n  merge main, strict build and your own classes, push once and\n  send me the head.\n" + BottomRule;
+
+        Assert.True(AgentInputBox.Holds(screen, LongMessage));
+    }
+
     [Theory]
     [InlineData("  completely different text sitting in the box right now.")]
     [InlineData("  Please finish the card cleanly: rebase onto origin/main, but end differently.")]
@@ -95,6 +107,7 @@ public sealed class AgentInputBoxTests
     [Theory]
     [InlineData("─── ↑ 3 more ───\n\n  merge main, strict build\n" + BottomRule + "  -- INSERT --\n")]
     [InlineData("─── ↑ 3 more ───\n   \n" + BottomRule + "  -- INSERT --\n")]
+    [InlineData("─── ↑ 3 more ─── snd-LCH-ffa2edfa ─\n  merge main, strict build\n" + BottomRule + "  -- INSERT --\n")]
     public void A_scrolled_box_with_blank_visible_lines_reads_as_a_draft_without_crashing(string screen)
     {
         var read = PromptScreen.Read(screen);
