@@ -142,6 +142,11 @@ internal sealed class PhoneBook(IPhoneStore store)
     /// <param name="sent">The start, or null when it is settled.</param>
     internal void NoteStartSent(ComputerId id, SentStart? sent) => Change(id, saved => saved with { StartSent = sent });
 
+    /// <summary>Saves which boards of a computer the person opens.</summary>
+    /// <param name="id">Which computer.</param>
+    /// <param name="picks">The boards.</param>
+    internal void NoteBoards(ComputerId id, BoardPicks picks) => Change(id, saved => saved with { Boards = picks });
+
     /// <summary>Saves that the phone is connected to a computer.</summary>
     /// <param name="id">Which computer.</param>
     /// <param name="now">The wall clock.</param>

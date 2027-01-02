@@ -26,7 +26,7 @@ public sealed class FreshTabsTests
     {
         _rig.Sindri.On(List, $$"""{"boards":[{{Row}}]}""");
         _rig.Sindri.On(Board, $$$"""
-            {"boards":null,"board":{"board":{{{Row}}},
+            {"boards":[{{{Row}}}],"board":{"board":{{{Row}}},
             "cards":[{"card":{"id":"card_1","column":"In Progress","title":"A card","version":1}}],"prOnly":[],"leftBehind":0}}
             """);
         _rig.Sindri.Tags[Rows] = "\"same\"";
@@ -64,15 +64,15 @@ public sealed class FreshTabsTests
         {
             _ = await Connect();
             await _rig.Until(() => Count(Events) == 1);
-            // why: a real answer takes a round trip, so the three calls are all out before the first one is back
-            var (rows, list) = (_rig.Sindri.Hold(Rows), _rig.Sindri.Hold(List));
+            // why: a real answer takes a round trip, so both calls are out before the first one is back
+            var (rows, board) = (_rig.Sindri.Hold(Rows), _rig.Sindri.Hold(Board));
             stream.SetResult();
             await _rig.Until(() => Count(Board) == 2);
             rows.SetResult();
-            list.SetResult();
+            board.SetResult();
             await Settle();
 
-            Assert.Equal([$"{List} 8", $"{Board} 8", $"{Rows} 8"], _rig.Sindri.Waited.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+            Assert.Equal([$"{Board} 8", $"{Rows} 8"], _rig.Sindri.Waited.Order(StringComparer.Ordinal), StringComparer.Ordinal);
         });
     }
 

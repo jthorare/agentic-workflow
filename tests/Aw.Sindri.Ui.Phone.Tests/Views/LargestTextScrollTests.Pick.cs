@@ -78,7 +78,7 @@ public sealed partial class LargestTextScrollTests
     }
 
     private static string Chosen(Control view) =>
-        ((ListRow)view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.DataContext is ListRow { IsOn: true }).DataContext!).Title;
+        ((ListRow)view.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible && b.Classes.Contains("row") && b.DataContext is ListRow { IsOn: true }).DataContext!).Title;
 
     // Three short cards on the open phone, the last one picked, a note up, then the phone closed so far that a strip of the list shows.
     private static Task<bool> OnFoldedList(double text, Action<Window, NeedsYouView> then) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(LargestTextScrollTests).Assembly).Dispatch(

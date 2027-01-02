@@ -7,6 +7,14 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <summary>The words of a card's page.</summary>
 internal static class CardLabels
 {
+    /// <summary>How many cards wait for the owner.</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The words, or null when none does.</returns>
+    internal static string? Waiting(int count) =>
+        count == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{count} {(count == 1 ? "needs" : "need")} you");
+
+    internal const string NoAgent = "No agent runs on this card now.";
+
     internal const string Checking = "Checking where a reply goes…";
 
     internal const string ToTerminal = "Goes to the agent's terminal, as one line.";

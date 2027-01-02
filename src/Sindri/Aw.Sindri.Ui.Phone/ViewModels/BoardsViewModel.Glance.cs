@@ -15,6 +15,15 @@ internal sealed partial class BoardsViewModel
     /// <summary>Gets how many cards wait for the owner, in words, or null when none does.</summary>
     public string? Urgent { get; private set => Set(ref field, value); }
 
+    /// <summary>Gets the line under the board's name: what waits, where no button of its own says so, else the numbers.</summary>
+    public string? UnderName => IsAsking ? Urgent : Stats;
+
+    /// <summary>Gets a value indicating whether the line under the board's name says what waits.</summary>
+    public bool IsAsking => Urgent is not null && !PillsOver;
+
+    /// <summary>Gets a value indicating whether what waits has its own button.</summary>
+    public bool HasUrgentButton => Urgent is not null && PillsOver;
+
     /// <summary>Gets what shows them.</summary>
     public PhoneCommand OpenUrgent => field ??= new PhoneCommand(() => _doors.NeedsYou.Open(row: null));
 
@@ -83,14 +92,23 @@ internal sealed partial class BoardsViewModel
         if (board is null)
         {
             (Stats, Urgent, Buckets) = (null, null, []);
+            TellUnderName();
             return;
         }
 
         var looks = (board.Cards ?? []).Where(static c => !BoardColumnViewModel.IsDoneName(c.Card.Column)).Select(c => LookOf(c, CardLook.Of)).ToList();
         Stats = StatsOf(board.Cards ?? [], board.PrOnly ?? [], board.SessionOnly?.Count ?? 0, looks.Count(static l => l.IsRunning));
         var waiting = looks.Count(static l => l.NeedsYou);
-        Urgent = waiting == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{waiting} {(waiting == 1 ? "needs" : "need")} you");
+        Urgent = CardLabels.Waiting(waiting);
+        TellUnderName();
         ShowBuckets();
+    }
+
+    private void TellUnderName()
+    {
+        OnChanged(nameof(IsAsking));
+        OnChanged(nameof(UnderName));
+        OnChanged(nameof(HasUrgentButton));
     }
 
     private static string StatsOf(IReadOnlyList<BoardCardView> cards, IReadOnlyList<BoardPrOnlyCardView> pulls, int sessions, int running)
