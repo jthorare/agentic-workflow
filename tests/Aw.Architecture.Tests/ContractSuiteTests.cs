@@ -32,13 +32,14 @@ public sealed class ContractSuiteTests
     [InlineData("public abstract class ProofGitContractTests { protected abstract IProofGit Create(); }")]
     [InlineData("public abstract partial class ProofGitContract { protected abstract IProofGit Create(); }")]
     [InlineData("internal static class ProofGitContract { internal static Task Reads(IProofGit git) => git.Read(); }")]
+    [InlineData("/// <summary>The contract every <see cref=\"IProofGit\"/> honours.</summary>\npublic abstract class ProofGitContract { protected abstract Fixture Create(); }")]
     public void A_port_with_a_contract_class_passes(string source) =>
         Verify.None(ContractSuiteRules.Check([Port], [source], []));
 
     [Theory]
     [InlineData("public sealed class ProofGitTests { private readonly IProofGit _git = new FakeProofGit(); }")]
     [InlineData("public sealed class OtherContractTests : OtherContract { private sealed class Git : IProofGit; }")]
-    [InlineData("/// <summary>Not <see cref=\"IProofGit\"/>.</summary>\npublic abstract class OtherContract;")]
+    [InlineData("// class ProofGitContract is still to come\npublic sealed class ProofGitTests { private readonly IProofGit _git; }")]
     [InlineData("public abstract class OtherContract { protected abstract IProofGitHost Create(); }")]
     public void A_port_without_a_contract_class_is_reported(string source) =>
         Verify.Exactly(ContractSuiteRules.Check([Port], [source], []), ContractSuiteRules.Id, Port);
