@@ -9,6 +9,15 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject, 
 
     public string Summary { get; private set => Set(ref field, value); } = string.Empty;
 
+    /// <summary>Gets the parts of the summary with their colours, or none.</summary>
+    public IReadOnlyList<PhoneChip> Chips { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Gets what the button beside it does, or null.</summary>
+    public PhoneCommand? Act { get; private set => Set(ref field, value); }
+
+    /// <summary>Gets what VoiceOver calls that button.</summary>
+    public string ActName { get; private set => Set(ref field, value); } = string.Empty;
+
     /// <summary>Gets a third line, or null.</summary>
     public string? Detail { get; private set => Set(ref field, value); }
 
@@ -30,6 +39,7 @@ internal sealed class ListRow(string id, PhoneCommand open) : ObservableObject, 
     internal void Show(IListed item, bool isOn)
     {
         (Title, Summary, Detail, IsOn, Problem) = (item.Title, item.Summary, item.Detail, isOn, ProblemOf(item));
+        (Chips, Act, ActName) = (item.Chips, item.Act, item.ActName);
         Spoken = string.Join(", ", new[] { Title, Summary, item.DetailSpoken ?? string.Empty, Problem ?? string.Empty, isOn ? "selected" : string.Empty }
             .Where(static t => t.Length > 0));
     }

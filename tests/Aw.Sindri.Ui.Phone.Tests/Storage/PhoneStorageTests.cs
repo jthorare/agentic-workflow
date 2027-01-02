@@ -68,6 +68,20 @@ public sealed class PhoneStorageTests
     }
 
     [Fact]
+    public void The_boards_opened_last_and_the_starred_ones_are_kept_for_each_computer()
+    {
+        var store = new InMemoryPhoneStore { Data = PhoneData.New with { Computers = [new SavedComputer(PhoneRig.Studio), new SavedComputer(PhoneRig.Work)] } };
+        var picks = BoardPicks.None.Opened("brd_1").Opened("brd_2").Opened("brd_1").Starred("brd_9");
+
+        new PhoneBook(store).NoteBoards(PhoneRig.Studio.Id, picks);
+
+        var read = PhoneStorage.ReadPhone(PhoneStorage.Write(store.Data)).Data!;
+        Assert.Equal(["brd_1", "brd_2"], read.Computers[0].Boards.Recent, StringComparer.Ordinal);
+        Assert.Equal(["brd_9"], read.Computers[0].Boards.Favorites, StringComparer.Ordinal);
+        Assert.Same(BoardPicks.None, read.Computers[1].Boards);
+    }
+
+    [Fact]
     public void The_computers_and_the_lock_come_back_as_they_were()
     {
         var data = new PhoneData(
