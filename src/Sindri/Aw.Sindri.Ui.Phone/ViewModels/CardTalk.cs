@@ -110,8 +110,19 @@ internal sealed partial class CardTalk : ObservableObject
         }
     }
 
+    /// <summary>Gets or sets a value indicating whether its card is one that this phone kept: nothing is sent or taken back before the board was read.</summary>
+    internal bool IsHeld
+    {
+        get;
+        set
+        {
+            Set(ref field, value);
+            OnChanged(nameof(CanSend));
+        }
+    }
+
     /// <summary>Gets a value indicating whether Send does something.</summary>
-    public bool CanSend => !IsSending && !string.IsNullOrWhiteSpace(Draft) && (TakesText || Again() is not null);
+    public bool CanSend => !IsHeld && !IsSending && !string.IsNullOrWhiteSpace(Draft) && (TakesText || Again() is not null);
 
     /// <summary>Gets a value indicating whether a send of unknown fate holds the agent.</summary>
     public bool CanRelease { get; private set => Set(ref field, value); }
