@@ -176,7 +176,7 @@ printf '{"reviewed_at":"%s","reviewers":[{"agent":"r","issues":[{"path":"src/aut
 ln -s "$TMPROOT/outside-review.json" "$FULL/reviews/204.json"
 
 # Heavy waits: 2 recent for my-app, 1 stale (>48h), 1 for another repo.
-printf '%s %s %s\n' "$((NOW_SEC - 300))" "$((NOW_SEC - 240))" "$FULL/my-app" > "$FULL/state/locks/heavy-waited.log"
+printf '%s %s %s\tlight\tproject-build\n' "$((NOW_SEC - 300))" "$((NOW_SEC - 240))" "$FULL/my-app" > "$FULL/state/locks/heavy-waited.log"
 printf '%s %s %s\n' "$((NOW_SEC - 200))" "$((NOW_SEC - 170))" "$HOME/$FAKE_GH_HEAVY/my-app" >> "$FULL/state/locks/heavy-waited.log"
 printf '%s %s %s\n' "$((NOW_SEC - 200000))" "$((NOW_SEC - 199900))" "$FULL/my-app" >> "$FULL/state/locks/heavy-waited.log"
 printf '%s %s %s\n' "$((NOW_SEC - 100))" "$((NOW_SEC - 50))" "$TMPROOT/other-repo" >> "$FULL/state/locks/heavy-waited.log"

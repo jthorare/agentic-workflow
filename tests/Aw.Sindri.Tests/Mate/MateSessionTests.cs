@@ -320,6 +320,8 @@ public sealed class MateSessionTests : IDisposable
 
         public int MostAtOnce { get; private set; }
 
+        public LaunchId? Launch => A.FirstLaunchId;
+
         public int? Port => port;
 
         public async ValueTask<Result<int>> EnsureStarted(CancellationToken cancellationToken)
