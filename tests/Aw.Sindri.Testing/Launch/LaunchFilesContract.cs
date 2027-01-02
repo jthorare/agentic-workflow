@@ -112,7 +112,7 @@ public abstract class LaunchFilesContract
         var files = Create();
         Open(files, A.FirstLaunchId, "p-1");
         var before = files.QuotaRefused(A.FirstLaunchId);
-        ((ILaunchProxyFiles)files).MarkQuotaRefused(A.FirstLaunchId);
+        files.MarkQuotaRefused(A.FirstLaunchId);
 
         Expect.Equal((false, true, false), (before, files.QuotaRefused(A.FirstLaunchId), files.QuotaRefused(LaunchId.From("LCH-" + new string('0', 32)))));
     }
