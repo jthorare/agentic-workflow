@@ -20,6 +20,7 @@
             <ToggleSwitch x:Name="KeySwitch" Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding AlsoKey}" AutomationProperties.Name="Also remove this phone's key from the computer" />
           </Grid>
         </Border>
+        <TextBlock Classes="phone-caption" Text="{Binding AddressNote}" IsVisible="{Binding AddressNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="phone-problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Classes="phone-caption" Text="{Binding KeyPlace}" IsVisible="{Binding LeavesKey}" />
         <Button Classes="phone danger" Content="Remove computer" Command="{Binding Remove}" />

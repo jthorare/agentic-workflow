@@ -24,6 +24,9 @@ public sealed class PhoneApp : Application
 
     private bool _contrast;
 
+    /// <summary>Gets what notifications do, or null in an app without ports. It shares Siri's saved computers: a second copy would write over the first.</summary>
+    internal NoticeHost? Notices => field ??= _ports is null ? null : new NoticeHost(_ports, Intents?.Book);
+
     /// <summary>The theme only: for the XAML loader and the headless tests.</summary>
     public PhoneApp()
     {
@@ -51,9 +54,10 @@ public sealed class PhoneApp : Application
         {
             // The view models take the current context when they are built, and the link reports on its own threads.
             AvaloniaSynchronizationContext.InstallIfNeeded();
-            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book);
+            _phone = new PhoneViewModel(_ports, PhoneTabs.All, Intents?.Book ?? Notices?.Book);
             lifetime.MainView = new PhoneView { DataContext = _phone };
             _ = Follow(_ports.System);
+            Notices?.Attach(_phone);
             Intents?.Attach(_phone);
         }
 

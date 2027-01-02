@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- The widget's only right: the folder it shares with the app. It gets no keychain group and no notifications. No real id belongs here. -->
+<dict>
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>group.@BUNDLE_ID@</string>
+  </array>
+</dict>
+</plist>
