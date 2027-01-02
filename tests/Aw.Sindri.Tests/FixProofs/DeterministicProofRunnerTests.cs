@@ -192,7 +192,7 @@ public sealed partial class DeterministicProofRunnerTests : IDisposable
 
         Assert.False(ProofSources.IsBoardRun(proof.Provenance), proof.Provenance);
         await _rig.H.Boards.CatchUp();
-        var summary = (await _rig.Row(card)).ProofSummary!;
+        var summary = (await _rig.Row(card)).ProofSummary;
         Assert.NotNull(BoardCardProofSummary.MergeProblem(summary, _head, automatic: true));
         Assert.Null(BoardCardProofSummary.MergeProblem(summary, _head, automatic: false));
     }

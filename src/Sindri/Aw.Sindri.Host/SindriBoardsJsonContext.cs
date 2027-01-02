@@ -108,7 +108,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.Boards.FixProofs.SetCardProofPolicyRequest)), JsonSerializable(typeof(Features.Boards.FixProofs.SetCardProofPolicyResponse))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.AcceptProofBaselineRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.AcceptProofBaselineResponse))]
-[JsonSerializable(typeof(Endpoints.FixProofEndpoints.AcceptProofBaselineBody))]
+[JsonSerializable(typeof(FixProofEndpoints.AcceptProofBaselineBody))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.RunBoardProofRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.IngestProofPackRequest))]
 [JsonSerializable(typeof(Features.Boards.FixProofs.ProveFixRequest))]

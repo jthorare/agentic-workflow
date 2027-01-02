@@ -52,7 +52,7 @@ public sealed class HeavyExclusiveTests : IDisposable
         Assert.False(Directory.Exists(Barrier));
 
         await File.WriteAllTextAsync(owner, "999999 session=1 dotnet build\n", Token);
-        await using var barrier = (await Exclusive(Slots())).Lease!;
+        await using var barrier = (await Exclusive(Slots())).Lease;
         Assert.NotNull(barrier);
     }
 
@@ -94,7 +94,7 @@ public sealed class HeavyExclusiveTests : IDisposable
         _ = Directory.CreateDirectory(Barrier);
         await File.WriteAllTextAsync(Path.Combine(Barrier, "owner"), "999999 2027-01-02T00:00:00Z sindri proof benchmark\n", Token);
 
-        await using var job = (await Slots().Take("job", TimeSpan.Zero, waiting: null, Token)).Value.Lease!;
+        await using var job = (await Slots().Take("job", TimeSpan.Zero, waiting: null, Token)).Value.Lease;
 
         Assert.NotNull(job);
         Assert.False(Directory.Exists(Barrier));
