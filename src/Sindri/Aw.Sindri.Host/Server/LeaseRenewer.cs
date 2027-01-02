@@ -12,7 +12,7 @@ namespace Aw.Sindri.Host.Server;
 /// when another host did, the process stops. It stops renewing once a stop is requested, and a renewal that finishes
 /// after a stop cleared the grant, or that the stop cancels in flight, ends quietly: it doesn't bring the grant back, and a release it lost to isn't a loss.
 /// </summary>
-internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, IEndpointFile endpoints, TimeProvider clock, ILogger<LeaseRenewer> log)
+internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdown shutdown, IExitCode exit, EndpointRecord record, TimeProvider clock, ILogger<LeaseRenewer> log)
     : BackgroundService
 {
     private bool _failing;          // the last renewal failed: the next one comes no later than the grant's end
@@ -109,10 +109,7 @@ internal sealed partial class LeaseRenewer(ILease lease, HeldLease held, IShutdo
     /// <summary>Puts the grant's epoch into control.json: a client takes a record with another epoch for a dead one. A failed write is tried again at the next renewal.</summary>
     private async Task RecordEpoch(LeaseGrant grant)
     {
-        var read = await endpoints.Read(CancellationToken.None).ConfigureAwait(false);
-        var written = read.IsError ? read.Error
-            : read.Value is { } endpoint && endpoint.Pid == grant.Holder.Pid ? await endpoints.Write(endpoint with { Epoch = grant.Epoch }, CancellationToken.None).ConfigureAwait(false)
-            : Unit.Value;   // no record yet, or not ours
+        var written = await record.Change(grant.Holder.Pid, e => e with { Epoch = grant.Epoch }).ConfigureAwait(false);
         _recordIsStale = written.IsError;
         if (written.IsError)
         {
