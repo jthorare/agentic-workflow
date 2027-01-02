@@ -38,7 +38,8 @@ internal sealed class BoardProofRules(BoardBindings bindings, IService<SaveBoard
         List<BoardProofRule> done = [];
         foreach (var (slug, wanted) in Wanted(at.Board))
         {
-            var kept = listed.Value.Any(b => !b.Disabled && Same(b.Column, wanted.Column) && Same(b.Event, wanted.Event) && (wanted.ActionName is null || Same(b.ActionName, wanted.ActionName)));
+            var kept = listed.Value.Any(b => !b.Disabled && Same(b.Column, wanted.Column) && Same(b.Event, wanted.Event)
+                && (wanted.ActionName is null || Same(b.ActionName, wanted.ActionName)));
             if (!kept)
             {
                 var saved = await save.Handle(wanted, cancellationToken).ConfigureAwait(false);
@@ -62,13 +63,15 @@ internal sealed class BoardProofRules(BoardBindings bindings, IService<SaveBoard
 
         var gate = At(BoardRow.ProofGateColumn);
         var proofgateSlug = Slug(BoardProofTemplates.ProofGate);
-        yield return (proofgateSlug, new SaveBoardBindingRequest(board.Id.Value, columns[gate], Enter, proofgateSlug, OutcomeDestination: gate + 1 < columns.Count ? columns[gate + 1] : null));
+        yield return (proofgateSlug, new SaveBoardBindingRequest(board.Id.Value, columns[gate], Enter, proofgateSlug,
+            OutcomeDestination: gate + 1 < columns.Count ? columns[gate + 1] : null));
 
         var merge = At(MergeColumn);
         if (merge >= 0)
         {
             var mergeSlug = Slug(BoardProofTemplates.Merge);
-            yield return (mergeSlug, new SaveBoardBindingRequest(board.Id.Value, columns[merge], Enter, mergeSlug, OutcomeDestination: merge + 1 < columns.Count ? columns[merge + 1] : null));
+            yield return (mergeSlug, new SaveBoardBindingRequest(board.Id.Value, columns[merge], Enter, mergeSlug,
+                OutcomeDestination: merge + 1 < columns.Count ? columns[merge + 1] : null));
         }
 
         if (BoardRow.DoneColumn(columns) is { } done)

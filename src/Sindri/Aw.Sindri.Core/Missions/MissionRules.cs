@@ -58,9 +58,11 @@ public static class MissionRules
     {
         for (var index = 0; index < criteria.Count; index++)
         {
-            if (criteria[index] is not { } said || string.IsNullOrWhiteSpace(said.Metric) || string.IsNullOrWhiteSpace(said.Baseline) || string.IsNullOrWhiteSpace(said.Target))
+            if (criteria[index] is not { } said || string.IsNullOrWhiteSpace(said.Metric)
+                || string.IsNullOrWhiteSpace(said.Baseline) || string.IsNullOrWhiteSpace(said.Target))
             {
-                return Refused(string.Create(CultureInfo.InvariantCulture, $"{MissionPath} is wrong at proofCriteria[{index}]: metric, baseline and target must be nonblank."));
+                return Refused(string.Create(CultureInfo.InvariantCulture,
+                    $"{MissionPath} is wrong at proofCriteria[{index}]: metric, baseline and target must be nonblank."));
             }
         }
 
@@ -69,7 +71,8 @@ public static class MissionRules
             return Unaudited(criteria);
         }
 
-        return SindriErrors.MissionProofCriteriaMissing.With($"No objective proof criterion (fix: add at least one objective before->after or invariant proof criterion to {MissionPath})");
+        return SindriErrors.MissionProofCriteriaMissing.With("No objective proof criterion "
+            + $"(fix: add at least one objective before->after or invariant proof criterion to {MissionPath})");
     }
 
     private static Error? Unaudited(IReadOnlyList<MissionProofCriterion> criteria)
@@ -107,7 +110,10 @@ public static class MissionRules
             return unproven;
         }
 
-        return new MissionPlan(packet.Goal, [.. stages.OrderBy(static s => Number(s.Id))], packet.TasksJson, packet.TasksHash, packet.DecisionsJson) { ProofCriteria = packet.ProofCriteria };
+        return new MissionPlan(packet.Goal, [.. stages.OrderBy(static s => Number(s.Id))], packet.TasksJson, packet.TasksHash, packet.DecisionsJson)
+        {
+            ProofCriteria = packet.ProofCriteria,
+        };
     }
 
     private static Result<PlanStage> Stage(ReadStage read, ReadPacket packet, IReadOnlyDictionary<string, string> planFiles)

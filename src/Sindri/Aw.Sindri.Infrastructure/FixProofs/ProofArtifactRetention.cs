@@ -73,7 +73,9 @@ internal sealed partial class ProofArtifactRetention(ISindriHome home, string st
                 {
                     open.Push(inner);
                 }
-                else if (Expired(entry, before) && CanonicalProofPath.Find(root.FullName, Path.GetRelativePath(root.FullName, entry.FullName).Replace(Path.DirectorySeparatorChar, '/')) is { IsSuccess: true } found)
+                else if (Expired(entry, before)
+                    && CanonicalProofPath.Find(root.FullName, Path.GetRelativePath(root.FullName, entry.FullName)
+                        .Replace(Path.DirectorySeparatorChar, '/')) is { IsSuccess: true } found)
                 {
                     File.Delete(found.Value);
                     deleted++;

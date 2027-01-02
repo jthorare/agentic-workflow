@@ -20,7 +20,10 @@ public static partial class BoardProofTemplates
     internal const string CloseName = "stage-board-close-proof";
 
     internal const string CloseDescription =
-        "Checks a board before you close it, without a model: every card is proven, every pull request is merged, the post-ship audit shows live delivery, no sprawl and the speed before and after, and the sweeps and pictures your close policy asks for are there. Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@.";
+        "Checks a board before you close it, without a model: every card is proven, every pull request is merged, "
+        + "the post-ship audit shows live delivery, no sprawl and the speed before and after, "
+        + "and the sweeps and pictures your close policy asks for are there. "
+        + "Run it with a payload of boardId. Before you turn it on, put the path of your checkout in place of @board.repoPath@.";
 
     private const string Repo = "@board.repo@";
     private const string RepoPath = "@board.repoPath@";
@@ -42,7 +45,9 @@ public static partial class BoardProofTemplates
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repo);
         ArgumentException.ThrowIfNullOrWhiteSpace(checkout);
-        return [.. _sources.Select(source => new BoardProofTemplate(source.Stage, source.TurnsOn, Parse(source.Stage, source.Json.Replace(RepoPath, Quoted(checkout), StringComparison.Ordinal).Replace(Repo, Quoted(repo), StringComparison.Ordinal))))];
+        return [.. _sources.Select(source => new BoardProofTemplate(source.Stage, source.TurnsOn, Parse(source.Stage, source.Json
+            .Replace(RepoPath, Quoted(checkout), StringComparison.Ordinal)
+            .Replace(Repo, Quoted(repo), StringComparison.Ordinal))))];
     }
 
     // why: a path may hold a quote or a backslash, and it goes into JSON text

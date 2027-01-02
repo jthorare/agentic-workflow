@@ -42,7 +42,8 @@ internal static class BoardRows
         new(ActionId.From("EnableBoardProofGate"), typeof(EnableBoardProofGateRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/proof-gate", ShellRows.Form("sindri board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] "
-                + "[--require-live-app-pack] [--proof-runner-mode <mode>] [--json] [--no-start] [--proof-runner-cmd <program>]"), "cli-only:owner") { OwnerOnly = true },
+                + "[--require-live-app-pack] [--proof-runner-mode <mode>] [--json] [--no-start] [--proof-runner-cmd <program>]"), "cli-only:owner")
+        { OwnerOnly = true },
         new(ActionId.From("ArchiveBoard"), typeof(ArchiveBoardRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: true, Shortcut: null,
             "POST", "/sindri/boards/{board}/archive", ShellRows.Form("sindri board archive <board> [--restore] [--json] [--no-start]"), "ready", SessionOk: true),

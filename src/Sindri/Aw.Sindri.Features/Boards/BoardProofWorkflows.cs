@@ -23,7 +23,8 @@ internal sealed class BoardProofWorkflows(IWorkflowStore workflows, IWorkflowMak
         return WorkflowSlug.From($"{stage}-{id[..Math.Min(IdLength, id.Length)]}");
     }
 
-    internal async ValueTask<Result<IReadOnlyList<BoardProofWorkflow>>> Install(BoardId board, string repo, string checkout, string by, CancellationToken cancellationToken)
+    internal async ValueTask<Result<IReadOnlyList<BoardProofWorkflow>>> Install(
+        BoardId board, string repo, string checkout, string by, CancellationToken cancellationToken)
     {
         var listed = await workflows.List(includeArchived: false, cancellationToken).ConfigureAwait(false);
         if (listed.IsError)
@@ -47,7 +48,8 @@ internal sealed class BoardProofWorkflows(IWorkflowStore workflows, IWorkflowMak
         return done;
     }
 
-    private async ValueTask<Result<BoardProofWorkflow>> Put(BoardProofTemplate template, WorkflowSlug slug, WorkflowRecord? found, string by, CancellationToken cancellationToken)
+    private async ValueTask<Result<BoardProofWorkflow>> Put(
+        BoardProofTemplate template, WorkflowSlug slug, WorkflowRecord? found, string by, CancellationToken cancellationToken)
     {
         if (found is null)
         {

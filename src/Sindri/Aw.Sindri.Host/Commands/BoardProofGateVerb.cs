@@ -9,14 +9,16 @@ namespace Aw.Sindri.Host.Commands;
 /// <summary>'sindri board enable-proof-gate &lt;board&gt;': client of POST /sindri/boards/{board}/proof-gate. It exits 0 when the gate is on, 1 when Sindri refused and 2 on an error.</summary>
 internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output output, Func<bool, CancellationToken, Task<Error?>>? ensureRunning = null)
 {
-    internal const string Usage = "board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] [--proof-runner-mode cli|ui-evidence|ui-driver] [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
+    internal const string Usage = "board enable-proof-gate <board> [--auto-merge-proven] [--require-sweeps] [--require-live-app-pack] "
+        + "[--proof-runner-mode cli|ui-evidence|ui-driver] [--json] [--no-start] [--proof-runner-cmd <program> <arguments>...]";
 
     internal async Task<int> Run(string[] args, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(args);
         if (Parse(args) is not { Board: { } board } command)
         {
-            return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage + " (--proof-runner-cmd takes every word after it, so it comes last; --proof-runner-mode goes with it)")).ConfigureAwait(false);
+            return await output.Error(SindriErrors.InvalidInput.With("usage: sindri " + Usage
+                + " (--proof-runner-cmd takes every word after it, so it comes last; --proof-runner-mode goes with it)")).ConfigureAwait(false);
         }
 
         var down = ensureRunning is null ? null : await ensureRunning(!command.NoStart, ct).ConfigureAwait(false);
@@ -26,13 +28,16 @@ internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output outpu
         }
 
         var body = new BoardEndpoints.EnableProofGateBody(command.AutoMerge, command.Sweeps, command.LivePack, command.Runner());
-        var answer = await client.Post<BoardEndpoints.EnableProofGateBody, EnableBoardProofGateResponse>("/sindri/boards/" + Uri.EscapeDataString(board) + "/proof-gate", body, ct).ConfigureAwait(false);
+        var answer = await client.Post<BoardEndpoints.EnableProofGateBody, EnableBoardProofGateResponse>(
+            "/sindri/boards/" + Uri.EscapeDataString(board) + "/proof-gate", body, ct).ConfigureAwait(false);
         if (answer.IsError)
         {
             return await output.Error(answer.Error).ConfigureAwait(false);
         }
 
-        return command.Json ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false) : await output.Text(Text(answer.Value.Value), 0).ConfigureAwait(false);
+        return command.Json
+            ? await output.Raw(answer.Value.Body, 0).ConfigureAwait(false)
+            : await output.Text(Text(answer.Value.Value), 0).ConfigureAwait(false);
     }
 
     private static string Text(EnableBoardProofGateResponse done) => string.Concat(
@@ -78,7 +83,8 @@ internal sealed class BoardProofGateVerb(ControlPlaneClient client, Output outpu
         return parsed.Mode is null || parsed.Command is not null ? parsed : null;
     }
 
-    private sealed record Parsed(string? Board, bool AutoMerge = false, bool Sweeps = false, bool LivePack = false, bool Json = false, bool NoStart = false, ProofRunnerMode? Mode = null, IReadOnlyList<string>? Command = null)
+    private sealed record Parsed(string? Board, bool AutoMerge = false, bool Sweeps = false, bool LivePack = false, bool Json = false, bool NoStart = false,
+        ProofRunnerMode? Mode = null, IReadOnlyList<string>? Command = null)
     {
         internal ProofRunnerConfig? Runner() => Command is { } command ? new ProofRunnerConfig(command, Mode ?? ProofRunnerMode.CliStdout) : null;
     }

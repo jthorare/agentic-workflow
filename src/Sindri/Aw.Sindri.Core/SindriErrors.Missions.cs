@@ -6,7 +6,8 @@ namespace Aw.Sindri.Core;
 public static partial class SindriErrors
 {
     /// <summary>SND-MISSION-016: no objective proof criterion says what the mission must change.</summary>
-    public static readonly ErrorDefinition MissionProofCriteriaMissing = new("SND-MISSION-016", ErrorKind.Invalid, "The mission has no objective proof criterion");
+    public static readonly ErrorDefinition MissionProofCriteriaMissing =
+        new("SND-MISSION-016", ErrorKind.Invalid, "The mission has no objective proof criterion");
 
     /// <summary>SND-MISSION-017: a part of the post-ship audit has no objective criterion.</summary>
     public static readonly ErrorDefinition MissionAuditMissing =

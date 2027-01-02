@@ -7,4 +7,5 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="Workflows">The board's proof workflows.</param>
 /// <param name="Rules">The column rules it saved or left alone.</param>
 /// <param name="Notes">What the owner still has to do.</param>
-internal sealed record EnableBoardProofGateResponse(BoardRow Board, IReadOnlyList<BoardProofWorkflow> Workflows, IReadOnlyList<BoardProofRule> Rules, IReadOnlyList<string> Notes);
+internal sealed record EnableBoardProofGateResponse(BoardRow Board, IReadOnlyList<BoardProofWorkflow> Workflows,
+    IReadOnlyList<BoardProofRule> Rules, IReadOnlyList<string> Notes);

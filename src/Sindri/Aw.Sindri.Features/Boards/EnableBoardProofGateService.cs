@@ -24,7 +24,8 @@ namespace Aw.Sindri.Features.Boards;
 // why ungated: each of its steps is a command that takes the gate itself
 [AwUngatedCommand]
 internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers, IViewReader views, BoardRepos repos, BoardProofWorkflows workflows,
-    IService<SetBoardSettingsRequest, BoardSettingsResponse> settings, BoardProofRules rules) : IService<EnableBoardProofGateRequest, EnableBoardProofGateResponse>
+    IService<SetBoardSettingsRequest, BoardSettingsResponse> settings, BoardProofRules rules)
+    : IService<EnableBoardProofGateRequest, EnableBoardProofGateResponse>
 {
     public async ValueTask<Result<EnableBoardProofGateResponse>> Handle(EnableBoardProofGateRequest request, CancellationToken cancellationToken)
     {
@@ -57,10 +58,12 @@ internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers
         return made.IsError ? made.Error : await Apply(request, board.Value, made.Value, cancellationToken).ConfigureAwait(false);
     }
 
-    private async ValueTask<Result<EnableBoardProofGateResponse>> Apply(EnableBoardProofGateRequest request, BoardRow board, IReadOnlyList<BoardProofWorkflow> made, CancellationToken cancellationToken)
+    private async ValueTask<Result<EnableBoardProofGateResponse>> Apply(
+        EnableBoardProofGateRequest request, BoardRow board, IReadOnlyList<BoardProofWorkflow> made, CancellationToken cancellationToken)
     {
         var saved = await settings.Handle(
-            new SetBoardSettingsRequest(board.Id.Value, AutoMergeProven: request.AutoMergeProven ? true : null, ClosePolicy: Policy(request, board.ClosePolicy), ProofRunner: request.ProofRunner)
+            new SetBoardSettingsRequest(board.Id.Value, AutoMergeProven: request.AutoMergeProven ? true : null,
+                ClosePolicy: Policy(request, board.ClosePolicy), ProofRunner: request.ProofRunner)
             {
                 NewColumn = BoardRow.ProofGateColumn,
             },
@@ -116,7 +119,8 @@ internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers
     {
         if (board.ProofRunner is null)
         {
-            yield return $"The board has no proof command, so every card stays in {BoardRow.ProofGateColumn}. Run: sindri board settings {board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>";
+            yield return $"The board has no proof command, so every card stays in {BoardRow.ProofGateColumn}. "
+                + $"Run: sindri board settings {board.Id.Value} --proof-runner-mode cli --proof-runner-cmd <program> <arguments>";
         }
 
         if (!board.AutoMove)
@@ -124,7 +128,8 @@ internal sealed class EnableBoardProofGateService(ICallerContextAccessor callers
             yield return $"Auto-move is off, so a proven card waits for you to move it. Run: sindri board settings {board.Id.Value} --auto-move on";
         }
 
-        yield return $"The board can close only with a proven card '{BoardProofTemplates.AuditCard}'. Without one, run: sindri board card add {board.Id.Value} --title \"{BoardProofTemplates.AuditCard}\"";
+        yield return $"The board can close only with a proven card '{BoardProofTemplates.AuditCard}'. "
+            + $"Without one, run: sindri board card add {board.Id.Value} --title \"{BoardProofTemplates.AuditCard}\"";
 
         foreach (var off in made.Where(static w => !w.On))
         {

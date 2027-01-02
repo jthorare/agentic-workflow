@@ -203,11 +203,20 @@ internal static partial class BoardPipeline
         edges.Add((JsonNode)new JsonObject { ["from"] = "finished", ["output"] = "true", ["to"] = "reviewed" });
         After("finished", "build_stopped", "Record that the build stopped", Outcome("stopped", "The build step stopped: {{build.summary}}"), "false");
         // why both ways end as done: this commit is local, so most first builds have no proof yet, and the outcome says which
-        nodes.Add((JsonNode)new JsonObject { ["id"] = "proof", ["type"] = "proof_evaluate", ["title"] = "Is the commit proven?", ["config"] = new JsonObject { ["cardId"] = "{{card.cardId}}", ["head"] = "{{build.commit}}" } });
+        nodes.Add((JsonNode)new JsonObject
+        {
+            ["id"] = "proof",
+            ["type"] = "proof_evaluate",
+            ["title"] = "Is the commit proven?",
+            ["config"] = new JsonObject { ["cardId"] = "{{card.cardId}}", ["head"] = "{{build.commit}}" },
+        });
         edges.Add((JsonNode)new JsonObject { ["from"] = "reviewed", ["output"] = "true", ["to"] = "proof" });
-        After("proof", "done", "Record that it was built and proven", Outcome("done", "Built on {{build.branch}}, reviewed and proven: {{proof.headline}}."), "proven");
-        After("proof", "done_look", "Record that a person must look", Outcome("done", "Built on {{build.branch}} and reviewed. The proof passed and waits for your look."), "needs_subjective");
-        After("proof", "done_unproven", "Record that it was built without a proof", Outcome("done", "Built on {{build.branch}} and reviewed. Not proven yet: {{proof.reason}}."), "unproven");
+        After("proof", "done", "Record that it was built and proven",
+            Outcome("done", "Built on {{build.branch}}, reviewed and proven: {{proof.headline}}."), "proven");
+        After("proof", "done_look", "Record that a person must look",
+            Outcome("done", "Built on {{build.branch}} and reviewed. The proof passed and waits for your look."), "needs_subjective");
+        After("proof", "done_unproven", "Record that it was built without a proof",
+            Outcome("done", "Built on {{build.branch}} and reviewed. Not proven yet: {{proof.reason}}."), "unproven");
         After("reviewed", "review_stopped", "Record that the review stopped", Outcome("stopped", "The review step stopped: {{review.summary}}"), "false");
         After("idle", "idle_outcome", "Record that there was nothing to do", Outcome("nothing", "{{route.result.reason}}"));
         After("expired", "expired_outcome", "Record that nobody answered", Outcome("stopped", "Nobody answered the plan in one day. Nothing was built."));
