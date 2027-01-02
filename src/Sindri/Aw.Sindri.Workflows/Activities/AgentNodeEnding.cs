@@ -13,6 +13,9 @@ internal sealed record AgentNodeEnding(string? Outputs, string? Failure, string?
 
     public bool Stalled { get; init; }
 
+    /// <summary>When the node may continue, the agent and model a person picked for the continuation, or null.</summary>
+    public Core.Launch.SwitchPick? Pick { get; init; }
+
     /// <summary>The last lines of a failed agent's terminal: untrusted text, shown and never fed to a prompt (issue 6168).</summary>
     public string? Terminal { get; init; }
 }

@@ -202,6 +202,8 @@ internal static partial class Labels
         ["RegisterMcp"] = "Connect agents",
         ["ResumeService"] = "Resume service",
         ["StartSession"] = "Start agent",
+        ["PickSessionModel"] = "Switch a step's agent after its turn",
+        ["CancelModelPick"] = "Keep a step's agent",
         ["RemoveSessionWorktree"] = "Remove agent worktree",
         ["ReviveSession"] = "Bring back a lost agent",
         ["CreateWorktree"] = "Create worktree",

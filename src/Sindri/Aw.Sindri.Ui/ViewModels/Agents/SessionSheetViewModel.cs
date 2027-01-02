@@ -242,13 +242,13 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api, Platform.IFo
 
     private async Task Read(CancellationToken cancellationToken)
     {
-        if (_url is not { } url || Ref.Split('/', 2) is not [var provider, var id])
+        if (_url is not { } url || Key is not { } key)
         {
             return;
         }
 
         var generation = ++_generation;
-        var answer = await Api.Session(url, provider, id, cancellationToken).ConfigureAwait(true);
+        var answer = await Api.Session(url, key.Provider, key.Id, cancellationToken).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;   // a newer read, or another session, took over
@@ -269,7 +269,7 @@ internal sealed partial class SessionSheetViewModel(ISindriApi api, Platform.IFo
         if (error.Kind == ErrorKind.NotFound)
         {
             (IsEnded, EndedText, EndedDetail) = (true, Labels.SessionEnded, error.Message);
-            DrawEndedResume();
+            DrawEnded();
             Phase = IsShown ? Phase : FramePhase.NotFound;   // what was shown stays, with the sentence above it
         }
         else if (IsShown)

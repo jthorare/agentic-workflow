@@ -475,6 +475,23 @@
       "confirm": null
     },
     {
+      "action": "CancelModelPick",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "DELETE",
+      "route": "/sindri/sessions/{provider}/{id}/model-pick",
+      "cli": "sindri agents show <provider>/<id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "CancelWorkflowRun",
       "class": "desk",
       "allowedCallers": [
@@ -1866,6 +1883,23 @@
       "ui": "ready",
       "destructive": false,
       "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "PickSessionModel",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sessions/{provider}/{id}/model-pick",
+      "cli": "sindri wf switch <run> <node> [--item <index>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
       "shortcut": null,
       "confirm": null
     },
@@ -3393,7 +3427,7 @@
       "terminal": false,
       "method": "POST",
       "route": "/sindri/sessions",
-      "cli": "sindri agents start --repo <r> --agent <a> [--prompt <text>] [--worktree] [--act-id <id>]",
+      "cli": "sindri agents start --repo <r> --agent <a> [--model <id>] [--prompt <text>] [--worktree] [--act-id <id>]",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

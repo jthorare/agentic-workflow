@@ -28,6 +28,8 @@ public sealed partial class WriteAttributionTests
         ["POST /sindri/linear/triage/on-call"] = "no golden scenario makes it append an event as a launched session: it edits boards.triage.enabled in the live profile (LinearTriageServiceTests)",
         ["POST /sindri/linear/projects/{project}/change"] = "no golden scenario makes it append an event as a launched session; LinearProjectWritesTests covers the owner's edit",
         ["POST /sindri/linear/projects/{project}/updates"] = "no golden scenario makes it append an event as a launched session; LinearProjectWritesTests covers the owner's status update",
+        ["POST /sindri/sessions/{provider}/{id}/model-pick"] = "the owner's only, and the pick is a file, not an event (PickSessionModelTests)",
+        ["DELETE /sindri/sessions/{provider}/{id}/model-pick"] = "the owner's only, and the pick is a file, not an event (PickSessionModelTests)",
         ["POST /sindri/remote/on"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
         ["POST /sindri/remote/off"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",
         ["POST /sindri/remote/pair-codes"] = "only the command.handled audit row names the caller (RemoteSessionTests proves a session's)",

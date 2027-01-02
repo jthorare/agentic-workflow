@@ -24,9 +24,6 @@ internal sealed partial class NewAgentFormViewModel
     /// <summary>The Esc hint's key cap.</summary>
     public string EscText => Labels.NewAgentEsc;
 
-    /// <summary>The agents to choose from.</summary>
-    public IReadOnlyList<AgentChoice> Agents => AgentChoice.All;
-
     /// <summary>The Show it link's words.</summary>
     public string ShowItText => Labels.NewAgentShowIt;
 

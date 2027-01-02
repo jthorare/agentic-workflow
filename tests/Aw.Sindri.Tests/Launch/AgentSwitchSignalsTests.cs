@@ -70,6 +70,23 @@ public sealed class AgentSwitchSignalsTests
     }
 
     [Fact]
+    public async Task The_watch_hands_the_picked_agent_and_model_on_and_a_pick_taken_back_switches_nothing()
+    {
+        var files = new FakeLaunchFiles();
+        var sessions = new FakeAgentSessions();
+        var watch = new AgentSessionWatch(sessions, AgentRuntimeOptions.Default, new ReportRefusals(), Signals(files));
+        files.EndTurn(_launch, DateTimeOffset.UnixEpoch);
+        _ = files.RequestSwitch(_launch, new SwitchPick("codex", "gpt-5"));
+
+        var result = await watch.Watch(_launch, static () => { }, Token);
+
+        Assert.Equal((AgentSessionEnd.SwitchRequested, new SwitchPick("codex", "gpt-5")), (result.EndedAs, result.Pick));
+        files.CancelSwitch(_launch);
+        Assert.Null(await Signals(files).Check(_launch, Token));
+        Assert.True(Signals(files).TakenBack(_launch, AgentSessionEnd.SwitchRequested));
+    }
+
+    [Fact]
     public async Task A_held_session_is_left_alone_whatever_it_says()
     {
         var files = new FakeLaunchFiles();

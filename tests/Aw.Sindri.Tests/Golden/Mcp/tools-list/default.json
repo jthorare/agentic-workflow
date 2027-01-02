@@ -3051,6 +3051,10 @@
           "type": "string",
           "description": "claude-code, codex or antigravity"
         },
+        "model": {
+          "type": "string",
+          "description": "One of the agent's models, for example opus; leave out for the agent's default"
+        },
         "prompt": {
           "type": "string",
           "description": "The first message, at most 8,000 characters; leave out to start the agent at its own prompt"
