@@ -5,6 +5,7 @@
 [Workshop](../docs/csharp/workshop.md) is a Tier 2 library. Sindri owns the command pipeline and the HTTP, CLI and MCP entry points.
 The Host registers Workshop's Core, Features and Infrastructure projects and supplies Git and proof-app adapters.
 Both Infrastructure projects use the Tier 0 `Aw.Kernel.Platform` library for Unix processes, file access and restricted YAML parsing.
+Sindri has four adapter projects: Infrastructure, Launch, Sandbox and Workflows. `docs/csharp/sindri-projects.md` says what each holds and which may reference which.
 
 ## System Overview
 

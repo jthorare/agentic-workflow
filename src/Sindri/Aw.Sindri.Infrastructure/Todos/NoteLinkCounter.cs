@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using Aw.Sindri.Infrastructure.Sandbox;
 
 namespace Aw.Sindri.Infrastructure.Todos;
 
@@ -10,7 +9,7 @@ namespace Aw.Sindri.Infrastructure.Todos;
 /// The key has no inode or ctime (.NET exposes neither): a link added by `ln`, or a file swapped in with the same mtime and size
 /// (`cp -p`), keeps the old count until the note changes. Writes still go only through the swap, so a missed link is never written through.
 /// </summary>
-internal sealed class NoteLinkCounter(ISandboxProcesses processes)
+internal sealed class NoteLinkCounter(IToolRunner tools)
 {
     private readonly ConcurrentDictionary<string, (DateTime Written, long Length, int Links)> _seen = new(StringComparer.Ordinal);
 
@@ -46,7 +45,7 @@ internal sealed class NoteLinkCounter(ISandboxProcesses processes)
 
     private int? Ask(string path)
     {
-        var run = processes.Run("/usr/bin/stat", OperatingSystem.IsMacOS() ? ["-f", "%l", path] : ["-c", "%h", path], TimeSpan.FromSeconds(5));
-        return run.Succeeded && int.TryParse(run.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var links) ? links : null;
+        var run = tools.Run("/usr/bin/stat", OperatingSystem.IsMacOS() ? ["-f", "%l", path] : ["-c", "%h", path], TimeSpan.FromSeconds(5));
+        return run is { Outcome: ToolOutcome.Exited, ExitCode: 0 } && int.TryParse(run.Output.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var links) ? links : null;
     }
 }

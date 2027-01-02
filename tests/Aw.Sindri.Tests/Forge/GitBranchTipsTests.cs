@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Infrastructure.Forge;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Forge;

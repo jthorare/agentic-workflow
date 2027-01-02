@@ -12,6 +12,7 @@ using Aw.Sindri.Features;
 using Aw.Sindri.Features.CheckSandbox;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
+using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing.Sandbox;
 using Aw.Sindri.Tests.Sandbox.Bubblewrap;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,7 +60,7 @@ public sealed class CheckAgainFindsWhatALaunchFindsTests : IDisposable
         };
 
         var services = Composition(Approved(target: null), [_claude])
-            .AddSingleton(new SindriSettings(Path.Combine(_dir, "sindri"), Path.Combine(_dir, "sindri", "profile.yaml")))
+            .AddSingleton(new SindriFolders(Path.Combine(_dir, "sindri"), Path.Combine(_dir, "sindri")))
             .AddSingleton(RealTime.Clock)
             .AddSindriPlatformSandbox(Env)
             .AddSingleton<ModelCredentialSources>();   // serve registers it in the core; the fixture login needs it

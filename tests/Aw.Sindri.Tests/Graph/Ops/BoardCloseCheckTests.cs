@@ -1,7 +1,6 @@
 using System.Runtime.Versioning;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph.Templates;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Graph.Ops;

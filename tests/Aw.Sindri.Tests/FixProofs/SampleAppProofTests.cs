@@ -4,7 +4,6 @@ using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.Boards.FixProofs;
 using Aw.Sindri.Infrastructure.FixProofs;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 

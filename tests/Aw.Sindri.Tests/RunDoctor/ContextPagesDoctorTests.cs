@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Scheduling;
 using Aw.Sindri.Features.CodeIndexJobs;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Features.RunDoctor;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;

@@ -2,7 +2,6 @@ using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Text;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Checks;
 

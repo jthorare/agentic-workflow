@@ -1,4 +1,3 @@
-using Aw.Sindri.Infrastructure.Processes;
 using Xunit;
 
 namespace Aw.Sindri.Testing;

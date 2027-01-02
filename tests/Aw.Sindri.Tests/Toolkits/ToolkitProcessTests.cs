@@ -5,7 +5,6 @@ using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Core.Toolkits;
 using Aw.Sindri.Infrastructure.Toolkits;
 using Aw.Sindri.Testing.Sandbox;
-using Aw.Sindri.Tests.Sandbox.Launch;
 
 namespace Aw.Sindri.Tests.Toolkits;
 
@@ -31,7 +30,7 @@ public sealed class ToolkitProcessTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_dir, "Notes.Toolkit.csproj"), "<Project />", ct);
         await File.WriteAllTextAsync(Path.Combine(_dir, "bin", "Notes.Toolkit"), string.Empty, ct);
         var sandbox = new RecordingSandbox(new WrapFails());
-        var launcher = new ToolkitProcess(sandbox, new SandboxLaunchStagesTests.StubInputs("/policy"));
+        var launcher = new ToolkitProcess(sandbox, new FakeProcessSandboxInputs());
 
         var launched = await launcher.Launch(new Toolkit("notes", _dir, ToolkitState.Built, "h", DateTimeOffset.UnixEpoch, Manifest: null, "human"), ct);
 

@@ -416,7 +416,7 @@ engine fills the list when those locations exist.
 
 ## C# ports
 
-The C# side is `Aw.Sindri.Core/Launch` (the catalog, `BuildArgv`, the ports), `Aw.Sindri.Infrastructure/Launch` (the launcher, the tmux host, the
+The C# side is `Aw.Sindri.Core/Launch` (the catalog, `BuildArgv`, the ports), `Aw.Sindri.Launch/Launch` (the launcher, the tmux host, the
 viewers, detection, `launch init` and `show`) and `Aw.Sindri.Features/Launching` (the open flow and doctor's rows).
 
 - **Terminal detection** runs in this order: no GUI session means `print`; on macOS the registered default terminal (`default-terminal`; a `.command` file opens in Warp when Warp is that default); on Linux the terminal `$TERM_PROGRAM` names in `terminals.json`,

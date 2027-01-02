@@ -1,5 +1,5 @@
 using Aw.Sindri.Infrastructure.Todos;
-using Aw.Sindri.Tests.Sandbox.Bubblewrap;
+using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Todos;
 
@@ -71,7 +71,7 @@ public sealed class TodoNoteDiskTests : IDisposable
         Assert.Equal((false, false), (facts.Writable, facts.CanSwap));
     }
 
-    private static FakeProcesses Stat() => new FakeProcesses().When(static (program, _) => program == "/usr/bin/stat", FakeProcesses.Ok("1\n"));
+    private static FakeToolRunner Stat() => new(static (program, _) => program == "/usr/bin/stat" ? new ToolRun(ToolOutcome.Exited, 0, "1\n") : ToolRun.Missing);
 
     // 2417: one idle pass is Inspect (or Read) plus Probe; a second pass on the same note must cost no stat process and no swap probe
     [Fact, Trait("Lane", "integration")]

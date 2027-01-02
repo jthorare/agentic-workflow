@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
 using Aw.Sindri.Core.Connections;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Connections;
 

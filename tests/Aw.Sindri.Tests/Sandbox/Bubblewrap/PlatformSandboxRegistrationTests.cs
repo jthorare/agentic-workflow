@@ -20,7 +20,7 @@ public sealed class PlatformSandboxRegistrationTests
 {
     private static IServiceCollection Core() => new ServiceCollection()
         .AddSingleton<ISandbox, UnavailableSandbox>()
-        .AddSingleton(new SindriSettings("/home/owner/.agentic-workflow/sindri-app", "/home/owner/.agentic-workflow/sindri-app/profile.yaml"))
+        .AddSingleton(new SindriFolders("/home/owner/.agentic-workflow/sindri-app", "/home/owner/.agentic-workflow/sindri-app"))
         .AddSingleton<TimeProvider>(new FakeTimeProvider());
 
     private static string? Env(string name) => string.Equals(name, "HOME", StringComparison.Ordinal) ? "/home/owner" : null;

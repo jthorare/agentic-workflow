@@ -8,7 +8,6 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.TerminalSocket;
 using Aw.Sindri.Host.Catalog;
 using Aw.Sindri.Infrastructure.Boards;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Boards;

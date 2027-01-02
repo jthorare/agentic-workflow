@@ -40,7 +40,7 @@ public sealed class SandboxLaunchSecretTests : IDisposable
     public SandboxLaunchSecretTests()
     {
         _provider = new ServiceCollection()
-            .AddSingleton(new SindriSettings(Path.Combine(_dir, "sindri-app"), Path.Combine(_dir, "sindri-app", "profile.yaml")))
+            .AddSingleton(new SindriFolders(Path.Combine(_dir, "sindri-app"), Path.Combine(_dir, "sindri-app")))
             .AddSingleton<TimeProvider>(new FakeTimeProvider(KnownInstants.Epoch))
             .AddSindriBubblewrapSandbox(static name => string.Equals(name, "HOME", StringComparison.Ordinal) ? "/home/owner" : null)   // the registration the product makes
             .BuildServiceProvider();

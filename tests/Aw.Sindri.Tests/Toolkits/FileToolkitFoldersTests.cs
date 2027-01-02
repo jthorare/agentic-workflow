@@ -1,6 +1,5 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Toolkits;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;

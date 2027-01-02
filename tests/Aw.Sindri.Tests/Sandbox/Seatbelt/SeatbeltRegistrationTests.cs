@@ -20,7 +20,7 @@ public sealed class SeatbeltRegistrationTests
 {
     private static IServiceCollection Core() => new ServiceCollection()
         .AddSingleton<ISandbox, UnavailableSandbox>()
-        .AddSingleton(new SindriSettings("/Users/owner/.agentic-workflow/sindri-app", "/Users/owner/.agentic-workflow/sindri-app/profile.yaml"))
+        .AddSingleton(new SindriFolders("/Users/owner/.agentic-workflow/sindri-app", "/Users/owner/.agentic-workflow/sindri-app"))
         .AddSingleton(new LauncherOptions("/Users/owner/.agentic-workflow/sindri-app/launcher"))
         .AddSingleton<TimeProvider>(new FakeTimeProvider());
 

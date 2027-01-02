@@ -1,7 +1,7 @@
+using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Reviews;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Forge;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Reviews;
 
@@ -36,7 +36,7 @@ internal sealed class GitFixSessions(ISessionSnapshot snapshot, IToolRunner runn
     private bool Matches(string cwd, string headRepo, string branch, CancellationToken cancellationToken)
     {
         var origin = runner.Run("git", ["-C", cwd, "remote", "get-url", "origin"], _timeout, options: null, cancellationToken);
-        if (origin.Outcome != ToolOutcome.Exited || origin.ExitCode != 0 || GitForgeRepos.Parse(origin.Output.Trim()) is not { } repo
+        if (origin.Outcome != ToolOutcome.Exited || origin.ExitCode != 0 || RemoteUrls.Repo(origin.Output.Trim()) is not { } repo
             || !string.Equals($"{repo.Owner}/{repo.Name}", headRepo, StringComparison.OrdinalIgnoreCase))
         {
             return false;

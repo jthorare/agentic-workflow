@@ -8,7 +8,7 @@ namespace Aw.Architecture.Tests;
 public sealed class ChildProcessTests
 {
     // Aw.Sindri.Ui.Desktop is the desktop app head (NativeAOT, never in the pod image); it keeps its one gsettings call.
-    private static readonly string[] _serverAssemblies = ["Aw.Sindri.Core", "Aw.Sindri.Features", "Aw.Sindri.Infrastructure", "Aw.Sindri.Host", "Aw.Sindri.Workflows"];
+    private static readonly string[] _serverAssemblies = ["Aw.Sindri.Core", "Aw.Sindri.Features", "Aw.Sindri.Infrastructure", "Aw.Sindri.Launch", "Aw.Sindri.Sandbox", "Aw.Kernel.Platform", "Aw.Sindri.Host", "Aw.Sindri.Workflows"];
 
     private static IEnumerable<Type> ServerTypes() =>
         Production.Assemblies.Where(static a => _serverAssemblies.Contains(a.GetName().Name, StringComparer.Ordinal) || a.GetName().Name == "sindri")

@@ -4,7 +4,6 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Mate;
 using Aw.Sindri.Features.Mate;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;

@@ -1,10 +1,9 @@
 using System.Collections.Concurrent;
 using Aw.Sindri.Core.Forge;
-using Aw.Sindri.Infrastructure.Processes;
 
 namespace Aw.Sindri.Infrastructure.Forge;
 
-/// <summary><see cref="IRepoOrigins"/> from 'git -C path remote get-url origin', read as <see cref="GitForgeRepos.Parse"/> reads it.</summary>
+/// <summary><see cref="IRepoOrigins"/> from 'git -C path remote get-url origin', read as <see cref="RemoteUrls.Repo"/> reads it.</summary>
 /// <param name="runner">Runs git.</param>
 /// <param name="clock">Ages the answers: the Wall asks on every session event.</param>
 internal sealed class GitRepoOrigins(IToolRunner runner, TimeProvider clock) : IRepoOrigins
@@ -30,6 +29,6 @@ internal sealed class GitRepoOrigins(IToolRunner runner, TimeProvider clock) : I
     private PullRepo? Read(string path)
     {
         var run = runner.Run("git", ["-C", path, "remote", "get-url", "origin"], _timeout);
-        return run.Outcome == ToolOutcome.Exited && run.ExitCode == 0 ? GitForgeRepos.Parse(run.Output.Trim()) : null;
+        return run.Outcome == ToolOutcome.Exited && run.ExitCode == 0 ? RemoteUrls.Repo(run.Output.Trim()) : null;
     }
 }

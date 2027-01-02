@@ -16,7 +16,6 @@ using Aw.Sindri.Host;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Telemetry;

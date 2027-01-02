@@ -1,4 +1,4 @@
-models: src/Sindri/Aw.Sindri.Infrastructure/Launch/CardStageLaunches.cs docs/teams/linux/seams.md
+models: src/Sindri/Aw.Sindri.Infrastructure/Workflow/CardStageLaunches.cs docs/teams/linux/seams.md
 # CardSeat
 
 - **Models:** the seat of one board card (issue 6030): wake, delivery, take back, the card's Mate giving way to a step, restart, and how a paused seat gets free. The model was written before the engine; the engine is built to it.

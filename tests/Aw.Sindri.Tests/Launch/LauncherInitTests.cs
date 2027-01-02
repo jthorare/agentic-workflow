@@ -6,6 +6,7 @@ using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Launch;
+using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 
@@ -25,7 +26,7 @@ public sealed class LauncherInitTests : IDisposable
 
     private string FilePath => Path.Combine(_home, "launcher.json");
 
-    private ReloadingAgentCatalog Catalog() => LauncherStartup.Catalog(name => name == "AW_LAUNCHER_CONFIG" ? FilePath : null, new SindriSettings(_home, Path.Combine(_home, "profile.yaml")) { StateDirectory = _home });
+    private ReloadingAgentCatalog Catalog() => LauncherStartup.Catalog(name => name == "AW_LAUNCHER_CONFIG" ? FilePath : null, new SindriFolders(_home, _home));
 
     private static DetectionInputs Detection(Dictionary<string, string> env, params string[] onPath) =>
         new(name => env.GetValueOrDefault(name), (program, _) => ValueTask.FromResult(onPath.Contains(program, StringComparer.Ordinal)), _ => ValueTask.FromResult(false), TerminalTemplates.Load()) { IsMac = false };

@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Infrastructure.Checks;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Checks;
 using Microsoft.Extensions.Time.Testing;

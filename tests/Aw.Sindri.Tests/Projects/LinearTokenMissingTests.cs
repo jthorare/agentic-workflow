@@ -7,7 +7,6 @@ using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Features.ListProjects;
 using Aw.Sindri.Features.ProjectFacts;
 using Aw.Sindri.Features.RunDoctor;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Testing;
 

@@ -17,7 +17,7 @@ internal sealed partial class TerminalSession(ITerminalConnector connector, Term
 
     private long? _keyAt;   // the latency probe's stamp of the oldest key no frame has answered
 
-    // The sizes the server accepts: a `size` outside them is refused. Mirrors TmuxTerminalPaneSource.Resize (src/Sindri/Aw.Sindri.Infrastructure/Launch/),
+    // The sizes the server accepts: a `size` outside them is refused. Mirrors TmuxTerminalPaneSource.Resize (src/Sindri/Aw.Sindri.Launch/Launch/),
     // which the Ui must not reference. A fit outside them is clamped to the nearest accepted size, so tmux stays at the floor and the pane clips.
     private const int MinCols = 20;
     private const int MaxCols = 400;

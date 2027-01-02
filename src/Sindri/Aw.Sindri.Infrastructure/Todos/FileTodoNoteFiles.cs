@@ -22,7 +22,7 @@ internal sealed partial class FileTodoNoteFiles(ISindriHome home, TimeProvider c
     private readonly string _folder = Path.Combine(home.Path, "todo");
 
     public FileTodoNoteFiles(ISindriHome home, TimeProvider clock)
-        : this(home, clock, new NoteLinkCounter(new Sandbox.SandboxProcesses()))
+        : this(home, clock, new NoteLinkCounter(new ProcessToolRunner()))
     {
     }
 

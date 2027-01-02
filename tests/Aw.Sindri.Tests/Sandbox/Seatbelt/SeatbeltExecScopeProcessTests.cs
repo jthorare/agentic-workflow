@@ -102,7 +102,7 @@ public sealed class SeatbeltExecScopeProcessTests : IDisposable
         });
         await using var provider = new ServiceCollection()
             .AddSingleton<ISandbox, UnavailableSandbox>()
-            .AddSingleton(new SindriSettings(home, Path.Combine(home, "profile.yaml")))
+            .AddSingleton(new SindriFolders(home, home))
             .AddSingleton(new LauncherOptions(launcher))
             .AddSingleton<TimeProvider>(new FakeTimeProvider())
             .AddSingleton<ISandboxProcesses, SandboxProcesses>()

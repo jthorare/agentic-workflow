@@ -1,7 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sessions;
 using Aw.Sindri.Infrastructure.Boards;
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Testing.Boards;
 
 namespace Aw.Sindri.Tests.Boards;

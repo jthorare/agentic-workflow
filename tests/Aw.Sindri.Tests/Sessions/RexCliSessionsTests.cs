@@ -1,4 +1,3 @@
-using Aw.Sindri.Infrastructure.Processes;
 using Aw.Sindri.Infrastructure.Sessions;
 using Microsoft.Extensions.Time.Testing;
 
