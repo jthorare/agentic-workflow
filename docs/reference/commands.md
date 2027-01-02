@@ -7,8 +7,11 @@ there when agents run it often.
 
 ```bash
 
+scripts/verify-changed.sh [--base REF] [--dry-run] [--json]   # Before each push: format, prose, dependency and tool-example checks, and the bash suites and test projects your diff affects, with zero warnings. Takes light heavy slots itself. Exit 0 pass, 1 a check failed, 2 usage or setup
+
 # C# build
-dotnet build -warnaserror               # Whole solution (AgenticWorkflow.slnx); zero warnings
+heavy --light dotnet build <project.csproj> -warnaserror   # One project; zero warnings. The daily build
+heavy dotnet build -warnaserror         # Whole solution (AgenticWorkflow.slnx). CI runs it for each pull request with a .NET change; locally only for a held change or a repair of main
 # Lane runs (xUnit v3 on Microsoft.Testing.Platform, MTP options only). Exit 8 = no test matched the filter in some
 # project (e.g. an integration-only project in the unit lane): ignored for filtered runs only. The unfiltered
 # `dotnet test --solution AgenticWorkflow.slnx` keeps exit 8 as a failure.
@@ -18,6 +21,8 @@ dotnet test --solution AgenticWorkflow.slnx --filter-trait "Lane=integration" --
 dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8     # Everything except containers, browsers and index builds
 node scripts/ci/lane-budgets.mjs        # After a Release build: each package's unit/integration lane wall clock vs its budget (LANE-PKG-001)
 node scripts/ci/lane-budgets.mjs --from-results TestResults   # The same from the CTRF reports of a finished test run, as CI does; runs no test
+node scripts/ci/quarantine.mjs evaluate --repo jthorare/agentic-workflow   # Which flaky tests enter or leave the quarantine now, from main's reports; writes nothing (docs/testing/quarantine.md)
+scripts/check-docs-assets.sh --base origin/main   # Pictures, pages and PDFs this branch adds or changes: 256 KB a file, 1000 KB together
 bash scripts/ci/run-gate-checks.sh      # Every check in scripts/ci/gate-checks.json side by side, as CI's gate job does (npm ci --prefix scripts first)
 dotnet format --verify-no-changes       # Style and analyzer fixes are applied (CI and the meta gate; no pre-commit hook runs it)
 scripts/dotnet-verify-packages.sh       # Lock files present and unchanged, signature-verified locked restore, dotnet nuget verify --all
@@ -140,7 +145,7 @@ scripts/skills-toolkit-rewrite.sh [--dry-run]   # The scripted fix for that drif
 # Label scheme: .github/labels.yml (type:, area:, size:, ring:). Applying it to the repo is an owner settings change; until then
 # the issue forms' labels don't exist and GitHub drops them silently
 
-# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI's "Bash tests" job). The list, with what each suite covers, is
+# Bash tests: `bash scripts/ci/bash-tests.sh` runs every suite (CI splits them over a Linux and a macOS job with `--platform`). The list, with what each suite covers, is
 # docs/testing/bash-suites.md: read it when you gate a change to a script or hook, or add a suite.
 bash scripts/ci/bash-tests.sh
 

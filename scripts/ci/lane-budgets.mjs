@@ -10,6 +10,8 @@
 // that lane's tests ran: tests that run side by side count once. It leaves out the start of the test host. Every test project of the
 // solution needs a report; --projects (names or paths) narrows that to the projects the run was for.
 //
+// --list-missing with it prints the projects without a report, one path per line, and checks nothing else (scripts/ci/lost-reports.sh).
+//
 // Without it, for every test project in AgenticWorkflow.slnx (a project named *.Tests, or *.Tests.<x>) and every
 // budgeted lane, it times
 //   dotnet test --project <test project> --no-build --configuration <C> --filter-trait "Lane=<lane>" --ignore-exit-code 8
@@ -73,25 +75,22 @@ const PACKAGE_BUDGETS = {
 // #2841: Home, Pages, Shell and Workflows also run on independent headless UI threads.
 // #5561: Panels reached 141 s and Pages 91 s in CI, so the System page suites moved to Aw.Sindri.Ui.Frames.SystemPage.Tests and the
 // Services card suites to Aw.Sindri.Ui.Frames.Services.Tests.
-// Every frame assembly keeps the same 90 s integration limit.
+// The eight frame assemblies became four (Home joined Pages, Services joined Panels, SystemPage joined Shell, Frames.Tests joined
+// Workflows): a CI runner has four cores and each assembly has one UI thread. Each row holds two of the old 90 s rows: 180 s.
 const PROJECT_BUDGETS = {
   "Aw.Sindri.Engine.Tests": { integration: 110 },
   "Aw.Sindri.Ui.Controls.Tests": { integration: 60 },
-  "Aw.Sindri.Ui.Frames.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Home.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Services.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.SystemPage.Tests": { integration: 90 },
-  "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 90 },
+  "Aw.Sindri.Ui.Frames.Pages.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Panels.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Shell.Tests": { integration: 180 },
+  "Aw.Sindri.Ui.Frames.Workflows.Tests": { integration: 180 },
 };
 const SOLUTION = "AgenticWorkflow.slnx";
 
 class ToolError extends Error {}
 
 function parseArgs(argv) {
-  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set(), results: null, projects: null };
+  const opts = { root: path.resolve(HERE, "..", ".."), configuration: "Release", dotnet: "dotnet", budgets: { ...BUDGETS }, explicit: new Set(), results: null, projects: null, listMissing: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -102,6 +101,7 @@ function parseArgs(argv) {
     else if (a === "--configuration") opts.configuration = value();
     else if (a === "--dotnet") opts.dotnet = value();
     else if (a === "--from-results") opts.results = path.resolve(value());
+    else if (a === "--list-missing") opts.listMissing = true;
     else if (a === "--projects") opts.projects = value().split(",").map((p) => p.trim()).filter(Boolean);
     else if (a === "--budget") {
       for (const pair of value().split(",")) {
@@ -115,6 +115,7 @@ function parseArgs(argv) {
     } else throw new ToolError(`unknown argument '${a}'`);
   }
   if (opts.projects && !opts.results) throw new ToolError("--projects needs --from-results");
+  if (opts.listMissing && !opts.results) throw new ToolError("--list-missing needs --from-results");
   if (opts.projects?.length === 0) throw new ToolError("--projects names no project");
   return opts;
 }
@@ -289,6 +290,10 @@ export function main(argv, out = (l) => console.log(l)) {
     for (const name of read.reports.keys()) {
       if (!expected.has(name)) failures.push(`LANE-PKG-002 ${name}: has a report but is not in this run; empty the results folder before a run`);
     }
+  }
+  if (opts.listMissing) {
+    for (const project of projects) if (!read.reports.has(nameOf(project))) out(project);
+    return 0;
   }
   for (const project of projects) {
     const name = nameOf(project);

@@ -26,7 +26,7 @@ internal sealed class StartRig : IDisposable
 
     public void Dispose() => _human.Dispose();
 
-    /// <summary>Runs the next calls as an agent session: starting an agent is for the person (agents spec §15.2).</summary>
+    /// <summary>Runs the next calls as an agent session, which may start an agent too.</summary>
     public IDisposable AsSession() => Base.Callers.Enter(A.Caller().Session().Build());
 
     public static CancellationToken Token => TestContext.Current.CancellationToken;

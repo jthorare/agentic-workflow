@@ -11,6 +11,10 @@ PASS=0
 FAIL=0
 TMPROOT="$(mktemp -d "${TMPDIR:-/tmp}/scoping-bench-test.XXXXXX")"
 trap 'rm -rf "$TMPROOT"' EXIT
+# The runner reads YAML with a package of scripts/package.json; installed once under a lock, since suites run in parallel.
+# shellcheck source=scripts/lib/ensure-scripts-deps.sh
+. "$REPO/scripts/lib/ensure-scripts-deps.sh"
+ensure_scripts_deps "$REPO/scripts" || exit 1
 export HOME="$TMPROOT/home"; mkdir -p "$HOME"
 
 ok()   { PASS=$((PASS + 1)); echo "  ok   $1"; }

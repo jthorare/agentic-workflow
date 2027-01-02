@@ -7,9 +7,9 @@ using Aw.Sindri.Features.Launching;
 namespace Aw.Sindri.Host.Server;
 
 /// <summary>
-/// The launcher service (UI spec E-1; caller 'service:launcher'): while the process holds the lease it ticks once a second, and each tick hands the new
-/// launch requests out. Every request runs on its own task, so a takeover that waits for the engine holds back neither the expiry (a request past its 30 s
-/// deadline is failed as SND-LAUNCH-007) nor another request. It runs only with the lease, like the other background services, and a stop waits for the
+/// The launcher service (UI spec E-1; caller 'service:launcher'): while the process holds the lease it ticks once a second, and each tick hands out
+/// the oldest launch requests, a few at a time (LaunchWork.TakeDue). Each one handed out runs on its own task, so a slow one never holds back the expiry
+/// (a request past its deadline is failed as SND-LAUNCH-007). It runs only with the lease, like the other background services, and a stop waits for the
 /// requests in flight, which see its cancellation. A failed tick is logged once per distinct problem and tried again on the next.
 /// </summary>
 internal sealed partial class LauncherHost(IServiceScopeFactory scopes, HeldLease held, ICallerContextAccessor callers, ILaunchStartup startup, TimeProvider clock, ILogger<LauncherHost> log)

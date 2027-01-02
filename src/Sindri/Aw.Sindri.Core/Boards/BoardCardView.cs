@@ -49,6 +49,10 @@ public sealed record BoardCardView(BoardCardRow Card, BoardPrStatus? Pr, IReadOn
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardSeatRefusal? ResumeRefusal { get; init; }
 
+    /// <summary>When the card's newest start failed, with nothing started since; the card's status says it.</summary>
+    [JsonIgnore]
+    public DateTimeOffset? StartFailedAt { get; init; }
+
     /// <summary>The subtasks of the card's issue; left out when it has none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public BoardSubtasks? Subtasks { get; init; }

@@ -2,8 +2,6 @@ using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Events;
-using Aw.Sindri.Core.Graph;
-using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Lease;
@@ -19,7 +17,7 @@ namespace Aw.Sindri.Tests.Boards;
 
 /// <summary>
 /// Full agent parity on board and card HTTP writes (Ph3d, #5524): a launched agent session creates a board, exercises all five /sindri/board-cards* routes,
-/// and configures stage workflow bindings and board auto-move settings without the human token, and every appended board event carries 'session:launch:&lt;launchId&gt;' as its actor.
+/// and configures a column's skills and board auto-move settings without the human token, and every appended board event carries 'session:launch:&lt;launchId&gt;' as its actor.
 /// </summary>
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class BoardCardAttributionTests
@@ -37,7 +35,7 @@ public sealed class BoardCardAttributionTests
 
     private static readonly string[] _expectedBindingTypes =
     [
-        EventTypes.BoardCreated, EventTypes.BoardBindingSaved, EventTypes.BoardBindingStateSet, EventTypes.BoardSettingsUpdated,
+        EventTypes.BoardCreated, EventTypes.BoardColumnRuleSaved, EventTypes.BoardBindingStateSet, EventTypes.BoardSettingsUpdated,
     ];
 
     private static async Task<string> PostAndCatchUp(GoldenHost host, string route, string body, CancellationToken ct)
@@ -113,16 +111,9 @@ public sealed class BoardCardAttributionTests
         LaunchSecrets.Write(host.App.Services.GetRequiredService<LauncherOptions>().SecretsDirectory, LaunchId.From(Launch), "proof");
         await BuiltViews.Wait(host.App.Services, ct);
 
-        var workflows = host.App.Services.GetRequiredService<IWorkflowStore>();
-        var wfId = WorkflowId.From("WF-0000000000000000000000000000bd55");
-        var spec = new GraphSpec(Version: 1, Name: "bug-to-pr", Description: null, Concurrency: null, Resources: null,
-            Nodes: [new GraphNode(NodeId.From("start"), "manual", Title: null, [])], Edges: []);
-        _ = (await workflows.Create(wfId, WorkflowSlug.From("bug-to-pr"), spec, "owner", ct)).Value;
-        _ = (await workflows.Activate(wfId, 1, ct)).Value;
-
         var boardJson = await PostAndCatchUp(host, "/sindri/boards", """{"name":"Workflow Board"}""", ct);
         var boardId = JsonDocument.Parse(boardJson).RootElement.GetProperty("board").GetProperty("id").GetString();
-        var bindingJson = await PostAndCatchUp(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","workflow":"bug-to-pr","outcomeDestination":"In Review"}""", ct);
+        var bindingJson = await PostAndCatchUp(host, $"/sindri/boards/{boardId}/bindings", """{"column":"In Progress","event":"enter","skills":[{"skill":"review","input":"none"}],"outcomeDestination":"In Review"}""", ct);
         var bindingId = JsonDocument.Parse(bindingJson).RootElement.GetProperty("binding").GetProperty("id").GetString();
         _ = await PostAndCatchUp(host, $"/sindri/boards/{boardId}/bindings/{bindingId}/state", """{"paused":true,"disabled":false}""", ct);
         _ = await PostAndCatchUp(host, $"/sindri/boards/{boardId}/settings", """{"autoMove":true}""", ct);

@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Aw.Sindri.Ui.Phone.ViewModels"
+             xmlns:b="using:Aw.Sindri.Ui.ViewModels.Board"
+             xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
+             x:Class="Aw.Sindri.Ui.Phone.Views.CardFactsView"
+             x:DataType="vm:PhoneBoardCard">
+  <!-- Every text here is somebody else's data and is drawn as plain text. -->
+  <StackPanel Spacing="12">
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Face.Pull, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Pull request" />
+        <TextBlock Classes="phone-strong" Text="{Binding Face.Pull.Heading}" TextWrapping="Wrap" />
+        <TextBlock Classes="phone-caption" Text="{Binding Face.Pull.Line}" TextWrapping="Wrap" />
+        <Button Classes="phone small" Content="Open in Reviews" Command="{Binding Review}" IsVisible="{Binding CanReview}" />
+        <Button Classes="phone small primary" Content="Merge…" Command="{Binding Merge}" IsVisible="{Binding CanMerge}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Face.HasRun}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Workflow" />
+        <TextBlock Classes="phone-text" Text="{Binding Face.Stop}" TextWrapping="Wrap" IsVisible="{Binding Face.Stop, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ItemsControl ItemsSource="{Binding Face.Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="b:BoardRunStepViewModel">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="0,2" AutomationProperties.Name="{Binding AccessibleName}">
+                <TextBlock Classes="phone-caption" Text="{Binding Glyph}" />
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="phone-text" Text="{Binding Label}" TextWrapping="Wrap" />
+                  <TextBlock Classes="phone-caption" Text="{Binding Status}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Face.AutoMove, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="phone-caption" Text="Auto-move left it here" />
+        <TextBlock Classes="phone-text" Text="{Binding Face.AutoMove}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="phone-card" Padding="12" IsVisible="{Binding Face.HasFamily}">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="phone-caption" Text="Subtasks" IsVisible="{Binding !!Face.Subtasks.Count}" />
+        <TextBlock Classes="phone-text" Text="{Binding Face.Family}" TextWrapping="Wrap" IsVisible="{Binding Face.Family, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ItemsControl ItemsSource="{Binding Face.Subtasks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="b:BoardSubtaskRow">
+              <StackPanel Margin="0,2">
+                <TextBlock Classes="phone-text" Text="{Binding Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="phone-caption" Text="{Binding Note}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

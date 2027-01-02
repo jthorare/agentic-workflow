@@ -984,11 +984,15 @@ check "AW_META_LANE is set when the login profile runs (so a [ -z \"\$AW_META_LA
 rm -f "$HOME/.bash_profile"
 
 # 5c. zsh and fish as the user's shell, with scratch config dirs so the real ones are never read.
+# Ubuntu's /etc/zsh/zshrc runs compinit, which stops an interactive zsh with a question when a completion folder is writable by all,
+# as on GitHub's runner. Ubuntu's own switch in .zshenv turns that off; no other system reads it.
+no_compinit() { echo 'skip_global_compinit=1' > "$1/.zshenv"; }
 shell_rows() { # name: the lane runs through <name> -lc with the caller's PATH first, and the pane drops to <name> when the agent exits
   local sh; sh="$(command -v "$1" 2> /dev/null)"
   if [ -z "$sh" ]; then echo "ok - SKIP $1 not installed"; return; fi
   local cfg="$WORK/$1-config"; mkdir -p "$cfg/fish"
   : > "$cfg/.zshrc"; : > "$cfg/.zprofile"
+  no_compinit "$cfg"
   local envs=(ZDOTDIR="$cfg" XDG_CONFIG_HOME="$cfg")
   tmux kill-session -t t1-api 2> /dev/null
   GOT="$(login_lane "${envs[@]}" PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$sh")"
@@ -998,8 +1002,10 @@ shell_rows() { # name: the lane runs through <name> -lc with the caller's PATH f
   rm -f "$WORK/lane-env"
   env "${envs[@]}" PATH="$WORK/callerbin:$ORIG_PATH" SHELL="$sh" bash "$DIR/meta-launch.sh" --no-open --lanes api > /dev/null 2>&1
   waitfor '[ -s "$WORK/lane-env" ]'
-  waitfor '[ "$(tmux display-message -p -t =t1-api: "#{pane_current_command}" 2> /dev/null)" = "$(basename "$sh")" ]'
-  check "$1: when the agent exits the pane is in $1" "$(tmux display-message -p -t =t1-api: '#{pane_current_command}' 2> /dev/null)" "$(basename "$sh")"
+  # Two reads in a row: while it starts, an interactive shell runs short commands of its own (a pane read as "clear" on GitHub's runner).
+  pane_cmd() { GOT="$(tmux display-message -p -t =t1-api: '#{pane_current_command}' 2> /dev/null)"; [ "$GOT" = "$(basename "$sh")" ]; }
+  waitfor 'pane_cmd && sleep 0.3 && pane_cmd'
+  check "$1: when the agent exits the pane is in $1" "$GOT" "$(basename "$sh")"
   tmux set-environment -g AW_META_NO_SHELL 1; tmux kill-session -t t1-api 2> /dev/null
 }
 shell_rows zsh
@@ -1013,7 +1019,7 @@ chmod +x "$WORK/callerbin/fakeagent"
 alias_row() { # name rc-line [shell]: the lane's agent got the extra flag the rc file adds
   local n="$1" rcline="$2" sh; sh="$(command -v "${3:-$1}" 2> /dev/null)"
   if [ -z "$sh" ]; then echo "ok - SKIP $n not installed"; return; fi
-  local cfg="$WORK/alias-$n"; rm -rf "$cfg"; mkdir -p "$cfg/fish"
+  local cfg="$WORK/alias-$n"; rm -rf "$cfg"; mkdir -p "$cfg/fish"; no_compinit "$cfg"
   case "$n" in
     zsh*) printf '%s\n' "$rcline" > "$cfg/.zshrc" ;;
     bash) printf '%s\n' "$rcline" > "$cfg/.bashrc" ;;
@@ -1042,7 +1048,7 @@ chmod +x "$WORK/codexbin/codex"
 dedupe_row() { # name rc-line want [shell]: the bypass switches codex got, in order, when the launch adds --yolo
   local n="$1" rcline="$2" want="$3" sh; sh="$(command -v "${4:-$1}" 2> /dev/null)"
   if [ -z "$sh" ]; then echo "ok - SKIP $n not installed"; return; fi
-  local cfg="$WORK/dedupe-$n"; mkdir -p "$cfg/fish"
+  local cfg="$WORK/dedupe-$n"; mkdir -p "$cfg/fish"; no_compinit "$cfg"
   case "$n" in
     zsh*) printf '%s\n' "$rcline" > "$cfg/.zshrc" ;;
     bash*) printf '%s\n' "$rcline" > "$cfg/.bashrc" ;;
