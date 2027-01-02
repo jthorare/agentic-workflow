@@ -97,6 +97,9 @@ TIMEOUT=5400
 # job may start in a slot, never how many slots meta keeps. So with slot 2 under its floor, a lane job still can't take slot 1.
 RESERVE="$(heavy_reserve "$SLOTS")"
 PRIORITY="${AW_HEAVY_PRIORITY:-}"
+# The barrier of a benchmark (specs/tla/HeavyExclusive): while this folder has a live owner, no job but a meta one takes a slot of
+# any shared pool. Sindri makes it, waits until every slot is free, and measures. A dead owner's barrier is reclaimed like a slot.
+EXCLUSIVE="$LOCKS/heavy-exclusive.lock"
 # The light pool (rule 3, #3796). A non-number or 0 in AW_HEAVY_LIGHT_SLOTS means the default 4.
 LIGHT_LOCK="$LOCKS/heavy-light.lock"
 LIGHT_GIVEN="${AW_HEAVY_LIGHT_SLOTS:-4}"
@@ -660,11 +663,17 @@ _compile_shared_cap() {
   if [ "$cls_cap" -gt "$base_cap" ]; then printf '%s\n' "$cls_cap"; else printf '%s\n' "$base_cap"; fi
 }
 
-# slot_still_allowed <k>: box-wide slot k is within the cap and, for a non-meta job, outside the reserve, as read now.
+# exclusive_blocks: a benchmark is measured now and this job has to wait for it.
+exclusive_blocks() {
+  [ "$PRIORITY" != meta ] && [ -d "$EXCLUSIVE" ] && ! reclaim_slot "$EXCLUSIVE"
+}
+
+# slot_still_allowed <k>: no benchmark raised the barrier since the look before the take, and box-wide slot k is within the cap and, for a non-meta job, outside the reserve, as read now.
 # Light slot k: within the light cap. Per-class slot k: within the class cap (forced fresh read, #7482) and, for compile
 # classes on slots > 1, within the shared compile-pool ceiling (this slot dir is already created by mkdir so <= shared_cap).
 slot_still_allowed() {
   local k="$1" cap res was_pinned cname shared_cap
+  exclusive_blocks && return 1
   if [ "$label" = light ]; then [ "$k" -le "$(heavy_light_cap "$LIGHT_GIVEN")" ]; return; fi
   case "$label" in
     class:*)
@@ -800,7 +809,7 @@ reserve_note() {
 # acquire <label> <base> <slots>: take one slot of a mkdir-mutex pool; a slot whose owner pid is gone is reclaimed.
 acquire() {
   local label="$1" base="$2" slots="$3" waited=0 printed=0 told=0 k d got="" free_wait held
-  local fifo=1 older stood told_at=0 told_pid="" rtold=0 rtold_at=0 is_compile_class=0 shared_cap=""
+  local fifo=1 older stood told_at=0 told_pid="" rtold=0 rtold_at=0 etold=0 etold_at=0 is_compile_class=0 shared_cap=""
   [ "$PRIORITY" = meta ] && fifo=0
   case "$label" in class:dotnet-build|class:dotnet-test) is_compile_class=1 ;; esac
   while [ -z "$got" ]; do
@@ -835,6 +844,15 @@ acquire() {
       else
         told=0
       fi
+    fi
+    # A benchmark holds every shared pool back. Like rule 3's hold, this wait doesn't count toward TIMEOUT.
+    if [ "$label" != session ] && exclusive_blocks; then
+      held=1; free_wait=1
+      if [ "$etold" -eq 0 ] || [ "$((SECONDS - etold_at))" -ge "$HOLD_NOTE_EVERY" ]; then
+        status_say "heavy: waiting while a benchmark is measured ($(cat "$EXCLUSIVE/owner" 2>/dev/null))"; etold=1; etold_at=$SECONDS
+      fi
+    else
+      etold=0
     fi
     [ "$held" = 1 ] || for k in $(seq 1 "$slots"); do
       if [ "$k" -eq 1 ]; then d="$base"; else d="$base.$k"; fi
@@ -891,7 +909,7 @@ acquire() {
     [ "$printed" -eq 0 ] && { status_say "heavy: waiting for the $label lock ($slots slot(s), $base)"; printed=1; write_wait "$label" "${@:4}"; }
     # A box-wide pass that skipped a free reserved slot and stood back for no older waiter waits only for meta's reserve (#3907):
     # say so when such a wait starts and every HOLD_NOTE_EVERY seconds while it lasts; any other pass ends it.
-    if [ "$label" = box-wide ] && [ "$free_wait" = 1 ] && [ "$stood" = 0 ]; then
+    if [ "$label" = box-wide ] && [ "$free_wait" = 1 ] && [ "$stood" = 0 ] && [ "$held" = 0 ]; then
       if [ "$rtold" -eq 0 ] || [ "$((SECONDS - rtold_at))" -ge "$HOLD_NOTE_EVERY" ]; then reserve_note "$slots"; rtold=1; rtold_at=$SECONDS; fi
     else
       rtold=0

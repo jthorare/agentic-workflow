@@ -12,6 +12,9 @@ public sealed class SindriHeavyJobLockTests
 {
     private sealed class Slots(Result<HeavySlotTaken> answer) : IHeavySlots
     {
+        public ValueTask<Result<HeavySlotTaken>> TakeExclusive(string holder, TimeSpan timeout, IProgress<string>? waiting, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public string? Holder { get; private set; }
 
         public TimeSpan? Timeout { get; private set; }

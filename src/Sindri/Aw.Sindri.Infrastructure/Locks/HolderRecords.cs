@@ -104,4 +104,22 @@ internal static class HolderRecords
         }
     }
 
+    /// <summary>Whether the job of a slot still runs, as the heavy wrapper records it: '&lt;slot&gt;.job', or '&lt;slot&gt;/job' from an older one, holds the number of its process group.</summary>
+    /// <param name="directory">The slot.</param>
+    /// <returns>True while the group has a process. A record over six hours old is taken for a reused number, as the wrapper does.</returns>
+    internal static bool JobAlive(string directory) => GroupLives(directory + ".job") || GroupLives(Path.Combine(directory, "job"));
+
+    private static bool GroupLives(string file)
+    {
+        try
+        {
+            return File.Exists(file) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < DirectoryHeavySlots.NoRecordGrace
+                && int.TryParse(File.ReadAllText(file).Split(' ', 2)[0].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var group) && group > 1
+                && Libc.Signal(-group, 0) == 0;
+        }
+        catch (IOException)
+        {
+            return false;   // it ended while we looked
+        }
+    }
 }

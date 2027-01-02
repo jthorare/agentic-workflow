@@ -36,6 +36,10 @@ public sealed class FakeHeavySlots : IHeavySlots
         return ValueTask.FromResult<Result<HeavySlotTaken>>(new HeavySlotTaken(new Lease(this), string.Empty));
     }
 
+    /// <inheritdoc/>
+    public ValueTask<Result<HeavySlotTaken>> TakeExclusive(string holder, TimeSpan timeout, IProgress<string>? waiting, CancellationToken cancellationToken) =>
+        Take(holder, timeout, waiting, cancellationToken);
+
     private sealed class Lease(FakeHeavySlots owner) : IAsyncDisposable
     {
         public ValueTask DisposeAsync()
