@@ -45,8 +45,16 @@ public static class GatePriority
         "AW_SINDRI_APP_DIR", "AW_DESKTOP_APP_OS", "AW_CS_SKIP_DESKTOP_REGISTER", "XDG_DATA_HOME",
     ];
 
-    /// <summary>Everything an isolated suite run strips, as scripts/ci/bash-tests.sh --run-one does: <see cref="HookOverrides"/>, <see cref="Scrubbed"/> and the file where the runner writes its suite times for tmp-leak-check.sh.</summary>
-    public static IReadOnlyList<string> SuiteUnset { get; } = [.. HookOverrides.Concat(Scrubbed).Append("AW_TMP_LEAK_SUITES").Distinct(StringComparer.Ordinal)];
+    /// <summary>
+    /// Everything an isolated suite run strips, as scripts/ci/bash-tests.sh --run-one does: <see cref="HookOverrides"/>, <see cref="Scrubbed"/>,
+    /// the file where the runner writes its suite times for tmp-leak-check.sh, and the runner's own test hooks (BASH_TESTS_ROOT, BASH_TESTS_EXCLUDED, BASH_TESTS_SERIAL).
+    /// </summary>
+    public static IReadOnlyList<string> SuiteUnset { get; } =
+    [
+        .. HookOverrides.Concat(Scrubbed)
+            .Append("AW_TMP_LEAK_SUITES").Append("BASH_TESTS_ROOT").Append("BASH_TESTS_EXCLUDED").Append("BASH_TESTS_SERIAL")
+            .Distinct(StringComparer.Ordinal),
+    ];
 
     /// <summary>The environment to add to a gate command.</summary>
     public static IReadOnlyDictionary<string, string> Environment { get; } = new Dictionary<string, string>(StringComparer.Ordinal) { [Variable] = Meta };

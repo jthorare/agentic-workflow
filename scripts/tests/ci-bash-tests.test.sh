@@ -428,8 +428,8 @@ test_the_lane_environment_is_stripped_per_suite() {
   local d m out rc=0 v seen
   d="$(mktemp -d)"; m="$(mktemp -d)"
   git -C "$d" init -q; mkdir -p "$d/t"
-  # Every variable a lane or meta pane exports; a suite must see none of them, and still see what it legitimately needs.
-  printf '%s\n' 'for v in AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE; do eval "[ -z \"\${$v+x}\" ]" || echo "leaked $v" >> "$MARK/seen"; done
+  # Every variable a lane or meta pane exports, and the runner's own test hooks (#7618); a suite must see none of them, and still see what it legitimately needs.
+  printf '%s\n' 'for v in AW_META_TEAM AW_META_DIR AW_META_LANE AW_META_LANE_PID AW_META_LANE_AGENT AW_META_LANE_PROC AW_SINDRI_CHILD AW_SINDRI_LAUNCH AW_LAUNCHER_CONFIG TMUX TMUX_PANE BASH_TESTS_ROOT BASH_TESTS_EXCLUDED BASH_TESTS_SERIAL; do eval "[ -z \"\${$v+x}\" ]" || echo "leaked $v" >> "$MARK/seen"; done
 [ -n "${GIT_CONFIG_GLOBAL:-}" ] && [ -n "${PATH:-}" ] || echo "lost a needed variable" >> "$MARK/seen"' > "$d/t/a.test.sh"
   git -C "$d" add t
   out="$(MARK="$m" GIT_CONFIG_GLOBAL=/caller/gitconfig AW_META_TEAM=t AW_META_DIR=/x AW_META_LANE=l AW_META_LANE_PID=1 AW_META_LANE_AGENT=a AW_META_LANE_PROC=p \
