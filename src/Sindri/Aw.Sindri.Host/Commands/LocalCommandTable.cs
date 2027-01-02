@@ -17,9 +17,6 @@ namespace Aw.Sindri.Host.Commands;
 /// </summary>
 internal static class LocalCommandTable
 {
-    /// <summary>The flag 'sindri' puts before a verb it hands over.</summary>
-    internal const string LocalFlag = "--local";
-
     /// <summary>Runs one command line as Program does.</summary>
     /// <param name="args">The command line.</param>
     /// <param name="environment">Reads an environment variable.</param>
@@ -30,7 +27,7 @@ internal static class LocalCommandTable
         string[] args, Func<string, string?> environment, TimeProvider clock, Action<IServiceCollection>? configure = null) => args switch
         {
             // why first: a local verb must still see AW_SINDRI_LAUNCH and AW_SINDRI_ONEOFF, which Daemon takes out ('remote connect' refuses a session by them, SND-AUTH-002)
-            [LocalFlag, .. var local] => Local(local, environment, clock, configure),
+            [VerbArguments.LocalFlag, .. var local] => Local(local, environment, clock, configure),
             [] or ["--headless"] or ["serve", ..] => Daemon(args, environment, clock),
             _ => UnknownVerb(args, new Output(Console.Out, Console.Error, SindriJson.CreateOptions())),
         };
@@ -133,8 +130,8 @@ internal static class LocalCommandTable
 
     /// <summary>How serve starts when this command came over ssh; null in an ordinary terminal.</summary>
     private static SshStart? FromSsh(Func<string, string?> environment) =>
-        environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } sindri
-        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), sindri, Composition.StateHome(environment), environment,
+        environment(SshStart.Variable) is { Length: > 0 } && Environment.ProcessPath is { } server
+        ? new SshStart(ProcessDaemonTool.Over(Composition.StartChild), OperatingSystem.IsMacOS(), server, Composition.StateHome(environment), environment,
             Composition.OwnerFolder)
         : null;
 
@@ -190,8 +187,8 @@ internal static class LocalCommandTable
         var verbs = new LocalVerbs(output, services);
         return args switch
         {
-            ["profile", "validate", .. var rest] when Json(rest) is { } json => verbs.Validate(json, ct),
-            ["profile", "init", .. var rest] when Json(rest) is { } json => verbs.InitProfile(json, ct),
+            ["profile", "validate", .. var rest] when VerbArguments.Json(rest) is { } json => verbs.Validate(json, ct),
+            ["profile", "init", .. var rest] when VerbArguments.Json(rest) is { } json => verbs.InitProfile(json, ct),
             ["profile", "set", .. var rest] when SetArguments(rest) is { } set => verbs.SetProfileKey(set.Key, set.Value, set.Json, ct),
             ["doctor", ..] => Doctor(
                 args, verbs, new ProbeCommands(
@@ -207,10 +204,10 @@ internal static class LocalCommandTable
         {
             ["doctor", "--probe"] or ["doctor", "--probe", "--json"] => await output.Json(await harnesses.Probe(harness: null, ct).ConfigureAwait(false), 0)
                 .ConfigureAwait(false),
-            ["doctor", "--probe", "--harness", var name, .. var rest] when Json(rest) is not null =>
+            ["doctor", "--probe", "--harness", var name, .. var rest] when VerbArguments.Json(rest) is not null =>
                 await output.Json(await harnesses.Probe(name, ct).ConfigureAwait(false), 0)
                 .ConfigureAwait(false),
-            ["doctor", .. var rest] when WithoutDev(rest) is var plain && Json(plain.Args) is { } json =>
+            ["doctor", .. var rest] when WithoutDev(rest) is var plain && VerbArguments.Json(plain.Args) is { } json =>
                 await verbs.Doctor(json, ct, token => harnesses.DoctorChecks(plain.Dev, token)).ConfigureAwait(false),
             _ => await UnknownVerb(args, output).ConfigureAwait(false),
         };
@@ -234,7 +231,7 @@ internal static class LocalCommandTable
     }
 
     /// <summary>
-    /// The caller headers. The token store is Infrastructure's (registered with it); a missing token file means a human
+    /// The caller headers. The token store is Aw.Sindri.Client's (AddClientAdapters); a missing token file means a human
     /// call carries no token and the API refuses it (SND-AUTH-001). The repo is looked up at the first call, from the
     /// working directory.
     /// </summary>
@@ -265,13 +262,6 @@ internal static class LocalCommandTable
     /// <summary>'sindri doctor' arguments without '--dev', and whether it was there.</summary>
     private static (bool Dev, string[] Args) WithoutDev(string[] rest) =>
         rest.Contains("--dev", StringComparer.Ordinal) ? (true, [.. rest.Where(a => !string.Equals(a, "--dev", StringComparison.Ordinal))]) : (false, rest);
-
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
-        _ => null,
-    };
 
     private static bool Interactive() => !Console.IsInputRedirected && !Console.IsOutputRedirected;
 

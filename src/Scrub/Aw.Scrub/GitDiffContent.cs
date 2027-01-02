@@ -30,22 +30,4 @@ internal sealed class GitDiffContent(ScrubGitRunner git)
             ? Results.Success<IReadOnlySet<string>>(DiffAddedLines.BinaryPaths(run.Output))
             : ScrubErrors.PushUnreadable.With($"git diff --numstat {baseCommit} {head} failed in {worktree}: {run.Error.Trim()}");
     }
-
-    public async ValueTask<Result<IReadOnlyList<string>>> DeletedPaths(string worktree, string baseCommit, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(worktree);
-        ArgumentNullException.ThrowIfNull(baseCommit);
-        var run = await git(
-            worktree,
-            ["diff", "--name-only", "-z", "--no-renames", "--no-relative", "--diff-filter=D", "--end-of-options", baseCommit, "HEAD", "--"],
-            cancellationToken).ConfigureAwait(false);
-        if (run.Exit != 0)
-        {
-            return ScrubErrors.PushUnreadable.With($"git diff {baseCommit} HEAD failed in {worktree}: {run.Error.Trim()}");
-        }
-
-        IReadOnlyList<string> paths = [.. run.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-        return Results.Success(paths);
-    }
 }

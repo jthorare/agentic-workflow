@@ -15,7 +15,7 @@ namespace Aw.Sindri.Client;
 /// </summary>
 /// <param name="tool">Runs 'id', 'launchctl' and 'busctl'.</param>
 /// <param name="isMacOs">Whether this is macOS.</param>
-/// <param name="sindri">The sindri binary to run.</param>
+/// <param name="sindri">The sindri-server binary to run.</param>
 /// <param name="home">The state directory.</param>
 /// <param name="environment">Reads the variables the job carries.</param>
 /// <param name="ownerFolder">Creates a folder only the owner can open.</param>

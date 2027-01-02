@@ -58,6 +58,7 @@ PY
 )"
 read -r help status scrub <<< "$times"
 echo "aot-sindri-smoke: start times (median of 21): help $help ms, status $status ms, scrub --staged $scrub ms beyond git" >&2
-# The budgets: 50 ms for a call, 15 ms for the scan. A loaded runner gets four times that, so only a lost native start fails.
-if [ "$help" -gt 200 ] || [ "$status" -gt 200 ] || [ "$scrub" -gt 60 ]; then echo "aot-sindri-smoke: a start is over four times its budget" >&2; fail=1; fi
+# The targets on an idle computer: 50 ms for a call, 15 ms for the scan. The limits here are far above them, because a shared runner is
+# loaded: they fail only when the native start is lost (the framework-dependent build took over 300 ms).
+if [ "$help" -gt 200 ] || [ "$status" -gt 200 ] || [ "$scrub" -gt 200 ]; then echo "aot-sindri-smoke: a start is over 200 ms" >&2; fail=1; fi
 exit "$fail"

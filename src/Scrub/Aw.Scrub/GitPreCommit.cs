@@ -41,13 +41,17 @@ internal sealed class GitPreCommit(ScrubGitRunner git)
     public async ValueTask<Result<IReadOnlyList<AddedLine>>> StagedAddedLines(string? repo, CancellationToken cancellationToken)
     {
         var folder = repo ?? ".";
-        var mergeHead = await git(folder, ["rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"], cancellationToken).ConfigureAwait(false);
+        // Neither needs the other's answer, and a commit waits for both: run them together.
+        var merging = git(folder, ["rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"], cancellationToken);
+        var diffing = StagedDiff(folder, parent: null, cancellationToken).AsTask();
+        await Task.WhenAll(merging, diffing).ConfigureAwait(false);
+        var mergeHead = await merging.ConfigureAwait(false);
         if (mergeHead.Exit != 0)
         {
             return ScrubErrors.NotARepo.With($"{Path.GetFullPath(folder)} is not a git repository");
         }
 
-        var headDiff = await StagedDiff(folder, parent: null, cancellationToken).ConfigureAwait(false);
+        var headDiff = await diffing.ConfigureAwait(false);
         if (headDiff.IsError)
         {
             return headDiff.Error;

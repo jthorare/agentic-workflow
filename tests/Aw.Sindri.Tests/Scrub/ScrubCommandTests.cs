@@ -3,7 +3,6 @@ using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Scrub;
-using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Scrub;
 

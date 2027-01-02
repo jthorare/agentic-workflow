@@ -1,6 +1,7 @@
 using Aw.Sindri.Cli;
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Cli.Delegation;
+using Aw.Sindri.Client;
 using Aw.Sindri.Client.Adapters;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure;
@@ -20,7 +21,7 @@ internal static class SindriProgram
     /// <returns>The exit code.</returns>
     internal static Task<int> Run(string[] args, Func<string, string?> environment, TimeProvider clock, Action<IServiceCollection>? server = null, Func<CliServices, CliServices>? cli = null) =>
         CliRoutes.Of(args) == CliRoute.Server
-            ? LocalCommandTable.Run([LocalCommandTable.LocalFlag, .. args], environment, clock, server)
+            ? LocalCommandTable.Run([VerbArguments.LocalFlag, .. args], environment, clock, server)
             : CommandTable.Run(args, environment, clock, cli, NoServer(environment));
 
     /// <summary>The command line's real services over <paramref name="environment"/>, with no server beside them.</summary>

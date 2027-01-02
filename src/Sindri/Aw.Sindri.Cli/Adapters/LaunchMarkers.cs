@@ -4,7 +4,7 @@ using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Cli.Adapters;
 
-/// <summary>The two files 'wf switch' touches in Sindri's home. The server's LaunchFileStore reads and writes the same ones; LaunchMarkersTests holds the two together.</summary>
+/// <summary>The two files 'wf switch' touches in Sindri's home. The server's LaunchFileStore reads and writes the same ones; ClientFilesParityTests holds the two together.</summary>
 /// <param name="home">Sindri's state directory.</param>
 internal sealed class LaunchMarkers(string home)
 {

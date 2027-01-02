@@ -5,7 +5,7 @@ using Aw.Sindri.Core.Graph;
 
 namespace Aw.Sindri.Client.Adapters;
 
-/// <summary>Adapter exposing <see cref="YamlToJson"/> behind <see cref="IYamlToJson"/> so Host never references Infrastructure directly.</summary>
+/// <summary>Adapter exposing <see cref="YamlToJson"/> behind <see cref="IYamlToJson"/>.</summary>
 internal sealed class YamlToJsonConverter : IYamlToJson
 {
     public Result<string> Convert(string yaml)

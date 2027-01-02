@@ -13,7 +13,7 @@ internal sealed record ClientPaths(string Home, string Profile, string StateRoot
     public string Token => Path.Combine(Home, "auth", "human.token");
 
     /// <summary>
-    /// Reads the paths as the server's own settings do (Infrastructure's SettingsFromEnvironment; ClientPathsTests holds the two together): AW_SINDRI_HOME, else
+    /// Reads the paths as the server's own settings do (Infrastructure's SettingsFromEnvironment; ClientFilesParityTests holds the two together): AW_SINDRI_HOME, else
     /// $AW_STATE_DIR/sindri-app, else ~/.agentic-workflow/sindri-app, and AW_SINDRI_PROFILE, else &lt;home&gt;/profile/profile.yaml.
     /// </summary>
     /// <param name="environment">Reads an environment variable.</param>

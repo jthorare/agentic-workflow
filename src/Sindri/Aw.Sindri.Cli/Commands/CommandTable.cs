@@ -83,7 +83,7 @@ internal static partial class CommandTable
         var probe = services.Probe;
         var output = new Output(Console.Out, Console.Error, options);
         var cap = CliTimeout.Read(environment);   // a malformed value refuses the calls, not the verbs that make none
-        // the ping and this client share the container's one handler (#3727)
+        // the ping and this client share the services' one handler (#3727)
         using var client = new ControlPlaneClient(probe, options, Headers(args, session, services), cap.IsError ? null : cap.Value,
             handler: services.Handler, refusal: cap.IsError ? cap.Error : null);
         // The start a human's command may need.
@@ -95,7 +95,7 @@ internal static partial class CommandTable
             ["status", .. var rest] when Follow(rest) is { } json =>
                 await new FollowVerbs(client, probe, output, services.Clock)
                     .Run(json, ct).ConfigureAwait(false),
-            ["status", .. var rest] when Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
+            ["status", .. var rest] when VerbArguments.Json(rest) is { } json => await verbs.Status(json, ct).ConfigureAwait(false),
             ["gateway", "stdio", .. var rest] => await new GatewayVerbs(services, Console.Error).Run(rest, ct).ConfigureAwait(false),   // never starts serve
             ["stop"] or ["stop", "--agents"] or ["restart", ..] =>
                 await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),

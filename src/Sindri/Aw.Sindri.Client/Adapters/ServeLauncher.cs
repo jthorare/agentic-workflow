@@ -52,7 +52,7 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
         var self = _executable;
         if (self is null)
         {
-            return SindriErrors.StartFailed.With("this process's executable path is unknown, so 'sindri serve' can't be started");
+            return SindriErrors.ServerMissing.With("sindri-server isn't beside this program, so serve can't start (fix: run scripts/install-cs.sh again)");
         }
 
         var start = File.Exists(log) ? new FileInfo(log).Length : 0;

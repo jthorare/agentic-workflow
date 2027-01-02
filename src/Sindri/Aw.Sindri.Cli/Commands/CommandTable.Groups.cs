@@ -75,31 +75,24 @@ internal static partial class CommandTable
     /// <summary>'sindri linear show|comment|reply|edit', 'sindri linear project create|edit|update', 'sindri board list|show|create|card|wall', 'sindri session links', 'sindri session focus-rex' and 'sindri session bind'.</summary>
     private static async Task<int> LinearOrBoard(
         string[] args, ControlPlaneClient client, Output output, StartCommand start, CancellationToken ct) => args switch
-    {
-        ["linear", "show" or "comment" or "reply" or "edit", ..] =>
-            await new LinearVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        ["linear", "project", .. var rest] => await new LinearProjectVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["gateway", .. var rest] => await new GatewayTokenVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
-        ["board", "list" or "show" or "create" or "archive" or "delete" or "settings" or "sync" or "card" or "wall" or "numbers" or "binding", ..] =>
-            await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
-        _ => await UnknownVerb(args, output).ConfigureAwait(false),
-    };
+        {
+            ["linear", "show" or "comment" or "reply" or "edit", ..] =>
+                await new LinearVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+            ["linear", "project", .. var rest] => await new LinearProjectVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+            ["session", "links", ..] => await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+            ["session", "bind", .. var rest] => await new BindAgentVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+            ["session", "focus-rex", .. var rest] => await new RexFocusVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+            ["gateway", .. var rest] => await new GatewayTokenVerbs(client, output, start.EnsureRunning).Run(rest, ct).ConfigureAwait(false),
+            ["board", "list" or "show" or "create" or "archive" or "delete" or "settings" or "sync" or "card" or "wall" or "numbers" or "binding", ..] =>
+                await new BoardVerbs(client, output, start.EnsureRunning).Run(args[1..], ct).ConfigureAwait(false),
+            _ => await UnknownVerb(args, output).ConfigureAwait(false),
+        };
 
     /// <summary>'status --follow [--json]': whether it asks for JSON, or null when it isn't a follow.</summary>
     private static bool? Follow(string[] rest) => rest switch
     {
         ["--follow"] => false,
         ["--follow", "--json"] or ["--json", "--follow"] => true,
-        _ => null,
-    };
-
-    private static bool? Json(string[] rest) => rest switch
-    {
-        [] => false,
-        ["--json"] => true,
         _ => null,
     };
 

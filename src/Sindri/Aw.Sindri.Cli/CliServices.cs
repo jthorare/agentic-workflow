@@ -12,9 +12,6 @@ namespace Aw.Sindri.Cli;
 /// <summary>Everything a verb may use, built by hand: no container, so a start costs only what the verb touches. Tests replace a member with a 'with' expression.</summary>
 internal sealed record CliServices : IDisposable
 {
-    /// <summary>Gets the environment.</summary>
-    public required Func<string, string?> Environment { get; init; }
-
     /// <summary>Gets the clock.</summary>
     public required TimeProvider Clock { get; init; }
 
@@ -70,13 +67,12 @@ internal sealed record CliServices : IDisposable
         var source = new YamlProfileSource(paths, json, () => new BoxLimits(HeavySlots.Count(environment, paths.StateRoot)));
         return new CliServices
         {
-            Environment = environment,
             Clock = clock,
             Json = json,
             Paths = paths,
             Handler = handler,
             Probe = new HttpControlPlaneProbe(new FileEndpoint(paths, json), json, handler: handler),
-            Launcher = new ServeLauncher(paths, ServerBinary.Find(System.Environment.ProcessPath)),
+            Launcher = new ServeLauncher(paths, ServerBinary.Find(Environment.ProcessPath)),
             Server = server,
             Tokens = new FileHumanToken(paths),
             ProfileFile = source,
