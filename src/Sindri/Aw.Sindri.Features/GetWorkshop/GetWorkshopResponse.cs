@@ -13,4 +13,14 @@ namespace Aw.Sindri.Features.GetWorkshop;
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="SettingsFiles">The settings files the steps name.</param>
 /// <param name="Previous">The steps of the newest approval for this repo, when the current ones are not approved; else null.</param>
-internal sealed record GetWorkshopResponse(string Repo, string Worktree, string Hash, bool Approved, WorkshopApproval? Approval, string? Commit, string? Doubt, IReadOnlyList<WorkshopStep> Steps, IReadOnlyList<WorkshopSettingsView> SettingsFiles, IReadOnlyList<WorkshopStep>? Previous = null);
+internal sealed record GetWorkshopResponse(
+    string Repo,
+    string Worktree,
+    string Hash,
+    bool Approved,
+    WorkshopApproval? Approval,
+    string? Commit,
+    string? Doubt,
+    IReadOnlyList<WorkshopStep> Steps,
+    IReadOnlyList<WorkshopSettingsView> SettingsFiles,
+    IReadOnlyList<WorkshopStep>? Previous = null);

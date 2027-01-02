@@ -34,8 +34,10 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
             return all.Error;
         }
 
-        var newest = Approvals(all.Value).LastOrDefault(a => string.Equals(a.Repo, target.Repo, StringComparison.Ordinal) && string.Equals(a.Root, target.Root, StringComparison.Ordinal));
-        return Results.Success(all.Value.Steps?.FirstOrDefault(s => string.Equals(s?.Hash, newest?.Hash, StringComparison.Ordinal))?.Steps);
+        var newest = Approvals(all.Value).LastOrDefault(a =>
+            string.Equals(a.Repo, target.Repo, StringComparison.Ordinal) && string.Equals(a.Root, target.Root, StringComparison.Ordinal));
+        var kept = all.Value.Steps?.FirstOrDefault(s => string.Equals(s?.Hash, newest?.Hash, StringComparison.Ordinal));
+        return Results.Success(kept?.Steps);
     }
 
     public async ValueTask<Result<WorkshopApproval>> Keep(WorkshopApproval approval, IReadOnlyList<WorkshopStep> steps, CancellationToken cancellationToken)
@@ -57,9 +59,10 @@ internal sealed class FileWorkshopApprovals(string home) : IWorkshopApprovals, I
             }
 
             OwnerOnly.EnsureDirectory(Path.GetDirectoryName(_file) ?? home);
-            OwnerOnly.WriteAtomically(_file, AwJson.Serialize(new WorkshopApprovalsFile(
-                [.. all.Value.Approvals, approval],
-                [.. (all.Value.Steps ?? []).Where(s => !string.Equals(s?.Hash, approval.Hash, StringComparison.Ordinal)), new WorkshopKeptSteps(approval.Hash, steps)]), _json));
+            var keptSteps = (all.Value.Steps ?? [])
+                .Where(s => !string.Equals(s?.Hash, approval.Hash, StringComparison.Ordinal))
+                .Append(new WorkshopKeptSteps(approval.Hash, steps));
+            OwnerOnly.WriteAtomically(_file, AwJson.Serialize(new WorkshopApprovalsFile([.. all.Value.Approvals, approval], [.. keptSteps]), _json));
             return approval;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
