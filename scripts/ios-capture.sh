@@ -133,14 +133,12 @@ finish() {
 }
 
 verb=${1:-}; [ $# = 0 ] || shift
-case "$verb:$#" in
-  prepare:0 | prepare:2) prepare "$@" ;;
-  pose:1) pose "$@" ;;
-  look:1) look "$@" ;;
-  show:1) show "$@" ;;
-  show:3) [ "$2" = --keyboard ] || die "show SCREEN --keyboard BOX"; show "$@" ;;
-  show:4) [ "$2" = --type ] || die "show SCREEN --type BOX DRAFT"; show "$@" ;;
-  picture:2) picture "$@" ;;
-  done:0) finish ;;
+case "$verb:$#:${2:-}" in
+  prepare:0: | prepare:2:*) prepare "$@" ;;
+  pose:1:) pose "$@" ;;
+  look:1:) look "$@" ;;
+  show:1: | show:3:--keyboard | show:4:--type) show "$@" ;;
+  picture:2:*) picture "$@" ;;
+  done:0:) finish ;;
   *) sed -n '4,9p' "$0" | sed 's/^# *//' >&2; die "usage: scripts/ios-capture.sh prepare|pose|look|show|picture|done" ;;
 esac

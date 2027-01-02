@@ -2,6 +2,7 @@ using System.Globalization;
 using Aw.Kernel.Testing;
 using Aw.RemoteLink.Core;
 using Aw.RemoteLink.Testing;
+using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Sindri;
 using Aw.Sindri.Ui.Phone.Tests.Support;
 using Aw.Sindri.Ui.Phone.ViewModels;

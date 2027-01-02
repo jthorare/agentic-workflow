@@ -57,23 +57,37 @@ cap prepare
 
 check "the simulator stays open for the next verb" grep -q '"DUO"[^}]*Booted' "$F/devices.json"
 
-echo "== pose and shoot"
-cap shoot 6-home "$T/a.png" "$T/a.json"; expect "no picture while nothing holds the phone" 1 "nothing holds the phone"
+echo "== look"
+cap look dark-large; expect "takes a look" 0
+check "dark" called xcrun "simctl ui DUO appearance dark"; check "the first size over 1.5" called xcrun "simctl ui DUO content_size accessibility-medium"
+calls_reset; cap look light; check "light" called xcrun "simctl ui DUO appearance light"; check "the phone's own size" called xcrun "simctl ui DUO content_size large"
+cap look sepia; expect "an unknown look" 1 "a look is"
+
+echo "== pose, show and picture"
+cap show 6-home; expect "nothing is shown while nothing holds the phone" 1 "nothing holds the phone"
 touch "$F/no-fold"; cap pose closed; expect "a phone that does not fold" 1 "the folding test ended 3 times" "no hinge"
 cap pose sideways; expect "an unknown pose" 1 "closed or open"
 echo once >"$F/no-fold"; cap pose closed; expect "folds, also when the test is killed once" 0; p=$(cat "$AW_IOS_CAPTURE_DIR/hinge.pid")
-calls_reset; cap shoot 6-home "$T/a.png" "$T/a.json"; expect "shoots a screen" 0
-check "the outer screen when closed" called xcrun "screenshot --display=OUTER $T/a.png"
+calls_reset; cap show 6-home; expect "shows a screen" 0
 check "with its made-up data and the driver on" grep -qx "SIMCTL_CHILD_AW_PHONE_FIXTURE=6-home" "$MAC/env/xcrun.launch"
 check "waits for the screen that was asked for" called driver "wait-for --automation-id 6-home --state visible"
+check_not "puts no keyboard up" called driver "focus"
+cap picture "$T/a.png" "$T/a.json"; expect "takes its picture" 0
+check "the outer screen when closed" called xcrun "screenshot --display=OUTER $T/a.png"
 check "saves the tree" grep -q '"id":"0"' "$T/a.json"
-cap pose open; cap shoot 6-home "$T/b.png" "$T/b.json"; check "the inner screen when open" called xcrun "screenshot --display=INNER $T/b.png"
+calls_reset; cap pose open; cap picture "$T/b.png" "$T/b.json"; check "the inner screen when open" called xcrun "screenshot --display=INNER $T/b.png"
+check_not "the app keeps running over the fold" called xcrun "simctl launch"
 check "one folding test for both poses" test "$(cat "$AW_IOS_CAPTURE_DIR/hinge.pid")" = "$p"
-echo wait-for >"$F/driver-fails"; cap shoot nope "$T/c.png" "$T/c.json"; expect "a name no screen has is the frame's failure" 2 "no screen named nope"
-echo ready >"$F/driver-fails"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "a silent app is the frame's failure" 2 "driver did not answer"; rm "$F/driver-fails"
-echo 7 >"$F/launch.exit"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "an app that does not open is the frame's failure" 2 "did not open"; rm "$F/launch.exit"
-touch "$F/app-gone"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "an app that closes is the frame's failure" 2 "closed by itself"; rm "$F/app-gone"
-echo c.png >"$F/shot-fails"; cap shoot 6-home "$T/c.png" "$T/c.json"; expect "no picture is the run's failure" 1 "no picture"; rm "$F/shot-fails"
+cap show 6c-card --keyboard "Reply to the agent"; expect "puts the keyboard up" 0; check "by the focus" called driver "action --name Reply to the agent --do focus"
+cap show 6c-card --type "Reply to the agent" "Go on"; expect "types a draft" 0; check "in the box" called driver "type --name Reply to the agent --value Go on --replace"
+cap show 6c-card --type "Reply"; expect "a draft needs its words" 1 "usage"
+echo action >"$F/driver-fails"; cap show 6c-card --keyboard Nope; expect "a box the screen hasn't is the frame's failure" 2 "has no text box Nope"
+echo wait-for >"$F/driver-fails"; cap show nope; expect "a name no screen has is the frame's failure" 2 "no screen named nope"
+echo ready >"$F/driver-fails"; cap show 6-home; expect "a silent app is the frame's failure" 2 "driver did not answer"; rm "$F/driver-fails"
+echo 7 >"$F/launch.exit"; cap show 6-home; expect "an app that does not open is the frame's failure" 2 "did not open"; rm "$F/launch.exit"
+cap show 6-home
+touch "$F/app-gone"; cap picture "$T/c.png" "$T/c.json"; expect "an app that closes is the frame's failure" 2 "closed by itself on 6-home"; rm "$F/app-gone"
+echo c.png >"$F/shot-fails"; cap picture "$T/c.png" "$T/c.json"; expect "no picture is the run's failure" 1 "no picture"; rm "$F/shot-fails"
 
 echo "== done"
 cap done; expect "lets the phone go" 0

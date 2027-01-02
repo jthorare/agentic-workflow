@@ -1,8 +1,7 @@
-using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Aw.Sindri.Ui.Phone.LiveWall;
 using Aw.Sindri.Ui.Phone.Mate;
+using Aw.Sindri.Ui.Phone.Projects;
+using Aw.Sindri.Ui.Phone.Reviews;
 using Aw.Sindri.Ui.Phone.SessionPage;
 using Aw.Sindri.Ui.Phone.Start;
 using Aw.Sindri.Ui.Phone.Terminal;
@@ -10,33 +9,28 @@ using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Views;
 
-/// <summary>The ordered slots of the bar. Feature modules can supply a slot's model and view.</summary>
+/// <summary>The tabs of the bar, in order.</summary>
 internal static class PhoneTabs
 {
-    internal static IReadOnlyList<PhoneTabKind> All => PhoneTabRegistry.Shared.BuildAll(
+    internal static IReadOnlyList<PhoneTabKind> All =>
     [
         new("Boards", Boards, static () => new BoardsView(), PhoneIcons.Boards) { Id = PhoneTabId.Boards },
-        Placeholder(PhoneTabId.Projects, "Projects", PhoneIcons.Projects),
-        Placeholder(PhoneTabId.Reviews, "Reviews", PhoneIcons.Reviews),
+        new("Projects", static c => new ProjectsViewModel(c), static () => new ProjectsView(), PhoneIcons.Projects) { Id = PhoneTabId.Projects },
+        new("Reviews", Reviews, static () => new ReviewsView(), PhoneIcons.Reviews) { Id = PhoneTabId.Reviews },
         new("Needs You", static c => c.NeedsYou.Tab = new NeedsYouViewModel(c.Api, c.Address, c.Owner, c.Clock, c.Snapshots),
             static () => new NeedsYouView(), PhoneIcons.NeedsYou) { Id = PhoneTabId.NeedsYou },
         new("Mate", Mate, static () => new PhoneMateView(), PhoneIcons.Mate) { Id = PhoneTabId.Mate, Beside = static () => new MateRowView() },
         new("Wall", static c => Offer(Wall(c), c), static () => new PhoneWallView(), PhoneIcons.LiveWall) { Id = PhoneTabId.Wall },
         new("Usage", static c => new UsageViewModel(c.Api, c.Address, c.Clock, Sessions(c), () => c.Select(PhoneTabId.Wall), c.Snapshots),
             static () => new UsageView(), PhoneIcons.Usage) { Id = PhoneTabId.Usage },
-    ]);
+    ];
 
-    private static PhoneTabKind Placeholder(PhoneTabId id, string label, string icon) =>
-        new(label, static _ => new PendingTab(), () => new TextBlock
-        {
-            Text = $"{label} is available on your computer. Phone support is coming soon.",
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Avalonia.Thickness(16),
-        }, icon)
-        { Id = id };
+    private static ReviewsViewModel Reviews(PhoneTabContext context)
+    {
+        var tab = new ReviewsViewModel(context);
+        context.ReviewRequested = tab.OpenPr;
+        return tab;
+    }
 
     private static MateTab Mate(PhoneTabContext context)
     {

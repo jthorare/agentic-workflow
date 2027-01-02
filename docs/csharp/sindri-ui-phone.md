@@ -18,7 +18,7 @@ The rules for views, groups and health words are the desktop's `ProjectRows`.
 
 Adding a project, removing one and switching auto-triage go through `BiometricGate`. Notes and Hide don't: the version guards them, and `SND-PROJECT-409` shows the newer notes before a second save.
 
-A triage action keeps its client id until Sindri took it, so a second tap never does it twice. `ProjectsTabRegistration` puts the page on the bar.
+A triage action keeps its client id until Sindri took it, so a second tap never does it twice.
 
 ## The widgets (`Widgets/`)
 
