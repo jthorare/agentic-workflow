@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Mate;
 
@@ -10,6 +11,9 @@ public interface IMateForwarder
 {
     /// <summary>The port the forwarder listens on, or null while it is not listening.</summary>
     public int? Port { get; }
+
+    /// <summary>The launch whose credentials the listener adds to calls, or null before a launch.</summary>
+    public LaunchId? Launch { get; }
 
     /// <summary>Starts the listener if it is not running.</summary>
     /// <param name="cancellationToken">Cancels the start.</param>

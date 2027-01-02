@@ -20,6 +20,11 @@ public sealed class SlotWaitsTests
     public void Waits_of_the_worktree_and_of_folders_under_it_are_summed_and_overlaps_count_once() =>
         Assert.Equal(TimeSpan.FromSeconds(300), Waited([Line(0, 100, "/r/wt"), Line(50, 200, "/r/wt/src"), Line(400, 500, "/r/wt")]));
 
+    // heavy.sh adds the pool and the kind of command behind the folder, each after a tab; older lines end with the folder
+    [Fact]
+    public void A_line_that_names_its_pool_and_command_counts_for_its_folder() =>
+        Assert.Equal(TimeSpan.FromSeconds(200), Waited([Line(0, 100, "/r/wt\tbox-wide\tsolution-build"), Line(400, 500, "/r/wt/src\tlight\tproject-build")]));
+
     [Fact]
     public void Another_folder_a_broken_line_and_time_before_the_step_do_not_count() =>
         Assert.Equal(TimeSpan.FromSeconds(40), Waited([Line(0, 100, "/r/wt2"), "half a li", Line(-100, 40, "/r/wt"), string.Empty]));

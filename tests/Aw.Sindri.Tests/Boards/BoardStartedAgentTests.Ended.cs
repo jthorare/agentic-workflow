@@ -197,4 +197,19 @@ public sealed partial class BoardStartedAgentTests
 
         Assert.False(await SaysEnded());
     }
+
+    [Fact]
+    public async Task A_start_that_failed_shows_on_the_card_until_the_next_one()
+    {
+        await Start();
+        await Ask(_first);
+        await _h.Record(EventTypes.LaunchFailed, new LaunchFailed(_first, _item, "SND-LAUNCH-009", "the launcher did not answer within its limit"), "launch.outcome:" + _first.Value);
+
+        var status = (await Board()).Cards.Single(c => c.Card.Id == _card).Status!;
+        Assert.Equal((CardStatusWord.Stopped, CardStatusTone.Failed, "Stopped · the agent didn't start"), (status.Word, status.Tone, status.Line));
+
+        _h.Boards.Slice.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Ask(_second);
+        await Expect(1, CardStatusWord.Running, Named(_second));
+    }
 }

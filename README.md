@@ -277,7 +277,7 @@ The statusline reads the size of the tty its own Claude Code process is attached
 ## Testing
 
 ```bash
-dotnet test --solution AgenticWorkflow.slnx --filter-not-trait "Lane=heavy" --ignore-exit-code 8
+bash scripts/verify-changed.sh   # the checks and tests your diff affects; CI runs the whole solution
 bash providers/tests/install.test.sh
 bash scripts/tests/sync-rules.test.sh
 bash config/hooks/tests/codex-adapter.test.sh
