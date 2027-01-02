@@ -75,8 +75,12 @@ internal sealed class BoardPickerSheet : BoardSheet
         var recent = Of(picks.Recent, found).Except(favorites).ToList();
         Groups =
         [
-            .. new[] { Group("Favorites", favorites, picks), Group("Recent", recent, picks), Group("All boards", [.. found.Except(favorites).Except(recent)], picks) }
-                .Where(static g => g.Rows.Count > 0),
+            .. new[]
+            {
+                Group("Favorites", favorites, picks),
+                Group("Recent", recent, picks),
+                Group("All boards", [.. found.Except(favorites).Except(recent)], picks),
+            }.Where(static g => g.Rows.Count > 0),
         ];
         Empty = found.Count == 0 && words.Length > 0 ? $"No board matches “{Query.Trim()}”" : null;
     }
@@ -89,7 +93,8 @@ internal sealed class BoardPickerSheet : BoardSheet
     private BoardPickRow Row(BoardRowView board, BoardPicks picks)
     {
         var id = board.Id;
-        var row = new BoardPickRow(id, board.Name, _boards.Shown is { } shown && Same(shown, id), new PhoneCommand(() => Open(id)), new PhoneCommand(() => Star(id)))
+        var isOn = _boards.Shown is { } shown && Same(shown, id);
+        var row = new BoardPickRow(id, board.Name, isOn, new PhoneCommand(() => Open(id)), new PhoneCommand(() => Star(id)))
         {
             IsStarred = picks.Favorites.Contains(id, StringComparer.Ordinal),
         };

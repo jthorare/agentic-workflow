@@ -200,7 +200,8 @@ public sealed class OpenDuoTests : IDisposable
 
         Assert.Equal(7, pills.Count);
         _ = Assert.Single(pills.Select(b => b.TranslatePoint(default, window)!.Value.Y).Distinct());
-        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > pills[0].TranslatePoint(default, window)!.Value.Y + pills[0].Bounds.Height);
+        var foot = pills[0].TranslatePoint(new Point(0, pills[0].Bounds.Height), window)!.Value.Y;
+        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > foot);
         window.Close();
     });
 

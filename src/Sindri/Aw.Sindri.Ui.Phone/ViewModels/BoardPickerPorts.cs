@@ -11,4 +11,5 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="Waiting">How many cards of a board wait for the owner; null while nobody knows.</param>
 /// <param name="ReadWaiting">Reads a board whose count isn't known.</param>
 internal sealed record BoardPickerPorts(
-    IReadOnlyList<BoardRowView> Boards, string? Shown, KeptPicks Picks, Func<string, Task> Pick, PhoneCommand? New, Func<string, int?> Waiting, Func<string, Task> ReadWaiting);
+    IReadOnlyList<BoardRowView> Boards, string? Shown, KeptPicks Picks, Func<string, Task> Pick, PhoneCommand? New,
+    Func<string, int?> Waiting, Func<string, Task> ReadWaiting);

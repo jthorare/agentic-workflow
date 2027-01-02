@@ -40,7 +40,9 @@ public sealed class NineteenBoardsTests
     [InlineData(Open)]
     public Task A_working_agent_has_a_button_beside_its_row_that_a_finger_can_hit(double width) => OnUi(width, window =>
     {
-        var agent = Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "Open the agent of Fewer queries on the basket page", StringComparison.Ordinal));
+        var agent = Assert.Single(
+            Shown<Button>(window),
+            static b => string.Equals(AutomationProperties.GetName(b), "Open the agent of Fewer queries on the basket page", StringComparison.Ordinal));
 
         Assert.True(agent.Bounds is { Width: >= 44, Height: >= 44 });
     });
@@ -52,6 +54,25 @@ public sealed class NineteenBoardsTests
 
         Assert.InRange(titles.Max(static t => t.TextLayout.TextLines.Count), 2, 2);
     }, "6-home");
+
+    [Fact]
+    public Task The_open_phone_keeps_every_button_over_an_empty_column() => OnUi(Open, window =>
+    {
+        var names = Shown<Button>(window).Select(AutomationProperties.GetName).ToList();
+
+        Assert.All((string[])["Columns view", "Search", "Add card", "More for this board"], name => Assert.Contains(name, names, StringComparer.Ordinal));
+    }, "E1-boards-empty");
+
+    // The Duo keeps 85 points on the right for the clock.
+    [Fact]
+    public Task A_sheet_keeps_clear_of_the_clock_once() => OnUi(466, window =>
+    {
+        window.GetVisualDescendants().OfType<PhoneView>().Single().Fit(new Thickness(0, 0, 85, 34), keyboard: 0);
+        Dispatcher.UIThread.RunJobs();
+
+        var box = Assert.Single(Shown<TextBox>(window));
+        Assert.Equal(466 - 85 - 16, box.TranslatePoint(new Point(box.Bounds.Width, 0), window)!.Value.X, tolerance: 0.5);
+    }, "6c-boards-picker");
 
     [Fact]
     public Task The_picked_column_is_rolled_into_view() => OnUi(Closed, async window =>
@@ -75,7 +96,8 @@ public sealed class NineteenBoardsTests
     }
 
     private static string Ink(Window window, string words) =>
-        Assert.IsType<ISolidColorBrush>(Shown<TextBlock>(window).First(t => string.Equals(t.Text, words, StringComparison.Ordinal)).Foreground, exactMatch: false).Color.ToString();
+        Assert.IsType<ISolidColorBrush>(
+            Shown<TextBlock>(window).First(t => string.Equals(t.Text, words, StringComparison.Ordinal)).Foreground, exactMatch: false).Color.ToString();
 
     private static double Top(Visual control, Window window) => control.TranslatePoint(default, window)!.Value.Y;
 
@@ -93,7 +115,8 @@ public sealed class NineteenBoardsTests
         },
         fixture);
 
-    private static Task<bool> OnUi(double width, Func<Window, Task> body, string fixture) => HeadlessUnitTestSession.GetOrStartForAssembly(typeof(NineteenBoardsTests).Assembly).Dispatch(
+    private static Task<bool> OnUi(double width, Func<Window, Task> body, string fixture) => HeadlessUnitTestSession
+        .GetOrStartForAssembly(typeof(NineteenBoardsTests).Assembly).Dispatch(
         async () =>
         {
             var view = new PhoneView();

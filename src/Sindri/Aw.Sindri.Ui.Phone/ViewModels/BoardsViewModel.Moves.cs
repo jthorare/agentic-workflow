@@ -46,6 +46,8 @@ internal sealed partial class BoardsViewModel
     private static ComposedBoardView Moved(ComposedBoardView board, string card, string column, long? version) => board with
     {
         Cards = board.Cards is not { } cards ? null
-            : [.. cards.Select(c => string.Equals(c.Card.Id, card, StringComparison.Ordinal) ? c with { Card = c.Card with { Column = column, Version = version ?? c.Card.Version } } : c)],
+            : [.. cards.Select(c => string.Equals(c.Card.Id, card, StringComparison.Ordinal)
+                ? c with { Card = c.Card with { Column = column, Version = version ?? c.Card.Version } }
+                : c)],
     };
 }

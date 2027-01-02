@@ -95,7 +95,9 @@ internal static partial class PhoneFixtures
             sample.Busy is { } busy && BusyBoard.Answer(path, busy) is { } said ? said
             : sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
-            : sample.BoardCount > 0 && path.StartsWith("/sindri/boards", StringComparison.Ordinal) ? Many(path, sample.BoardCount) ?? Answer(path) : Answer(path);
+            : sample.BoardCount > 0 && path.StartsWith("/sindri/boards", StringComparison.Ordinal)
+                ? Many(path, sample.BoardCount) ?? Answer(path)
+            : Answer(path);
 
         // The list, or one of the boards with the list, as Sindri sends it. The first board is a day's work; some others have a card that asks.
         private static string? Many(string path, int count)
@@ -103,12 +105,14 @@ internal static partial class PhoneFixtures
             var rows = string.Join(',', Enumerable.Range(2, count - 1).Select(Later).Prepend(Row));
             var id = path["/sindri/boards".Length..].TrimStart('/');
             var at = id.StartsWith("brd_", StringComparison.Ordinal) && int.TryParse(id.AsSpan(4), CultureInfo.InvariantCulture, out var n) ? n : 0;
+            var (row, cards) = at == 1 ? (Row, Day) : (Later(at), at % 5 == 0 ? Asks : string.Empty);
             return id.Length == 0 ? $$"""{"boards":[{{rows}}]}"""
                 : at == 0 ? null
-                : $$$"""{"boards":[{{{rows}}}],"board":{"board":{{{(at == 1 ? Row : Later(at))}}},"cards":[{{{(at == 1 ? Day : at % 5 == 0 ? Asks : string.Empty)}}}],"prOnly":[],"leftBehind":1}}""";
+                : $$$"""{"boards":[{{{rows}}}],"board":{"board":{{{row}}},"cards":[{{{cards}}}],"prOnly":[],"leftBehind":1}}""";
         }
 
-        private static string Later(int n) => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""");
+        private static string Later(int n) =>
+            string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""");
 
         private const string Asks = """{"card":{"id":"card_asks","column":"To Do","title":"Pick the release day","version":1},"status":{"word":"Needs you","tone":"waiting","line":"Asks","needsYou":true}}""";
 

@@ -69,7 +69,7 @@ internal sealed partial class BoardsView : UserControl
         }
     }
 
-    // Rolls a row of pills just as far as its picked one needs. Not BringIntoView: that would scroll the cards under it too.
+    // Rolls a row of pills when its picked one is cut. Not BringIntoView: that would scroll the cards under it too.
     private void ShowPicked()
     {
         foreach (var strip in this.GetVisualDescendants().OfType<ScrollViewer>().Where(static s => s.IsEffectivelyVisible && s.Classes.Contains("strip")))
@@ -77,8 +77,10 @@ internal sealed partial class BoardsView : UserControl
             if (strip.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.Classes.Contains("on")) is { } pill
                 && pill.TranslatePoint(default, strip) is { X: var left })
             {
-                var over = Math.Max(0, left + pill.Bounds.Width - strip.Viewport.Width);
-                strip.Offset = strip.Offset.WithX(Math.Max(0, strip.Offset.X + (left < 0 ? left : Math.Min(over, left))));
+                // to the start of the row, so that no half word stands before it; the row stops at its own end
+                var isWhole = left >= 0 && left + pill.Bounds.Width <= strip.Viewport.Width;
+                var end = Math.Max(0, strip.Extent.Width - strip.Viewport.Width);
+                strip.Offset = isWhole ? strip.Offset : strip.Offset.WithX(Math.Clamp(strip.Offset.X + left, 0, end));
             }
         }
     }

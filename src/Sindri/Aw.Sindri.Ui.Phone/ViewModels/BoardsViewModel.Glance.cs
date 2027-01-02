@@ -19,10 +19,10 @@ internal sealed partial class BoardsViewModel
     public string? UnderName => IsAsking ? Urgent : Stats;
 
     /// <summary>Gets a value indicating whether the line under the board's name says what waits.</summary>
-    public bool IsAsking => Urgent is not null && !PillsOver;
+    public bool IsAsking => Urgent is not null && !CanKanban;
 
     /// <summary>Gets a value indicating whether what waits has its own button.</summary>
-    public bool HasUrgentButton => Urgent is not null && PillsOver;
+    public bool HasUrgentButton => Urgent is not null && CanKanban;
 
     /// <summary>Gets what shows them.</summary>
     public PhoneCommand OpenUrgent => field ??= new PhoneCommand(() => _doors.NeedsYou.Open(row: null));

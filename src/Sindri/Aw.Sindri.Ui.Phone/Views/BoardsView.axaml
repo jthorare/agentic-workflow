@@ -11,7 +11,7 @@
     <DataTemplate x:Key="Pills" x:DataType="vm:BoardsViewModel">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding BoardName, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <Button Classes="phone pill choice board" MaxWidth="{Binding PillsOver, Converter={x:Static v:BoardsView.NameRoom}}" Command="{Binding OpenBoards}" AutomationProperties.Name="{Binding BoardSpoken}">
+          <Button Classes="phone pill choice board" MaxWidth="{Binding CanKanban, Converter={x:Static v:BoardsView.NameRoom}}" Command="{Binding OpenBoards}" AutomationProperties.Name="{Binding BoardSpoken}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
               <StackPanel>
                 <TextBlock Classes="name" Text="{Binding BoardName}" />
@@ -37,10 +37,10 @@
           <Button Grid.Column="3" Classes="phone pill choice short" Command="{Binding ToggleKanban}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="{Binding KanbanLabel}">
             <TextBlock Text="{Binding KanbanLabel}" />
           </Button>
-          <Button Grid.Column="4" Classes="phone pill choice icon" Classes.on="{Binding IsSearching}" Command="{Binding ToggleSearch}" IsVisible="{Binding PillsOver}" AutomationProperties.Name="Search">
+          <Button Grid.Column="4" Classes="phone pill choice icon" Classes.on="{Binding IsSearching}" Command="{Binding ToggleSearch}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Search">
             <Path Classes="mark" Width="17" Height="17" Data="M7,1 A6,6 0 1 0 7,13 A6,6 0 1 0 7,1 M11.5,11.5 L16,16" />
           </Button>
-          <Button Grid.Column="5" Classes="phone pill choice icon" Command="{Binding AddCard}" IsEnabled="{Binding CanChange}" IsVisible="{Binding PillsOver}" AutomationProperties.Name="Add card">
+          <Button Grid.Column="5" Classes="phone pill choice icon" Command="{Binding AddCard}" IsEnabled="{Binding CanChange}" IsVisible="{Binding CanKanban}" AutomationProperties.Name="Add card">
             <Path Classes="mark" Width="15" Height="15" Stretch="Uniform" Data="{StaticResource Icon.Kind.Plus}" />
           </Button>
           <Button Grid.Column="6" Classes="phone pill choice icon" Command="{Binding More}" IsEnabled="{Binding CanChange}" IsVisible="{Binding HasBoard}" AutomationProperties.Name="More for this board">

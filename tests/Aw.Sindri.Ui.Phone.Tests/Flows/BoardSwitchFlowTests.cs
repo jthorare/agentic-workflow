@@ -256,7 +256,8 @@ public sealed class BoardSwitchFlowTests : IDisposable
     [Fact]
     public async Task The_picker_counts_what_waits_on_every_board()
     {
-        _sindri.On(Read(4), Board(4, """,{"card":{"id":"card_w","column":"In Progress","title":"Asks","version":1},"status":{"word":"Needs you","tone":"waiting","line":"Asks","needsYou":true}}"""));
+        const string Asks = """{"card":{"id":"card_w","column":"In Progress","title":"Asks","version":1},"status":{"word":"Needs you","tone":"waiting","line":"Asks","needsYou":true}}""";
+        _sindri.On(Read(4), Board(4, "," + Asks));
         var tab = Tab();
         await tab.Load();
 
@@ -316,11 +317,14 @@ public sealed class BoardSwitchFlowTests : IDisposable
 
     private static string Rows() => string.Join(',', Enumerable.Range(1, Many).Select(Row));
 
-    private static string Row(int n) => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Board {{n}}","columns":["To Do","In Progress"],"autoMove":false}""");
+    private static string Row(int n) => string.Create(
+        CultureInfo.InvariantCulture,
+        $$"""{"id":"brd_{{n}}","name":"Board {{n}}","columns":["To Do","In Progress"],"autoMove":false}""");
 
     private static string Board(int n, string more = "") => string.Create(
         CultureInfo.InvariantCulture,
         $$$"""{"boards":[{{{Rows()}}}],"board":{"board":{{{Row(n)}}},"cards":[{"card":{"id":"card_{{{n}}}","column":"In Progress","title":"Card of {{{n}}}","version":1}}{{{more}}}],"prOnly":[],"leftBehind":0}}""");
 
-    private BoardsViewModel Tab() => new(_api, static () => RemoteSindri.Address(5000), doors: null, _clock, snapshots: null, new KeptPicks(() => _picks, next => _picks = next));
+    private BoardsViewModel Tab() => new(
+        _api, static () => RemoteSindri.Address(5000), doors: null, _clock, snapshots: null, new KeptPicks(() => _picks, next => _picks = next));
 }

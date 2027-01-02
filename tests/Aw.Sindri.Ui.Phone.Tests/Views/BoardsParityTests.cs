@@ -41,7 +41,9 @@ public sealed class BoardsParityTests : IDisposable
         {
             Resize(window, width);
             Assert.False(Kanban(window).IsEffectivelyVisible);
-            Assert.DoesNotContain(Shown<Button>(window), static b => ((string[])["Columns view", "List view"]).Contains(AutomationProperties.GetName(b), StringComparer.Ordinal));
+            var names = Shown<Button>(window).Select(AutomationProperties.GetName).ToList();
+            Assert.DoesNotContain("Columns view", names, StringComparer.Ordinal);
+            Assert.DoesNotContain("List view", names, StringComparer.Ordinal);
             Assert.Equal("card_7", _rig.Tab.Panes.Picked?.Id);
         }
 
@@ -150,7 +152,8 @@ public sealed class BoardsParityTests : IDisposable
     private static List<T> Shown<T>(Window window)
         where T : Control => [.. window.GetVisualDescendants().OfType<T>().Where(static c => c.IsEffectivelyVisible)];
 
-    private static Button Named(Window window, string words) => Shown<Button>(window).Single(b => string.Equals(b.Content as string ?? AutomationProperties.GetName(b), words, StringComparison.Ordinal));
+    private static Button Named(Window window, string words) => Shown<Button>(window)
+        .Single(b => string.Equals(b.Content as string ?? AutomationProperties.GetName(b), words, StringComparison.Ordinal));
 
     private static void Tap(Window window, string words) => Tap(Named(window, words));
 

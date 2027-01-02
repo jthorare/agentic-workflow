@@ -30,7 +30,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     /// <param name="clock">Times the reads of the shown card.</param>
     /// <param name="snapshots">What this phone kept of the computer, or null.</param>
     /// <param name="picks">Where the boards that a person opens and stars are kept, or null to forget them with the tab.</param>
-    internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null, ComputerSnapshots? snapshots = null, KeptPicks? picks = null)
+    internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null, ComputerSnapshots? snapshots = null,
+        KeptPicks? picks = null)
     {
         _picks = picks ?? KeptPicks.InMemory();
         _snapshots = snapshots ?? ComputerSnapshots.None;
@@ -47,7 +48,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         Panes = new ListDetail(_cards, pages: true) { Drawn = OnDrawn };
         Panes.PropertyChanged += (_, e) =>
         {
-            if (string.Equals(e.PropertyName, nameof(ListDetail.ListSpan), StringComparison.Ordinal))
+            if (string.Equals(e.PropertyName, nameof(ListDetail.ListSpan), StringComparison.Ordinal)
+                || string.Equals(e.PropertyName, nameof(ListDetail.IsWide), StringComparison.Ordinal))
             {
                 OnPanes();
             }
@@ -158,6 +160,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private void Place()
     {
         OnChanged(nameof(HasBoard));
+        OnChanged(nameof(CanKanban));
         OnChanged(nameof(HasNoBoard));
         OnChanged(nameof(ProblemOver));
         OnChanged(nameof(ProblemUnder));

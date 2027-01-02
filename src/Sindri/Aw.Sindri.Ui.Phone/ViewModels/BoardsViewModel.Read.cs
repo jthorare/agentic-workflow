@@ -79,7 +79,9 @@ internal sealed partial class BoardsViewModel
             return;
         }
 
-        var shown = string.Equals(read.Board?.Board.Id, id, StringComparison.Ordinal) ? read : await _api.GetBoard(_address(), id, CancellationToken.None).ConfigureAwait(true);
+        var shown = string.Equals(read.Board?.Board.Id, id, StringComparison.Ordinal)
+            ? read
+            : await _api.GetBoard(_address(), id, CancellationToken.None).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;

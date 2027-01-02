@@ -11,5 +11,6 @@ internal sealed partial class PhoneBoardCard
     public PhoneCommand OpenAgent => field ??= new PhoneCommand(() => _taps.Agent(this));
 
     // why: a linked session may have ended, so it counts only while the card says that its agent works or asks
-    private bool HasAgent => Session is not null || Facts.LiveSession is not null || (Facts.Sessions.Count > 0 && (!IsStored || Face.IsRunning || Face.NeedsYou));
+    private bool HasAgent => Session is not null || Facts.LiveSession is not null
+        || (Facts.Sessions.Count > 0 && (!IsStored || Face.IsRunning || Face.NeedsYou));
 }

@@ -208,7 +208,8 @@ public sealed partial class KeyboardAwayTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         // why: the open phone shows one card beside the list, and the one with a box may be another
-        foreach (var row in window.GetVisualDescendants().OfType<PickList>().SelectMany(static l => l.GetVisualDescendants().OfType<Button>()).Where(static b => b.Classes.Contains("row")).ToList())
+        foreach (var row in window.GetVisualDescendants().OfType<PickList>()
+            .SelectMany(static l => l.GetVisualDescendants().OfType<Button>()).Where(static b => b.Classes.Contains("row")).ToList())
         {
             if (window.GetVisualDescendants().OfType<TextBox>().Any(static b => b.IsEffectivelyVisible))
             {
