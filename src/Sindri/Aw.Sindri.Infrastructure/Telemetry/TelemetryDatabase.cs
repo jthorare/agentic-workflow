@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Threading.Channels;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Billing;
@@ -11,16 +10,16 @@ namespace Aw.Sindri.Infrastructure.Telemetry;
 /// <summary>
 /// Manages telemetry.db (proxy_calls, quota_reservations, quota_grants, quota_asks)
 /// and implements <see cref="IQuotaLedgerStore"/> with <see cref="SemaphoreSlim"/> async gating,
-/// BEGIN IMMEDIATE settlement, UTC day-boundary reset, and single-writer <see cref="Channel{T}"/> batching.
+/// BEGIN IMMEDIATE settlement and UTC day-boundary reset.
 /// </summary>
-[SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Wired in subsequent proxy registration PR.")]
-internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallWriter, IAsyncDisposable
+[SuppressMessage("Meziantou.Analyzer", "MA0182:Internal type is apparently never used", Justification = "Composition.RegisterProxy in Host constructs it.")]
+internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IAsyncDisposable
 {
     /// <summary>The file name under the Sindri home.</summary>
     public const string FileName = "telemetry.db";
 
     /// <summary>Current schema version for telemetry.db.</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>Default reservation lease duration in seconds.</summary>
     public const int DefaultLeaseTtlSeconds = 90;
@@ -61,6 +60,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         "    created_at INTEGER NOT NULL" +
         ");" +
         "CREATE INDEX IF NOT EXISTS idx_proxy_calls_created_at ON proxy_calls (created_at);" +
+        "CREATE INDEX IF NOT EXISTS idx_proxy_calls_reservation ON proxy_calls (reservation_id);" +   // deleting a reservation looks for its calls
         "CREATE TABLE IF NOT EXISTS quota_grants (" +
         "    id TEXT NOT NULL PRIMARY KEY," +
         "    launch_id TEXT NOT NULL," +
@@ -77,18 +77,13 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         "    state INTEGER NOT NULL," +
         "    max_micro_usd INTEGER" +
         ");" +
-        "PRAGMA user_version = 2;";
+        "PRAGMA user_version = 3;";
 
     private readonly string _dbPath;
     private readonly long _dailyCapMicroUsd;
     private readonly TimeSpan _leaseTtl;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Channel<ProxyCallRecord> _callChannel = Channel.CreateUnbounded<ProxyCallRecord>(
-        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
-    private readonly CancellationTokenSource _disposeCts = new();
-    private readonly Task _writerTask;
     private DateTime? _prunedDay;
-    private bool _disposed;
 
     /// <summary>Creates a new <see cref="TelemetryDatabase"/> backed by <paramref name="dbPath"/>.</summary>
     public TelemetryDatabase(string dbPath, decimal dailyCapUsd, TimeSpan? leaseTtl = null)
@@ -97,7 +92,6 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         _dbPath = dbPath;
         _dailyCapMicroUsd = ProxyCallRecord.ToMicroUsd(dailyCapUsd);
         _leaseTtl = leaseTtl ?? TimeSpan.FromSeconds(DefaultLeaseTtlSeconds);
-        _writerTask = Task.Run(() => RunWriterLoopAsync(_disposeCts.Token), _disposeCts.Token);
     }
 
     /// <summary>Initializes the database schema and runs startup crash reconciliation (Held to Aborting).</summary>
@@ -129,50 +123,11 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         }
     }
 
-    /// <summary>Enqueues a proxy call record for single-writer batched persistence.</summary>
-    public ValueTask EnqueueProxyCallAsync(ProxyCallRecord record, CancellationToken cancellationToken = default)
+    /// <summary>Disposes the gate.</summary>
+    public ValueTask DisposeAsync()
     {
-        ArgumentNullException.ThrowIfNull(record);
-        return _callChannel.Writer.WriteAsync(record, cancellationToken);
-    }
-
-    /// <summary>Flushes any queued proxy call records immediately.</summary>
-    public async Task FlushProxyCallsAsync(CancellationToken cancellationToken = default)
-    {
-        var batch = new List<ProxyCallRecord>();
-        while (_callChannel.Reader.TryRead(out var item))
-        {
-            batch.Add(item);
-        }
-
-        if (batch.Count > 0)
-        {
-            await WriteProxyCallBatchAsync(batch, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>Disposes the database writer loop and synchronization primitives.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        _ = _callChannel.Writer.TryComplete();
-        await _disposeCts.CancelAsync().ConfigureAwait(false);
-        try
-        {
-            await _writerTask.ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected on shutdown.
-        }
-
-        _disposeCts.Dispose();
         _gate.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     /// <summary>Converts micro-USD (1e-6 USD) to USD.</summary>

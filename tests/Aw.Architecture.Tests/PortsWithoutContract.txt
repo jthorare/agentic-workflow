@@ -65,7 +65,6 @@ Aw.RemoteLink.Core.ILinkKeys
 Aw.RemoteLink.Core.ISshForward
 Aw.Sindri.Core.Attachments.IAgentScreen
 Aw.Sindri.Core.Attachments.IAttachmentStore
-Aw.Sindri.Core.Billing.IProxyCallWriter
 Aw.Sindri.Core.Billing.IQuotaLedgerStore
 Aw.Sindri.Core.CardContracts.ICardReplyAttempt
 Aw.Sindri.Core.CardContracts.ICardReplyStore
