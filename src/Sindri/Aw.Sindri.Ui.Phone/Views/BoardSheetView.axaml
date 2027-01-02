@@ -4,6 +4,22 @@
              xmlns:v="using:Aw.Sindri.Ui.Phone.Views"
              x:Class="Aw.Sindri.Ui.Phone.Views.BoardSheetView"
              x:DataType="vm:BoardSheet">
+  <UserControl.Styles>
+    <Style Selector="Button.phone.row.pick">
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="Padding" Value="8,6" />
+    </Style>
+    <Style Selector="Button.phone.row.pick.on"><Setter Property="Background" Value="{DynamicResource Brush.PrimarySoft}" /></Style>
+    <Style Selector="Path.star">
+      <Setter Property="Stroke" Value="{DynamicResource Brush.InkSubtle}" />
+      <Setter Property="StrokeThickness" Value="1.5" />
+      <Setter Property="StrokeJoin" Value="Round" />
+    </Style>
+    <Style Selector="Path.star.on">
+      <Setter Property="Fill" Value="{DynamicResource Brush.Link}" />
+      <Setter Property="Stroke" Value="{DynamicResource Brush.Link}" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:BoardMenuSheet">
       <ItemsControl ItemsSource="{Binding Rows}">
@@ -11,6 +27,38 @@
           <DataTemplate x:DataType="vm:PhoneChoice"><Button Classes="phone row" HorizontalContentAlignment="Left" Content="{Binding Label}" Command="{Binding Open}" /></DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:BoardPickRow">
+      <Grid ColumnDefinitions="*,Auto">
+        <Button Classes="phone row pick" Classes.on="{Binding IsOn}" Command="{Binding Open}" AutomationProperties.Name="{Binding Spoken}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="phone-strong" VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+            <Border Grid.Column="1" Classes="chip warning" VerticalAlignment="Center" IsVisible="{Binding Waiting, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock Text="{Binding Waiting}" TextWrapping="Wrap" />
+            </Border>
+          </Grid>
+        </Button>
+        <Button Grid.Column="1" Classes="phone nav star" HorizontalContentAlignment="Center" Command="{Binding Star}" AutomationProperties.Name="{Binding StarSpoken}">
+          <Path Classes="star" Classes.on="{Binding IsStarred}" Width="20" Height="19" Stretch="Uniform" Data="M10,1 L12.8,6.8 L19,7.6 L14.4,11.9 L15.6,18 L10,15 L4.4,18 L5.6,11.9 L1,7.6 L7.2,6.8 Z" />
+        </Button>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:BoardPickGroup">
+      <StackPanel Margin="0,0,0,12">
+        <TextBlock Classes="phone-caption" Text="{Binding Name}" AutomationProperties.HeadingLevel="2" />
+        <ItemsControl ItemsSource="{Binding Rows}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="vm:BoardPickerSheet">
+      <StackPanel Spacing="12">
+        <TextBox Classes="phone" Text="{Binding Query}" PlaceholderText="Find a board" AutomationProperties.Name="Find a board" />
+        <TextBlock Classes="phone-text" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding Empty, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite" />
+        <ItemsControl ItemsSource="{Binding Groups}" />
+        <Button Classes="phone" Content="New board" Command="{Binding New}" IsVisible="{Binding New, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
     </DataTemplate>
 
     <DataTemplate DataType="vm:AddCardSheet">

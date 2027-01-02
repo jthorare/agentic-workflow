@@ -17,6 +17,10 @@ public sealed record BoardSettingsUpdated(BoardId Board, bool? AutoMove = null, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? MaxConcurrentAgents { get; init; }
 
+    /// <summary>The board's columns from now on, left to right; null leaves them as they are.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Columns { get; init; }
+
     /// <summary>The board's limit after this event.</summary>
     /// <param name="before">The limit before it.</param>
     /// <returns>The limit, or null for none.</returns>

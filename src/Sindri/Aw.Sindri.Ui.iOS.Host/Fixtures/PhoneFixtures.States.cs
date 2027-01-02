@@ -12,6 +12,14 @@ internal static partial class PhoneFixtures
     {
         ["2e-use-a-key-copy-refused"] = CopyRefused,
         ["6c-boards-nineteen"] = static () => Home(LinkState.Connected(7415), sample: new Sample { BoardCount = 19 }),
+        ["6c-boards-picker"] = static () =>
+        {
+            var home = Home(LinkState.Connected(7415), sample: new Sample { BoardCount = 19 });
+            var boards = (BoardsViewModel)home.Pages[0].Model;
+            boards.OpenBoards.Execute(parameter: null);
+            ((BoardPickerSheet?)boards.Sheet)?.Groups[^1].Rows[2].Star.Execute(parameter: null);
+            return home;
+        },
         ["6q-boards-card-gone"] = CardGone,
         ["6r-card-link-failed"] = LinkFailed,
         ["6n-boards-kept"] = static () => Kept("Boards"),
@@ -87,10 +95,36 @@ internal static partial class PhoneFixtures
             sample.Busy is { } busy && BusyBoard.Answer(path, busy) is { } said ? said
             : sample.CardLeft && string.Equals(path, "/sindri/boards/brd_1", StringComparison.Ordinal)
             ? Answer(path).Replace("\"id\":\"card_1\"", "\"id\":\"card_9\"", StringComparison.Ordinal)
-            : sample.BoardCount > 0 && string.Equals(path, "/sindri/boards", StringComparison.Ordinal) ? Many(sample.BoardCount) : Answer(path);
+            : sample.BoardCount > 0 && path.StartsWith("/sindri/boards", StringComparison.Ordinal)
+                ? Many(path, sample.BoardCount) ?? Answer(path)
+            : Answer(path);
 
-        private static string Many(int count) =>
-            $$"""{"boards":[{{Row}},{{string.Join(',', Enumerable.Range(2, count - 1).Select(static n => string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""")))}}]}""";
+        // The list, or one of the boards with the list, as Sindri sends it. The first board is a day's work; some others have a card that asks.
+        private static string? Many(string path, int count)
+        {
+            var rows = string.Join(',', Enumerable.Range(2, count - 1).Select(Later).Prepend(Row));
+            var id = path["/sindri/boards".Length..].TrimStart('/');
+            var at = id.StartsWith("brd_", StringComparison.Ordinal) && int.TryParse(id.AsSpan(4), CultureInfo.InvariantCulture, out var n) ? n : 0;
+            var (row, cards) = at == 1 ? (Row, Day) : (Later(at), at % 5 == 0 ? Asks : string.Empty);
+            return id.Length == 0 ? $$"""{"boards":[{{rows}}]}"""
+                : at == 0 ? null
+                : $$$"""{"boards":[{{{rows}}}],"board":{"board":{{{row}}},"cards":[{{{cards}}}],"prOnly":[],"leftBehind":1}}""";
+        }
+
+        private static string Later(int n) =>
+            string.Create(CultureInfo.InvariantCulture, $$"""{"id":"brd_{{n}}","name":"Release {{n}}","columns":["To Do"],"autoMove":false}""");
+
+        private const string Asks = """{"card":{"id":"card_asks","column":"To Do","title":"Pick the release day","version":1},"status":{"word":"Needs you","tone":"waiting","line":"Asks","needsYou":true}}""";
+
+        private static string Day => string.Join(',',
+        [
+            Card("card_1", "Retry the order export", "AW-412", "acme/shop#88", "pass"),
+            Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail"),
+            Card("card_3", "Sort the receipts by date", "AW-377", "acme/shop#71", "running"),
+            """{"card":{"id":"card_4","column":"In Progress","title":"Fewer queries on the basket page","issueKey":"AW-371","version":1},"status":{"word":"Running","tone":"active","line":"Writes the query"},"sessions":["codex/s2"],"hadAgent":true}""",
+            Card("card_5", "New icons for the order states", "AW-365", "acme/shop#60", "pass"),
+            Card("card_6", "Faster sign in", "AW-350", "acme/shop#55", "fail"),
+        ]);
     }
 
     private sealed class NoClipboard : IClipboard

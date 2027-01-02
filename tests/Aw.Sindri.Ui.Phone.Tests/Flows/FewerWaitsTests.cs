@@ -51,20 +51,16 @@ public sealed class FewerWaitsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_later_read_asks_for_the_shown_board_beside_the_list()
+    public async Task A_later_read_asks_for_the_shown_board_only()
     {
         var boards = Boards();
         await boards.Load();
         _sindri.Calls.Clear();
         _sindri.On(First, Board("brd_1", "New card"));
-        var held = _sindri.Hold(List);
 
-        var loading = boards.Load();
+        await boards.Load();
 
-        Assert.Equal([List, First], _sindri.Calls, StringComparer.Ordinal);
-        held.SetResult();
-        await loading;
-        Assert.Equal(2, _sindri.Calls.Count);
+        Assert.Equal([First], _sindri.Calls, StringComparer.Ordinal);
         Assert.Equal("New card", Assert.Single(boards.Cards).Title);
     }
 
@@ -74,18 +70,18 @@ public sealed class FewerWaitsTests : IDisposable
         var boards = Boards();
         await boards.Load();
         _sindri.Calls.Clear();
-        _sindri.On(List, $$"""{"boards":[{{Row("brd_2")}}]}""");
+        _sindri.On(First, Board("brd_1", "First card", listed: "brd_2"));
 
         await boards.Load();
 
-        Assert.Equal([List, First, Second], _sindri.Calls, StringComparer.Ordinal);
+        Assert.Equal([First, Second], _sindri.Calls, StringComparer.Ordinal);
         Assert.Equal("Second card", Assert.Single(boards.Cards).Title);
     }
 
     private static string Row(string id) => $$"""{"id":"{{id}}","name":"Sprint","columns":["In Progress"],"autoMove":false}""";
 
-    private static string Board(string id, string title) =>
-        $$$"""{"boards":null,"board":{"board":{{{Row(id)}}},"cards":[{"card":{"id":"card_{{{id}}}","column":"In Progress","title":"{{{title}}}","version":1}}],"prOnly":[],"leftBehind":0}}""";
+    private static string Board(string id, string title, string? listed = null) =>
+        $$$"""{"boards":[{{{Row(listed ?? id)}}}],"board":{"board":{{{Row(id)}}},"cards":[{"card":{"id":"card_{{{id}}}","column":"In Progress","title":"{{{title}}}","version":1}}],"prOnly":[],"leftBehind":0}}""";
 
     private BoardsViewModel Boards() => new(_api, static () => RemoteSindri.Address(5000), doors: null, _clock);
 }

@@ -92,6 +92,11 @@ internal abstract class BoardSheet : ObservableObject
     /// <returns>The task.</returns>
     internal virtual Task Load() => Task.CompletedTask;
 
+    /// <summary>The sheet left the screen.</summary>
+    internal virtual void Closed()
+    {
+    }
+
     private protected Task Reread() => _ports.Reread();
 
     private protected void Leave() => _ports.Close();

@@ -33,6 +33,74 @@ public sealed class ImportMissionTests
         Assert.All(result.Value.Cards, static c => Assert.Equal((CardMerge.Me, null), (c.Merge, c.MergeSetBy)));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("[]")]
+    [InlineData("""[{"metric":"Feels calm","baseline":"busy","target":"calm","kind":"subjective"}]""")]
+    public async Task A_mission_that_nothing_measures_is_refused(string? criteria)
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: criteria));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-016", result.Error.Code);
+        Assert.Contains("plan/mission.json", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("liveDelivery")]
+    [InlineData("sprawl")]
+    [InlineData("performance")]
+    public async Task A_mission_that_leaves_out_or_softens_a_part_of_the_audit_is_refused(string part)
+    {
+        var whole = Criteria;
+        string[] broken =
+        [
+            whole.Replace($",\"audit\":\"{part}\"", string.Empty, StringComparison.Ordinal),
+            whole.Replace($"\"kind\":\"objective\",\"audit\":\"{part}\"", $"\"kind\":\"subjective\",\"audit\":\"{part}\"", StringComparison.Ordinal),
+        ];
+        foreach (var criteria in broken)
+        {
+            var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: criteria));
+
+            Assert.True(result.IsError);
+            Assert.Equal("SND-MISSION-017", result.Error.Code);
+            Assert.Contains(part, result.Error.Message, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task The_audit_alone_does_not_say_what_the_mission_changes()
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: "[" + Audit + "]"));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-016", result.Error.Code);
+    }
+
+    [Theory]
+    [InlineData("""[{"metric":" ","baseline":"3","target":"1","kind":"objective"}]""", "proofCriteria[0]")]
+    [InlineData("""[null]""", "proofCriteria[0]")]
+    [InlineData("""[{"metric":"Steps","baseline":"3","target":"1","kind":"maybe"}]""", "plan/mission.json")]
+    [InlineData("""[{"metric":"Steps","baseline":"3","target":"1","kind":"objective","checkCommand":"rm -rf /"}]""", "plan/mission.json")]
+    public async Task A_proof_criterion_that_says_nothing_or_too_much_is_named(string criteria, string place)
+    {
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: criteria));
+
+        Assert.True(result.IsError);
+        Assert.Equal("SND-MISSION-015", result.Error.Code);
+        Assert.Contains(place, result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_objective_criterion_is_enough_and_a_subjective_one_may_stand_beside_it()
+    {
+        var both = """[{"metric":"Steps","baseline":"3","target":"1","kind":"objective","displayCheckHint":"touch /tmp/never"},{"metric":"Feels calm","baseline":"busy","target":"calm","kind":"subjective"},""" + Audit + "]";
+
+        var result = await Import(Request(Task("S1", "", "\"src/a.cs\""), Task("S2", "\"S1\"", "\"src/b.cs\""), criteria: both));
+
+        Assert.True(result.IsSuccess);
+    }
+
     [Fact]
     public async Task Import_refuses_cycle()
     {

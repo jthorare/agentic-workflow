@@ -256,6 +256,18 @@
       ]
     },
     {
+      "name": "proof-images-expire",
+      "every": "24h",
+      "paused": false,
+      "lastRun": null,
+      "nextSlot": null,
+      "job": null,
+      "actions": [
+        "run"
+      ],
+      "description": "Deletes proof screenshots older than 30 days. The before and after values stay."
+    },
+    {
       "name": "setup",
       "every": "1m",
       "paused": false,

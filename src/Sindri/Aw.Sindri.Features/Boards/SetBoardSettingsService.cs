@@ -15,7 +15,7 @@ internal sealed class SetBoardSettingsService(BoardBindings bindings, ICallerCon
     public async ValueTask<Result<BoardSettingsResponse>> Handle(SetBoardSettingsRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if ((request.AutoMergeProven.HasValue || request.ClosePolicy is not null || request.ProofRunner is not null)
+        if ((request.AutoMergeProven.HasValue || request.ClosePolicy is not null || request.ProofRunner is not null || request.NewColumn is not null)
             && OwnerCaller.RefusalUnlessOwner(callers, "changing board proof settings") is { } refusal)
         {
             return refusal;

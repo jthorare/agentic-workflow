@@ -81,6 +81,11 @@
         "lastRun": null
       },
       {
+        "name": "proof-images-expire",
+        "every": "24h",
+        "lastRun": null
+      },
+      {
         "name": "messages-retention",
         "every": "24h",
         "lastRun": null
@@ -176,13 +181,13 @@
       "more": false,
       "lists": {
         "services": {
-          "total": 26,
+          "total": 27,
           "more": false
         }
       }
     }
   },
   "content": [
-    "sindri <build>, port <port>: running, health healthy, views fresh, 26 services"
+    "sindri <build>, port <port>: running, health healthy, views fresh, 27 services"
   ]
 }
