@@ -63,12 +63,13 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           AW_CI_FULL_SOLUTION: ${{ vars.AW_CI_FULL_SOLUTION }}
-        run: >-
-          bash scripts/ci/changed-areas.sh "$EVENT_NAME" "${BASE_SHA:-}" "${BASE_REF:-}" "${DEFAULT_BRANCH:-}"
-          >> "$GITHUB_OUTPUT"
+        run: |
+          base="$(bash scripts/ci/pr-base.sh "${BASE_SHA:-}" "${HEAD_SHA:-}")"
+          bash scripts/ci/changed-areas.sh "$EVENT_NAME" "$base" "${BASE_REF:-}" "${DEFAULT_BRANCH:-}" >> "$GITHUB_OUTPUT"
 
   bash-tests-linux:
     name: Bash tests (Linux)
@@ -571,7 +572,10 @@ jobs:
         if: env.CHANGED == 'true' && env.FULL != 'true'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: bash scripts/ci/format-pr.sh "$BASE"
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          base="$(bash scripts/ci/pr-base.sh "$BASE" "$HEAD")"
+          bash scripts/ci/format-pr.sh "$base"
 
   scaffold:
     name: C# scaffold generators
