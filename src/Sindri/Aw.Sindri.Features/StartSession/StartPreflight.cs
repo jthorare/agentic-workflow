@@ -3,6 +3,7 @@ using System.Text.Json;
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launch.Argv;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.StartSession;
@@ -12,7 +13,8 @@ namespace Aw.Sindri.Features.StartSession;
 /// <param name="catalog">The agent catalog.</param>
 /// <param name="checks">Whether the agent is ready and the folder exists.</param>
 /// <param name="host">The tmux session host, for the tmux probe.</param>
-internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog catalog, IStartChecks checks, ISessionHost host)
+/// <param name="models">The agent's models, for a picked one.</param>
+internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog catalog, IStartChecks checks, ISessionHost host, IModelCatalog models)
 {
     internal async ValueTask<Result<StartPlan>> Check(StartSessionRequest request, CancellationToken cancellationToken)
     {
@@ -29,14 +31,19 @@ internal sealed class StartPreflight(IApprovedProfile approvals, IAgentCatalog c
         }
 
         var ready = await checks.Agent(agent, cancellationToken).ConfigureAwait(false);
-        if (!ready.Installed || !ready.SignedIn)
+        if (ready.Refusal(agent) is { } notReady)
         {
-            return SindriErrors.AgentNotReady.With($"{agent.Label} is {(ready.Installed ? "not signed in" : "not installed")} (fix: {ready.SignInCommand})").WithExtension("command", Text(ready.SignInCommand));   // the form's Copy command button reads it
+            return notReady.WithExtension("command", Text(ready.SignInCommand));   // the form's Copy command button reads it
+        }
+
+        if (request.Model is { } model && await ListedModels.Refusal(models, agent, model, cancellationToken).ConfigureAwait(false) is { } unlisted)
+        {
+            return unlisted;
         }
 
         var facts = await host.Probe(cancellationToken).ConfigureAwait(false);
         return facts.Present
-            ? new StartPlan(repo.Value, agent)
+            ? new StartPlan(repo.Value, agent, request.Model)
             : SindriErrors.AgentStartFailed.With(TmuxProblem.Of(facts.Problem, OperatingSystem.IsMacOS()).Text);
     }
 

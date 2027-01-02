@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 
 namespace Aw.Sindri.Testing.Launch;
@@ -37,6 +38,7 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     private readonly HashSet<LaunchId> _homes = [];
     private readonly Dictionary<LaunchId, DateTimeOffset> _limited = [];
     private readonly HashSet<LaunchId> _switches = [];
+    private readonly Dictionary<LaunchId, SwitchPick?> _picks = [];
     private Tuple<DateTimeOffset, Action>? _afterTurnRead;
 
     /// <summary>The lines Sindri said it types by itself, in order.</summary>
@@ -103,6 +105,9 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     /// <param name="proof">The proof it accepts.</param>
     public void Open(LaunchId launch, string proof = DefaultProof) => _open[launch] = proof;
 
+    /// <inheritdoc/>
+    public bool IsOpen(LaunchId launch) => _open.ContainsKey(launch);
+
     /// <summary>Gives the launch a session home and nothing else (no capture rule or id file), as a live Seatbelt launch has before its first report.</summary>
     /// <param name="launch">The launch.</param>
     public void OpenSessionHome(LaunchId launch) => _homes.Add(launch);
@@ -134,7 +139,17 @@ public sealed class FakeLaunchFiles : ILaunchFiles
     public bool QuotaRefused(LaunchId launch) => _quotaRefused.Contains(launch);
 
     /// <inheritdoc/>
-    public bool RequestSwitch(LaunchId launch) => _switches.Add(launch);
+    public bool RequestSwitch(LaunchId launch, SwitchPick? pick = null)
+    {
+        _picks[launch] = pick;
+        return _switches.Add(launch) || pick is not null;
+    }
+
+    /// <inheritdoc/>
+    public SwitchPick? SwitchPicked(LaunchId launch) => SwitchRequested(launch) ? _picks.GetValueOrDefault(launch) : null;
+
+    /// <inheritdoc/>
+    public void CancelSwitch(LaunchId launch) => _ = _switches.Remove(launch);
 
     /// <inheritdoc/>
     public bool SwitchRequested(LaunchId launch) => _switches.Contains(launch);

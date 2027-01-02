@@ -1,4 +1,5 @@
 using Aw.Sindri.Core.Ids;
+using Aw.Sindri.Core.Launch;
 
 namespace Aw.Sindri.Core.Launches;
 
@@ -13,8 +14,20 @@ public interface ILaunchFiles : ILaunchProxyFiles, ILaunchSignals
 
     /// <summary>Asks for the launch's work to continue on another agent.</summary>
     /// <param name="launch">The launch.</param>
+    /// <param name="pick">The agent and model a person picked, or null to let Sindri take the other agent. A later request replaces an earlier one.</param>
     /// <returns>False when no such launch is open.</returns>
-    public bool RequestSwitch(LaunchId launch) => false;
+    public bool RequestSwitch(LaunchId launch, SwitchPick? pick = null) => false;
+
+    /// <summary>What the standing request picked.</summary>
+    /// <param name="launch">The launch.</param>
+    /// <returns>The pick, or null when no request stands or it names no agent.</returns>
+    public SwitchPick? SwitchPicked(LaunchId launch) => null;
+
+    /// <summary>Takes a standing request back.</summary>
+    /// <param name="launch">The launch.</param>
+    public void CancelSwitch(LaunchId launch)
+    {
+    }
 
     /// <summary>Whether a continuation on another agent was asked for.</summary>
     /// <param name="launch">The launch.</param>

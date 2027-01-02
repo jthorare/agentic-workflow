@@ -80,14 +80,30 @@ internal sealed class CardRunWorktrees(IBoardViewReader views, BoardRepos repos,
     /// <param name="tracked">The paths of the worktrees the manager holds; they are left out.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>The trees.</returns>
-    internal async ValueTask<List<CardWorktree>> In(RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
+    internal async ValueTask<List<CardWorktree>> In(
+        RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs, HashSet<WorkflowRunId> own, HashSet<string> tracked, CancellationToken cancellationToken)
+    {
+        var trees = await inspector.Untracked(checkout.Path, tracked, cancellationToken).ConfigureAwait(false);
+        return await Among(trees, checkout, runs, own, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The ones of <paramref name="trees"/> that the runs of <paramref name="own"/> made.</summary>
+    /// <param name="trees">The checkout's trees that nobody tracks.</param>
+    /// <param name="checkout">The checkout.</param>
+    /// <param name="runs">Every workflow run: a folder can fit more than one.</param>
+    /// <param name="own">The runs whose trees are wanted.</param>
+    /// <param name="cancellationToken">Cancels the read of the strategy.</param>
+    /// <returns>The trees.</returns>
+    internal async ValueTask<List<CardWorktree>> Among(
+        IReadOnlyList<UntrackedWorktree> trees, RepoEntry checkout, IReadOnlyList<WorkflowRunRow> runs,
+        HashSet<WorkflowRunId> own, CancellationToken cancellationToken)
     {
         var strategy = await worktrees.Strategy(cancellationToken).ConfigureAwait(false);
         var root = checkout.Path.TrimEnd('/') + "/.claude/worktrees";
         var found = new List<CardWorktree>();
 
         // why IsContained: launches make their trees right under this folder; a link in it to a folder elsewhere, or a tree somebody made elsewhere, is not one of them
-        foreach (var tree in (await inspector.Untracked(checkout.Path, tracked, cancellationToken).ConfigureAwait(false)).Where(t => inspector.FolderExists(t.Path) && inspector.IsContained(root, t.Path)))
+        foreach (var tree in trees.Where(t => inspector.FolderExists(t.Path) && inspector.IsContained(root, t.Path)))
         {
             var makers = Makers(runs, tree);
             if (makers.Find(r => own.Contains(r.Id)) is { } run)

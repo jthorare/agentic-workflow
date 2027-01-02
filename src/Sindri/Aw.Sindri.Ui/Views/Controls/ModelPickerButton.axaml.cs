@@ -67,6 +67,12 @@ internal sealed partial class ModelPickerButton : UserControl
         set => SetValue(FlyoutPlacementProperty, value);
     }
 
+    /// <summary>Whether the list is open.</summary>
+    internal bool IsOpen => List.IsOpen;
+
+    /// <summary>The button that takes the focus; the control around it takes none.</summary>
+    internal Control Face => PickerButton;
+
     private void WireHide()
     {
         DetachedFromVisualTree += (_, _) => List.Hide();

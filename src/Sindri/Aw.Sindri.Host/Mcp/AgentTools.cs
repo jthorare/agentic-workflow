@@ -30,6 +30,7 @@ internal static class AgentTools
             {
                 ["repo"] = ContextTools.Property("string", "A repo of the profile"),
                 ["agent"] = ContextTools.Property("string", "claude-code, codex or antigravity"),
+                ["model"] = ContextTools.Property("string", "One of the agent's models, for example opus; leave out for the agent's default"),
                 ["prompt"] = ContextTools.Property("string", "The first message, at most 8,000 characters; leave out to start the agent at its own prompt"),
                 ["worktree"] = ContextTools.Property("boolean", "True runs the agent in a new worktree of the repo"),
                 ["actId"] = ContextTools.Property("string", "8 to 32 characters of a-z and 0-9; a replay of a started one answers the first result"),
@@ -76,8 +77,11 @@ internal static class AgentTools
         var agent = McpArguments.RequiredString(Start, arguments, "agent", "claude-code");
         var actId = McpArguments.RequiredString(Start, arguments, "actId", "k3j9x0a1");
         var prompt = McpArguments.OptionalString(Start, arguments, "prompt");
+        var model = McpArguments.OptionalString(Start, arguments, "model");
         var worktree = McpArguments.OptionalBool(Start, arguments, "worktree");
-        if ((McpArguments.Only(Start, arguments, "repo", "agent", "prompt", "worktree", "actId") ?? Failed(repo) ?? Failed(agent) ?? Failed(actId) ?? Failed(prompt) ?? Failed(worktree)) is { } error)
+        var failed = McpArguments.Only(Start, arguments, "repo", "agent", "model", "prompt", "worktree", "actId")
+            ?? FirstFailed([Failed(repo), Failed(agent), Failed(actId), Failed(model), Failed(prompt), Failed(worktree)]);
+        if (failed is { } error)
         {
             return error;
         }
@@ -88,9 +92,11 @@ internal static class AgentTools
         }
 
         return ActId.TryFrom(actId.Value, out var act)
-            ? new StartSessionRequest(repoName, agentId, prompt.Value, worktree.Value == true, act)
+            ? new StartSessionRequest(repoName, agentId, prompt.Value, worktree.Value == true, act, model.Value)
             : Core.SindriErrors.InvalidInput.With("actId is 8 to 32 characters of a-z and 0-9");
     }
+
+    private static Error? FirstFailed(Error?[] errors) => Array.Find(errors, static e => e is not null);
 
     private static Error? Failed<T>(Result<T> result) => result.IsError ? result.Error : null;
 

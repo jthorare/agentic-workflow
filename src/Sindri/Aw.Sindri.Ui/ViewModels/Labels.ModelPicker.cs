@@ -53,4 +53,13 @@ internal static partial class Labels
 
     /// <summary>When a failed read carries no message or code.</summary>
     internal const string PickerFailedUnknown = "Unknown error.";
+
+    /// <summary>Under the picker while a pick waits for the turn to end.</summary>
+    internal static string PickWaits(string who) => $"{who} takes over when this turn ends.";
+
+    /// <summary>Takes a waiting pick back.</summary>
+    internal static string PickCancel(string who) => $"Keep {who}";
+
+    /// <summary>A pick while no control plane answers.</summary>
+    internal const string PickNotRunning = "Sindri is not running. Start Sindri first.";
 }

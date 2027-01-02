@@ -19,7 +19,8 @@ namespace Aw.Sindri.Features.Boards;
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardBranches(IBoardViewReader views, ILaunchViews launches, BoardRepos repos, IBranchTips tips)
 {
-    private const string Opened = "sindri-open-";
+    /// <summary>The start of the folder name of every worktree made for an open.</summary>
+    internal const string Opened = "sindri-open-";
 
     /// <summary>Names the card's branches.</summary>
     /// <param name="card">The card.</param>

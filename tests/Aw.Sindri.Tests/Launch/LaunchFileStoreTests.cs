@@ -37,6 +37,22 @@ public sealed class LaunchFileStoreTests : LaunchFilesContract, IDisposable
     }
 
     [Fact]
+    public void A_switch_request_keeps_its_pick_until_it_is_replaced_or_taken_back()
+    {
+        var files = Create();
+        Open(files, A.FirstLaunchId, "p-1");
+
+        Expect.True(files.RequestSwitch(A.FirstLaunchId, new SwitchPick("codex", "gpt-5")));
+        Expect.Equal(new SwitchPick("codex", "gpt-5"), files.SwitchPicked(A.FirstLaunchId));
+        Expect.True(files.RequestSwitch(A.FirstLaunchId, new SwitchPick("claude-code")));
+        Expect.Equal(new SwitchPick("claude-code"), files.SwitchPicked(A.FirstLaunchId));
+        Expect.True(files.RequestSwitch(A.FirstLaunchId));
+        Expect.Equal((true, null), (files.SwitchRequested(A.FirstLaunchId), files.SwitchPicked(A.FirstLaunchId)));
+        files.CancelSwitch(A.FirstLaunchId);
+        Expect.Equal((false, null), (files.SwitchRequested(A.FirstLaunchId), files.SwitchPicked(A.FirstLaunchId)));
+    }
+
+    [Fact]
     public void Forget_deletes_the_hash_the_capture_rule_and_the_reported_id()
     {
         var files = Create();
