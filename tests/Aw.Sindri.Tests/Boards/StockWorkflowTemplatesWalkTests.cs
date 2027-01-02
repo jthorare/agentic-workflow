@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Infrastructure.Profile;

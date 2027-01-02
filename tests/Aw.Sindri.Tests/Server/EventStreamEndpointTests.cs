@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Tests.ApiGoldens;

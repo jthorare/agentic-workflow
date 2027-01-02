@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using System.Text.Json.Nodes;
 using Aw.Judge.Core.Batching;
 using Aw.Judge.Core.Config;

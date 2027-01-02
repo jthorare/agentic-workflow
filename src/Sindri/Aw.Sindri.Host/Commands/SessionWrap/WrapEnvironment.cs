@@ -31,9 +31,9 @@ internal static class WrapEnvironment
         return set;
     }
 
-    /// <summary>The directory of <paramref name="wrapExecutable"/> when wrap runs as the C# 'sindri' (not as the dotnet host), else null.</summary>
+    /// <summary>The directory of <paramref name="wrapExecutable"/> when wrap runs as an installed program, with 'sindri' beside it (not as the dotnet host), else null.</summary>
     private static string? SindriDirectory(string wrapExecutable) =>
-        string.Equals(Path.GetFileName(wrapExecutable), "sindri", StringComparison.Ordinal) ? Path.GetDirectoryName(wrapExecutable) : null;
+        Path.GetFileName(wrapExecutable) is "sindri" or "sindri-server" ? Path.GetDirectoryName(wrapExecutable) : null;
 
     private static string PathFirst(string directory, string? inherited)
     {

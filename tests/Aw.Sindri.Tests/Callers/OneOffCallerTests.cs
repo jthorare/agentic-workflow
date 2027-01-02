@@ -1,5 +1,5 @@
+using Aw.Sindri.Client;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Callers;

@@ -11,6 +11,9 @@ public static class ContextApiErrors
     /// <summary>The heavy-job lock stayed busy.</summary>
     public static readonly ErrorDefinition HeavyLockBusy = new("SND-CONTEXT-040", ErrorKind.Unavailable, "The heavy-job lock stayed busy");
 
+    /// <summary>A sync stopped at its time cap; it goes on at the next one.</summary>
+    public static readonly ErrorDefinition SyncCapped = new("SND-CONTEXT-059", ErrorKind.Unavailable, "A sync stopped at its time cap");
+
     /// <summary>A line of the pin list can't be read.</summary>
     public static readonly ErrorDefinition PinLineUnreadable = new("SND-CONTEXT-177", ErrorKind.Invalid, "A line of the pin list can't be read");
 

@@ -1,10 +1,11 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;
 

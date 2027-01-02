@@ -1,9 +1,10 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 

@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Infrastructure.Profile;

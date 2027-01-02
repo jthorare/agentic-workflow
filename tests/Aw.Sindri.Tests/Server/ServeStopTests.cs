@@ -1,3 +1,5 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Host.Commands;
@@ -36,7 +38,7 @@ public sealed class ServeStopTests : IDisposable
         using var reader = new StreamReader(await events.Content.ReadAsStreamAsync(ct));
         Assert.StartsWith("event: ", await reader.ReadLineAsync(ct), StringComparison.Ordinal);   // the stream is open
 
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;   // a stop that ends the process needs the human and its token
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;   // a stop that ends the process needs the human and its token
         Assert.NotNull(token);
         using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
         using var stop = await http.SendAsync(stopRequest, ct);
@@ -71,7 +73,7 @@ public sealed class ServeStopTests : IDisposable
         var recorded = await Endpoint(ct);
         using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
 
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;   // a stop through the API needs the human and its token
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;   // a stop through the API needs the human and its token
         Assert.NotNull(token);
         using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
         using var stop = await http.SendAsync(stopRequest, ct);
@@ -96,7 +98,7 @@ public sealed class ServeStopTests : IDisposable
         var recorded = await Endpoint(ct);
         using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
 
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;   // a stop through the API needs the human and its token
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;   // a stop through the API needs the human and its token
         Assert.NotNull(token);
         using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
         using var stop = await http.SendAsync(stopRequest, ct);
@@ -118,7 +120,7 @@ public sealed class ServeStopTests : IDisposable
         var recorded = await Endpoint(ct);
         using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
 
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;   // a stop through the API needs the human and its token
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;   // a stop through the API needs the human and its token
         Assert.NotNull(token);
         using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
         using var stop = await http.SendAsync(stopRequest, ct);
@@ -136,7 +138,7 @@ public sealed class ServeStopTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var ended = new TaskCompletionSource<(int Code, bool Record, bool Token)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var record = Path.Combine(_home.Path, "control.json");
-        var tokens = new FileHumanToken(Settings);
+        var tokens = new FileHumanToken(Settings.Paths());
         using var log = new StringWriter();
         // no budget: armed at any point of serving, it would have fired by the time the request below is answered
         var lastResort = new ShutdownDeadline(TimeSpan.Zero,
@@ -177,7 +179,7 @@ public sealed class ServeStopTests : IDisposable
             }, lastResort);
         var recorded = await Endpoint(ct);
         using var http = new HttpClient { BaseAddress = recorded.Url, Timeout = TimeSpan.FromSeconds(10) };
-        var token = (await new FileHumanToken(Settings).Read(ct)).Value;
+        var token = (await new FileHumanToken(Settings.Paths()).Read(ct)).Value;
         Assert.NotNull(token);
 
         using var stopRequest = CallerRequests.Post("/sindri/stop", json: null, CallerRequests.Human(token.Value));
@@ -190,7 +192,7 @@ public sealed class ServeStopTests : IDisposable
     /// <summary>The endpoint serve recorded once it listens.</summary>
     private async Task<ControlEndpoint> Endpoint(CancellationToken ct)
     {
-        var file = new FileEndpoint(Settings, SliceHarness.Json);
+        var file = new FileEndpoint(Settings.Paths(), SliceHarness.Json);
         for (var waited = 0; ; waited += 50)
         {
             if ((await file.Read(ct)).Value is { } recorded)

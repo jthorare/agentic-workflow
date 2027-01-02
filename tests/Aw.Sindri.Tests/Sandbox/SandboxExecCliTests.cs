@@ -1,3 +1,5 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Ids;
@@ -44,7 +46,7 @@ public sealed class SandboxExecCliTests : IDisposable
     };
 
     private Task<int> Run(Func<string, string?> environment, params string[] args) =>
-        CommandTable.Run(["sandbox", "exec", .. args], environment, TimeProvider.System, services => services.AddSingleton<ISandboxExec>(_exec));
+        SindriProgram.Run(["sandbox", "exec", .. args], environment, TimeProvider.System, services => services.AddSingleton<ISandboxExec>(_exec));
 
     private string PlanDirectory()
     {
@@ -87,7 +89,7 @@ public sealed class SandboxExecCliTests : IDisposable
     {
         HumanToken();
 
-        var exit = await CommandTable.Run(["sandbox", "exec", PlanDirectory()], Environment(), TimeProvider.System, services => services.RemoveAll<ISandboxExec>());
+        var exit = await SindriProgram.Run(["sandbox", "exec", PlanDirectory()], Environment(), TimeProvider.System, services => services.RemoveAll<ISandboxExec>());
 
         Assert.Equal(2, exit);
         Assert.Contains("sandbox exec needs the sandbox, and this build has none for this machine", _error.ToString(), StringComparison.Ordinal);

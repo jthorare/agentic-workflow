@@ -1,8 +1,9 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Graph;
 using Aw.Context.Core.Pages;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

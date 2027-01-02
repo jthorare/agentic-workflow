@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Graph;
@@ -6,7 +8,6 @@ using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.GetWorkflowRun;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Workflow;
 using Microsoft.Extensions.Time.Testing;

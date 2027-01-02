@@ -1,5 +1,5 @@
 using Aw.Kernel;
-using Aw.Sindri.Core;
+using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Infrastructure.Profile;
 
@@ -14,6 +14,6 @@ internal static class ProfileDirectoryInTheWay
     /// <returns>The error, or null when no directory is at the path.</returns>
     internal static Error? At(string path) =>
         Directory.Exists(path)
-            ? SindriErrors.ProfileUnreadable.With($"{path} is a directory, not a file (fix: move that folder out of the way; the profile is a single file at that path)")
+            ? ProfileReading.DirectoryInTheWay(path)
             : null;
 }

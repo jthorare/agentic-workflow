@@ -1,4 +1,5 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -41,7 +42,7 @@ public sealed class CompleteLaunchSecretCliTests : IDisposable
         var seen = new List<string?>();
         await using var app = await Started(seen, ct);
 
-        _ = await CommandTable.Run(
+        _ = await SindriProgram.Run(
             ["workflow", "complete", "ITM-1/step/1", "--run", "1.1", "--outcome", "done", "--nonce", new string('a', 32)],
             name => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH_SECRET" => Proof, _ => null },
             TimeProvider.System);

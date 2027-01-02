@@ -1,7 +1,10 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Features.ContextCalls;
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Text;
 using Aw.Sindri.Host.Text;
 using static Aw.Sindri.Tests.Commands.JobRig;
 
@@ -29,7 +32,7 @@ public sealed class MapBuildJobTextTests : IDisposable
     {
         var api = new Commands.JobApi().Ok("POST", "/sindri/context/map/build", Body(Started))
             .Ok("GET", "/sindri/jobs/" + Id, View(JobState.Succeeded, rounds: 1, summary: "draft 7", result: JsonSerializer.SerializeToElement(Result(_reasons), SliceHarness.Json)));
-        var run = Task.Run(async () => await new ContextJobVerbs(Client(api), _rig.Output(), _rig.Follower(api)).Run(["map", "build"], _rig.Interrupted, _rig.Again));
+        var run = Task.Run(async () => await new ContextJobVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api)).Run(["map", "build"], _rig.Interrupted, _rig.Again));
         await api.Until(() => api.Streams == 1);
         await api.Frame(11, "job.finished", Finished("succeeded", "draft 7"));
 

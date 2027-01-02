@@ -32,7 +32,7 @@ internal static class SharedServers
         }
 
         return string.Equals(program, "VBCSCompiler", StringComparison.Ordinal)
-            || (string.Equals(program, "sindri", StringComparison.Ordinal) && arguments.Length > 0 && string.Equals(arguments[0], "serve", StringComparison.Ordinal));
+            || (program is "sindri" or "sindri-server" && arguments.Length > 0 && string.Equals(arguments[0], "serve", StringComparison.Ordinal));
     }
 
     // why: the program that runs, never a word further on: a prompt or a shell's command text may name a server.

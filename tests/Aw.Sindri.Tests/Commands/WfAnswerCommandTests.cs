@@ -1,10 +1,11 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.AnswerQuestion;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

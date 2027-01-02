@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Tests.ApiGoldens;
 using static Aw.Sindri.Tests.Callers.CallerRequests;

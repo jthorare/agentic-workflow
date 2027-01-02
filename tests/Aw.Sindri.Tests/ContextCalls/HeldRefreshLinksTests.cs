@@ -1,10 +1,10 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetJob;
 using Aw.Sindri.Features.ListJobs;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

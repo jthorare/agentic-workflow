@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Core.Memory;
 using Aw.Sindri.Tests.ApiGoldens;
 using Microsoft.Extensions.DependencyInjection;

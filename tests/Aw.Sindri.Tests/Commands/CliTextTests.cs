@@ -1,8 +1,9 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -60,7 +61,7 @@ public sealed class CliTextTests
         var stderr = new StringWriter();
         var probe = new FakeControlPlaneProbe();
         using var client = new ControlPlaneClient(probe, SliceHarness.Json);
-        var verbs = new Verbs(client, probe, new Output(new StringWriter(), stderr, SliceHarness.Json), new ServiceCollection().BuildServiceProvider());
+        var verbs = new Verbs(client, probe, new Output(new StringWriter(), stderr, SliceHarness.Json));
 
         var code = await verbs.Status(json: false, TestContext.Current.CancellationToken);
 

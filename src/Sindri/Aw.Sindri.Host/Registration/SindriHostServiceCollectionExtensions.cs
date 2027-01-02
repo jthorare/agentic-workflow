@@ -73,7 +73,7 @@ internal static class SindriHostServiceCollectionExtensions
         // Context reads the stored symbol embeddings through the CodeIndex facade (the concept glossary); replaces the no-vectors default (TryAdd in AddContextFeatures)
         .AddScoped<Context.Core.Glossary.ISymbolVectors, CodeIndexHost.CodeIndexSymbolVectors>()
         .AddScoped<IValidator<Sandbox.SandboxGhReadRequest>, AcceptAllValidator<Sandbox.SandboxGhReadRequest>>()
-        .AddCommand<Sandbox.SandboxGhReadRequest, Sandbox.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
+        .AddCommand<Sandbox.SandboxGhReadRequest, Contracts.Sandbox.Http.SandboxGhReadResponse, Sandbox.SandboxGhReadRunner>();
 
     /// <summary>
     /// Adds the remote port (boards PR 13): the endpoint Kestrel watches, the listener over it, the pairing cap, the last-seen throttle and the page's files.
@@ -100,14 +100,14 @@ internal static class SindriHostServiceCollectionExtensions
             .AddSingleton<Remote.RemoteLastSeen>()
             .AddSingleton<Core.Remote.IRemoteAppAssets, Remote.BuiltInRemoteApp>()
             .AddSingleton<Remote.ISleepGuard>(_ =>
-                new Remote.SystemSleepGuard(Daemon.ProcessDaemonTool.Over(startChild), startChild, OperatingSystem.IsMacOS()))
+                new Remote.SystemSleepGuard(ProcessDaemonTool.Over(startChild), startChild, OperatingSystem.IsMacOS()))
             .AddSingleton<Remote.SleepHoldState>()
             .AddSingleton<Core.Remote.ISleepPlanner, Remote.SleepPlanner>()
             .AddScoped<Core.Doctor.IDoctorChecks>(sp =>
                 new Remote.RemoteDoctorChecks(sp.GetRequiredService<Core.Remote.IPairedDeviceStore>(), Remote.RemoteListenerOptions.Recorded(portFile, port),
                     Remote.LoopbackPortProbe.Answers,
                 // the 'remote' rows
-                OperatingSystem.IsMacOS() ? Daemon.LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null,
+                OperatingSystem.IsMacOS() ? LaunchdPlist.PathUnder(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) : null,
                     sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Core.Remote.ISleepPlanner>()));
     }
 

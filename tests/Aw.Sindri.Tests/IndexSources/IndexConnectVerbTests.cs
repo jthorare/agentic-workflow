@@ -1,4 +1,5 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.IndexSources;
@@ -42,7 +43,7 @@ public sealed class IndexConnectVerbTests : IDisposable
     [InlineData("github", "LCH-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     public async Task An_agent_session_may_connect_a_source_with_a_token_pointer(string source, string? launch)
     {
-        var exit = await CommandTable.Run(["index", "connect", source, "--token-env", "SOURCE_TOKEN_FOR_TEST"], Environment(launch), TimeProvider.System);
+        var exit = await SindriProgram.Run(["index", "connect", source, "--token-env", "SOURCE_TOKEN_FOR_TEST"], Environment(launch), TimeProvider.System);
 
         // No profile in the scratch home, so the connect stops at the profile: the point is that it got that far.
         Assert.Equal(2, exit);
@@ -53,7 +54,7 @@ public sealed class IndexConnectVerbTests : IDisposable
     [Fact]
     public async Task A_token_pointer_to_an_unset_variable_is_a_usage_error_naming_the_variable()
     {
-        var exit = await CommandTable.Run(["index", "connect", "github", "--token-env", "NO_SUCH_VARIABLE"], Environment(launch: null), TimeProvider.System);
+        var exit = await SindriProgram.Run(["index", "connect", "github", "--token-env", "NO_SUCH_VARIABLE"], Environment(launch: null), TimeProvider.System);
 
         Assert.Equal(2, exit);
         Assert.Contains("NO_SUCH_VARIABLE", _error.ToString(), StringComparison.Ordinal);
@@ -66,7 +67,7 @@ public sealed class IndexConnectVerbTests : IDisposable
     [InlineData("linear")]
     public async Task A_token_pointer_to_a_blank_variable_says_it_is_empty_not_to_paste_the_token(string source)
     {
-        var exit = await CommandTable.Run(["index", "connect", source, "--token-env", "BLANK_TOKEN_FOR_TEST"], Environment(launch: null), TimeProvider.System);
+        var exit = await SindriProgram.Run(["index", "connect", source, "--token-env", "BLANK_TOKEN_FOR_TEST"], Environment(launch: null), TimeProvider.System);
 
         Assert.Equal(2, exit);
         Assert.Contains("BLANK_TOKEN_FOR_TEST", _error.ToString(), StringComparison.Ordinal);

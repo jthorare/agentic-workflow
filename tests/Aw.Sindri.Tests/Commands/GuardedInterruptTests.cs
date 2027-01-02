@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Client;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -11,7 +11,7 @@ public sealed class GuardedInterruptTests
         using var interrupt = Interrupt.For(["status"]);
         var stderr = new StringWriter();
 
-        var exit = await CommandTable.Guarded(interrupt, stderr, i =>
+        var exit = await interrupt.Guard(stderr, i =>
         {
             i.Raise();
             throw new OperationCanceledException(i.Token);
@@ -27,7 +27,7 @@ public sealed class GuardedInterruptTests
         using var interrupt = Interrupt.For(["status"]);
         var stderr = new StringWriter();
 
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => CommandTable.Guarded(interrupt, stderr, _ => throw new OperationCanceledException()));
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => interrupt.Guard(stderr, _ => throw new OperationCanceledException()));
 
         Assert.Equal(string.Empty, stderr.ToString());
     }
@@ -37,7 +37,7 @@ public sealed class GuardedInterruptTests
     {
         using var interrupt = Interrupt.For(["status"]);
 
-        var exit = await CommandTable.Guarded(interrupt, new StringWriter(), _ => Task.FromResult(2));
+        var exit = await interrupt.Guard(new StringWriter(), _ => Task.FromResult(2));
 
         Assert.Equal(2, exit);
     }

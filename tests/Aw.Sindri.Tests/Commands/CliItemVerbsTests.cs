@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Ids;
@@ -15,7 +18,6 @@ using Aw.Sindri.Features.GetItem;
 using Aw.Sindri.Features.GetQueue;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.ListItems;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Commands;

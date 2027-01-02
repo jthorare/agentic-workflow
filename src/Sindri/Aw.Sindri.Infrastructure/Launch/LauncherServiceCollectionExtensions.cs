@@ -311,7 +311,7 @@ internal static partial class LauncherServiceCollectionExtensions
         }
     }
 
-    /// <summary>The program that runs <c lang="text">session wrap</c> inside the session: <c lang="text">AW_SINDRI_EXE</c>, else this process, else <c lang="text">sindri</c> on the PATH (under <c lang="text">dotnet run</c> the process is the dotnet host, which can't run the wrap).</summary>
+    /// <summary>The program that runs <c lang="text">session wrap</c> inside the session: <c lang="text">AW_SINDRI_EXE</c>, else the <c lang="text">sindri</c> beside this server, else <c lang="text">sindri</c> on the PATH.</summary>
     private static string SindriExecutable(Func<string, string?> environment)
     {
         if (LauncherStartup.NonEmpty(environment("AW_SINDRI_EXE")) is { } named)
@@ -319,8 +319,7 @@ internal static partial class LauncherServiceCollectionExtensions
             return named;
         }
 
-        var self = Environment.ProcessPath;
-        return self is null || string.Equals(Path.GetFileNameWithoutExtension(self), "dotnet", StringComparison.OrdinalIgnoreCase) ? "sindri" : self;
+        return SiblingProgram.Find(Environment.ProcessPath, "sindri", "Aw.Sindri.Cli") ?? "sindri";
     }
 
     // The owner's Codex sessions, then the separate agent home's.

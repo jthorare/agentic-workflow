@@ -1,7 +1,7 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,7 +37,7 @@ public sealed class RepoStatusCommandTests : IDisposable
     private Task<int> Run(params string[] args)
     {
         var locator = new FakeRepoLocator().In(Path.GetFullPath("/work/demo/src"), "/work/demo");
-        return CommandTable.Run(args, Environment, TimeProvider.System, services => services
+        return SindriProgram.Run(args, Environment, TimeProvider.System, services => services
             .AddSingleton<IRepoLocator>(locator)
             .AddSingleton<IApprovedProfile>(_profiles)
             .AddSingleton<IProfileSource>(_profiles));

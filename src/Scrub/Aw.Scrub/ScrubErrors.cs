@@ -23,4 +23,7 @@ public static class ScrubErrors
     /// <summary>SND-SCRUB-008: 'scrub --pushed' could not read the pushed commits or one of their diffs, so they were not scanned and must not be pushed.</summary>
     public static readonly ErrorDefinition PushUnreadable =
         new("SND-SCRUB-008", ErrorKind.Unavailable, "The pushed commits can't be read, so they were not scanned");
+
+    /// <summary>Gets every error of the scan.</summary>
+    public static IReadOnlyList<ErrorDefinition> All { get; } = [StagedSecrets, ForeignHook, NotARepo, GitFailed, PushedSecrets, PushUnreadable];
 }

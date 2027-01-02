@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;

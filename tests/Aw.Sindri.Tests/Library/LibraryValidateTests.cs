@@ -1,5 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.ContextCalls;
 

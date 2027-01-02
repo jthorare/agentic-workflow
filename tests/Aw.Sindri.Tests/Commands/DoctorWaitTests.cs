@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Kernel;
 using Aw.Kernel.Services;
@@ -108,7 +110,7 @@ public sealed class DoctorWaitTests : IDisposable
         var probe = new FakeControlPlaneProbe();
         using var client = new ControlPlaneClient(probe, SliceHarness.Json);
 
-        var code = await new Verbs(client, probe, To(_out), services, stdoutIsTerminal: () => terminal).Doctor(json, TestContext.Current.CancellationToken);
+        var code = await new LocalVerbs(To(_out), services, stdoutIsTerminal: () => terminal).Doctor(json, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
     }

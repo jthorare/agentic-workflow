@@ -3,7 +3,8 @@ using Aw.Context.Core.Lenses;
 using Aw.Context.Core.Overrides;
 using Aw.Context.Core.Results;
 using Aw.Context.Core.Review;
-using Aw.Sindri.Host.Commands.Context;
+using Aw.Sindri.Cli.Commands.Context;
+using Aw.Sindri.Cli.Text;
 using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Tests.ContextCalls;

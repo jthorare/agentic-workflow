@@ -1,11 +1,11 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 
@@ -47,8 +47,9 @@ public sealed class CliRepoHeaderTests
     {
         var profile = new CountingProfile();
         var locator = new CountingLocator();
-        await using var provider = new ServiceCollection().AddSingleton<IHumanTokenStore>(InMemoryHumanTokenStore.WithToken()).AddSingleton<IApprovedProfile>(profile).AddSingleton<IRepoLocator>(locator).BuildServiceProvider();
-        var headers = CommandTable.Headers(args, new AgentSession(Terminal: true, Prover: false), provider);
+        using var real = SindriProgram.Services(static _ => null);
+        var services = real with { Tokens = InMemoryHumanTokenStore.WithToken(), Profile = profile, Repos = locator };
+        var headers = CommandTable.Headers(args, new AgentSession(Terminal: true, Prover: false), services);
         using var request = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:1/sindri/x");
 
         await headers.Apply(request, Token);

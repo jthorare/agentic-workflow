@@ -1,8 +1,11 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Context.Core.Eval.Backtest;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Features.ContextCalls;
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Text;
 using Aw.Sindri.Host.Text;
 using static Aw.Sindri.Tests.Commands.JobRig;
 
@@ -57,7 +60,7 @@ public sealed class BacktestJobTextTests : IDisposable
     {
         var api = new Commands.JobApi().Ok("POST", "/sindri/context/eval/backtest", Body(Started))
             .Ok("GET", "/sindri/jobs/" + Id, View(outcome == "succeeded" ? JobState.Succeeded : JobState.Failed, rounds: 1, summary: "5 samples", result: JsonSerializer.SerializeToElement(Result(), SliceHarness.Json)));
-        var run = Task.Run(async () => await new ContextJobVerbs(Client(api), _rig.Output(), _rig.Follower(api)).Run(["eval", "backtest", .. json ? _jsonFlag : []], _rig.Interrupted, _rig.Again));
+        var run = Task.Run(async () => await new ContextJobVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api)).Run(["eval", "backtest", .. json ? _jsonFlag : []], _rig.Interrupted, _rig.Again));
         await api.Until(() => api.Streams == 1);
         await api.Frame(11, "job.finished", Finished(outcome, "5 samples"));
         return (await Finished(run), _rig.Out.ToString().ReplaceLineEndings("\n"));

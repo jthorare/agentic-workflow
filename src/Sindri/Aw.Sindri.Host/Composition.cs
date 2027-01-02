@@ -33,7 +33,6 @@ using Aw.Sindri.Host.Workshop;
 using Aw.Sindri.Infrastructure;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Registration;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;
 using Aw.Transcripts.Infrastructure;
 using Aw.Workshop.Core;
@@ -89,6 +88,7 @@ internal static partial class Composition
             .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
             .AddSindriCore()
             .AddSindriFeatures()
+            .AddClientAdapters(environment)   // the profile, the endpoint record, the probe, the token and the repo locator, shared with the command line
             .AddSindriInfrastructure(environment, secrets).AddDomainPorts()
             .AddWorkshopServices(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
@@ -161,23 +161,6 @@ internal static partial class Composition
             .AddRemoteLinkAnswers()
             .AddRemoteLinkForwardedHttp(SindriRoutes.RemoteService, SindriRoutes.AppReady, SindriRoutes.AppPair, SindriRoutes.Ping)
             .AddRemoteLinkOpenSshInfrastructure(Infrastructure.Tunnel.TunnelSettings.ConfigFile(environment));   // 'sindri remote connect' (compose edge)
-
-    /// <summary>
-    /// The CLI's client composition (#3727): what a verb that only calls the running control plane resolves (the clock, the
-    /// JSON options, telemetry and Infrastructure's client adapters). <see cref="Compose"/> holds the same adapters, so a
-    /// client verb behaves the same in either; CommandTable picks this one for the verbs in CliCompositions.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="environment">Reads an environment variable.</param>
-    /// <param name="clock">The clock.</param>
-    /// <returns>The same collection.</returns>
-    internal static IServiceCollection ComposeClient(IServiceCollection services, Func<string, string?> environment, TimeProvider clock)
-        => services
-            .AddSingleton(clock)
-            .AddSingleton<Func<string, IEnumerable<string>, IReadOnlyDictionary<string, string?>?, System.Diagnostics.ProcessStartInfo>>(ChildEnvironment.Start)
-            .AddSingleton(SindriJson.CreateOptions())
-            .AddDeferredKernelTelemetry(Telemetry(environment, clock))   // a client verb neither logs nor starts a span, so nothing starts until needed (#3727); an unknown AW_LOG_LEVEL still warns at once, as Compose's does
-            .AddSindriClientInfrastructure(environment);
 
     /// <summary>
     /// The environment function Composition passes to AddContextInfrastructure (context spec §4 "Secrets"): a name that is a

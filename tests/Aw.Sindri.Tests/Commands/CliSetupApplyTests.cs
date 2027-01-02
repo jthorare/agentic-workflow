@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text.Json;
 using Aw.Kernel.Testing;
@@ -5,7 +7,6 @@ using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
 using Aw.Sindri.Features.GetSetup;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Commands;
 

@@ -95,3 +95,4 @@ virtual Aw.Scrub.ScrubGitRunner.Invoke(string! repository, string![]! arguments,
 Aw.Scrub.DiffAddedLines
 static Aw.Scrub.DiffAddedLines.GitArgs(params System.ReadOnlySpan<string!> tail) -> string![]!
 static Aw.Scrub.DiffAddedLines.Parse(string! diff, Aw.Kernel.ErrorDefinition! unplaced) -> Aw.Kernel.Result<System.Collections.Generic.IReadOnlyList<(string! Path, int Line, string! Text)>!>!
+static Aw.Scrub.ScrubErrors.All.get -> System.Collections.Generic.IReadOnlyList<Aw.Kernel.ErrorDefinition!>!

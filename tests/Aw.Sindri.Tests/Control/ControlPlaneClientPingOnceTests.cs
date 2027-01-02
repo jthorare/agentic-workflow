@@ -1,8 +1,8 @@
+using Aw.Sindri.Client;
 using System.Net;
 using Aw.Kernel;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Control;

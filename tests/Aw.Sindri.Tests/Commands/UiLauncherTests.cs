@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Commands;
 
@@ -145,9 +146,9 @@ public sealed class UiLauncherTests
     [Fact, Trait("Lane", "unit")]
     public void Headless_has_no_opener_and_bare_sindri_opens_the_located_app()
     {
-        Assert.Null(CommandTable.UiOpener(headless: true, _ => "/nonexistent/sindri-ui"));
+        Assert.Null(LocalCommandTable.UiOpener(headless: true, _ => "/nonexistent/sindri-ui"));
 
-        var open = CommandTable.UiOpener(headless: false, n => n == UiLauncher.Variable ? "/nonexistent/sindri-ui" : null);
+        var open = LocalCommandTable.UiOpener(headless: false, n => n == UiLauncher.Variable ? "/nonexistent/sindri-ui" : null);
 
         Assert.NotNull(open);
         Assert.StartsWith("not found at /nonexistent/sindri-ui ", open(), StringComparison.Ordinal);

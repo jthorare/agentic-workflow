@@ -1,7 +1,7 @@
+using Aw.Sindri.Client;
 using System.Net;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host.Commands;
 using static Aw.Sindri.Tests.Commands.JobRig;
 
 namespace Aw.Sindri.Tests.Commands;

@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
@@ -6,7 +7,6 @@ using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Ledger;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Boards;
 

@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using Aw.Context.Core;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Eval;
@@ -7,6 +9,7 @@ using Aw.Context.Core.Sources;
 using Aw.Kernel.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Text;
 using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Tests.ContextCalls;

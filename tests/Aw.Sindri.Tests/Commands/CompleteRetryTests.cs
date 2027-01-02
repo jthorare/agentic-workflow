@@ -1,9 +1,10 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,8 +35,7 @@ public sealed class CompleteRetryTests : IDisposable
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
         var desk = new WorkflowDesk(client, TextReader.Null, _ => Task.FromResult(++_ensured <= downFor ? SindriErrors.NotRunning.With("the control plane went away") : null),
             launched ? static name => name == "AW_SINDRI_LAUNCH_SECRET" ? "a-secret" : null : null);
-        await using var services = new ServiceCollection().AddSingleton<TimeProvider>(_clock).BuildServiceProvider();
-        return await _clock.Drive(CompleteCommand.Run(_args, desk, services, new Output(_out, _error, SliceHarness.Json), Token));
+        return await _clock.Drive(CompleteCommand.Run(_args, desk, _clock, new Output(_out, _error, SliceHarness.Json), Token));
     }
 
     private static string CompletePath => $"/sindri/workflow/instances/{Uri.EscapeDataString("ITM-1/step/1")}/runs/{Uri.EscapeDataString("1.1")}/complete";

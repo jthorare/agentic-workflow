@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core.Mcp;
@@ -11,7 +12,7 @@ namespace Aw.Sindri.Host.Mcp;
 /// <summary>Push toolkit changes directly. Check the cached profile and local Executor metadata once per host while gateways are connected.</summary>
 internal sealed class McpCatalogEvents(McpCatalogChanges catalog, IApprovedProfile profile, ExecutorSettings executor, TimeProvider clock) : IDisposable
 {
-    internal const string Path = McpEndpoint.Path + "/catalog-stream";
+    internal const string Path = SindriRoutes.McpCatalogStream;
 
     private readonly SemaphoreSlim _monitor = new(1, 1);
 

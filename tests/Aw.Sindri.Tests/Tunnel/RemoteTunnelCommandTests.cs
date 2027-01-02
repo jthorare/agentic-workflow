@@ -1,5 +1,6 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Tunnel;
@@ -37,7 +38,7 @@ public sealed class RemoteTunnelCommandTests : IDisposable
         _ => null,
     };
 
-    private Task<int> Run(params string[] args) => CommandTable.Run(args, Environment, TimeProvider.System);
+    private Task<int> Run(params string[] args) => SindriProgram.Run(args, Environment, TimeProvider.System);
 
     [Theory, Trait("Lane", "integration")]
     [InlineData("connect")]

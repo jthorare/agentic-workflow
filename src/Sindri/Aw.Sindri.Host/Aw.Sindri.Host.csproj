@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- Aw.Sindri.Host (scaffolded by /new-package): the composition root and the minimal API endpoints
-       (one per slice). Framework-dependent entry point 'sindri' (.agents/rules/csharp-aot-di.md "AOT scope"; owner,
+       (one per slice). Framework-dependent entry point 'sindri-server' (.agents/rules/csharp-aot-di.md "AOT scope"; owner,
        2026-10-11, README X54): it hosts the Temporal worker through Aw.Sindri.Workflows, and the Temporal .NET SDK has
        no trimming or NativeAOT support (temporalio/sdk-dotnet#286), so this host is not an AwAotEntryPoint and never
        sets PublishAot. The only project that uses Infrastructure, in Composition. -->
@@ -19,7 +19,7 @@
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <AssemblyName>sindri</AssemblyName>
+    <AssemblyName>sindri-server</AssemblyName>
     <RootNamespace>Aw.Sindri.Host</RootNamespace>
   </PropertyGroup>
 
@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="../Aw.Sindri.Contracts/Aw.Sindri.Contracts.csproj" />
     <ProjectReference Include="../../Scrub/Aw.Scrub/Aw.Scrub.csproj" />
+    <ProjectReference Include="../Aw.Sindri.Client/Aw.Sindri.Client.csproj" />
     <ProjectReference Include="../Aw.Sindri.Core/Aw.Sindri.Core.csproj" />
     <ProjectReference Include="../Aw.Sindri.Features/Aw.Sindri.Features.csproj" />
     <ProjectReference Include="../Aw.Sindri.Infrastructure/Aw.Sindri.Infrastructure.csproj" />
@@ -74,6 +75,7 @@
     <InternalsVisibleTo Include="Aw.Sindri.Tests" />
     <!-- the answer and header types live below the root namespace, so Mcp can use them without a cycle back to it (#5757) -->
     <Using Include="Aw.Sindri.Host.Wire" />
+    <Using Include="Aw.Sindri.Client" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
   </ItemGroup>
   <ItemGroup>

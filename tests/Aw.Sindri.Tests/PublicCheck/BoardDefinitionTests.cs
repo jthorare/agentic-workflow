@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using System.Globalization;
 using Aw.Sindri.Core.Boards.Definitions;
 using Aw.Sindri.Infrastructure.Profile;

@@ -8,5 +8,5 @@ namespace Aw.Sindri.Infrastructure.Profile;
 internal sealed class HeavyCapSource(Func<string, string?> environment, string stateRoot) : IBoxLimitsSource
 {
     /// <inheritdoc/>
-    public BoxLimits Read() => HeavyCap.Read(environment, stateRoot);
+    public BoxLimits Read() => new(HeavySlots.Count(environment, stateRoot));
 }

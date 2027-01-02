@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;

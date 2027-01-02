@@ -1,5 +1,5 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Requests;

@@ -1,8 +1,8 @@
+using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Worktrees;
 

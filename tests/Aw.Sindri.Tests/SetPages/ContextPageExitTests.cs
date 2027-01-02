@@ -1,3 +1,4 @@
+using Aw.Sindri.Client;
 using System.Net;
 using Aw.Context.Core;
 using Aw.Sindri.Core.Jobs;
@@ -19,7 +20,7 @@ public sealed class ContextPageExitTests : IDisposable
     private async Task<int> Run(JobApi api, params string[] args)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();
-        var verbs = new ContextPageWriteVerbs(Client(api), _rig.Output(), _rig.Follower(api), services);
+        var verbs = new ContextPageWriteVerbs(JobRig.Client(api), _rig.Output(), _rig.Follower(api), services);
         return await verbs.Run(args, _rig.Interrupted, _rig.Again);
     }
 

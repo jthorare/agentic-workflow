@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
@@ -5,7 +7,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Features.CompleteStep;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,8 +76,7 @@ public sealed class CompleteWaitsOutRestartCheckTests : IDisposable
             CallerHeaders.For(new AgentSession(Terminal: true, Prover: false), InMemoryHumanTokenStore.WithToken(), _ => ValueTask.FromResult((RepoName?)null)), handler: api);
         var desk = new WorkflowDesk(client, TextReader.Null, Ensure,
             launched ? static name => name == "AW_SINDRI_LAUNCH_SECRET" ? "a-secret" : null : null);
-        await using var services = new ServiceCollection().AddSingleton<TimeProvider>(_clock).BuildServiceProvider();
-        var run = CompleteCommand.Run(Args(), desk, services, new Output(_out, _errorShared, SliceHarness.Json), Token);
+        var run = CompleteCommand.Run(Args(), desk, _clock, new Output(_out, _errorShared, SliceHarness.Json), Token);
         await Drive(run, started);
         return await run.WaitAsync(_realBound, TimeProvider.System, Token);   // why: a real bound; the fake clock stops moving once the drive ends
     }

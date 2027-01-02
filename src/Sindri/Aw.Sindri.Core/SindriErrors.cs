@@ -77,6 +77,9 @@ public static partial class SindriErrors
     /// <summary>SND-CLI-003: bad input: a malformed CLI argument or setting (a profile hash, AW_SINDRI_PORT), or an API request body or value the control plane refused (a 400).</summary>
     public static readonly ErrorDefinition InvalidInput = new("SND-CLI-003", ErrorKind.Invalid, "Invalid command input");
 
+    /// <summary>SND-CLI-004: 'sindri-server', which holds the control plane, isn't beside 'sindri', has no .NET runtime, or can't be run.</summary>
+    public static readonly ErrorDefinition ServerMissing = new("SND-CLI-004", ErrorKind.Unavailable, "Sindri's server program can't be run");
+
     /// <summary>SND-SCHED-001: a background service run failed.</summary>
     public static readonly ErrorDefinition ServiceFailed = new("SND-SCHED-001", ErrorKind.Unavailable, "A background service failed");
 
@@ -283,7 +286,7 @@ public static partial class SindriErrors
         LeaseHeld, LeaseLost, LeaseStale, ProfileMissing, ProfileInvalid, ProfileUnreadable, ProfileUnwritable, ModelKeyInvalid, ProfileHashMismatch,
         LedgerSchema, LedgerUnavailable, NotRunning, ApiTimeout, PortInUse, ApiNoCode, ApiInternal,
         CallerUnknown, OriginRefused, CommandBusy, AuthTokenRequired, AuthRefused, UnknownVerb, StartFailed,
-        InvalidInput, ServiceFailed, ViewsRebuilding, ViewsBehind, StreamsFull, ViewsStalled, BoardNotFound, GatewayOff, GatewayNoRepo, GatewayUnauthorized,
+        InvalidInput, ServerMissing, ServiceFailed, ViewsRebuilding, ViewsBehind, StreamsFull, ViewsStalled, BoardNotFound, GatewayOff, GatewayNoRepo, GatewayUnauthorized,
         GatewayRepoMismatch, RexUnavailable, ItemNotFound, ItemConflict, RequestInvalid, RequestsRateLimited, DecisionNotFound, DecisionInvalid,
         JobNotFound, JobConflict, JobInterrupted, JobsRateLimited, JobNotWaiting, JobStalled, ServiceNotFound, SecretNotStored, SecretPointerInvalid,
         SecretUnresolved, SecretFileUnsafe, IndexTokenUnresolved, IndexRepoUnreadable, IndexNotInProfile, IndexOnyxLeftover, IndexOnyxInProfile,

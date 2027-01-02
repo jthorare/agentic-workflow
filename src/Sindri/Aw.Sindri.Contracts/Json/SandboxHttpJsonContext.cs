@@ -6,4 +6,5 @@ namespace Aw.Sindri.Contracts.Json;
 [JsonSerializable(typeof(Sandbox.Http.CheckSandboxResponse))]
 [JsonSerializable(typeof(Sandbox.Http.ListDenialsResponse))]
 [JsonSerializable(typeof(Sandbox.Http.SandboxGhReadBody))]
+[JsonSerializable(typeof(Sandbox.Http.SandboxGhReadResponse))]
 public sealed partial class SandboxHttpJsonContext : JsonSerializerContext;

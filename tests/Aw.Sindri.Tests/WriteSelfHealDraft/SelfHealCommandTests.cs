@@ -1,4 +1,5 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Scrub;
 
@@ -38,7 +39,7 @@ public sealed class SelfHealCommandTests : IDisposable
     private Task<int> Run(string stdin, params string[] args)
     {
         Console.SetIn(new StringReader(stdin));
-        return CommandTable.Run(args, Environment, TimeProvider.System);
+        return SindriProgram.Run(args, Environment, TimeProvider.System);
     }
 
     [Fact, Trait("Lane", "integration")]

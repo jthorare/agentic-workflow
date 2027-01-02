@@ -46,6 +46,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-CHAT-009` | The agent's prompt reads letters as commands (vim keys) and did not go back to text, so nothing was typed. | Put the prompt back into insert mode in the agent's terminal, then send again. |
 | `SND-CLI-001` | Unknown command. | sindri help |
 | `SND-CLI-002` | Invalid arguments for this command. | Run `sindri help` and check the command's flags. |
+| `SND-CLI-004` | `sindri` starts its server and its offline verbs with `sindri-server`, which isn't beside it, has no .NET runtime, or can't be run. | Run `scripts/install-cs.sh` again. When the message names the runtime, install .NET 10 or set `DOTNET_ROOT` to it. |
 | `SND-CLI-900` | Unexpected internal error (a bug). | rerun with SINDRI_DEBUG=1 and report the output |
 | `SND-CODEIDX-001` | The profile's `index:` section has a bad key or value, or a repo's name can't be part of a file name. | Fix the key that the message starts with. An edit of the profile applies on save. |
 | `SND-CODEIDX-002` | Git can't read the repo. The folder is not a git repo, git refuses it as unsafe, a commit or branch is not in it, or git did not finish. | Check the path and the branch that you named. `git status` in that folder shows what git says. |

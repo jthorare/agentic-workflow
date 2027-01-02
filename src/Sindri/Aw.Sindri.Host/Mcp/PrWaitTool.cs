@@ -1,3 +1,4 @@
+using Aw.Sindri.Contracts.Routes;
 using System.Globalization;
 using System.Text.Json;
 using Aw.Kernel.Services;
@@ -14,7 +15,7 @@ namespace Aw.Sindri.Host.Mcp;
 internal static class PrWaitTool
 {
     /// <summary>The tool's name.</summary>
-    internal const string Name = "pr_wait";
+    internal const string Name = McpToolNames.PrWait;
 
     /// <summary>The tool.</summary>
     internal static Tool Tool { get; } = new()

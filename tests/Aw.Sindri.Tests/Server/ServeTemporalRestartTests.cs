@@ -1,3 +1,5 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Client.Adapters;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure;
@@ -53,8 +55,8 @@ public sealed class ServeTemporalRestartTests : IDisposable
         }
         finally
         {
-            var token = (await new FileHumanToken(Settings).Read(CancellationToken.None)).Value;
-            if (token is not null && (await new FileEndpoint(Settings, SliceHarness.Json).Read(CancellationToken.None)).Value is { } endpoint)
+            var token = (await new FileHumanToken(Settings.Paths()).Read(CancellationToken.None)).Value;
+            if (token is not null && (await new FileEndpoint(Settings.Paths(), SliceHarness.Json).Read(CancellationToken.None)).Value is { } endpoint)
             {
                 using var http = new HttpClient { BaseAddress = endpoint.Url, Timeout = TimeSpan.FromSeconds(30) };
                 using var request = Post("/sindri/stop", json: null, Human(token.Value));
@@ -77,7 +79,7 @@ public sealed class ServeTemporalRestartTests : IDisposable
 
     private async Task<ControlEndpoint> Recorded(Func<ControlEndpoint, bool> wanted, CancellationToken ct)
     {
-        var file = new FileEndpoint(Settings, SliceHarness.Json);
+        var file = new FileEndpoint(Settings.Paths(), SliceHarness.Json);
         ControlEndpoint? found = null;
         await Until(async () => (found = (await file.Read(ct)).Value) is { } read && wanted(read), "control.json never named the wanted dev server", ct);
         return found!;   // why: Until returns only once it was read

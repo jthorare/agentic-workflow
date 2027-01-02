@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Contracts.Routes;
 using System.Net;
 using System.Text;
 using Aw.Kernel;
@@ -6,7 +9,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.StopProcess;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,5 +96,5 @@ public sealed class CliClientTests : IDisposable
             handler: api);
 
     private Verbs Verbs(ControlPlaneClient client) =>
-        new(client, _probe, new Output(_out, _error, SliceHarness.Json), new ServiceCollection().BuildServiceProvider());
+        new(client, _probe, new Output(_out, _error, SliceHarness.Json));
 }

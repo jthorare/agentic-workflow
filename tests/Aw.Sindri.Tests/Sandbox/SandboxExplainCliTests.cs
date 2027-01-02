@@ -1,7 +1,8 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Json;
 using Aw.Sindri.Core.Sandbox.Plan;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Sandbox.Plan;
 using Req = Aw.Sindri.Testing.Sandbox.SandboxRequests;
@@ -61,7 +62,7 @@ public sealed class SandboxExplainCliTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Explain_reads_only_the_plan_file()
     {
-        var exit = await CommandTable.Run(["sandbox", "explain", "evil.example"], Environment(PlanFile()), TimeProvider.System);
+        var exit = await SindriProgram.Run(["sandbox", "explain", "evil.example"], Environment(PlanFile()), TimeProvider.System);
 
         var answer = SandboxPlanRenderer.Explain(SandboxPlannerTests.Build(Req.WriteScope), "evil.example");
         Assert.Equal(0, exit);
@@ -72,7 +73,7 @@ public sealed class SandboxExplainCliTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task The_plan_flag_wins_over_the_variable_and_a_command_may_be_several_words()
     {
-        var exit = await CommandTable.Run(["sandbox", "explain", "dotnet", "build", "--plan", PlanFile()], Environment(Path.Combine(_work.Path, "missing.json")), TimeProvider.System);
+        var exit = await SindriProgram.Run(["sandbox", "explain", "dotnet", "build", "--plan", PlanFile()], Environment(Path.Combine(_work.Path, "missing.json")), TimeProvider.System);
 
         Assert.Equal(0, exit);
         Assert.Contains("dotnet build", _out.ToString(), StringComparison.Ordinal);
@@ -81,7 +82,7 @@ public sealed class SandboxExplainCliTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task Json_carries_the_query_and_the_answer()
     {
-        var exit = await CommandTable.Run(["sandbox", "explain", "evil.example", "--json"], Environment(PlanFile()), TimeProvider.System);
+        var exit = await SindriProgram.Run(["sandbox", "explain", "evil.example", "--json"], Environment(PlanFile()), TimeProvider.System);
 
         Assert.Equal(0, exit);
         using var document = System.Text.Json.JsonDocument.Parse(_out.ToString());
@@ -92,7 +93,7 @@ public sealed class SandboxExplainCliTests : IDisposable
     [Fact, Trait("Lane", "integration")]
     public async Task No_plan_file_is_a_one_line_error_with_exit_2()
     {
-        var exit = await CommandTable.Run(["sandbox", "explain", "evil.example"], Environment(plan: null), TimeProvider.System);
+        var exit = await SindriProgram.Run(["sandbox", "explain", "evil.example"], Environment(plan: null), TimeProvider.System);
 
         Assert.Equal(2, exit);
         Assert.Empty(_out.ToString());
@@ -106,7 +107,7 @@ public sealed class SandboxExplainCliTests : IDisposable
         var file = Path.Combine(_work.Path, "broken.json");
         await File.WriteAllTextAsync(file, "{ not a plan", TestContext.Current.CancellationToken);
 
-        var exit = await CommandTable.Run(["sandbox", "explain", "evil.example", "--plan", file], Environment(plan: null), TimeProvider.System);
+        var exit = await SindriProgram.Run(["sandbox", "explain", "evil.example", "--plan", file], Environment(plan: null), TimeProvider.System);
 
         Assert.Equal(2, exit);
         Assert.StartsWith("SND-CLI-003 ", _error.ToString(), StringComparison.Ordinal);

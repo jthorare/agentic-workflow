@@ -1,6 +1,6 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Context.Core.Engine;
 using Aw.Context.Core.Map;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

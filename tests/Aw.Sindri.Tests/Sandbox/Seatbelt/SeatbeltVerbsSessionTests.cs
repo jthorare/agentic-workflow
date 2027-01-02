@@ -1,6 +1,7 @@
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Json;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Tests.Ledger;
 using Aw.Sindri.Tests.Sandbox.Plan;
@@ -42,7 +43,7 @@ public sealed class SeatbeltVerbsSessionTests : IDisposable
     {
         _ = Directory.CreateDirectory(Path.Combine(_home.Path, "auth"));
         await File.WriteAllTextAsync(Path.Combine(_home.Path, "auth", "human.token"), "a-human-token\n", TestContext.Current.CancellationToken);   // a launched session never calls as a human, whatever it can read
-        return await CommandTable.Run(args, Environment, TimeProvider.System, services => services.AddSindriPlatformSandbox(Environment, linux: false, uid: 501, mac: true));
+        return await SindriProgram.Run(args, Environment, TimeProvider.System, services => services.AddSindriPlatformSandbox(Environment, linux: false, uid: 501, mac: true));
     }
 
     [Fact]

@@ -1,7 +1,7 @@
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Remote;
 using Aw.Sindri.Features.RemoteAccess;
-using Aw.Sindri.Host.Commands;
 
 namespace Aw.Sindri.Tests.Remote;
 
@@ -174,7 +174,7 @@ public sealed class RemoteVerbsTests
 
     [Fact]
     public void The_remote_verbs_only_call_the_api() =>
-        Assert.Equal(CliComposition.Client, CliCompositions.For(["remote", "status"]));
+        Assert.Equal(CliRoute.Here, CliRoutes.Of(["remote", "status"]));
 
     private static string At(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
 }

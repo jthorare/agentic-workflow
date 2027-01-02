@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using System.Diagnostics;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;

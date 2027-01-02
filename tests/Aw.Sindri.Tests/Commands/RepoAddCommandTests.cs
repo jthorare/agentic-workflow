@@ -1,4 +1,4 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Commands;
@@ -28,7 +28,7 @@ public sealed class RepoAddCommandTests : IDisposable
 
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
-    private Task<int> Run(params string[] args) => CommandTable.Run(args, Environment, TimeProvider.System);
+    private Task<int> Run(params string[] args) => SindriProgram.Run(args, Environment, TimeProvider.System);
 
     [Fact, Trait("Lane", "integration")]
     public async Task Repo_add_with_no_control_plane_is_exit_1_and_says_sindri_is_not_running()

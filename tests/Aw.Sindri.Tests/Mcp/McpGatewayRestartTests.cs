@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Mcp;
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Mcp;

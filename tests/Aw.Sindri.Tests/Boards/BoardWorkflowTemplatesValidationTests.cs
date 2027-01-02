@@ -1,3 +1,6 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
+using Aw.Sindri.Client.Adapters;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;

@@ -1,3 +1,4 @@
+using Aw.Sindri.Client.Adapters;
 using System.Globalization;
 using System.Net;
 using System.Text;

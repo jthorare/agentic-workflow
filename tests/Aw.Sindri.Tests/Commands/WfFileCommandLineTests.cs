@@ -1,3 +1,5 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Json;
@@ -6,7 +8,6 @@ using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.ApplyWorkflowOps;
 using Aw.Sindri.Features.CreateWorkflow;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,12 +88,11 @@ public sealed class WfFileCommandLineTests : IDisposable
         return file;
     }
 
-    private Task<int> Run(Api api, params string[] args) => CommandTable.Run(args, name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System, services =>
+    private Task<int> Run(Api api, params string[] args) => SindriProgram.Run(args, name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System, cli: services => services with
     {
-        var up = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3));
-        _ = services.Replace(ServiceDescriptor.Singleton<IControlPlaneProbe>(up))
-            .Replace(ServiceDescriptor.Singleton<HttpMessageHandler>(api))
-            .Replace(ServiceDescriptor.Singleton<IHumanTokenStore>(InMemoryHumanTokenStore.WithToken()));
+        Probe = FakeControlPlaneProbe.For(new ControlEndpoint(new Uri("http://127.0.0.1:7410"), 42, 3), new Ping(42, 3)),
+        Handler = api,
+        Tokens = InMemoryHumanTokenStore.WithToken(),
     });
 
     private sealed class Api(string body) : HttpMessageHandler

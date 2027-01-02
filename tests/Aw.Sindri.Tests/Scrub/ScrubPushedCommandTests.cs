@@ -1,8 +1,10 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Scrub;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,7 +53,7 @@ public sealed class ScrubPushedCommandTests : IDisposable
     [InlineData("SND-SCRUB-008", 2)]
     public async Task A_refusal_prints_its_code_and_never_exits_0(string code, int expected)
     {
-        var error = SindriErrors.All.Single(e => e.Code == code).With("details");
+        var error = ScrubErrors.All.Single(e => e.Code == code).With("details");
 
         var exit = await Run(new Recorder(error), "scrub", "--pushed", Sha);
 
@@ -82,8 +84,9 @@ public sealed class ScrubPushedCommandTests : IDisposable
         Assert.Contains("SND-SCRUB-008", line, StringComparison.Ordinal);
     }
 
-    private Task<int> Run(Recorder service, params string[] args) =>
-        CommandTable.Run(args, name => name == "AW_SINDRI_HOME" ? _home.Path : null, TimeProvider.System, services => services.AddScoped<IService<ScrubRequest, ScrubResponse>>(_ => service));
+    // why not through CommandTable: it runs the real scan, whose --install-pre-commit writes the hook of the repo the tests run in
+    private static Task<int> Run(Recorder service, params string[] args) =>
+        new ScrubCommand(service, new Output(Console.Out, Console.Error, SliceHarness.Json), Console.In).Run(args[1..], CancellationToken.None);
 
     private sealed class Recorder(Result<ScrubResponse> answer) : IService<ScrubRequest, ScrubResponse>
     {

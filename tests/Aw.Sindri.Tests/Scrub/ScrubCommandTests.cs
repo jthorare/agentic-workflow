@@ -1,8 +1,10 @@
+using Aw.Sindri.Client;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
 using Aw.Scrub;
-using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,8 +37,9 @@ public sealed class ScrubCommandTests : IDisposable
 
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
-    private Task<int> Run(Recorder service, params string[] args) =>
-        CommandTable.Run(args, Environment, TimeProvider.System, services => services.AddScoped<IService<ScrubRequest, ScrubResponse>>(_ => service));
+    // why not through CommandTable: it runs the real scan, whose --install-pre-commit writes the hook of the repo the tests run in
+    private static Task<int> Run(Recorder service, params string[] args) =>
+        new ScrubCommand(service, new Output(Console.Out, Console.Error, SliceHarness.Json), Console.In).Run(args[1..], CancellationToken.None);
 
     [Fact, Trait("Lane", "integration")]
     public async Task Bare_scrub_passes_standard_input_and_prints_what_comes_back()
@@ -98,7 +101,7 @@ public sealed class ScrubCommandTests : IDisposable
     [InlineData("SND-SCRUB-005")]
     public async Task The_other_refusals_print_their_code_and_exit_2(string code)
     {
-        var error = SindriErrors.All.Single(e => e.Code == code).With("details");
+        var error = ScrubErrors.All.Single(e => e.Code == code).With("details");
 
         var exit = await Run(new Recorder(error), "scrub", "--install-pre-commit");
 
@@ -123,7 +126,7 @@ public sealed class ScrubCommandTests : IDisposable
     [Fact, Trait("Lane", "unit")]
     public void The_four_scrub_refusals_are_in_the_error_catalogue_and_the_guard_proof_code_is_unchanged()
     {
-        var codes = SindriErrors.All.Select(static e => e.Code).ToList();
+        var codes = ScrubErrors.All.Select(static e => e.Code).ToList();
 
         Assert.Subset(codes.ToHashSet(StringComparer.Ordinal), new HashSet<string>(["SND-SCRUB-002", "SND-SCRUB-003", "SND-SCRUB-004", "SND-SCRUB-005"], StringComparer.Ordinal));
         Assert.Equal("SND-SCRUB-002", ScrubErrors.StagedSecrets.Code);

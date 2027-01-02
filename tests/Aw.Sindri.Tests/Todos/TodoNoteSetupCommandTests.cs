@@ -1,4 +1,5 @@
-using Aw.Sindri.Host.Commands;
+using Aw.Sindri.Tests.Commands;
+using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Todos;
@@ -36,7 +37,7 @@ public sealed class TodoNoteSetupCommandTests : IDisposable
 
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, "AW_SINDRI_LAUNCH" => _launch, _ => null };
 
-    private Task<int> Run(params string[] args) => CommandTable.Run(args, Environment, TimeProvider.System);
+    private Task<int> Run(params string[] args) => SindriProgram.Run(args, Environment, TimeProvider.System);
 
     private Task<string> Profile_() => File.ReadAllTextAsync(ProfilePath, TestContext.Current.CancellationToken);
 

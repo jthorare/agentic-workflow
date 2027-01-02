@@ -26,6 +26,6 @@
     <InternalsVisibleTo Include="Aw.Sindri.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Engine.Tests" />
     <InternalsVisibleTo Include="Aw.Sindri.Testing" />
-    <InternalsVisibleTo Include="sindri" />
+    <InternalsVisibleTo Include="sindri-server" />
   </ItemGroup>
 </Project>
