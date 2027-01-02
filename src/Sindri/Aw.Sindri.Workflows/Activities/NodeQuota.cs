@@ -13,14 +13,19 @@ internal sealed class NodeQuota(IEnumerable<IUsageLimitReader> readers, ILaunchU
     internal async ValueTask<NodeUsage> Sample(LaunchRequest request, ProviderUsageLimit limit, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var fraction = limit.State == UsageLimitState.Ok
-            ? limit.Windows.Where(window => window.ResetsAt is null || window.ResetsAt > now).Max(static window => window.UsedPct) / 100
-            : null;
+        var fraction = limit.State == UsageLimitState.Ok ? Used(limit.Windows, now) : null;
         var previous = request.Resume is { } session
             ? await usage.OfSession(request.Agent, session, cancellationToken).ConfigureAwait(false)
             : null;
         var current = previous is null ? null : request.Step?.Model ?? ModelTokens.Dominant(previous);
         var cached = previous?.FirstOrDefault(row => string.Equals(row.Model, current, StringComparison.Ordinal))?.CacheRead ?? 0;
         return new NodeUsage(fraction, current, cached);
+    }
+
+    // why: when every window has started over, the whole allotment is back. That is known, so it must not read as "can't say" and stop the step.
+    private static double? Used(IReadOnlyList<UsageWindow> windows, DateTimeOffset now)
+    {
+        var open = windows.Where(window => window.ResetsAt is null || window.ResetsAt > now).ToList();
+        return open.Count == 0 && windows.Count > 0 ? 0 : open.Max(static window => window.UsedPct) / 100;
     }
 }
