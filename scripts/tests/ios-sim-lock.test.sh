@@ -17,7 +17,7 @@ mkdir -p "$R/scripts" "$R/$(dirname "$P")"; cp "$ROOT/scripts/ios-sim.sh" "$R/sc
 mkdir -p "$R/config"; cp -R "$ROOT/config/lib" "$R/config/"; unset AW_STATE_DIR AW_IOS_SIM_LOCK_HELD AW_IOS_SIM_LOCK_TIMEOUT
 echo '{"sdk":{"version":"10.0.403"}}' >"$R/global.json"; echo '<Project/>' >"$R/$P"
 set_state() { sed 's/\("udid":"'"$1"'"[^}]*"state":"\)[^"]*/\1'"$2/" "$F/devices.json" >"$T/d.json" && cp "$T/d.json" "$F/devices.json"; }
-LOCK=$MAC/home/.agentic-workflow/locks/ios-sim
+LOCK=$(HOME="$MAC/home" aw_sim_lock)
 sim() { mac_run "$MAC_BASH" "$R/scripts/ios-sim.sh" "$@"; }
 
 echo "== one simulator at a time"
