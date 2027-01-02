@@ -10,7 +10,7 @@ internal sealed partial class WorkshopPageViewModel
     [
         nameof(Missing), nameof(IsMissing), nameof(IsEmpty), nameof(IsPageShown), nameof(IsFailed), nameof(FailedTitle), nameof(FailedReason), nameof(IsLoading),
         nameof(HasLine), nameof(CanOpen), nameof(CanReload), nameof(CanGoBack), nameof(CanGoForward), nameof(IsOpenMain),
-        nameof(CanMark),
+        nameof(CanMark), nameof(IsTwo), nameof(CanSplit),
     ];
 
     private bool _isRefusal;

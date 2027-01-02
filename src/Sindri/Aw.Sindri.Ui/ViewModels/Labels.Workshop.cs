@@ -135,4 +135,20 @@ internal static partial class Labels
 
     // A mailto: link has a host too, but it names no site.
     private static bool NamesSite(Uri address) => address.Host.Length > 0 && address.AbsoluteUri.Contains("://", StringComparison.Ordinal);
+
+    /// <summary>The button that opens the app a second time beside the first (parity row 124).</summary>
+    public const string WorkshopTwo = "Two sign-ins";
+
+    /// <summary>What the button does.</summary>
+    public const string WorkshopTwoHint = "Show the app twice, side by side. Each side signs in on its own.";
+
+    /// <summary>The left page while two show.</summary>
+    public const string WorkshopSignInA = "Sign-in A";
+
+    /// <summary>The right page while two show.</summary>
+    public const string WorkshopSignInB = "Sign-in B";
+
+    internal const string WorkshopSecondStopped = "The page of sign-in B stopped. Choose Two sign-ins to open it again.";
+
+    internal static string WorkshopSecondFailed(string? reason) => "Sign-in B couldn't load the page" + (string.IsNullOrWhiteSpace(reason) ? "." : $": {reason}");
 }

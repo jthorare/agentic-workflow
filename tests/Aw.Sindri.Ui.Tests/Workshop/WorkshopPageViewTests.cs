@@ -86,6 +86,31 @@ public sealed class WorkshopPageViewTests : FrameHost
     }
 
     [Fact]
+    public Task Two_sign_ins_show_the_app_side_by_side_at_one_width() => OnWorkshop((window, _) =>
+    {
+        OpenByKeyboard(window);
+        var first = Named<WebSurface>(window, "WorkshopSurface");
+        var wide = first.Bounds.Width;
+
+        Named<Button>(window, "WorkshopTwo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        var second = Named<WebSurface>(window, "WorkshopSecondSurface");
+        Assert.NotNull(TopLevel.GetTopLevel(Page.Surface));
+        Assert.True(Visible(window, "WorkshopSignInA"));
+        Assert.Equal(first.Bounds.Width, second.Bounds.Width, precision: 0);
+        Assert.True(first.Bounds.Width < (wide / 2) + 1);
+        Frame(window, "two", "workshop-");
+
+        Named<Button>(window, "WorkshopTwo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+
+        Assert.False(Visible(window, "WorkshopSecond"));
+        Assert.Equal(wide, first.Bounds.Width, precision: 1);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task The_address_has_the_focus_and_Enter_opens_it() => OnWorkshop((window, _) =>
     {
         Assert.True(Named<TextBox>(window, "WorkshopAddress").IsFocused);
