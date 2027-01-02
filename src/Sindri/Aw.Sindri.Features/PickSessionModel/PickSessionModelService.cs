@@ -10,7 +10,10 @@ using Aw.Sindri.Core.Sessions;
 
 namespace Aw.Sindri.Features.PickSessionModel;
 
-/// <summary>Keeps a person's pick in the launch's switch request. The step's watch closes the session at the end of its turn, and the workflow starts the picked agent in the same worktree.</summary>
+/// <summary>
+/// Keeps a person's pick in the launch's switch request. The step's watch closes the session at the end of its turn, and the workflow
+/// starts the picked agent in the same worktree.
+/// </summary>
 /// <param name="snapshot">The live sessions.</param>
 /// <param name="picks">Whether the session's agent can be replaced.</param>
 /// <param name="files">Holds the request.</param>

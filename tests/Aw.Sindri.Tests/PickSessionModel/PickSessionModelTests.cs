@@ -15,7 +15,10 @@ using Aw.Sindri.Tests.Views;
 
 namespace Aw.Sindri.Tests.PickSessionModel;
 
-/// <summary>POST and DELETE /sindri/sessions/{provider}/{id}/model-pick (issue 5696): a pick waits for the turn's end, the owner alone makes it, and a session that can't switch says why.</summary>
+/// <summary>
+/// POST and DELETE /sindri/sessions/{provider}/{id}/model-pick (issue 5696): a pick waits for the turn's end, the owner alone makes it, and
+/// a session that can't switch says why.
+/// </summary>
 [Lane(TestLane.Unit)]
 public sealed class PickSessionModelTests
 {
@@ -36,7 +39,8 @@ public sealed class PickSessionModelTests
 
     private SessionPicks Picks => new(_r.LaunchViews, _r.Files, _runs, _workflows);
 
-    private PickSessionModelService Service => new(_r.Snapshot, Picks, _r.Files, new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex]), _checks, _models, _r.Base.Callers);
+    private PickSessionModelService Service => new(
+        _r.Snapshot, Picks, _r.Files, new AgentCatalog([AgentEntries.ClaudeCode, AgentEntries.Codex]), _checks, _models, _r.Base.Callers);
 
     private CancelModelPickService Cancel => new(_r.Snapshot, Picks, _r.Files, _r.Base.Callers);
 

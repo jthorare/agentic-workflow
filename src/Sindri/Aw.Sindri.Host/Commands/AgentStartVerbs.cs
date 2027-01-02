@@ -10,7 +10,8 @@ using Aw.Sindri.Features.StartSession;
 namespace Aw.Sindri.Host.Commands;
 
 /// <summary>
-/// 'sindri agents start --repo R --agent A [--model M] [--prompt T] [--worktree] [--act-id ID] [--json]' and 'sindri agents worktree remove &lt;actId&gt; [--json]' (agents spec §15.8, A7): clients of POST /sindri/sessions and
+/// 'sindri agents start --repo R --agent A [--model M] [--prompt T] [--worktree] [--act-id ID] [--json]' and
+/// 'sindri agents worktree remove &lt;actId&gt; [--json]' (agents spec §15.8, A7): clients of POST /sindri/sessions and
 /// DELETE /sindri/sessions/{actId}/worktree. They need the control plane and never start it. Exit 0 when started or removed, 1 when the control plane is down or the call was refused, 2 on a usage error.
 /// Without --act-id the start makes one (12 characters of 0-9 and a-f). The plain output adds the command that attaches a terminal to the new session.
 /// </summary>

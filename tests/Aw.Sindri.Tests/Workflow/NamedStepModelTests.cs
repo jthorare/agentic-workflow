@@ -40,7 +40,8 @@ public sealed class NamedStepModelTests
     {
         _ = await _slice.HoldLease();
         var config = new RunAgentConfig("web", [], _agent.Value, brief, new Dictionary<string, string>(StringComparer.Ordinal), TimeSpan.FromMinutes(30), [], Wall: null) { Model = model };
-        var request = RunAgentLaunches.RequestFor(_address, new AgentStepTarget(A.FirstItemId, _agent, "/work/web", RepoName.From("web")), config, brief, []) with { ModelPreferred = preferred };
+        var target = new AgentStepTarget(A.FirstItemId, _agent, "/work/web", RepoName.From("web"));
+        var request = RunAgentLaunches.RequestFor(_address, target, config, brief, []) with { ModelPreferred = preferred };
         var picker = new ModelPicker(new FakeModelPickSettings { Settings = settings }, catalog ?? _catalog, new FakeModelPickHistory(), _judge, new ModelPickStore(_slice.Store, _slice.Held, _slice.Events), _slice.Clock);
         var recorder = new AgentLaunchRecorder(_slice.Store, _slice.Held, _slice.Events, new LaunchLiveness(), _slice.Clock);
         var starting = new AgentLaunchStart(

@@ -45,7 +45,10 @@ public sealed record LaunchRequest(
     /// <summary>The original task's floor when a timer replaces the brief with its reminder.</summary>
     public ModelTier OriginalFloor { get; init; }
 
-    /// <summary>True when a person picked the step's model for a running step: a risk floor, a cap or a pin then replaces it, where a model the workflow names is refused.</summary>
+    /// <summary>
+    /// True when a person picked the step's model for a running step: a risk floor, a cap or a pin then replaces it, where a model the
+    /// workflow names is refused.
+    /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool ModelPreferred { get; init; }
 

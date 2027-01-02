@@ -38,7 +38,8 @@ internal static class ServiceRows
         new(ActionId.From("RemoveSessionWorktree"), typeof(RemoveSessionWorktreeRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: true, ReadsViews: false, Shortcut: null,
             "DELETE", "/sindri/sessions/{actId}/worktree", ShellRows.Form("sindri agents worktree remove <actId>"), "ready"),
-        // why: owner-only on both, so an agent session can't put another agent in a step's place. The pick of an agent has no CLI verb: the forms name the nearest ones, a switch to the other agent and the read that shows what waits
+        // why: owner-only on both, so an agent session can't put another agent in a step's place. The pick of an agent has no CLI verb:
+        // the forms name the nearest ones, a switch to the other agent and the read that shows what waits
         new(ActionId.From("PickSessionModel"), typeof(PickSessionModelRequest), Variant: null, ActionClass.Desk, ServiceGrants: [],
             NeedsTerminal: false, SelfAudited: false, Destructive: false, ReadsViews: false, Shortcut: null,
             "POST", "/sindri/sessions/{provider}/{id}/model-pick",

@@ -4,7 +4,10 @@ using Aw.Sindri.Ui.ViewModels.Controls;
 
 namespace Aw.Sindri.Ui.ViewModels.Agents;
 
-/// <summary>The agent and model in the session's header (<see cref="SessionSheetViewModel"/>, continued; issue 5696): a pick waits for the turn to end, and can be taken back until then.</summary>
+/// <summary>
+/// The agent and model in the session's header (<see cref="SessionSheetViewModel"/>, continued; issue 5696): a pick waits for the turn to
+/// end, and can be taken back until then.
+/// </summary>
 internal sealed partial class SessionSheetViewModel
 {
     private SessionModelPickView? _pick;

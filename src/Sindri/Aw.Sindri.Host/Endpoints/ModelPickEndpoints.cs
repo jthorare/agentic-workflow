@@ -5,7 +5,10 @@ using Aw.Sindri.Features.PickSessionModel;
 
 namespace Aw.Sindri.Host.Endpoints;
 
-/// <summary>POST and DELETE /sindri/sessions/{provider}/{id}/model-pick (issue 5696): pick the agent and model of a workflow step's next turn, and take the pick back. The owner only; the services refuse everyone else.</summary>
+/// <summary>
+/// POST and DELETE /sindri/sessions/{provider}/{id}/model-pick (issue 5696): pick the agent and model of a workflow step's next turn, and
+/// take the pick back. The owner only; the services refuse everyone else.
+/// </summary>
 internal static class ModelPickEndpoints
 {
     internal static RouteGroupBuilder MapModelPick(this RouteGroupBuilder group)
