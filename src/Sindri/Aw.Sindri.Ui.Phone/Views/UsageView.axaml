@@ -43,6 +43,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      <TextBlock Classes="phone-caption" Text="{Binding KeptLine}" TextWrapping="Wrap" IsVisible="{Binding KeptLine, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <v:TitleText Classes="phone-heading" Text="Nobody is out of usage" IsVisible="{Binding IsEmpty}" />
       <v:TitleText Classes="phone-heading" Text="{Binding Unseen}" TextWrapping="Wrap" IsVisible="{Binding Unseen, Converter={x:Static ObjectConverters.IsNotNull}}" />
       <TextBlock Classes="phone-text" Text="{Binding UnseenNext}" TextWrapping="Wrap" IsVisible="{Binding UnseenNext, Converter={x:Static ObjectConverters.IsNotNull}}" />

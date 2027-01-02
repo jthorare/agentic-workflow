@@ -1,6 +1,7 @@
 using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
+using Aw.Sindri.Ui.Phone.Snapshots;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
@@ -54,6 +55,9 @@ internal sealed record PhoneTabContext(
 
     /// <summary>Gets the folder that keeps what was typed into chats and not sent, or null on a phone that keeps none.</summary>
     public string? ChatFolder { get; init; }
+
+    /// <summary>Gets what the tabs of this computer showed last, or null where none of it is kept.</summary>
+    public ComputerSnapshots? Snapshots { get; init; }
 
     /// <summary>Gets the way to a question in Needs You.</summary>
     public NeedsYouDoor NeedsYou { get; } = new();

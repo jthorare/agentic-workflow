@@ -2,6 +2,7 @@ using Aw.RemoteLink.Core;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Phone.Platform;
 using Aw.Sindri.Ui.Phone.Sindri;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
@@ -41,6 +42,7 @@ internal sealed partial class PhoneScreens
             Calls,
             Pages,
             Live,
+            book.Snapshots,
             ports.Clock));
         _computers = new ComputersViewModel(Add, Fill, openLock, SeenSetAside);
         (_session.Listener, _session.KeyGoes, _session.PasswordGoes) = (OnLink, _book.NoteKeyMayBeThere, _book.NotePasswordGoes);
@@ -79,6 +81,7 @@ internal sealed partial class PhoneScreens
                 () => _book.Find(computer.Id)?.StartSent,
                 sent => _book.NoteStartSent(computer.Id, sent)),
             ChatFolder = _ports.Store.ChatFolder,
+            Snapshots = new ComputerSnapshots(_book.Snapshots, computer.Id.Value),
         };
         List<PhonePage> pages = [.. _tabs.Select(kind => kind.Page(context))];
         context.Select = id => show(pages.Single(p => p.Id == id));
@@ -125,6 +128,7 @@ internal sealed partial class PhoneScreens
     /// <summary>The lock closed every link: a screen that followed one that was never up has nothing to show any more.</summary>
     internal void Locked()
     {
+        _link.Locked();
         if (_opened is null && !_session.WasConnected)
         {
             ShowComputers();
@@ -160,6 +164,17 @@ internal sealed partial class PhoneScreens
         }
 
         return Start(saved.Computer, _session.Connect);
+    }
+
+    /// <summary>The app was opened: the computer that was connected last comes up with what its tabs showed then, and connects. Without that the list stays.</summary>
+    /// <returns>Ends when the link rests.</returns>
+    internal Task OpenLast()
+    {
+        var last = _book.Data.Computers.Where(static c => c is { HasKey: true, LastConnected: not null }).MaxBy(static c => c.LastConnected);
+        return last is not null && ReferenceEquals(Screen, _computers) && _session.Current is null
+            && _book.Snapshots.Has<BoardsSnapshot>(last.Computer.Id.Value)
+            ? Start(last.Computer, _session.Connect)
+            : Task.CompletedTask;
     }
 
     internal Task ConnectForNavigation(ComputerId id) => _book.Find(id) is { HasKey: true } saved

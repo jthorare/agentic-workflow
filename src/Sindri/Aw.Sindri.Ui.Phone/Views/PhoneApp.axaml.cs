@@ -70,6 +70,9 @@ public sealed class PhoneApp : Application
     /// <returns>Ends when nothing secret is held any more.</returns>
     public Task Leave() => _phone?.Leave() ?? Task.CompletedTask;
 
+    /// <summary>The app is in front of a person: call it each time that it becomes active. Only the first time does anything.</summary>
+    public void Launched() => _phone?.Launched();
+
     /// <summary>The app is on the screen again.</summary>
     /// <returns>Ends when the link was told.</returns>
     public Task Return() => _phone?.Return() ?? Task.CompletedTask;

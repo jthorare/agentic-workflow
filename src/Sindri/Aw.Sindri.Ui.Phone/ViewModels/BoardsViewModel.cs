@@ -3,13 +3,15 @@ using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Ui.Api;
 using Aw.Sindri.Ui.Api.Boards;
+using Aw.Sindri.Ui.Phone.Snapshots;
 using Aw.Sindri.Ui.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
 /// <summary>
-/// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. Nothing is kept on disk. A move is sent once per
-/// tap, and the board is read again whatever came back. A card opens as its own page, beside the list on the open phone.
+/// The Boards tab: one board, one column at a time. What was read stays on the screen while the link is gone. The board that showed last is kept for the next
+/// start, to look at only, see <see cref="SnapshotCache"/>. A move is sent once per tap, and the board is read again whatever came
+/// back. A card opens as its own page, beside the list on the open phone.
 /// </summary>
 internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 {
@@ -30,8 +32,10 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     /// <param name="address">Where it answers now.</param>
     /// <param name="doors">Where a card leads to outside this tab.</param>
     /// <param name="clock">Times the reads of the shown card.</param>
-    internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null)
+    /// <param name="snapshots">What this phone kept of the computer, or null.</param>
+    internal BoardsViewModel(ISindriApi api, Func<Uri> address, BoardDoors? doors = null, TimeProvider? clock = null, ComputerSnapshots? snapshots = null)
     {
+        _snapshots = snapshots ?? ComputerSnapshots.None;
         (_api, _address, _doors, _clock) = (api, address, doors ?? new BoardDoors(static (_, _) => { }, new NeedsYouDoor()), clock ?? TimeProvider.System);
         _taps = new CardTaps(Move, OpenTerminal, _doors.NeedsYou.Open)
         {
@@ -51,6 +55,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         };
         Reload = new PhoneCommand(Load);
         _doors.NeedsYou.Changed = ShowWaiting;   // why: the two tabs are read side by side, so what waits may come after the cards
+        ShowKept();
     }
 
     /// <summary>Gets the shown column's cards as a list with the picked one beside it.</summary>
@@ -119,6 +124,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     internal async Task Load()
     {
         var generation = ++_generation;
+        var turn = _snapshots.Turn;
         IsLoading = _board is null;
         var listing = _api.ListBoards(_address(), CancellationToken.None);
         var early = Early();   // beside the list, not after it: one round trip less on every read but the first
@@ -146,12 +152,12 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         _boardId = _all.FirstOrDefault(b => string.Equals(b.Id, _boardId, StringComparison.Ordinal))?.Id ?? (_all.Count > 0 ? _all[0].Id : null);
         if (_boardId is null)
         {
-            (_board, IsLoading, Problem) = (null, false, null);
+            (_board, IsLoading, Problem, Kept) = (null, false, null, null);
             Show();
             return;
         }
 
-        await ReadBoard(_boardId, generation, early).ConfigureAwait(true);
+        await ReadBoard(_boardId, generation, turn, early).ConfigureAwait(true);
         OpenRequestedCard(generation);
     }
 
@@ -159,7 +165,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
     private (string Id, Task<Result<BoardsView>> Read)? Early() =>
         _boardId is { } shown ? (shown, _api.GetBoard(_address(), shown, CancellationToken.None)) : null;
 
-    private async Task ReadBoard(string board, int generation, (string Id, Task<Result<BoardsView>> Read)? early = null)
+    private async Task ReadBoard(string board, int generation, int turn, (string Id, Task<Result<BoardsView>> Read)? early = null)
     {
         var asked = early is { } sent && string.Equals(sent.Id, board, StringComparison.Ordinal) ? sent.Read : _api.GetBoard(_address(), board, CancellationToken.None);
         var read = await asked.ConfigureAwait(true);
@@ -176,7 +182,8 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         }
 
         _looks.Clear();
-        (_board, Problem) = (read.Value.Board, null);
+        (_board, Problem, Kept) = (read.Value.Board, null, null);
+        KeepBoard(turn);
         var before = Shown;
         Show();
         if (before is not null && ReferenceEquals(before, Shown))
@@ -208,6 +215,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
         ShowGlance(_board);
         Pills = LeftBehind is null ? Columns : [.. Columns, LeftBehind];
         ShowCards(Listed());
+        TellCards();
         Panes.Update();
         ShowWords();
         ShowKanban();
@@ -270,7 +278,7 @@ internal sealed partial class BoardsViewModel : ObservableObject, IPhoneTab
 
     private async Task Move(PhoneBoardCard shown, string column)
     {
-        if (_moving || shown.Facts.Stored is not { } card)
+        if (_moving || Kept is not null || shown.Facts.Stored is not { } card)
         {
             return;
         }
