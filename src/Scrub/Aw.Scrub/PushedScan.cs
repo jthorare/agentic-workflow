@@ -54,7 +54,10 @@ internal sealed class PushedScan(GitOutgoingCommits commits, GitDiffContent diff
 
         return found.Count == 0
             ? new ScrubResponse("No secrets in the pushed commits.\n")
-            : ScrubErrors.PushedSecrets.With($"refused: {found.Count} likely secret(s) in the commits this push would send. Take each one out of the commit's history (rewrite the commit that added it: a later commit that deletes it still sends it) and rotate it:\n{string.Join('\n', found)}");
+            : ScrubErrors.PushedSecrets.With(
+                $"refused: {found.Count} likely secret(s) in the commits this push would send. Take each one out of the commit's history "
+                + "(rewrite the commit that added it: a later commit that deletes it still sends it) "
+                + $"and rotate it:\n{string.Join('\n', found)}");
     }
 
     // The commits of every pushed ref, each once.

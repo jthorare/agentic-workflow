@@ -1,5 +1,4 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure.Confinement;

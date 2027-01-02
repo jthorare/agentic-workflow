@@ -4,7 +4,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Worktrees;
 using Aw.Sindri.Features.ListWorktrees;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing;
 using Microsoft.Extensions.Time.Testing;
 

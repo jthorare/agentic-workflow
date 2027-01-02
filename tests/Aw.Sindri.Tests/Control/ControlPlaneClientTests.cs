@@ -2,7 +2,6 @@ using Aw.Sindri.Client;
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Testing;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Control;
 

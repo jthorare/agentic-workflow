@@ -1,4 +1,3 @@
-using Aw.Kernel.Testing;
 using Aw.Sindri.Cli.Adapters;
 using Aw.Sindri.Cli.Text;
 using Aw.Sindri.Client.Adapters;

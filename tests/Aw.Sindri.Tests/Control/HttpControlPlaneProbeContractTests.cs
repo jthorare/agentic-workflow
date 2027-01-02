@@ -2,7 +2,6 @@ using Aw.Sindri.Client.Adapters;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 
 namespace Aw.Sindri.Tests.Control;

@@ -1,6 +1,5 @@
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Tests.Profile;
 
 namespace Aw.Sindri.Tests.AddRepo;

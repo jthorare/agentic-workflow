@@ -5,8 +5,6 @@ using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Server;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Auth;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Infrastructure.Ledger;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Callers;

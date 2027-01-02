@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Aw.Sindri.Cli.Commands.SetupApply;
-using Aw.Sindri.Client;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Profile;
 

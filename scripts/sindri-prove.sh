@@ -39,8 +39,8 @@
 # A home under the temp root gets the marker file .prover-scratch (setup-once spec §4 item 6), which lets human:prover confirm what the app confirms. Parts of the home that don't exist yet are judged as written. Anything else exits 2, so a prover can never reach the
 # owner's real ledger. AW_SINDRI_PORT=0 is exported (a free port, recorded in control.json).
 #
-# SINDRI is the command line of the C# CLI, split on spaces. Default: dotnet run --project src/Sindri/Aw.Sindri.Host --
-# (rebuilds per call, and a signal reaches dotnet, not sindri); a built binary is recommended for proofs. Never the
+# SINDRI is the command line of the C# CLI, split on spaces. Default: dotnet run --project src/Sindri/Aw.Sindri.Cli --
+# (it needs a built src/Sindri/Aw.Sindri.Host for serve and the verbs that run in the server; it rebuilds per call, and a signal reaches dotnet, not sindri); a built binary is recommended for proofs. Never the
 # `sindri` on PATH, which is the TS CLI.
 #
 # Seeding a profile: write profile.yaml, check it with `$SINDRI profile validate --json`; edits apply on save, there is no approval.
@@ -134,7 +134,7 @@ jev_stand_in "${AW_JUDGE_JEV_URL:-}" || AW_JUDGE_JEV_URL=http://127.0.0.1:9/
 export AW_JUDGE_JEV_URL
 unset AW_JUDGE_JEV_REGION TYPESAFE_API_KEY
 
-read -r -a SINDRI_CMD <<< "${SINDRI:-dotnet run --project $ROOT/src/Sindri/Aw.Sindri.Host --}"
+read -r -a SINDRI_CMD <<< "${SINDRI:-dotnet run --project $ROOT/src/Sindri/Aw.Sindri.Cli --}"
 
 base_url() {
   local file="$AW_SINDRI_HOME/control.json" url

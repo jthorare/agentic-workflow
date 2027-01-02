@@ -13,7 +13,6 @@ using Aw.Sindri.Features.RecordLimitHit;
 using Aw.Sindri.Features.SessionExit;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Host.Commands.SessionWrap;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
 

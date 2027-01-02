@@ -2,7 +2,6 @@ using Aw.Kernel.Services;
 using Aw.Scrub;
 using Aw.Sindri.Features.OnboardRepo;
 using Aw.Sindri.Host.Scrub;
-using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Tests.Scrub;
 

@@ -46,7 +46,8 @@ internal sealed class JobFollower(ControlPlaneClient client, Output output, Time
     private async Task<Result<JobEnd>> Watch(JobFollowed run, JobInterrupts signals)
     {
         using var end = CancellationTokenSource.CreateLinkedTokenSource(signals.Second);
-        await using var frames = client.Stream(run.Started.Links.Events, end.Token).GetAsyncEnumerator(end.Token);
+        var frames = client.Stream(run.Started.Links.Events, end.Token).GetAsyncEnumerator(end.Token);
+        await using var closing = frames.ConfigureAwait(false);
         Task<bool>? read = null;
         try
         {

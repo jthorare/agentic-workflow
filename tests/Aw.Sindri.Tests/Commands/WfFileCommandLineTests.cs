@@ -3,15 +3,12 @@ using Aw.Sindri.Cli.Commands;
 using System.Net;
 using System.Text;
 using Aw.Kernel.Json;
-using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Features.ApplyWorkflowOps;
 using Aw.Sindri.Features.CreateWorkflow;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Aw.Sindri.Tests.Commands;
 

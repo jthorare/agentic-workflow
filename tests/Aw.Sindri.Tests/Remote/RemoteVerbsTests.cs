@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Delegation;
 using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Remote;

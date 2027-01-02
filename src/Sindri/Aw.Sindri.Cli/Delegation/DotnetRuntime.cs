@@ -3,7 +3,9 @@ namespace Aw.Sindri.Cli.Delegation;
 /// <summary>Whether the .NET runtime that 'sindri-server' needs can be found, looked up where its own starter looks: DOTNET_ROOT, then the installed locations.</summary>
 internal static class DotnetRuntime
 {
-    private static readonly string[] _defaults = OperatingSystem.IsMacOS() ? ["/usr/local/share/dotnet"] : ["/usr/share/dotnet", "/usr/lib/dotnet", "/usr/lib64/dotnet"];
+    private static readonly string[] _defaults = OperatingSystem.IsMacOS()
+        ? ["/usr/local/share/dotnet"]
+        : ["/usr/share/dotnet", "/usr/lib/dotnet", "/usr/lib64/dotnet"];
     private static readonly string[] _registered = ["/etc/dotnet/install_location", $"/etc/dotnet/install_location_{Architecture}"];
 
     private static readonly string[] _variables = [$"DOTNET_ROOT_{Architecture.ToUpperInvariant()}", "DOTNET_ROOT"];

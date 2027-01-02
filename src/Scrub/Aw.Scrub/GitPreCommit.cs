@@ -26,7 +26,9 @@ internal sealed class GitPreCommit(ScrubGitRunner git)
     {
         var folder = repo ?? ".";
         var hook = await git(folder, ["rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit"], cancellationToken).ConfigureAwait(false);
-        var common = hook.Exit == 0 ? await git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false) : hook;
+        var common = hook.Exit == 0
+            ? await git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken).ConfigureAwait(false)
+            : hook;
         if (hook.Exit != 0 || common.Exit != 0)
         {
             return ScrubErrors.NotARepo.With($"{Path.GetFullPath(folder)} is not a git repository");

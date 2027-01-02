@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Delegation;
 using Aw.Sindri.Cli.Commands;
 
 namespace Aw.Sindri.Tests.Commands;

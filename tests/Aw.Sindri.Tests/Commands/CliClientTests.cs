@@ -11,7 +11,6 @@ using Aw.Sindri.Features.GetStatus;
 using Aw.Sindri.Features.StopProcess;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Views;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Commands;
 

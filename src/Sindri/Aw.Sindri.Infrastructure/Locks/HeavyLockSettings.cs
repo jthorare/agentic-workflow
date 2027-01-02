@@ -1,4 +1,3 @@
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Infrastructure.Locks;
 

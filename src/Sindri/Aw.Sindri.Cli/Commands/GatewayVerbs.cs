@@ -1,6 +1,5 @@
 using Aw.Sindri.Contracts.Routes;
 using System.Text;
-using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Cli.Mcp;
@@ -26,7 +25,8 @@ internal sealed class GatewayVerbs(CliServices services, TextWriter stderr)
             return 2;
         }
 
-        repo ??= (await CallerHeaders.RepoOf(services.Profile, locator: services.Repos, directory: Directory.GetCurrentDirectory(), cancellationToken: ct).ConfigureAwait(false))?.Value;
+        repo ??= (await CallerHeaders.RepoOf(
+            services.Profile, locator: services.Repos, directory: Directory.GetCurrentDirectory(), cancellationToken: ct).ConfigureAwait(false))?.Value;
         Dictionary<string, string> headers = new(StringComparer.Ordinal);
         if (repo is not null)
         {
@@ -39,7 +39,9 @@ internal sealed class GatewayVerbs(CliServices services, TextWriter stderr)
         }
 
         var probe = services.Probe;
-        using var bridge = new McpGatewayBridge(async cancellation => await probe.Check(cancellation).ConfigureAwait(false) is { IsSuccess: true } up ? up.Value.Endpoint.Url : null, services.Handler, McpGatewayOptions.Default, headers, stderr);
+        using var bridge = new McpGatewayBridge(
+            async cancellation => await probe.Check(cancellation).ConfigureAwait(false) is { IsSuccess: true } up ? up.Value.Endpoint.Url : null,
+            services.Handler, McpGatewayOptions.Default, headers, stderr);
         using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         await using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n", AutoFlush = false };
         return await bridge.Run(input, output, ct).ConfigureAwait(false);

@@ -1,4 +1,3 @@
-using Aw.Kernel.Testing;
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Cli.Delegation;
 using Aw.Sindri.Tests.Ledger;

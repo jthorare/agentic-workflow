@@ -1,9 +1,7 @@
 using Aw.Sindri.Client;
-using Aw.Sindri.Tests.Commands;
 using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Scrub;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;

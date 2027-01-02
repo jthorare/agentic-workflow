@@ -30,14 +30,7 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
     private readonly IReadOnlyList<string> _parent;
     private readonly string _taskPolicy;
 
-    /// <summary>The launcher of this binary's own 'serve'.</summary>
-    /// <param name="paths">Where the logs go.</param>
-    public ServeLauncher(ClientPaths paths)
-        : this(paths, Environment.ProcessPath)
-    {
-    }
-
-    /// <summary>The launcher of <paramref name="executable"/>'s 'serve' (a stub in the contract tests).</summary>
+    /// <summary>The launcher of <paramref name="executable"/>'s 'serve' ('sindri-server'; a stub in the contract tests).</summary>
     /// <param name="paths">Where the logs go.</param>
     /// <param name="executable">The executable, or null when unknown.</param>
     /// <param name="parent">The command that starts the shell, so a test can start it from a background parent.</param>
@@ -85,7 +78,8 @@ internal sealed class ServeLauncher : IControlPlaneLauncher
             return ValueTask.FromResult(false);
         }
 
-        var priority = new MacToolRunner(TimeSpan.FromSeconds(10)).Run("/bin/ps", ["-o", "pri=", "-p", pid.ToString(CultureInfo.InvariantCulture)], cancellationToken);
+        var priority = new MacToolRunner(TimeSpan.FromSeconds(10))
+            .Run("/bin/ps", ["-o", "pri=", "-p", pid.ToString(CultureInfo.InvariantCulture)], cancellationToken);
         return ValueTask.FromResult(int.TryParse(priority.AsSpan().Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
             && value <= BackgroundPriority);
     }

@@ -42,12 +42,14 @@ public sealed class SessionWrapSupportTests : IDisposable
         Expect.Equal(("1", A.FirstLaunchId.Value, "ITM-1", "p", "/h"), (set["AW_SINDRI_CHILD"], set["AW_SINDRI_LAUNCH"], set["AW_SINDRI_ITEM"], set["AW_SINDRI_LAUNCH_SECRET"], set["AW_SINDRI_HOME"]));
     }
 
-    [Fact]
-    public void The_environment_puts_the_directory_of_a_wrap_named_sindri_first_on_the_path()
+    [Theory]
+    [InlineData("/opt/aw/sindri-app/sindri")]
+    [InlineData("/opt/aw/sindri-app/sindri-server")]
+    public void The_environment_puts_the_directory_of_an_installed_wrap_first_on_the_path(string wrap)
     {
         var given = new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = "/usr/local/bin:/usr/bin" };
 
-        var set = WrapEnvironment.For(A.FirstLaunchId, name => given.GetValueOrDefault(name), "/opt/aw/sindri-app/sindri");
+        var set = WrapEnvironment.For(A.FirstLaunchId, name => given.GetValueOrDefault(name), wrap);
 
         Expect.Equal("/opt/aw/sindri-app:/usr/local/bin:/usr/bin", set["PATH"]);
     }

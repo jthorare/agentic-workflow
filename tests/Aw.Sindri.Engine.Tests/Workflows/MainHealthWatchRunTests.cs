@@ -23,7 +23,6 @@ using Aw.Sindri.Features.ForgetMemoryFact;
 using Aw.Sindri.Features.SearchMemory;
 using Aw.Sindri.Features.WriteMemoryFact;
 using Aw.Sindri.Infrastructure.Connections;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Infrastructure.Text;
 using Aw.Sindri.Infrastructure.Workflows.Activities;
 using Aw.Sindri.Infrastructure.Workflows.DevServer;

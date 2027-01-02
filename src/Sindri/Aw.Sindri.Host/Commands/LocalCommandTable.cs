@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Aw.Context.Core.Facade;
 using Aw.Kernel.Telemetry;
-using Aw.Sindri.Client;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
@@ -27,13 +26,14 @@ internal static class LocalCommandTable
     /// <param name="clock">The clock.</param>
     /// <param name="configure">Tests only: changes the registrations after Compose, to swap a port for its fake; Program passes nothing.</param>
     /// <returns>The exit code.</returns>
-    internal static Task<int> Run(string[] args, Func<string, string?> environment, TimeProvider clock, Action<IServiceCollection>? configure = null) => args switch
-    {
-        // why first: a local verb must still see AW_SINDRI_LAUNCH and AW_SINDRI_ONEOFF, which Daemon takes out ('remote connect' refuses a session by them, SND-AUTH-002)
-        [LocalFlag, .. var local] => Local(local, environment, clock, configure),
-        [] or ["--headless"] or ["serve", ..] => Daemon(args, environment, clock),
-        _ => UnknownVerb(args, new Output(Console.Out, Console.Error, SindriJson.CreateOptions())),
-    };
+    internal static Task<int> Run(
+        string[] args, Func<string, string?> environment, TimeProvider clock, Action<IServiceCollection>? configure = null) => args switch
+        {
+            // why first: a local verb must still see AW_SINDRI_LAUNCH and AW_SINDRI_ONEOFF, which Daemon takes out ('remote connect' refuses a session by them, SND-AUTH-002)
+            [LocalFlag, .. var local] => Local(local, environment, clock, configure),
+            [] or ["--headless"] or ["serve", ..] => Daemon(args, environment, clock),
+            _ => UnknownVerb(args, new Output(Console.Out, Console.Error, SindriJson.CreateOptions())),
+        };
 
     /// <summary>'serve' (the control plane builds its own container), 'serve install-daemon', and the detached start of a bare 'sindri' and 'sindri --headless'.</summary>
     private static async Task<int> Daemon(string[] args, Func<string, string?> environment, TimeProvider clock)
@@ -43,9 +43,11 @@ internal static class LocalCommandTable
         {
             case ["serve"]:
                 var lastResort = new Server.ShutdownDeadline(TimeSpan.FromSeconds(60), Composition.EndProcess, Console.Error);
-                return await ServeCommand.Run(environment, clock, Console.Error, lastResort: lastResort).ConfigureAwait(false);   // in the foreground; the lease keeps a second one out
+                // In the foreground; the lease keeps a second one out.
+                return await ServeCommand.Run(environment, clock, Console.Error, lastResort: lastResort).ConfigureAwait(false);
             case ["serve", "install-daemon", .. var daemon]:
-                return await ServeDaemonVerb.Run(daemon, environment, ServeDaemonVerb.Real(), (Console.Out, Console.Error), CancellationToken.None).ConfigureAwait(false);
+                return await ServeDaemonVerb.Run(daemon, environment, ServeDaemonVerb.Real(), (Console.Out, Console.Error), CancellationToken.None)
+                    .ConfigureAwait(false);
             case [] or ["--headless"]:
                 return await Start(headless: args.Length > 0, environment, clock).ConfigureAwait(false);
             default:
@@ -56,22 +58,27 @@ internal static class LocalCommandTable
     // The start needs no store, so it builds only the client's adapters.
     private static async Task<int> Start(bool headless, Func<string, string?> environment, TimeProvider clock)
     {
-        var provider = new ServiceCollection().AddSingleton(SindriJson.CreateOptions()).AddClientAdapters(environment).BuildServiceProvider();
+        var provider = new ServiceCollection().AddSingleton(clock).AddSingleton(SindriJson.CreateOptions())
+            .AddClientAdapters(environment).BuildServiceProvider();
         await using (provider.ConfigureAwait(false))
         {
             var output = new Output(Console.Out, Console.Error, provider.GetRequiredService<JsonSerializerOptions>());
             using var client = Client(AgentSession.Detect(environment, Interactive()), provider, environment);
-            return await Starter(provider, client, output, clock, environment, UiOpener(headless, environment)).Run(CancellationToken.None).ConfigureAwait(false);
+            return await Starter(provider, client, output, environment, UiOpener(headless, environment))
+                .Run(CancellationToken.None).ConfigureAwait(false);
         }
     }
 
-    private static StartCommand Starter(IServiceProvider services, ControlPlaneClient client, Output output, TimeProvider clock, Func<string, string?> environment, Func<string>? openUi = null) =>
-        new(services.GetRequiredService<IControlPlaneProbe>(), services.GetRequiredService<IControlPlaneLauncher>(), client, output, clock, openUi, FromSsh(environment));
+    private static StartCommand Starter(
+        IServiceProvider services, ControlPlaneClient client, Output output, Func<string, string?> environment, Func<string>? openUi = null) =>
+        new(services.GetRequiredService<IControlPlaneProbe>(), services.GetRequiredService<IControlPlaneLauncher>(),
+            client, output, services.GetRequiredService<TimeProvider>(), openUi, FromSsh(environment));
 
     private static ControlPlaneClient Client(AgentSession session, IServiceProvider services, Func<string, string?> environment)
     {
         var cap = CliTimeout.Read(environment);   // a malformed value refuses the calls, not the verbs that make none
-        return new ControlPlaneClient(services.GetRequiredService<IControlPlaneProbe>(), services.GetRequiredService<JsonSerializerOptions>(), Headers(session, services),
+        return new ControlPlaneClient(
+            services.GetRequiredService<IControlPlaneProbe>(), services.GetRequiredService<JsonSerializerOptions>(), Headers(session, services),
             cap.IsError ? null : cap.Value, handler: services.GetRequiredService<HttpMessageHandler>(), refusal: cap.IsError ? cap.Error : null);
     }
 
@@ -131,7 +138,8 @@ internal static class LocalCommandTable
             Composition.OwnerFolder)
         : null;
 
-    private static async Task<int> Dispatch(string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
+    private static async Task<int> Dispatch(
+        string[] args, AgentSession session, IServiceProvider services, Func<string, string?> environment, Interrupt interrupt)
     {
         var ct = interrupt.Token;
         var output = new Output(Console.Out, Console.Error, services.GetRequiredService<JsonSerializerOptions>());
@@ -139,35 +147,43 @@ internal static class LocalCommandTable
         return args switch
         {
             ["profile" or "doctor", ..] => await ProfileOrDoctor(args, services, output, environment, ct).ConfigureAwait(false),
-            ["context", ..] => await Context(args, (client, output), (services, Starter(services, client, output, services.GetRequiredService<TimeProvider>(), environment)),
+            ["context", ..] => await Context(
+                args, (client, output), (services, Starter(services, client, output, environment)),
                 (ct, interrupt.Again)).ConfigureAwait(false),
             ["session", "wrap", .. var rest] => await SessionWrapVerb.Run(rest, client, services, environment, ct).ConfigureAwait(false),
             ["setup", .. var rest] => await new SetupOfflineVerb(output,
-                services.GetRequiredService<Kernel.Services.IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse>>()).Run(rest, ct).ConfigureAwait(false),
+                services.GetRequiredService<Kernel.Services.IService<Features.GetSetup.GetSetupOfflineRequest, Features.GetSetup.GetSetupResponse>>())
+                .Run(rest, ct).ConfigureAwait(false),
             _ => await InProcess(args, services, output, (session, environment), ct).ConfigureAwait(false),
         };
     }
 
     /// <summary>The verbs that never start or contact serve.</summary>
-    private static Task<int> InProcess(string[] args, IServiceProvider services, Output output, (AgentSession Session, Func<string, string?> Environment) caller, CancellationToken ct) => args switch
-    {
-        ["self-heal", .. var rest] => new SelfHealCommand(services, output, Console.In).Run(rest, ct),   // 'self-heal draft': Tier 2 of scripts/sindri-self-heal.sh
-        ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, caller.Session, Console.In).Run(args[1..], ct),
-        ["index", "connect", ..] => new IndexConnectVerbs(services, output, caller.Environment).Run(args[1..], ct),
-        ["index", "duplicates", .. var rest] => DuplicatesCommand.Run(rest, services, output, ct),   // reads the code index file and git (issue 4928)
-        ["library", "validate", .. var rest] => new LibraryValidate(output).Run(rest, ct),
-        ["repo", "status", .. var rest] => new RepoStatusVerb(services, output).Run(rest, ct),
-        ["launch", .. var rest] => new LaunchVerbs(services.GetRequiredService<ILaunchSetup>(), output).Run(rest, ct),
-        ["mcp", .. var rest] => new McpVerbs(services, output).Run(rest, ct),
-        ["onyx", "down", "--purge"] => OnyxPurgeCommand.Create(services, output, new KeyboardPrompt(Console.In, Console.Error, Interactive())).Run(ct),
-        ["review", "readiness", .. var rest] => ReviewReadinessCommand.Run(rest, services, output, ct),   // reads the forge and the local records (issue 5222)
-        ["sandbox", "exec", .. var rest] => new SandboxExecVerb(output, services).Run(rest, ct),
-        ["sandbox", "login", .. var rest] => new SandboxLoginVerb(output, services).Run(rest, ct),
-        ["todo", "note", "set" or "stop", ..] => new TodoNoteVerbs(services, output).Run(args, ct),
-        ["transcripts", .. var rest] => TranscriptsCommand.Run(rest, services, output, fence: TranscriptsCommand.Fenced(caller.Session), ct),   // fenced unless a person is on a terminal
-        ["wf", "validate", .. var rest] => WfValidateCommand.Run(rest, services, output, ct),
-        _ => UnknownVerb(args, output),
-    };
+    private static Task<int> InProcess(
+        string[] args, IServiceProvider services, Output output, (AgentSession Session, Func<string, string?> Environment) caller,
+        CancellationToken ct) => args switch
+        {
+            ["self-heal", .. var rest] => // 'self-heal draft': Tier 2 of scripts/sindri-self-heal.sh.
+                new SelfHealCommand(services, output, Console.In).Run(rest, ct),
+            ["remote", "connect" or "list" or "disconnect", ..] => new RemoteTunnelCommand(services, output, caller.Session, Console.In).Run(args[1..], ct),
+            ["index", "connect", ..] => new IndexConnectVerbs(services, output, caller.Environment).Run(args[1..], ct),
+            ["index", "duplicates", .. var rest] => DuplicatesCommand.Run(rest, services, output, ct),   // reads the code index file and git (issue 4928)
+            ["library", "validate", .. var rest] => new LibraryValidate(output).Run(rest, ct),
+            ["repo", "status", .. var rest] => new RepoStatusVerb(services, output).Run(rest, ct),
+            ["launch", .. var rest] => new LaunchVerbs(services.GetRequiredService<ILaunchSetup>(), output).Run(rest, ct),
+            ["mcp", .. var rest] => new McpVerbs(services, output).Run(rest, ct),
+            ["onyx", "down", "--purge"] => OnyxPurgeCommand.Create(services, output, new KeyboardPrompt(Console.In, Console.Error, Interactive())).Run(ct),
+            ["review", "readiness", .. var rest] =>
+                ReviewReadinessCommand.Run(rest, services, output, ct),   // reads the forge and the local records (issue 5222)
+            ["sandbox", "exec", .. var rest] => new SandboxExecVerb(output, services).Run(rest, ct),
+            ["sandbox", "login", .. var rest] => new SandboxLoginVerb(output, services).Run(rest, ct),
+            ["todo", "note", "set" or "stop", ..] => new TodoNoteVerbs(services, output).Run(args, ct),
+            ["transcripts", .. var rest] =>
+                // Fenced unless a person is on a terminal.
+                TranscriptsCommand.Run(rest, services, output, fence: TranscriptsCommand.Fenced(caller.Session), ct),
+            ["wf", "validate", .. var rest] => WfValidateCommand.Run(rest, services, output, ct),
+            _ => UnknownVerb(args, output),
+        };
 
     private static Task<int> ProfileOrDoctor(string[] args, IServiceProvider services, Output output, Func<string, string?> environment, CancellationToken ct)
     {
@@ -177,7 +193,9 @@ internal static class LocalCommandTable
             ["profile", "validate", .. var rest] when Json(rest) is { } json => verbs.Validate(json, ct),
             ["profile", "init", .. var rest] when Json(rest) is { } json => verbs.InitProfile(json, ct),
             ["profile", "set", .. var rest] when SetArguments(rest) is { } set => verbs.SetProfileKey(set.Key, set.Value, set.Json, ct),
-            ["doctor", ..] => Doctor(args, verbs, new ProbeCommands(services.GetRequiredService<IProcessAncestry>(), services.GetRequiredService<IHarnessVersions>(), environment,
+            ["doctor", ..] => Doctor(
+                args, verbs, new ProbeCommands(
+                services.GetRequiredService<IProcessAncestry>(), services.GetRequiredService<IHarnessVersions>(), environment,
                 Interactive()), output, ct),
             _ => UnknownVerb(args, output),
         };
@@ -204,10 +222,13 @@ internal static class LocalCommandTable
         JobFollower Follower() => new(io.Client, io.Output, host.Services.GetRequiredService<TimeProvider>());
         return args switch
         {
-            ["context", "pin", ..] => new ContextPinVerbs(io.Client, io.Output, Follower(), host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again),
+            ["context", "pin", ..] => new ContextPinVerbs(io.Client, io.Output, Follower(), host.Services, host.Start.EnsureRunning)
+                .Run(args[1..], signals.Interrupt, signals.Again),
             ["context", "page", "set" or "remove", ..] =>
-                new ContextPageWriteVerbs(io.Client, io.Output, Follower(), host.Services, host.Start.EnsureRunning).Run(args[1..], signals.Interrupt, signals.Again),
-            ["context", "eval", .. var rest] => new ContextEvalVerbs(io.Client, io.Output, host.Services.GetRequiredService<IContextEngine>()).Run(rest, signals.Interrupt),
+                new ContextPageWriteVerbs(io.Client, io.Output, Follower(), host.Services, host.Start.EnsureRunning)
+                    .Run(args[1..], signals.Interrupt, signals.Again),
+            ["context", "eval", .. var rest] => new ContextEvalVerbs(io.Client, io.Output, host.Services.GetRequiredService<IContextEngine>())
+                .Run(rest, signals.Interrupt),
             _ => UnknownVerb(args, io.Output),
         };
     }

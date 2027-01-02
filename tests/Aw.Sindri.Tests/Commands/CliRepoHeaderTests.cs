@@ -1,7 +1,6 @@
 using Aw.Sindri.Client;
 using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
-using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;

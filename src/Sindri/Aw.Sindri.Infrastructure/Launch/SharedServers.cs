@@ -6,6 +6,8 @@ namespace Aw.Sindri.Infrastructure.Launch;
 /// </summary>
 internal static class SharedServers
 {
+    private static readonly string[] _sindri = ["sindri", "sindri-server"];
+
     internal static bool Is(string commandLine)
     {
         ArgumentNullException.ThrowIfNull(commandLine);
@@ -32,7 +34,7 @@ internal static class SharedServers
         }
 
         return string.Equals(program, "VBCSCompiler", StringComparison.Ordinal)
-            || (program is "sindri" or "sindri-server" && arguments.Length > 0 && string.Equals(arguments[0], "serve", StringComparison.Ordinal));
+            || (_sindri.Contains(program, StringComparer.Ordinal) && arguments.Length > 0 && string.Equals(arguments[0], "serve", StringComparison.Ordinal));
     }
 
     // why: the program that runs, never a word further on: a prompt or a shell's command text may name a server.

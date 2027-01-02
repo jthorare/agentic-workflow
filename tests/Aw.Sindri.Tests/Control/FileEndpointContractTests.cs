@@ -3,7 +3,6 @@ using Aw.Sindri.Client.Adapters;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 

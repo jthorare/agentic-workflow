@@ -4,7 +4,6 @@ using System.Buffers.Text;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Auth;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Auth;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Ledger;
 

@@ -1,7 +1,6 @@
 using Aw.Scrub;
 using Aw.Sindri.Host.Scrub;
 using Aw.Sindri.Tests.Scrub;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Tests.Workflow.Effects;
 
 namespace Aw.Sindri.Tests.Workflow;

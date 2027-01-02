@@ -2,7 +2,6 @@ using System.Globalization;
 using Aw.Sindri.Contracts.Context.Http;
 using Aw.Sindri.Core;
 using Aw.Sindri.Cli.Commands.Context;
-using Aw.Sindri.Cli.Text;
 using ContextErrors = Aw.Sindri.Contracts.Context.ContextApiErrors;
 
 namespace Aw.Sindri.Cli.Commands;

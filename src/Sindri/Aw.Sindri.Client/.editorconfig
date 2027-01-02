@@ -1,0 +1,6 @@
+root = false
+
+[*.cs]
+# Both programs (Aw.Sindri.Cli and Aw.Sindri.Host) use this library's internal types through InternalsVisibleTo, which
+# MA0182 ("internal type is apparently never used") can't see.
+dotnet_diagnostic.MA0182.severity = none

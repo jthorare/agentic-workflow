@@ -4,7 +4,6 @@ using System.Xml;
 using System.Xml.Linq;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host;
-using Aw.Sindri.Host.Daemon;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.Remote;

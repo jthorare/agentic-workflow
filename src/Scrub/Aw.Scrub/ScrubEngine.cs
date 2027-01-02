@@ -44,7 +44,8 @@ public sealed class ScrubEngine
     /// <param name="bin">The path baked into the hook.</param>
     /// <param name="cancellationToken">Cancels the install.</param>
     /// <returns>The hook file written, SND-SCRUB-003 for a foreign hook, or SND-SCRUB-004 outside a repo.</returns>
-    public ValueTask<Result<string>> InstallHook(string? repo, string bin, CancellationToken cancellationToken) => _installer.Install(repo, bin, cancellationToken);
+    public ValueTask<Result<string>> InstallHook(string? repo, string bin, CancellationToken cancellationToken) =>
+        _installer.Install(repo, bin, cancellationToken);
 
     /// <summary>Classifies the repo's pre-commit file.</summary>
     /// <param name="repo">The repo's folder.</param>

@@ -23,7 +23,7 @@
 # hash with the one in the build `current` names; a binary that matches is copied from that build (`install-cs: reusing judge from
 # <stamp>`) in the same order as a publish, so the first file of a name still wins (sindri-ui's libSkiaSharp.so). The stamp still
 # covers everything, so a change to scripts/heavy.sh alone makes a new build dir whose binaries are all copies. --rebuild, a first
-# build, and a `current` build made before this (no inputs/ folder) publish all eight. Each publish still takes its own heavy slot. The newest two
+# build, and a `current` build made before this (no inputs/ folder) publish all ten. Each publish still takes its own heavy slot. The newest two
 # builds are kept, plus the one `current` names, and any build a running control plane executes (the pid in control.json,
 # alive, its command line naming the build dir) or a live `sindri session wrap` runs from (issue 6025: the wrap still loads
 # files of its build): that one is neither pruned nor rebuilt (it says to run `sindri stop`).
@@ -41,7 +41,8 @@
 #
 # Binaries (all published from a copy of the sources, under the box-wide heavy slot when it exists, so the checkout's lock
 # files never change):
-#   sindri       src/Sindri/Aw.Sindri.Host        framework-dependent (the Temporal worker cannot be trimmed), ReadyToRun
+#   sindri       src/Sindri/Aw.Sindri.Cli         NativeAOT: the command line. It hands `serve` and the verbs that run in the server to sindri-server beside it
+#   sindri-server  src/Sindri/Aw.Sindri.Host      framework-dependent (the Temporal worker cannot be trimmed), ReadyToRun; no wrapper: sindri starts it from beside itself
 #   sindri-ui    src/Sindri/Aw.Sindri.Ui.Desktop  NativeAOT, with its native libraries
 #   sindri-code-runner  src/Sindri/Aw.Sindri.CodeRunner  framework-dependent (it loads an assembly the control plane compiled); no wrapper: sindri starts it from beside itself
 #   judge        src/Judge/Aw.Judge.Host          NativeAOT, with libe_sqlite3.* beside it
@@ -53,7 +54,7 @@
 # aw-meta is not here: it stays opt-in through scripts/install-meta.sh.
 #
 # Every published binary answers one state-free call before the build is made a candidate ("install didn't take" otherwise):
-#   sindri `help`; judge `health` (scratch AW_STATE_DIR, rules only); ui-evidence `version` (names the commit); aw-packets,
+#   sindri `help` and `mcp register --help` (the second one runs in sindri-server); judge `health` (scratch AW_STATE_DIR, rules only); ui-evidence `version` (names the commit); aw-packets,
 #   bugfix-state and aw-readiness have no help or version route, so a no-argument call must exit below 126 with a usage line
 #   (scratch AW_STATE_DIR); sindri-ui is checked by presence only (any argument opens a window).
 #
@@ -478,7 +479,7 @@ publish_failed() { # publish_failed <binary> <log>
 publish() {
   # 1. The pinned SDK and temporal.
   if [ "$dry" = 1 ]; then
-    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-ui sindri-code-runner aw-hook into $base/$stamp"
+    say "[dry-run] would ensure the .NET SDK $sdk, fetch the pinned temporal CLI, and publish ${BINARIES[*]} sindri-server sindri-ui sindri-code-runner aw-hook into $base/$stamp"
     return 0
   fi
   local dotnet_root_given="${DOTNET_ROOT:-}" sdk_line sdk_dir
@@ -617,10 +618,11 @@ publish() {
     if [ -f "$src/inputs/$name.rev" ]; then cp "$src/inputs/$name.rev" "$stage/inputs/"; fi
   }
   local aot=(-r "$platform" -p:RestoreLockedMode=false)
-  # sindri stays framework-dependent (the Temporal worker can't be trimmed) but is ReadyToRun-compiled, so a CLI call skips most of the
+  # sindri-server stays framework-dependent (the Temporal worker can't be trimmed) but is ReadyToRun-compiled, so its start skips most of the
   # JIT at start (#3727). ReadyToRun needs a runtime id, and its crossgen pack is restored outside the lock files, as for NativeAOT.
-  pub sindri src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj --no-self-contained "${aot[@]}" -p:PublishReadyToRun=true
-  # The two without a runtime id restore unlocked too: sindri's restore above wrote linux-x64 (or osx-arm64) into every project it shares
+  pub sindri-server src/Sindri/Aw.Sindri.Host/Aw.Sindri.Host.csproj --no-self-contained "${aot[@]}" -p:PublishReadyToRun=true
+  pub sindri src/Sindri/Aw.Sindri.Cli/Aw.Sindri.Cli.csproj "${aot[@]}"
+  # The two without a runtime id restore unlocked too: sindri-server's restore above wrote linux-x64 (or osx-arm64) into every project it shares
   # with them (Aw.Analyzers at least), and a locked restore (CI=true) refuses the changed runtime ids with NU1004.
   pub sindri-code-runner src/Sindri/Aw.Sindri.CodeRunner/Aw.Sindri.CodeRunner.csproj --no-self-contained -p:RestoreLockedMode=false
   pub ui-evidence src/Evidence/Aw.Evidence.Host/Aw.Evidence.Host.csproj --no-self-contained -p:RestoreLockedMode=false
@@ -696,7 +698,7 @@ check_skia_fontconfig() { # check_skia_fontconfig <dir>
 verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <aw-pr-watch source, may be missing>
   local d="$1" rev="$2" src="$3" rsrc="$4" wsrc="$5" scratch b out rc
   scratch="$(mktemp -d "$cache/verify.XXXXXX")"
-  for b in "${BINARIES[@]}" sindri-ui sindri-code-runner aw-hook; do
+  for b in "${BINARIES[@]}" sindri-server sindri-ui sindri-code-runner aw-hook; do
     [ -x "$d/$b" ] || { rm -rf "$scratch"; die "install didn't take: $d/$b is missing or not executable"; }
   done
   run() { env -i HOME="$scratch" PATH="/usr/bin:/bin" DOTNET_ROOT="$DOTNET_ROOT" AW_STATE_DIR="$scratch/state" AW_JUDGE_PROVIDERS=rules \
@@ -714,6 +716,9 @@ verify() { # verify <dir> <revision> <heavy source> <meta-gate-reserve source> <
   mkdir -p "$scratch/state"
   rc=0; out="$(run "$d/sindri" help)" || rc=$?
   [ "$rc" = 0 ] || { rm -rf "$scratch"; die "install didn't take: sindri help exited $rc"; }
+  # This verb runs in sindri-server, so it also proves that sindri finds the server beside it and that the server starts.
+  rc=0; out="$(run "$d/sindri" mcp register --help)" || rc=$?
+  [ "$rc" = 0 ] || { rm -rf "$scratch"; die "install didn't take: sindri could not run a verb in sindri-server (exit $rc): $out"; }
   rc=0; out="$(run "$d/judge" health)" || rc=$?
   [ "$rc" = 0 ] || { rm -rf "$scratch"; die "install didn't take: judge health exited $rc: $out"; }
   # a ui-evidence copied from an earlier build names the commit that build was made at (inputs/ui-evidence.rev)

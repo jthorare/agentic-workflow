@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Delegation;
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Host.Commands;
 using Aw.Sindri.Testing;
@@ -102,6 +103,18 @@ public sealed class CommandLineTests : IDisposable
 
         Assert.DoesNotContain("is not a sindri command", _error.ToString(), StringComparison.Ordinal);
         Assert.NotEqual(0, _error.ToString().Length + _out.ToString().Length);
+    }
+
+    /// <summary>The marks reach the server through the hand-over, so the verb that only a person runs still refuses a session.</summary>
+    [Theory, Trait("Lane", "integration")]
+    [InlineData("AW_SINDRI_LAUNCH", "LCH-0123456789abcdef0123456789abcdef")]
+    [InlineData("AW_SINDRI_ONEOFF", "1")]
+    public async Task A_handed_over_verb_still_refuses_a_session(string mark, string value)
+    {
+        var code = await SindriProgram.Run(["remote", "connect", "someone@example.invalid"], name => name == mark ? value : Environment(name), TimeProvider.System);
+
+        Assert.NotEqual(0, code);
+        Assert.StartsWith("SND-AUTH-002 ", _error.ToString(), StringComparison.Ordinal);
     }
 
     private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };

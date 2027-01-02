@@ -1,4 +1,3 @@
-using Aw.Sindri.Client;
 using System.Net;
 using Aw.Context.Core;
 using Aw.Sindri.Core.Jobs;

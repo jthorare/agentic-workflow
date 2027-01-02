@@ -1,7 +1,5 @@
-using System.Text.Json;
 using Aw.Scrub;
 using Aw.Sindri.Cli.Delegation;
-using Aw.Sindri.Cli.Mcp;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;
 
@@ -31,8 +29,11 @@ internal static partial class CommandTable
                 return 0;
             case CliRoute.Daemon or CliRoute.Server:
                 return await HandOver(server, args, CliRoutes.Of(args)).ConfigureAwait(false);
+            case CliRoute.Here:
             default:
-                return args is ["scrub", .. var scrub] ? await Scrub(scrub).ConfigureAwait(false) : await Here(args, environment, clock, server, configure).ConfigureAwait(false);
+                return args is ["scrub", .. var scrub]
+                    ? await Scrub(scrub).ConfigureAwait(false)
+                    : await Here(args, environment, clock, server, configure).ConfigureAwait(false);
         }
     }
 
@@ -46,7 +47,8 @@ internal static partial class CommandTable
 
     // why apart: the pre-commit hook runs it on every commit, so it builds nothing but the scan
     private static Task<int> Scrub(string[] args) =>
-        new ScrubCommand(new ScrubEngine(Git).Service, new Output(Console.Out, Console.Error, JsonSerializerOptions.Default), Console.In).Run(args, CancellationToken.None);
+        new ScrubCommand(new ScrubEngine(Git).Service, new Output(Console.Out, Console.Error, CliJson.CreateOptions()), Console.In)
+            .Run(args, CancellationToken.None);
 
     private static async Task<ScrubGitRun> Git(string repository, string[] arguments, CancellationToken cancellationToken)
     {
@@ -54,7 +56,8 @@ internal static partial class CommandTable
         return new ScrubGitRun(run.Exit, run.Output, run.Error);
     }
 
-    private static async Task<int> Here(string[] args, Func<string, string?> environment, TimeProvider clock, ServerExec server, Func<CliServices, CliServices>? configure)
+    private static async Task<int> Here(
+        string[] args, Func<string, string?> environment, TimeProvider clock, ServerExec server, Func<CliServices, CliServices>? configure)
     {
         using var real = CliServices.Create(environment, clock, server);
         var services = configure?.Invoke(real) ?? real;
@@ -70,7 +73,8 @@ internal static partial class CommandTable
             OwnerOnly.EnsureDirectory)
         : null;
 
-    private static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) => ChildEnvironment.Start(fileName, arguments);
+    private static System.Diagnostics.ProcessStartInfo StartChild(string fileName, IEnumerable<string>? arguments = null) =>
+        ChildEnvironment.Start(fileName, arguments);
 
     private static async Task<int> Dispatch(string[] args, AgentSession session, CliServices services, Func<string, string?> environment,
         Interrupt interrupt)
@@ -82,7 +86,8 @@ internal static partial class CommandTable
         // the ping and this client share the container's one handler (#3727)
         using var client = new ControlPlaneClient(probe, options, Headers(args, session, services), cap.IsError ? null : cap.Value,
             handler: services.Handler, refusal: cap.IsError ? cap.Error : null);
-        var start = new StartCommand(probe, services.Launcher, client, output, services.Clock, ssh: FromSsh(environment, services.Paths.Home));   // the start a human's command may need
+        // The start a human's command may need.
+        var start = new StartCommand(probe, services.Launcher, client, output, services.Clock, ssh: FromSsh(environment, services.Paths.Home));
         var verbs = new Verbs(client, probe, output);
         var ct = interrupt.Token;
         return args switch
@@ -95,7 +100,7 @@ internal static partial class CommandTable
             ["stop"] or ["stop", "--agents"] or ["restart", ..] =>
                 await StopOrRestart(args, verbs, (client, probe, output), (services, start), ct).ConfigureAwait(false),
             ["profile", ..] =>
-                await Profile(args, verbs, a => new Verbs(client, probe, output, c => start.EnsureRunning(!a.NoStart, c)),
+                await Profile(args, a => new Verbs(client, probe, output, c => start.EnsureRunning(!a.NoStart, c)),
                     (output, Headers(args, session, services)), ct).ConfigureAwait(false),
             ["views", "rebuild", .. var rest] when NoStart(rest) is { } noStart =>
                 await new Verbs(client, probe, output, c => start.EnsureRunning(!noStart, c))
@@ -104,7 +109,7 @@ internal static partial class CommandTable
             ["open", .. var rest] =>
                 await new OpenCommand(client, output, start.EnsureRunning, services.Clock)
                     .Run(rest, ct).ConfigureAwait(false),
-            _ => await DispatchVerb(args, (client, output, verbs), (services, start, environment), session, interrupt).ConfigureAwait(false),
+            _ => await DispatchVerb(args, (client, output, verbs), (services, start, environment), interrupt).ConfigureAwait(false),
         };
     }
 
@@ -112,7 +117,6 @@ internal static partial class CommandTable
         string[] args,
         (ControlPlaneClient Client, Output Output, Verbs Verbs) cli,
         (CliServices Services, StartCommand Start, Func<string, string?> Environment) host,
-        AgentSession session,
         Interrupt interrupt)
     {
         var ct = interrupt.Token;
@@ -132,7 +136,7 @@ internal static partial class CommandTable
                 JobCommands.Run(args, (cli.Client, cli.Output), host.Start.EnsureRunning,
                     host.Services.Clock, (ct, interrupt.Again)),
             ["agents" or "skill" or "skills" or "setup" or "code-index" or "index" or "library" or "transcripts" or "review", ..] =>
-                ReadVerbs(args, (cli.Client, cli.Output), (host.Services, host.Start), session, (ct, interrupt.Again)),
+                ReadVerbs(args, (cli.Client, cli.Output), (host.Services, host.Start), (ct, interrupt.Again)),
             ["repo", ..] => Repo(args, cli.Client, cli.Output, host.Services, (ct, interrupt.Again)),
             ["ledger", .. var rest] => new LedgerVerbs(cli.Client, cli.Output, (launch, c) => host.Start.EnsureRunning(launch, c)).Run(rest, ct),
             ["launch" or "session", ..] => LaunchOrSession(args, cli.Client, (cli.Output, host.Environment), host.Services, (ct, interrupt.Again)),

@@ -16,7 +16,11 @@ internal sealed class GitOutgoingCommits(ScrubGitRunner git)
         }
 
         // why '=<remote>': git reads it as refs/remotes/<remote>/*, so a commit that only another remote has still counts as outgoing
-        var run = await git(repo, ["--no-replace-objects", "rev-list", "--parents", "--not", remote is null ? "--remotes" : "--remotes=" + remote, "--not", "--end-of-options", sha, .. known, "--"], cancellationToken).ConfigureAwait(false);
+        var run = await git(
+            repo,
+            ["--no-replace-objects", "rev-list", "--parents", "--not", remote is null ? "--remotes" : "--remotes=" + remote,
+             "--not", "--end-of-options", sha, .. known, "--"],
+            cancellationToken).ConfigureAwait(false);
         if (run.Exit != 0)
         {
             return ScrubErrors.PushUnreadable.With($"git rev-list {sha} failed in {Path.GetFullPath(repo)}: {run.Error.Trim()}");
@@ -30,7 +34,9 @@ internal sealed class GitOutgoingCommits(ScrubGitRunner git)
     {
         ArgumentNullException.ThrowIfNull(repo);
         ArgumentNullException.ThrowIfNull(sha);
-        var run = await git(repo, ["--no-replace-objects", "show", "--no-patch", "--format=%B", "--end-of-options", sha + "^{commit}", "--"], cancellationToken).ConfigureAwait(false);
+        var run = await git(
+            repo, ["--no-replace-objects", "show", "--no-patch", "--format=%B", "--end-of-options", sha + "^{commit}", "--"],
+            cancellationToken).ConfigureAwait(false);
         return run.Exit == 0
             ? Results.Success(run.Output)
             : ScrubErrors.PushUnreadable.With($"git show {sha} failed in {Path.GetFullPath(repo)}: {run.Error.Trim()}");

@@ -1,5 +1,4 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

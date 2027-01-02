@@ -14,6 +14,7 @@ public sealed class SharedServersTests
     [InlineData("/sdk/MSBuild /nodemode:8")]
     [InlineData("dotnet exec /sdk/rzc.dll server -p made-up")]
     [InlineData("/opt/bin/sindri serve")]
+    [InlineData("/opt/bin/sindri-server serve")]
     public void A_server_others_use_is_left(string commandLine) => Expect.True(SharedServers.Is(commandLine));
 
     [Theory]

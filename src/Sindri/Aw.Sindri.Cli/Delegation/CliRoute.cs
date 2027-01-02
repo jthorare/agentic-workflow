@@ -1,4 +1,4 @@
-namespace Aw.Sindri.Cli.Commands;
+namespace Aw.Sindri.Cli.Delegation;
 
 /// <summary>Where a command line runs.</summary>
 internal enum CliRoute

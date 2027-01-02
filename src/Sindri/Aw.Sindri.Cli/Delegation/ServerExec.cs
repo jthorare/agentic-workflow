@@ -1,5 +1,4 @@
 using Aw.Kernel;
-using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core;
 
 namespace Aw.Sindri.Cli.Delegation;

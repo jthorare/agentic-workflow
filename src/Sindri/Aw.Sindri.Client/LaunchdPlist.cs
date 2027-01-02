@@ -11,7 +11,8 @@ internal static class LaunchdPlist
 {
     /// <summary>The variables carried from the installing shell into the job, when they are set: launchd starts a job with almost none.</summary>
     internal static readonly IReadOnlyList<string> Carried = [
-        "PATH", "AW_STATE_DIR", "AW_SINDRI_HOME", "AW_SINDRI_PORT", "AW_SINDRI_REMOTE_PORT", "AW_SINDRI_REMOTE_HOST", "AW_SINDRI_SKILLS_DIR", "AW_SINDRI_PROFILE", "AW_SINDRI_JUDGE",
+        "PATH", "AW_STATE_DIR", "AW_SINDRI_HOME", "AW_SINDRI_PORT", "AW_SINDRI_REMOTE_PORT", "AW_SINDRI_REMOTE_HOST",
+        "AW_SINDRI_SKILLS_DIR", "AW_SINDRI_PROFILE", "AW_SINDRI_JUDGE",
         "AW_TOOLKIT", "AW_WORKTREE_ROOT", "AW_LOG_LEVEL", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
     ];
 

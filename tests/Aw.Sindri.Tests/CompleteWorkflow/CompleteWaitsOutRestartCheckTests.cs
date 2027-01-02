@@ -9,7 +9,6 @@ using Aw.Sindri.Core.Workflow.Engine;
 using Aw.Sindri.Features.CompleteStep;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.CompleteWorkflow;

@@ -4,7 +4,6 @@ using Aw.Sindri.Client.Adapters;
 using System.Net;
 using Aw.Sindri.Core.Control;
 using Aw.Sindri.Features.GetStatus;
-using Aw.Sindri.Infrastructure.Control;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
 using Microsoft.Extensions.Time.Testing;

@@ -1,5 +1,4 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Tests.Ledger;
 
 namespace Aw.Sindri.Tests.IndexSources;

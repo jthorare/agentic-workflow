@@ -1,7 +1,6 @@
 using Aw.Sindri.Client.Adapters;
 using System.Text.Json.Nodes;
 using Aw.Sindri.Core.Graph.Blocks;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Testing.Workflow;
 using Aw.Sindri.Tests.Graph.Blocks;
 using Aw.Sindri.Tests.Library;

@@ -20,7 +20,8 @@ namespace Aw.Sindri.Cli.Commands;
 /// <param name="start">Starts serve after the stop.</param>
 /// <param name="output">Where lines go.</param>
 /// <param name="clock">The waits' clock.</param>
-internal sealed class RestartCommand(ControlPlaneClient client, IControlPlaneProbe probe, Func<int, bool> running, StartCommand start, Output output, TimeProvider clock)
+internal sealed class RestartCommand(
+    ControlPlaneClient client, IControlPlaneProbe probe, Func<int, bool> running, StartCommand start, Output output, TimeProvider clock)
 {
     /// <summary>How often --wait reads the open set, and how often the stop wait probes the old pid.</summary>
     internal static readonly TimeSpan Poll = TimeSpan.FromSeconds(5);

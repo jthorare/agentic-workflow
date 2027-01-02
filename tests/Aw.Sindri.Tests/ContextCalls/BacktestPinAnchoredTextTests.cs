@@ -1,7 +1,6 @@
 using Aw.Context.Core.Eval.Backtest;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Cli.Text;
-using Aw.Sindri.Host.Text;
 
 namespace Aw.Sindri.Tests.ContextCalls;
 

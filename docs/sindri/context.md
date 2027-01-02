@@ -12,7 +12,7 @@ Every example here uses `$SINDRI`, the installed `sindri`. From the toolkit repo
 
 ```bash
 SINDRI=sindri                                                     # the installed wrapper (scripts/install-cs.sh)
-SINDRI="dotnet run --project src/Sindri/Aw.Sindri.Host --"      # from the toolkit repo
+SINDRI="dotnet run --project src/Sindri/Aw.Sindri.Cli --"       # from the toolkit repo, after `dotnet build src/Sindri/Aw.Sindri.Host`
 ```
 
 ### Profile

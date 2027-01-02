@@ -1,4 +1,3 @@
-using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Control;

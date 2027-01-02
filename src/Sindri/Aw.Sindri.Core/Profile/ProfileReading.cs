@@ -110,5 +110,6 @@ public static class ProfileReading
     /// <param name="path">The profile file's path.</param>
     /// <returns>The error.</returns>
     public static Error DirectoryInTheWay(string path) =>
-        SindriErrors.ProfileUnreadable.With($"{path} is a directory, not a file (fix: move that folder out of the way; the profile is a single file at that path)");
+        SindriErrors.ProfileUnreadable.With(
+            $"{path} is a directory, not a file (fix: move that folder out of the way; the profile is a single file at that path)");
 }

@@ -86,16 +86,14 @@ internal static partial class Composition
             .AddSingleton<Endpoints.HandoffRateLimit>().AddSingleton<Endpoints.IHandoffPeer, Endpoints.ConnectionHandoffPeer>()   // where POST /sindri/handoff came from (#2258 PR 12)
             .AddSingleton(SindriJson.CreateOptions())
             .AddKernelTelemetry(Telemetry(environment, clock))   // JSON lines on stderr (AW_LOG_LEVEL); exports off
-            .AddSindriCore()
-            .AddSindriFeatures()
+            .AddSindriCore().AddSindriFeatures()
             .AddClientAdapters(environment)   // the profile, the endpoint record, the probe, the token and the repo locator, shared with the command line
             .AddSindriInfrastructure(environment, secrets).AddDomainPorts()
             .AddWorkshopServices(environment)
             .AddProfileRecheck()   // wraps the profile writer ports Infrastructure just registered: Sindri's own writes record a profile check at once (#1826)
             .AddSindriPlatformSandbox(environment)   // SB-5a: the one switch (bubblewrap on Linux, UnavailableSandbox elsewhere)
             .AddSindriWorkflows(environment, ChildEnvironment.Start)   // the Temporal dev server serve keeps beside itself (engine spec rev 8 §0), the worker and 'workflow complete'
-            .AddContextCore()
-            .AddContextFeatures()
+            .AddContextCore().AddContextFeatures()
             .AddContextInfrastructure(ContextEnvironment(environment, secrets))   // context engine: $AW_SINDRI_HOME/context (compose edge); pointers resolve here
             .AddCodeIndexFeatures().AddRemoteConnect(environment)
             .AddCodeIndexInfrastructure(environment)   // the code index: $AW_SINDRI_HOME/code-index (compose edge)
@@ -117,16 +115,18 @@ internal static partial class Composition
             .AddChoicePort(environment)   // the Jev label pick: IChoicePort over the judge's batch classifier, and the route's prompt budget (model routing spec §6.7)
             .AddScoped<IDoctorChecks>(sp => new ModelPickDoctorChecks(sp.GetRequiredService<IModelPickSettings>(), environment))   // the 'model:pick' row (model-pick spec 8)
             .AddScoped<IDoctorChecks>(sp => new ModelRoutingDoctorChecks(sp.GetRequiredService<IApprovedModels>(), sp.GetRequiredService<IModelCatalog>(), () => RoutedModelPort.InstalledHarnesses(sp.GetRequiredService<JudgeCatalog>().Get()), HarnessLogins.Of(environment)))   // the 'context:models' row (model routing spec 8.4)
-            .AddScrub(static async (repository, arguments, cancellationToken) =>
-            {
-                var run = await GitProcess.Run(repository, arguments, cancellationToken).ConfigureAwait(false);
-                return new ScrubGitRun(run.Exit, run.Output, run.Error);
-            })   // the secret scan and the pre-commit hook (Aw.Scrub) over Infrastructure's git runner
+            .AddScrub(ScrubGit)   // the secret scan and the pre-commit hook (Aw.Scrub) over Infrastructure's git runner
             .AddPullRequests(environment)   // IPullRequests over the forge the approved profile names (workflow.forge; compose edge to Aw.Forge.Infrastructure in Forge/ForgeAdapters)
             .AddScoped<IDoctorChecks, ForgeHostsDoctorChecks>().AddScoped<IDoctorChecks, Skills.SkillsDoctorChecks>()   // the 'forge:hosts' row (issue 6849) and the 'skills:' rows (skill flows spec §3.2)
             .AddEvolution(environment, StartChild).AddSindriHost().AddSindriRemote(environment, StateHome(environment), StartChild).AddMateForwarder()
             .AddScoped<IDoctorChecks>(_ => CodexHooks.CodexTrustDoctorChecks.Of(environment))   // the 'codex-hooks-trust' row
             .AddExecutorChecks(environment);
+
+    private static async Task<ScrubGitRun> ScrubGit(string repository, string[] arguments, CancellationToken cancellationToken)
+    {
+        var run = await GitProcess.Run(repository, arguments, cancellationToken).ConfigureAwait(false);
+        return new ScrubGitRun(run.Exit, run.Output, run.Error);
+    }
 
     private static IServiceCollection AddExecutorChecks(this IServiceCollection services, Func<string, string?> environment)
         => services

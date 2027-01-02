@@ -1,12 +1,9 @@
 using Aw.Sindri.Client;
-using Aw.Sindri.Tests.Commands;
 using Aw.Sindri.Cli.Commands;
 using Aw.Kernel;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core;
 using Aw.Scrub;
 using Aw.Sindri.Tests.Ledger;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.Scrub;
 
@@ -14,7 +11,6 @@ namespace Aw.Sindri.Tests.Scrub;
 [Collection(ProcessEnvironment.Name)]
 public sealed class ScrubCommandTests : IDisposable
 {
-    private readonly TempHome _home = new();
     private readonly StringWriter _out = new();
     private readonly StringWriter _error = new();
     private readonly TextWriter _consoleOut = Console.Out;
@@ -32,10 +28,7 @@ public sealed class ScrubCommandTests : IDisposable
         Console.SetOut(_consoleOut);
         Console.SetError(_consoleError);
         Console.SetIn(_consoleIn);
-        _home.Dispose();
     }
-
-    private string? Environment(string name) => name switch { "AW_SINDRI_HOME" => _home.Path, _ => null };
 
     // why not through CommandTable: it runs the real scan, whose --install-pre-commit writes the hook of the repo the tests run in
     private static Task<int> Run(Recorder service, params string[] args) =>

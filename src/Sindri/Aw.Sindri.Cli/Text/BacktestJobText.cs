@@ -28,7 +28,8 @@ internal static class BacktestJobText
 
         if (result.Arms.Any(a => a.PinAnchored is { Count: < MinPinAnchored }))
         {
-            _ = text.AppendLine(Invariant($"fewer than {MinPinAnchored} pin-anchored questions: the hand check in tests/fixtures/backtest/pin-questions.md decides"));
+            _ = text.AppendLine(Invariant(
+                $"fewer than {MinPinAnchored} pin-anchored questions: the hand check in tests/fixtures/backtest/pin-questions.md decides"));
         }
 
         _ = text.AppendLine(Invariant($"pass line: {result.PassLine ?? "not measured"}"));

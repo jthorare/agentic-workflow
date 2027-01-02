@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Host.Mcp;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Aw.Sindri.Tests.Mcp;

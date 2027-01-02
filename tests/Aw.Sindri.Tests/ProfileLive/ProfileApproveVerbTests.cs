@@ -3,7 +3,6 @@ using Aw.Sindri.Cli.Commands;
 using System.Net;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Tests.Commands;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Aw.Sindri.Tests.ProfileLive;
 

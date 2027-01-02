@@ -2,7 +2,6 @@ using Aw.Sindri.Host.Scrub;
 using Aw.Sindri.Tests.Scrub;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Checks;
-using Aw.Sindri.Infrastructure.Workflow;
 using Aw.Sindri.Testing.Checks;
 using Aw.Sindri.Tests.Workflow.Effects;
 

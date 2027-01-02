@@ -11,7 +11,8 @@ namespace Aw.Scrub;
 /// <param name="git">The staged diff.</param>
 /// <param name="installer">Writes the hook.</param>
 /// <param name="pushedScan">Scans the commits of a push.</param>
-internal sealed class ScrubService(Redactor scrubber, ISecretFinder finder, GitPreCommit git, PreCommitInstaller installer, PushedScan pushedScan) : IService<ScrubRequest, ScrubResponse>
+internal sealed class ScrubService(Redactor scrubber, ISecretFinder finder, GitPreCommit git, PreCommitInstaller installer, PushedScan pushedScan)
+    : IService<ScrubRequest, ScrubResponse>
 {
     public async ValueTask<Result<ScrubResponse>> Handle(ScrubRequest request, CancellationToken cancellationToken)
     {

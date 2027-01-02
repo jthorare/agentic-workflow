@@ -3,7 +3,6 @@ using Aw.Sindri.Client.Adapters;
 using System.Text.Json;
 using Aw.Sindri.Host;
 using Aw.Sindri.Infrastructure;
-using Aw.Sindri.Infrastructure.Profile;
 
 namespace Aw.Sindri.Tests.Profile;
 

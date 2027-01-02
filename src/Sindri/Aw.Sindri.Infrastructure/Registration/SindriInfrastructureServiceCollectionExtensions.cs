@@ -314,7 +314,8 @@ public static partial class SindriInfrastructureServiceCollectionExtensions
             .AddSingleton<IProfileRepoWriter, YamlProfileRepoWriter>()
             .AddSingleton<IProfileIndexWriter>(sp =>
                 new YamlProfileIndexWriter(sp.GetRequiredService<SindriSettings>(), sp.GetRequiredService<JsonSerializerOptions>(),
-                    sp.GetRequiredService<IProfileCache>(), () => new BoxLimits(HeavySlots.Count(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))))
+                    sp.GetRequiredService<IProfileCache>(),
+                    () => new BoxLimits(HeavySlots.Count(environment, sp.GetRequiredService<SindriSettings>().StateDirectory))))
             .AddSingleton<IProfileSandboxWriter, YamlProfileSandboxWriter>()
             .AddSingleton<IProfileInitializer, FileProfileInitializer>()
             .AddSingleton<ICommandOrigins, LedgerCommandOrigins>()   // engine P4 unit (d): the bridge's causation route

@@ -1,5 +1,4 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Sindri.Tests.Ledger;
 

@@ -10,7 +10,6 @@ using Aw.Sindri.Core.Graph.Expressions;
 using Aw.Sindri.Core.Graph.Validation;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Commands;
-using Aw.Sindri.Infrastructure.Profile;
 using Aw.Sindri.Tests.Ledger;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;

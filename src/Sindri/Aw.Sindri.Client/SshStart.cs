@@ -163,7 +163,8 @@ internal sealed class SshStart(DaemonTool tool, bool isMacOs, string sindri, str
         ownerFolder(home);
         ownerFolder(Path.Combine(home, "logs"));
         OwnLog();
-        var carried = LaunchdPlist.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static pair => pair.Value.Length > 0).ToList();
+        var carried = LaunchdPlist.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty))
+            .Where(static pair => pair.Value.Length > 0).ToList();
         File.WriteAllText(PlistPath, LaunchdPlist.Text(sindri, carried, Log, Label));
         if (!OperatingSystem.IsWindows())
         {

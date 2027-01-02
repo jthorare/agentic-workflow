@@ -1,3 +1,4 @@
+using Aw.Sindri.Cli.Delegation;
 namespace Aw.Sindri.Cli.Commands;
 
 /// <summary>The one table of where a command line runs. A verb that isn't named here runs here, where <see cref="CommandTable"/> also answers an unknown one.</summary>

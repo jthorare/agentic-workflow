@@ -1,4 +1,3 @@
-using Aw.Sindri.Client;
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
@@ -18,7 +17,7 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
     private const string Launchctl = "/bin/launchctl";
     private const string Id = "/usr/bin/id";
 
-   // why only names: the plist is a file on disk, so no variable that can hold a token is carried
+    // why only names: the plist is a file on disk, so no variable that can hold a token is carried
 
     /// <summary>Gets where the plist is written.</summary>
     internal string PlistPath { get; } = LaunchdPlist.PathUnder(home);
@@ -36,7 +35,8 @@ internal sealed class ServeDaemonInstaller(DaemonTool tool, bool isMacOs, string
             return refused;
         }
 
-        var carried = LaunchdPlist.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty)).Where(static pair => pair.Value.Length > 0).ToList();
+        var carried = LaunchdPlist.Carried.Select(name => KeyValuePair.Create(name, environment(name) ?? string.Empty))
+            .Where(static pair => pair.Value.Length > 0).ToList();
         return new ServeDaemonPlan(PlistPath, LaunchdPlist.Text(sindri, carried, log),
             [$"{Launchctl} bootout gui/<uid>/{LaunchdPlist.Label}", $"{Launchctl} bootstrap gui/<uid> {PlistPath}"]);
     }

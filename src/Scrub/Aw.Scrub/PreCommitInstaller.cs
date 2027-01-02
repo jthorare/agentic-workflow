@@ -18,7 +18,9 @@ internal sealed class PreCommitInstaller(GitPreCommit git)
         var path = where.Value.Path;
         if (!where.Value.InGitDir)
         {
-            return ScrubErrors.ForeignHook.With($"core.hooksPath points at {Path.GetDirectoryName(path)}, which Sindri did not create; add 'sindri scrub --staged' to the hooks there by hand");
+            return ScrubErrors.ForeignHook.With(
+                $"core.hooksPath points at {Path.GetDirectoryName(path)}, which Sindri did not create; "
+                + "add 'sindri scrub --staged' to the hooks there by hand");
         }
 
         var existing = await GitPreCommit.ReadHook(path, cancellationToken).ConfigureAwait(false);

@@ -1,5 +1,4 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Client.Adapters;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;

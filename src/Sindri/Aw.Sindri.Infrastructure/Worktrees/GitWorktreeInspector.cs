@@ -1,7 +1,6 @@
 using System.Globalization;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Worktrees;
-using Aw.Sindri.Infrastructure.Workflow;
 
 namespace Aw.Sindri.Infrastructure.Worktrees;
 

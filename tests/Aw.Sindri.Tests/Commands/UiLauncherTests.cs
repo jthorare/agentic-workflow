@@ -1,4 +1,3 @@
-using Aw.Sindri.Cli.Commands;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Host.Commands;
 

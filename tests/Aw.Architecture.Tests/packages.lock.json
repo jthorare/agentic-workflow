@@ -897,6 +897,22 @@
           "SSH.NET": "[2026.0.1, 2026.0.1]"
         }
       },
+      "aw.scrub": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Redaction": "[1.0.0, )"
+        }
+      },
+      "aw.sindri.client": {
+        "type": "Project",
+        "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
+          "Aw.Sindri.Core": "[1.0.0, )"
+        }
+      },
       "aw.sindri.contracts": {
         "type": "Project",
         "dependencies": {
@@ -1071,6 +1087,20 @@
       "sindri": {
         "type": "Project",
         "dependencies": {
+          "Aw.Kernel": "[1.0.0, )",
+          "Aw.Kernel.Platform": "[1.0.0, )",
+          "Aw.Scrub": "[1.0.0, )",
+          "Aw.Sindri.Client": "[1.0.0, )",
+          "Aw.Sindri.Contracts": "[1.0.0, )",
+          "Aw.Sindri.Core": "[1.0.0, )"
+        }
+      },
+      "sindri-code-runner": {
+        "type": "Project"
+      },
+      "sindri-server": {
+        "type": "Project",
+        "dependencies": {
           "Aw.CodeIndex.Core": "[1.0.0, )",
           "Aw.CodeIndex.Features": "[1.0.0, )",
           "Aw.CodeIndex.Infrastructure": "[1.0.0, )",
@@ -1091,6 +1121,8 @@
           "Aw.RemoteLink.Core": "[1.0.0, )",
           "Aw.RemoteLink.Features": "[1.0.0, )",
           "Aw.RemoteLink.Infrastructure": "[1.0.0, )",
+          "Aw.Scrub": "[1.0.0, )",
+          "Aw.Sindri.Client": "[1.0.0, )",
           "Aw.Sindri.Contracts": "[1.0.0, )",
           "Aw.Sindri.Core": "[1.0.0, )",
           "Aw.Sindri.Features": "[1.0.0, )",
@@ -1103,9 +1135,6 @@
           "Aw.Workshop.Infrastructure": "[1.0.0, )",
           "ModelContextProtocol.AspNetCore": "[2.2.0, 2.2.0]"
         }
-      },
-      "sindri-code-runner": {
-        "type": "Project"
       },
       "sindri-ui": {
         "type": "Project",

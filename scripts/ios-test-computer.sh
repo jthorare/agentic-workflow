@@ -368,7 +368,7 @@ start() {
     case " $TAKEN " in *" $p "*) refuse "port $p belongs to the owner's or a team's Sindri" ;; esac
     ! answers "$p" || refuse "port $p is in use"
   done
-  [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  in $ROOT"
+  [ -x "$SINDRI" ] || refuse "no build at $SINDRI: run  heavy --light dotnet build src/Sindri/Aw.Sindri.Host  and then the same with  src/Sindri/Aw.Sindri.Cli  in $ROOT"
   # One start at a time. Until the lock is held only the folder and its mark are written, and the mark not through a link.
   local mark="$DIR/$MARK"
   [ ! -L "$mark" ] || rm -f "${mark:?}"

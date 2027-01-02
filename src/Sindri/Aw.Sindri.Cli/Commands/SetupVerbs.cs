@@ -1,4 +1,3 @@
-using Aw.Sindri.Contracts.Http;
 using Aw.Sindri.Contracts.Routes;
 using Aw.Sindri.Contracts.Setup.Http;
 using Aw.Sindri.Contracts.Workflows.Http;
@@ -45,7 +44,8 @@ internal sealed class SetupVerbs(ControlPlaneClient client, Output output, Func<
         var answer = await client.Get<GetSetupResponse>(SindriRoutes.SetupRead, ct).ConfigureAwait(false);
         if (answer.IsError && answer.Error.Code == SindriErrors.NotRunning.Code)
         {
-            _ = await output.Error(answer.Error).ConfigureAwait(false);   // "not running" first, then the steps the server program decides in its own process (first-run spec decision 8)
+            // "Not running" first, then the steps the server program decides in its own process (first-run spec decision 8)
+            _ = await output.Error(answer.Error).ConfigureAwait(false);
             return await offline(args).ConfigureAwait(false);
         }
 

@@ -1,4 +1,3 @@
-using Aw.Sindri.Client;
 using Aw.Sindri.Cli.Commands;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Tests.Commands;

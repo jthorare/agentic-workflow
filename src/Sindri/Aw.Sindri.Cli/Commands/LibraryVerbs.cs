@@ -15,7 +15,8 @@ namespace Aw.Sindri.Cli.Commands;
 /// <param name="output">Where a usage error is written.</param>
 internal sealed class LibraryVerbs(IndexVerbs index, ControlPlaneClient client, Output output)
 {
-    internal const string Usage = "library sync [--detach] [--json] [--no-start] | library list [--errors|--near-misses] [--json] | library show <doc> [--json] | library validate <path|dir> [--root <name>] [--json]";
+    internal const string Usage = "library sync [--detach] [--json] [--no-start] | "
+        + "library list [--errors|--near-misses] [--json] | library show <doc> [--json] | library validate <path|dir> [--root <name>] [--json]";
 
     private static readonly string[] _syncFlags = ["--detach", "--json", "--no-start"];
 

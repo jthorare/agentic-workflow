@@ -21,6 +21,7 @@ internal sealed class ScrubHooks(ScrubEngine scrub) : IPreCommitInstaller, IPreC
             Aw.Scrub.HookKind.V3 => HookKind.V3,
             Aw.Scrub.HookKind.V2 => HookKind.V2,
             Aw.Scrub.HookKind.V1 => HookKind.V1,
+            Aw.Scrub.HookKind.Foreign => HookKind.Foreign,
             _ => HookKind.Foreign,
         };
 

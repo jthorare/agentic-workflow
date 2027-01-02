@@ -267,7 +267,10 @@ internal sealed partial class McpGatewayBridge(Func<CancellationToken, ValueTask
                 return (null, false);
             }
 
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUrl, SindriRoutes.Mcp)) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUrl, SindriRoutes.Mcp))
+            {
+                Content = new StringContent(body, Encoding.UTF8, "application/json"),
+            };
             request.Headers.Accept.ParseAdd("application/json, text/event-stream");
             foreach (var (name, value) in headers)
             {

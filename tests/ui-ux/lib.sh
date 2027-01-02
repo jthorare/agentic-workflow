@@ -1,7 +1,7 @@
 # tests/ui-ux/lib.sh — sourced by the UX-pass checks (tests/ui-ux/<id>.sh): each check drives the real sindri-ui
 # through aw-ui-driver against a seeded fixture home and asserts the expected behaviour of one UX-pass finding.
 #
-# Needs the debug builds in this checkout's artifacts/: sindri (Aw.Sindri.Host), sindri-ui (Aw.Sindri.Ui.Desktop) and
+# Needs the debug builds in this checkout's artifacts/: sindri (Aw.Sindri.Cli), its server (Aw.Sindri.Host), sindri-ui (Aw.Sindri.Ui.Desktop) and
 # aw-ui-driver (Aw.UiDriver.Cli); xvfb-run, jq. Exit 0 = the expected behaviour holds, 1 = it does not, 2 = setup failed.
 #
 #   uxu_start [fixture verb]...   make a guarded home under /tmp, run the fixture verbs (each one a quoted string, e.g.

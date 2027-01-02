@@ -1,12 +1,10 @@
 using Aw.Sindri.Tests.Commands;
-using Aw.Sindri.Client;
 using Aw.Sindri.Cli.Commands;
 using System.Text.Json;
 using Aw.Context.Core.Eval.Backtest;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Features.ContextCalls;
 using Aw.Sindri.Cli.Text;
-using Aw.Sindri.Host.Text;
 using static Aw.Sindri.Tests.Commands.JobRig;
 
 namespace Aw.Sindri.Tests.ContextCalls;
