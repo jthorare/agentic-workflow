@@ -265,4 +265,3 @@ $DIGEST"
     deny "Queued, not sent: the send gate holds it back as progress, or as a quick follow-up. To send it now, send the same message again. Otherwise it's attached to your next message to $RECIPIENT$LATER."
     ;;
 esac
-# probe
