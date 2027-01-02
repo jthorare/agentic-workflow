@@ -29,11 +29,17 @@ public sealed class IosRunTests
             [
                 "scripts/cap.sh prepare --device My Duo",
                 "scripts/cap.sh pose closed",
-                "scripts/cap.sh shoot 6-home /runs/ios-1/6-home-closed/6-home-closed.png /runs/ios-1/6-home-closed/tree.json",
-                "scripts/cap.sh shoot 7-needs-you /runs/ios-1/7-needs-you-closed/7-needs-you-closed.png /runs/ios-1/7-needs-you-closed/tree.json",
+                "scripts/cap.sh look light",
+                "scripts/cap.sh show 6-home",
+                "scripts/cap.sh picture /runs/ios-1/6-home-closed/6-home-closed.png /runs/ios-1/6-home-closed/tree.json",
+                "scripts/cap.sh show 7-needs-you",
+                "scripts/cap.sh picture /runs/ios-1/7-needs-you-closed/7-needs-you-closed.png /runs/ios-1/7-needs-you-closed/tree.json",
                 "scripts/cap.sh pose open",
-                "scripts/cap.sh shoot 6-home /runs/ios-1/6-home-open/6-home-open.png /runs/ios-1/6-home-open/tree.json",
-                "scripts/cap.sh shoot 7-needs-you /runs/ios-1/7-needs-you-open/7-needs-you-open.png /runs/ios-1/7-needs-you-open/tree.json",
+                "scripts/cap.sh look light",
+                "scripts/cap.sh show 6-home",
+                "scripts/cap.sh picture /runs/ios-1/6-home-open/6-home-open.png /runs/ios-1/6-home-open/tree.json",
+                "scripts/cap.sh show 7-needs-you",
+                "scripts/cap.sh picture /runs/ios-1/7-needs-you-open/7-needs-you-open.png /runs/ios-1/7-needs-you-open/tree.json",
                 "scripts/cap.sh done",
             ],
             harness.Commands.Lines());
@@ -114,11 +120,25 @@ public sealed class IosRunTests
     }
 
     [Fact, Trait("Lane", "unit")]
+    public async Task A_second_run_into_a_folder_leaves_no_small_picture_of_a_screen_that_did_not_show()
+    {
+        var run = new IosRunHarness();
+        _ = await run.Run();
+        var small = IosFrameFiles.SmallOf(IosRunHarness.RunDirectory, new IosShot(new IosScreen("6-home"), IosPose.Closed));
+        Assert.True(run.Files.Files.ContainsKey(small));
+        _ = run.Commands.When(static c => c.Argv[1] == "show" && c.Argv[2] == "6-home", static _ => new CommandResult(2, string.Empty, "no screen\n"));
+
+        _ = await run.Run();
+
+        Assert.False(run.Files.Files.ContainsKey(small));
+    }
+
+    [Fact, Trait("Lane", "unit")]
     public async Task A_screen_that_does_not_show_fails_its_frame_and_the_others_are_still_judged()
     {
         var harness = new IosRunHarness();
         _ = harness.Files.With(Home, harness.Codec.Encode(Phone.Blank(IosPose.Closed)));   // an earlier run's frame
-        _ = harness.Commands.When(static c => c.Argv[1] == "shoot" && c.Argv[2] == "6-home", static _ => new CommandResult(2, string.Empty, "x\nthe app closed by itself on 6-home\n"));
+        _ = harness.Commands.When(static c => c.Argv[1] == "show" && c.Argv[2] == "6-home", static _ => new CommandResult(2, string.Empty, "x\nthe app closed by itself on 6-home\n"));
 
         var summary = (await harness.Run()).Value.Summary;
 
@@ -131,7 +151,9 @@ public sealed class IosRunTests
     [Theory, Trait("Lane", "unit")]
     [InlineData("prepare")]
     [InlineData("pose")]
-    [InlineData("shoot")]
+    [InlineData("look")]
+    [InlineData("show")]
+    [InlineData("picture")]
     public async Task A_failure_of_the_capture_program_is_an_errored_run_that_still_lets_the_phone_go(string verb)
     {
         var harness = new IosRunHarness();
@@ -148,6 +170,11 @@ public sealed class IosRunTests
     [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a"},{"name":"A"}]}""", "used twice")]
     [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"../a"}]}""", ".name: letters")]
     [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"baselines":"../x","screens":[{"name":"a"}]}""", "$.baselines")]
+    [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","looks":[]}]}""", ".looks: must name")]
+    [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","shows":"../b"}]}""", ".shows: must be")]
+    [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","keyboard":" "}]}""", ".keyboard: must name")]
+    [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","fold":{"box":"Words","draft":""}}]}""", "needs a box and a draft")]
+    [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","keyboard":"Words","fold":{"box":"Words","draft":"x"}}]}""", "neither poses nor keyboard")]
     [InlineData("""{"schema":"ui-evidence.ios-screens/1","capture":["c"],"screens":[{"name":"a","poses":["open"]}]}""", "no chosen screen is captured")]
     public async Task A_manifest_that_breaks_a_rule_or_leaves_nothing_to_look_at_is_refused(string manifest, string why)
     {
@@ -214,4 +241,12 @@ public sealed class IosRunTests
     [InlineData("", null)]
     public void The_poses_flag_takes_known_names_only(string? text, string? poses) =>
         Assert.Equal(poses, IosPoses.Parse(text) is { } read ? string.Join(' ', read.Select(IosPoses.NameOf)) : null);
+
+    [Theory, Trait("Lane", "unit")]
+    [InlineData(null, "light light-large dark dark-large")]
+    [InlineData("dark-large,light", "light dark-large")]
+    [InlineData("sepia", null)]
+    [InlineData("", null)]
+    public void The_looks_flag_takes_known_names_only(string? text, string? looks) =>
+        Assert.Equal(looks, IosLooks.Parse(text) is { } read ? string.Join(' ', read.Select(IosLooks.NameOf)) : null);
 }

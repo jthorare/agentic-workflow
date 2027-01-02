@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Chat;
 using Aw.Sindri.Ui.Phone.Tests.Support;
+using Aw.Sindri.Ui.Phone.Theme;
 using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 
@@ -186,6 +187,31 @@ public sealed class DecisionsInPlaceTests
 
         Rect Place(Button button) => new Rect(button.TranslatePoint(default, window)!.Value, button.Bounds.Size).Deflate(0.5);
         static string Says(Button button) => AutomationProperties.GetName(button) ?? button.Content?.ToString() ?? "a button";
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.65)]
+    public Task A_session_s_name_ends_before_Hide_keyboard(double text) => OnUi(() =>
+    {
+        var resources = Application.Current!.Resources;
+        PhoneTextScale.Apply(resources, text);
+        try
+        {
+            var window = Show("12-session-chat", Closed);
+            Assert.True(Assert.Single(Shown<TextBox>(window), static b => b.Classes.Contains("compose")).Focus());
+            Assert.Single(Shown<PhoneView>(window)).Fit(default, 270);
+            Settle();
+
+            var hide = Assert.Single(Shown<Button>(window), static b => string.Equals(AutomationProperties.GetName(b), "Hide keyboard", StringComparison.Ordinal));
+            var name = Assert.Single(Shown<TitleText>(window), static t => t.Classes.Contains("phone-title"));
+            Assert.True(name.TranslatePoint(new Point(name.Bounds.Width, 0), window)!.Value.X <= hide.TranslatePoint(default, window)!.Value.X, "the name runs under the button");
+            window.Close();
+        }
+        finally
+        {
+            PhoneTextScale.Apply(resources, 1);
+        }
     });
 
     [Theory]

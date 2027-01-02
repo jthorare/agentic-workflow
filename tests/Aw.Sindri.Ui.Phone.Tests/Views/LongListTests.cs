@@ -150,7 +150,20 @@ public sealed class LongListTests : IDisposable
         return Task.CompletedTask;
     });
 
-    public static MatrixTheoryData<string, double> Lists => new(["6-home", "6c-card", "7-needs-you", "7b-needs-you-choices", "10-usage"], [Closed, Open]);
+    [Theory]
+    [InlineData("6c-boards-picker")]
+    [InlineData("6q-edit-card-sheet")]
+    [InlineData("R5-review-submit")]
+    public Task A_sheet_longer_than_the_closed_phone_shows_no_desktop_scroll_bar(string name) => OnUi(() =>
+    {
+        var window = Show(PhoneFixtures.Make(name), Closed);
+
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<ScrollBar>(), static b => b.IsEffectivelyVisible && b.FindAncestorOfType<TextBox>() is null);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    public static MatrixTheoryData<string, double> Lists => new(["6-home", "6c-card", "7-needs-you", "7b-needs-you-choices", "10-usage", "P1-projects-needs-me", "P3-project-sheet-detail", "R1-reviews-queue"], [Closed, Open]);
 
     [Theory]
     [MemberData(nameof(Lists))]

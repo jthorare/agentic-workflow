@@ -9,25 +9,23 @@ public sealed record IosFrameFiles(string Frame, string Tree, string? Baseline, 
 {
     /// <summary>The folder of a frame.</summary>
     /// <param name="runDirectory">The run directory (absolute).</param>
-    /// <param name="screen">The screen.</param>
-    /// <param name="pose">The pose.</param>
+    /// <param name="shot">The frame.</param>
     /// <returns>The folder.</returns>
-    public static string FolderOf(string runDirectory, string screen, IosPose pose) => $"{runDirectory.TrimEnd('/')}/{NameOf(screen, pose)}";
+    public static string FolderOf(string runDirectory, IosShot shot) => $"{runDirectory.TrimEnd('/')}/{shot.Name}";
 
-    /// <summary>The name of a frame: its folder, its picture and its approved frame share it.</summary>
-    /// <param name="screen">The screen.</param>
-    /// <param name="pose">The pose.</param>
-    /// <returns>'&lt;screen&gt;-&lt;pose&gt;'.</returns>
-    public static string NameOf(string screen, IosPose pose) => $"{screen}-{IosPoses.NameOf(pose)}";
+    /// <summary>The frame at one pixel per point, the size approved frames are kept at: a run compares this one, and a person approves it.</summary>
+    /// <param name="runDirectory">The run directory (absolute).</param>
+    /// <param name="shot">The frame.</param>
+    /// <returns>The file.</returns>
+    public static string SmallOf(string runDirectory, IosShot shot) => $"{runDirectory.TrimEnd('/')}/at-1x/{shot.Name}.png";
 
     /// <summary>The files a capture writes, before anything is compared.</summary>
     /// <param name="runDirectory">The run directory (absolute).</param>
-    /// <param name="screen">The screen.</param>
-    /// <param name="pose">The pose.</param>
+    /// <param name="shot">The frame.</param>
     /// <returns>The files.</returns>
-    public static IosFrameFiles For(string runDirectory, string screen, IosPose pose)
+    public static IosFrameFiles For(string runDirectory, IosShot shot)
     {
-        var folder = FolderOf(runDirectory, screen, pose);
-        return new IosFrameFiles($"{folder}/{NameOf(screen, pose)}.png", $"{folder}/tree.json", Baseline: null, Diff: null);
+        var folder = FolderOf(runDirectory, shot);
+        return new IosFrameFiles($"{folder}/{shot.Name}.png", $"{folder}/tree.json", Baseline: null, Diff: null);
     }
 }

@@ -72,8 +72,9 @@
       </StackPanel>
     </ScrollViewer>
     <Panel>
-      <ScrollViewer x:Name="GuideScroll" IsVisible="{Binding IsGuide}">
-        <StackPanel Margin="16,0,16,16" Spacing="8">
+      <Panel IsVisible="{Binding IsGuide}">
+      <ScrollViewer x:Name="GuideScroll">
+        <StackPanel Margin="16,0,16,32" Spacing="8">
           <v:TitleText Classes="phone-heading" Text="{Binding Title}" AutomationProperties.HeadingLevel="1" />
           <v:ReviewChipsView ItemsSource="{Binding Row.Chips}" />
           <TextBlock Classes="phone-caption" Text="{Binding Summary}" />
@@ -112,8 +113,11 @@
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
-      <ScrollViewer x:Name="PanelsScroll" IsVisible="{Binding IsPanels}">
-        <StackPanel Margin="16,0,16,16">
+      <Border Classes="list-fade" />
+      </Panel>
+      <Panel IsVisible="{Binding IsPanels}">
+      <ScrollViewer x:Name="PanelsScroll">
+        <StackPanel Margin="16,0,16,32">
           <v:LinkNoteView DataContext="{Binding Link}" />
           <ItemsControl ItemsSource="{Binding Panels}">
             <ItemsControl.ItemTemplate>
@@ -154,6 +158,8 @@
           </ItemsControl>
         </StackPanel>
       </ScrollViewer>
+      <Border Classes="list-fade" />
+      </Panel>
       <v:ReviewPatchView x:Name="DiffPart" DataContext="{Binding Diff}" IsVisible="{Binding $parent[v:ReviewDetailView].((r:PhoneReviewDetailViewModel)DataContext).IsDiff, FallbackValue=False}" />
     </Panel>
   </DockPanel>

@@ -11,17 +11,20 @@ namespace Aw.Evidence.Features.IosRun;
 /// <param name="Screens">The screens to capture, in manifest order.</param>
 internal sealed record IosPlan(IosRunRequest Request, IosManifest Manifest, IReadOnlyList<IosScreen> Screens)
 {
-    /// <summary>The screens captured in <paramref name="pose"/>.</summary>
-    internal IEnumerable<IosScreen> In(IosPose pose) => Screens.Where(s => s.Poses is null || s.Poses.Contains(pose));
-
     /// <summary>Every frame of the run, screen by screen.</summary>
-    internal IEnumerable<(IosScreen Screen, IosPose Pose)> Frames => Screens.SelectMany(s => Request.Poses.Where(p => In(p).Contains(s)).Select(p => (s, p)));
+    internal IEnumerable<IosShot> Frames { get; } =
+    [
+        .. from screen in Screens
+           from look in Request.Looks
+           where screen.TakenIn.Contains(look)
+           from pose in Request.Poses
+           where screen.Poses is null || screen.Poses.Contains(pose)
+           select new IosShot(screen, pose, look),
+    ];
 
-    /// <summary>Where the approved frame of a screen would be; null when the manifest names no folder.</summary>
-    internal string? BaselineOf(IosScreen screen, IosPose pose) =>
-        Manifest.Baselines is { } folder
-            ? $"{Request.ManifestPath[..Request.ManifestPath.LastIndexOf('/')]}/{folder}/{IosFrameFiles.NameOf(screen.Name, pose)}.png"
-            : null;
+    /// <summary>Where the approved frame would be; null when the manifest names no folder.</summary>
+    internal string? BaselineOf(IosShot shot) =>
+        Manifest.Baselines is { } folder ? $"{Request.ManifestPath[..Request.ManifestPath.LastIndexOf('/')]}/{folder}/{shot.Name}.png" : null;
 
     /// <summary>Reads the manifest and picks the screens; any problem is a refusal.</summary>
     internal static Result<IosPlan> Read(IosRunRequest request, byte[] manifest, JsonSerializerOptions json)
@@ -44,6 +47,6 @@ internal sealed record IosPlan(IosRunRequest Request, IosManifest Manifest, IRea
         var plan = new IosPlan(request, read.Value, screens);
 
         // a run that looks at nothing must not pass
-        return plan.Frames.Any() ? plan : EvidenceErrors.Invalid.With("no chosen screen is captured in the chosen poses");
+        return plan.Frames.Any() ? plan : EvidenceErrors.Invalid.With("no chosen screen is captured in the chosen poses and looks");
     }
 }

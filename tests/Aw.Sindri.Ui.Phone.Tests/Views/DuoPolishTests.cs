@@ -4,12 +4,14 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
 using Aw.Sindri.Ui.Phone.Layout;
 using Aw.Sindri.Ui.Phone.Theme;
+using Aw.Sindri.Ui.Phone.ViewModels;
 using Aw.Sindri.Ui.Phone.Views;
 using Aw.Sindri.Ui.Tests.Theme;
 
@@ -170,6 +172,52 @@ public sealed class DuoPolishTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal(middle, Area(name, window).Center.X, 1.0);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.65)]
+    public Task A_row_s_progress_line_never_ends_between_a_mark_and_its_word(double text) => OnUi(text, () =>
+    {
+        var window = Show("6-home", 381);
+        var rails = All<TextBlock>(window).Where(static t => t.Text?.Contains("Merged", StringComparison.Ordinal) == true && t.Text.Contains("Agent", StringComparison.Ordinal)).ToList();
+
+        Assert.NotEmpty(rails);
+        foreach (var rail in rails)
+        {
+            var words = rail.Text!;   // why: the query kept only blocks with a text
+            Assert.All(
+                rail.TextLayout.TextLines.Select(l => words.Substring(l.FirstTextSourceIndex, Math.Min(l.Length, words.Length - l.FirstTextSourceIndex)).TrimEnd()),
+                static line => Assert.True(line.Length == 0 || char.IsLetter(line[^1]), $"a line ends with its mark: '{line}'"));
+        }
+
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public Task A_switch_is_drawn_in_the_middle_of_its_row(double text) => OnUi(text, () =>
+    {
+        var window = Show("L3-lock-settings", Closed);
+        var row = Assert.Single(All<ToggleSwitch>(window));
+        var drawn = row.GetVisualDescendants().OfType<Border>().Single(static b => string.Equals(b.Name, "OuterBorder", StringComparison.Ordinal));
+        var label = All<TextBlock>(window).Single(static t => string.Equals(t.Text, "Lock Sindri", StringComparison.Ordinal));
+
+        Assert.InRange(Area(drawn, window).Center.Y - Area(label, window).Center.Y, -1, 1);
+        window.Close();
+    });
+
+    [Fact]
+    public Task Every_mark_of_a_cards_progress_is_in_the_apps_own_font() => OnUi(1, () =>
+    {
+        var window = Show("6c-boards-nineteen", Closed);
+        var rails = All<TextBlock>(window).Where(static t => t.Text?.Contains("\u00A0Agent", StringComparison.Ordinal) == true).ToList();
+
+        Assert.Contains(rails, static t => t.Text!.Contains(CardLook.Running, StringComparison.Ordinal));   // why: the query kept only blocks with a text
+        Assert.All(rails, static rail => Assert.Single(
+            rail.TextLayout.TextLines.SelectMany(static l => l.TextRuns).OfType<ShapedTextRun>().Select(static r => r.GlyphRun.GlyphTypeface.FamilyName).Distinct(StringComparer.Ordinal)));
         window.Close();
     });
 

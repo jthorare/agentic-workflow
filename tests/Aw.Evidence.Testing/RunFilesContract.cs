@@ -65,6 +65,7 @@ public abstract class RunFilesContract
 
         Expect.That((await files.DeleteAsync(path, CancellationToken.None)).IsSuccess, "a delete succeeds");
         Expect.That((await files.DeleteAsync(path, CancellationToken.None)).IsSuccess, "deleting a missing file succeeds");
+        Expect.That((await files.DeleteAsync(RunPath.Combine(Root, "no-folder/a.png"), CancellationToken.None)).IsSuccess, "deleting a file of a missing folder succeeds");
         Expect.That((await files.ReadAsync(path, CancellationToken.None)).Error.Code == EvidenceErrors.FileNotFound.Code, "a deleted file is gone");
     }
 

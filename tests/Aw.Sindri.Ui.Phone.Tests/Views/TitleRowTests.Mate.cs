@@ -25,6 +25,24 @@ public sealed partial class TitleRowTests
         window.Close();
     });
 
+    // why: the open phone's wider buttons are measured once more at the closed width, before the tab gives the narrow ones
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public Task A_fold_and_back_leaves_the_Mate_s_buttons_where_they_were(double text, bool open) => OnUi(text, () =>
+    {
+        var (window, width, _) = Open("9-mate", open);
+        var (before, head) = (Area(Buttons(window).Single(static b => Equals(b.Content, "Terminal")), window), HeaderOf(window));
+
+        foreach (var next in new[] { open ? 381 : 866, width })
+        {
+            window.Width = next;
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Equal((before, head), (Area(Buttons(window).Single(static b => Equals(b.Content, "Terminal")), window), HeaderOf(window)));
+        window.Close();
+    });
+
     // why: a second tap, meant for "Terminal" again, must find the way back and never "Type" or the computer
     [Theory]
     [MemberData(nameof(Sizes))]

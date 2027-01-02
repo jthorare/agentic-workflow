@@ -251,5 +251,20 @@ public sealed class DriverHostTests
         Assert.Equal((UiDriverErrors.Failed.Code, "the app has no window yet"), (result.Error.Code, result.Error.Message));
     }
 
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_wait_outlasts_the_moment_before_the_first_window()
+    {
+        var screen = await TestScreen.OpenAsync();
+        var looks = 0;
+        var late = new DriverHost(() => ++looks > 2 ? screen.Window : null, TimeProvider.System);
+        var never = new DriverHost(() => null, TimeProvider.System);
+
+        var came = await late.WaitFor(new WaitForRequest(new Selector(AutomationId: "save"), "visible", TimeoutMs: 5000), TestContext.Current.CancellationToken);
+        var gone = await never.WaitFor(new WaitForRequest(new Selector(AutomationId: "save"), "gone", TimeoutMs: 100), TestContext.Current.CancellationToken);
+
+        Assert.True(came.IsSuccess);
+        Assert.Equal("the app has no window yet", gone.Error.Message);
+    }
+
     private static IEnumerable<NodeInfo> Flatten(NodeInfo node) => new[] { node }.Concat(node.Children.SelectMany(Flatten));
 }

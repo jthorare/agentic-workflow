@@ -46,4 +46,17 @@ internal static class Phone
             CultureInfo.InvariantCulture,
             $$"""{"root":{"id":"0","type":"PhoneView","automationId":"x","name":null,"text":null,"visible":true,"enabled":true,"x":0,"y":0,"width":{{size.W}},"height":{{size.H}},"children":[{"id":"0/0","type":"Button","automationId":null,"name":"Reload","text":null,"visible":true,"enabled":true,"x":16,"y":20,"width":100,"height":{{buttonHeight}},"children":[]} ] } }""");
     }
+
+    /// <summary>The driver's JSON of a screen with a title and a text box named Reply.</summary>
+    internal static string FormTree(IosPose pose, string typed)
+    {
+        static string Part(string type, string name, string text, int y) => string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"type":"{{type}}","name":"{{name}}","text":"{{text}}","visible":true,"enabled":true,"x":16,"y":{{y}},"width":200,"height":44,"children":[]}""");
+        var (w, h) = (IosPoses.SizeOf(pose).W, IosPoses.SizeOf(pose).H);
+        var parts = $"{Part("TextBlock", "Title", "Retry the export", 20)},{Part("TextBox", "Reply", typed, 100)}";
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"root":{"type":"PhoneView","name":null,"text":null,"visible":true,"enabled":true,"x":0,"y":0,"width":{{w}},"height":{{h}},"children":[{{parts}}] } }""");
+    }
 }

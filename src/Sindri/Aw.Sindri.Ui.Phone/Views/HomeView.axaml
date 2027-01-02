@@ -26,6 +26,8 @@
     <Style Selector="v|PhoneView.composing ItemsControl#TitleTools, v|PhoneView.composing ContentControl#SheetTools">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- And the name of a page over the tabs ends before that button, as it does before the page's own buttons. -->
+    <Style Selector="v|PhoneView.composing l|NameAndTools.head"><Setter Property="Margin" Value="0,0,52,0" /></Style>
     <!-- Return makes a new line in such a box, and a screen reader finds no other way out of it. -->
     <Style Selector="Button.hide-keyboard">
       <Setter Property="IsVisible" Value="False" />
@@ -162,7 +164,7 @@
       </Panel>
     </DockPanel>
     <DockPanel IsVisible="{Binding HasSheet}" Classes="content">
-      <l:NameAndTools DockPanel.Dock="Top" MinHeight="44">
+      <l:NameAndTools DockPanel.Dock="Top" Classes="head" MinHeight="44">
         <!-- A terminal's buttons take the row's end: the name grows less there, and "Back" may show its arrow. -->
         <l:BackAndName Classes.beside="{Binding Sheet.Model.Tools, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Button Classes="phone small" Command="{Binding CloseSheet}" AutomationProperties.Name="{Binding Sheet.Leave}">

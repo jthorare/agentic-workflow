@@ -1,5 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Ui.iOS.Host.Fixtures;
+using Aw.Sindri.Ui.Phone.Projects;
 using Aw.Sindri.Ui.Phone.ViewModels;
 
 namespace Aw.Sindri.Ui.Phone.Tests.Projects;
@@ -9,10 +10,10 @@ namespace Aw.Sindri.Ui.Phone.Tests.Projects;
 public sealed class ProjectsTabTests
 {
     [Fact]
-    public void Projects_slot_holds_the_page_and_not_the_placeholder()
+    public void Projects_slot_holds_the_page()
     {
         var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("shell-projects"));
-        Assert.IsNotType<PendingTab>(Assert.Single(home.Pages, static p => p.Id == PhoneTabId.Projects).Model);
+        _ = Assert.IsType<ProjectsViewModel>(Assert.Single(home.Pages, static p => p.Id == PhoneTabId.Projects).Model);
     }
 
     [Theory]

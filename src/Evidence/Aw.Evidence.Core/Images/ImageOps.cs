@@ -65,4 +65,33 @@ public static class ImageOps
             src.CopyTo(target[(((row * targetWidth) + toX) * 4)..]);
         }
     }
+
+    /// <summary>A smaller image: each of its pixels is the average of a square of <paramref name="factor"/> by <paramref name="factor"/> pixels.</summary>
+    /// <param name="image">The image.</param>
+    /// <param name="factor">The side of the square, at least 1. Pixels that fill no whole square at the right and the bottom are left out.</param>
+    /// <returns>The smaller image, or the same one for a factor of 1.</returns>
+    public static RgbaImage Shrink(RgbaImage image, int factor)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(factor, 1);
+        if (factor == 1)
+        {
+            return image;
+        }
+
+        var (width, height) = (image.Width / factor, image.Height / factor);
+        var pixels = new byte[width * height * 4];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            var (x, y) = (i / 4 % width * factor, i / 4 / width * factor);
+            var sum = 0;
+            for (var at = 0; at < factor * factor; at++)
+            {
+                sum += image.Pixels[((((y + (at / factor)) * image.Width) + x + (at % factor)) * 4) + (i % 4)];
+            }
+
+            pixels[i] = (byte)((sum + (factor * factor / 2)) / (factor * factor));
+        }
+
+        return RgbaImage.Own(width, height, pixels);
+    }
 }

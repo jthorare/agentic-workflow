@@ -60,6 +60,16 @@ public sealed class PhoneSettingsFollowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public Task A_blue_chip_s_words_hold_4_5_to_one_on_their_fill(bool dark) => OnUi((_, _) =>
+    {
+        var look = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+
+        Assert.InRange(Ratio(Of("LinkOnSoft", look), Of("PrimarySoft", look)), 4.5, 21);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public Task With_more_contrast_the_selected_edge_stands_out_no_less_than_the_others(bool dark) => OnUi((_, system) =>
     {
         var look = dark ? ThemeVariant.Dark : ThemeVariant.Light;

@@ -7,7 +7,7 @@ using Aw.Evidence.Core.Visual;
 
 namespace Aw.Evidence.Core.Ios;
 
-/// <summary>An ios-run in Markdown: the outcome, then one row per screen with its closed and its open frame, then what failed.</summary>
+/// <summary>An ios-run in Markdown: the outcome, then one row per screen and look with its closed and its open frame, then what failed.</summary>
 public static class IosComment
 {
     private const int MostFindings = 3;
@@ -30,9 +30,9 @@ public static class IosComment
         }
 
         _ = text.AppendLine("| Screen | Closed | Open |").AppendLine("|---|---|---|");
-        foreach (var screen in summary.Frames.GroupBy(static f => f.Name, StringComparer.Ordinal))
+        foreach (var screen in summary.Frames.GroupBy(static f => (f.Name, f.Look)))
         {
-            _ = text.Append("| ").Append(screen.Key);
+            _ = text.Append("| ").Append(screen.Key.Name).Append(IosLooks.SuffixOf(screen.Key.Look, ", "));
             foreach (var pose in IosPoses.All)
             {
                 _ = text.Append(" | ").Append(screen.FirstOrDefault(f => f.Pose == pose) is { } frame ? FrameCell(frame, picture) : "not captured");
@@ -97,6 +97,10 @@ public static class IosComment
         LintRule.SlicedText => "cut letters",
         LintRule.FirstCard => "first card",
         LintRule.ScreenSize => "screen size",
+        LintRule.CutByScreen => "cut by the screen",
+        LintRule.StatusColumn => "under the clock",
+        LintRule.Keyboard => "keyboard",
+        LintRule.LostOnFold => "lost on the fold",
         _ => rule.ToString(),
     };
 }

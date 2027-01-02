@@ -42,15 +42,7 @@ public sealed partial class AwayComputerTests
             Dispatcher.UIThread.RunJobs();
             var said = Said(window);
 
-            if (page.Model is PendingTab)
-            {
-                Assert.Contains(said, static s => s.Contains("Phone support is coming soon", StringComparison.Ordinal));
-            }
-            else
-            {
-                Assert.Contains(said, static s => s.Contains(Words, StringComparison.Ordinal));
-            }
-
+            Assert.Contains(said, static s => s.Contains(Words, StringComparison.Ordinal));
             Assert.All(said, static s => Assert.DoesNotMatch(Address, s));
         }
 

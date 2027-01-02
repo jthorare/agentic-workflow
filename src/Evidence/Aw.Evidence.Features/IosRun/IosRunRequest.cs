@@ -8,6 +8,7 @@ namespace Aw.Evidence.Features.IosRun;
 /// <param name="Repo">The repository under test (absolute): where the capture program runs.</param>
 /// <param name="LockTimeout">How long to wait for each machine lock.</param>
 /// <param name="Poses">The poses to capture.</param>
+/// <param name="Looks">The looks to capture, of those each screen asks for.</param>
 /// <param name="Device">The simulator's name; the capture program picks one when null.</param>
 /// <param name="AppBuild">The app build (commit) under test, when verified.</param>
 /// <param name="Screens">Only these screens (names from the manifest); every screen when null.</param>
@@ -17,6 +18,7 @@ public sealed record IosRunRequest(
     string Repo,
     TimeSpan LockTimeout,
     IReadOnlyList<IosPose> Poses,
+    IReadOnlyList<IosLook> Looks,
     string? Device = null,
     string? AppBuild = null,
     IReadOnlyList<string>? Screens = null);

@@ -90,6 +90,8 @@
       <Setter Property="FontSize" Value="{DynamicResource Phone.Size.Tab}" />
       <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.InkMuted}" />
+      <!-- At large text the line is as tall as its letters, and a "g" would stand on the pill's edge. -->
+      <Setter Property="Padding" Value="0,0,0,2" />
     </Style>
     <Style Selector="Button.phone.pill.board TextBlock.under.asks"><Setter Property="Foreground" Value="{DynamicResource Brush.Attention}" /></Style>
     <Style Selector="Button.phone.pill.icon">

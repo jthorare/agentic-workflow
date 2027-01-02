@@ -40,8 +40,9 @@
   <Panel>
     <!-- Under the sheet the page is gone, so that neither VoiceOver nor a tap reaches what is covered. -->
     <Grid x:Name="Page" ColumnDefinitions="2*,3*" ColumnSpacing="8" IsVisible="{Binding !#SheetHost.IsVisible}">
-      <ScrollViewer x:Name="ListSide" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
-        <StackPanel Margin="16,0,16,16" Spacing="8">
+      <Panel Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsRows}">
+      <ScrollViewer x:Name="ListSide">
+        <StackPanel Margin="16,0,16,32" Spacing="8">
           <StackPanel Spacing="8" IsVisible="{Binding AsksLogin}">
             <v:TitleText Classes="phone-heading" Text="Your GitHub login" AutomationProperties.HeadingLevel="1" />
             <TextBlock Classes="phone-text" Text="{Binding Login.Text}" />
@@ -86,6 +87,8 @@
           </Border>
         </StackPanel>
       </ScrollViewer>
+      <Border Classes="list-fade" />
+      </Panel>
       <!-- No scroller here: the diff draws only what is in view, and for that it must be its page's only one. -->
       <Panel Grid.Column="{Binding Panes.ItemColumn}" Grid.ColumnSpan="{Binding Panes.ListSpan}" IsVisible="{Binding Panes.ShowsItem}">
         <StackPanel Margin="16,0" Spacing="8" IsVisible="{Binding Panes.IsGone}">

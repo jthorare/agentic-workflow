@@ -26,10 +26,10 @@ public sealed class ReviewsTests
     private const double Open = 866;
 
     [Fact]
-    public void Reviews_slot_holds_the_page_and_not_the_placeholder()
+    public void Reviews_slot_holds_the_page()
     {
         var home = Assert.IsType<HomeViewModel>(PhoneFixtures.Make("shell-reviews"));
-        Assert.IsNotType<PendingTab>(Assert.Single(home.Pages, static p => p.Id == PhoneTabId.Reviews).Model);
+        _ = Assert.IsType<ReviewsViewModel>(Assert.Single(home.Pages, static p => p.Id == PhoneTabId.Reviews).Model);
     }
 
     [Theory]

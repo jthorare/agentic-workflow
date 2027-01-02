@@ -14,13 +14,18 @@ internal static class IosRunCommand
 {
     internal const string Name = "ios-run";
     internal const string Shape =
-        "ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--screens a,b] [--lock-timeout s]";
+        "ios-run <screens.json> <run-dir> [--repo dir] [--device name] [--app-build sha] [--poses closed,open] [--looks light,light-large,dark,dark-large] [--screens a,b] [--lock-timeout s]";
 
-    private static readonly CliSpec _spec = new(2, ["--repo", "--device", "--app-build", "--poses", "--screens", CliArguments.LockTimeoutFlag], []);
+    private static readonly CliSpec _spec = new(2, ["--repo", "--device", "--app-build", "--poses", "--looks", "--screens", CliArguments.LockTimeoutFlag], []);
 
     internal static async Task<int> Run(IReadOnlyList<string> args, IServiceProvider services, CancellationToken cancellationToken)
     {
         if (CliArguments.Parse(args, _spec) is not { } a || a.LockTimeout() is not { } timeout || IosPoses.Parse(a.Value("--poses")) is not { } poses)
+        {
+            return CommandOutput.Usage(Shape);
+        }
+
+        if (IosLooks.Parse(a.Value("--looks")) is not { } looks)
         {
             return CommandOutput.Usage(Shape);
         }
@@ -31,6 +36,7 @@ internal static class IosRunCommand
             a.PathValue("--repo") ?? Directory.GetCurrentDirectory(),
             timeout,
             poses,
+            looks,
             a.Value("--device"),
             a.Value("--app-build"),
             a.Value("--screens")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

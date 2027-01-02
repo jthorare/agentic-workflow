@@ -11,8 +11,6 @@ namespace Aw.Sindri.Ui.Phone.Start;
 /// </summary>
 internal sealed partial class StartViewModel : ObservableObject, IPhoneTab, IDisposable
 {
-    internal const int MaxPrompt = 8000;
-
     // how long the form waits before it says that the start may still be going
     private static readonly TimeSpan _patience = TimeSpan.FromSeconds(30);
 

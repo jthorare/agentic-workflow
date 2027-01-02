@@ -15,9 +15,10 @@ namespace Aw.Evidence.Core.Ios;
 /// <param name="Device">The simulator, as the capture program named it; null when the run stopped before one was ready.</param>
 /// <param name="ManifestSha256">SHA-256 of the screens manifest.</param>
 /// <param name="Poses">The poses asked for: a run of one pose says so.</param>
+/// <param name="Looks">The looks asked for.</param>
 /// <param name="Outcome">How the run ended; agrees with the exit code.</param>
 /// <param name="Headline">One line, 200 characters at most, scrubbed.</param>
-/// <param name="Frames">Every screen in every pose, in manifest order.</param>
+/// <param name="Frames">Every screen in every pose and look, in manifest order.</param>
 /// <param name="Invocations">Every model call.</param>
 /// <param name="Refusal">Set when an input was refused (exit 1).</param>
 /// <param name="Error">Set when the run errored (exit 4).</param>
@@ -31,6 +32,7 @@ public sealed record IosSummary(
     string? Device,
     string ManifestSha256,
     IReadOnlyList<IosPose> Poses,
+    IReadOnlyList<IosLook> Looks,
     DesktopOutcome Outcome,
     string Headline,
     IReadOnlyList<IosFrameResult> Frames,

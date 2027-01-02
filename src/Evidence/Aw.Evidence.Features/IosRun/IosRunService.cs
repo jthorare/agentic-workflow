@@ -16,7 +16,7 @@ namespace Aw.Evidence.Features.IosRun;
 
 /// <summary>
 /// Runs the phone evidence: clears the run directory's summary, reads the manifest (a problem is a refusal, exit 1), then under the simulator, QA-stack and heavy-job locks
-/// captures every screen in every pose and judges each frame. A summary is written on every path once the manifest's file has been read, except a lock that
+/// captures every screen in every pose and look and judges each frame. A summary is written on every path once the manifest's file has been read, except a lock that
 /// stayed busy (exit 75). A failure of the environment (the build, the simulator, the fold) is an errored run (exit 4), never a pass.
 /// </summary>
 internal sealed class IosRunService(
@@ -127,7 +127,7 @@ internal sealed class IosRunService(
             return Compose(run, DesktopOutcome.Passed, passed, frames);
         }
 
-        var first = $"{failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}: {IosComment.WhyNot(failed[0])}";
+        var first = $"{failed[0].Name} {IosPoses.NameOf(failed[0].Pose)}{IosLooks.SuffixOf(failed[0].Look, " ")}: {IosComment.WhyNot(failed[0])}";
         var headline = string.Create(CultureInfo.InvariantCulture, $"failed: {failed.Count} of {frames.Count} frames; {first}");
         return Compose(run, DesktopOutcome.Failed, headline, frames);
     }
@@ -143,6 +143,7 @@ internal sealed class IosRunService(
             run.Device,
             run.Sha256,
             run.Request.Poses,
+            run.Request.Looks,
             outcome,
             RecordedText.Of(run.Scrubber, headline, RecordedText.HeadlineLimit),
             frames,

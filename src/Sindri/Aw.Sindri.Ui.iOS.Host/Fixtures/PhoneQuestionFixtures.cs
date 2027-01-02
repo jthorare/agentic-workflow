@@ -36,12 +36,13 @@ internal static class PhoneQuestionFixtures
     internal static string OfCard(string asOf) =>
         $$$"""{"rows":[{{{Asks("1", "The migration drops a column that two reports still read. Go on?", """["Go on","Stop"]""", takesText: true, workflow: "build@1")}}}],"empty":null,"asOf":{{{asOf}}}}""";
 
-    // The second question with its box open.
+    // The second question with its box open, and picked: beside the list only the picked one shows.
     internal static HomeViewModel Writing(HomeViewModel home)
     {
         foreach (var needsYou in home.Pages.Select(static p => p.Model).OfType<NeedsYouViewModel>())
         {
             needsYou.Cards[1].Write.Execute(parameter: null);
+            needsYou.Panes.Lead(needsYou.Cards[1].Id);
         }
 
         return home;
