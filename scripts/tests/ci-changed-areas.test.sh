@@ -14,7 +14,7 @@ source "$DIR/../ci/changed-areas.sh"
 expect() {
   local name="$1" files="$2" want="$3" got
   # classify_changes reads git's -z output: NUL-separated paths.
-  got="$(printf '%s' "$files" | tr '\n' '\0' | classify_changes | grep -v '^scaffold=')"
+  got="$(printf '%s' "$files" | tr '\n' '\0' | classify_changes | grep -E '^(bash|dotnet|tla)=')"
   if [ "$got" != "$want" ]; then
     printf 'FAIL: %s\n--- want\n%s\n--- got\n%s\n' "$name" "$want" "$got"
     exit 1
@@ -177,6 +177,11 @@ expect "a lookalike prefix is not an area" \
   "$(printf 'judgement/notes.md\n')" \
   "$(printf 'bash=false\ndotnet=false\ntla=false')"
 
+# The whole output of a change that only the bash tests need, and of one that runs everything.
+SHELL_ONLY="$(printf '%s=false\n' dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox)"
+SHELL_ONLY="bash=true"$'\n'"$SHELL_ONLY"$'\nprojects=\nsandbox_projects='
+EVERYTHING="$(printf '%s=true\n' bash dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox)"$'\nprojects=\nsandbox_projects='
+
 # A throwaway git repo with git's defaults pinned on (rename detection, quoted
 # paths), so the real `main` diff is exercised, not just classify_changes.
 scratch_repo() {
@@ -199,7 +204,7 @@ test_rename_out_of_an_area_selects_the_area() {
   git -C "$repo" mv scripts/db.sh docs/db.sh && git -C "$repo" commit -qm move
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
+  [ "$got" = "$SHELL_ONLY" ] \
     || { echo "FAIL: a rename out of scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_rename_out_of_an_area_selects_the_area"
 }
@@ -211,7 +216,7 @@ test_non_ascii_filename_in_an_area_selects_the_area() {
   git -C "$repo" add -A && git -C "$repo" commit -qm accent
   got="$(cd "$repo" && main pull_request "$base" trunk trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=false\ntla=false\nscaffold=false')" ] \
+  [ "$got" = "$SHELL_ONLY" ] \
     || { echo "FAIL: a non-ASCII file in scripts/ must select bash, got: $got"; exit 1; }
   echo "PASS: test_non_ascii_filename_in_an_area_selects_the_area"
 }
@@ -225,7 +230,7 @@ test_a_stacked_pr_runs_everything() {
   # GitHub retargets the PR without a new run, so the filter must not narrow here.
   got="$(cd "$repo" && main pull_request "$base" feat/parent trunk)"
   rm -rf "$repo"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
+  [ "$got" = "$EVERYTHING" ] \
     || { echo "FAIL: a PR into a non-default branch must run everything, got: $got"; exit 1; }
   echo "PASS: test_a_stacked_pr_runs_everything"
 }
@@ -233,7 +238,7 @@ test_a_stacked_pr_runs_everything() {
 test_a_pr_with_an_unknown_default_branch_runs_everything() {
   local got
   got="$(main pull_request deadbeef feat/x "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
+  [ "$got" = "$EVERYTHING" ] \
     || { echo "FAIL: an unknown default branch must fail closed, got: $got"; exit 1; }
   echo "PASS: test_a_pr_with_an_unknown_default_branch_runs_everything"
 }
@@ -241,7 +246,7 @@ test_a_pr_with_an_unknown_default_branch_runs_everything() {
 test_non_pr_event_runs_everything() {
   local got
   got="$(main push "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
+  [ "$got" = "$EVERYTHING" ] \
     || { echo "FAIL: push event should run everything, got: $got"; exit 1; }
   echo "PASS: test_non_pr_event_runs_everything"
 }
@@ -249,7 +254,7 @@ test_non_pr_event_runs_everything() {
 test_pr_without_base_fails_closed() {
   local got
   got="$(main pull_request "")"
-  [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
+  [ "$got" = "$EVERYTHING" ] \
     || { echo "FAIL: a PR with no base sha should run everything, got: $got"; exit 1; }
   echo "PASS: test_pr_without_base_fails_closed"
 }
@@ -265,7 +270,7 @@ test_a_large_diff_that_runs_everything_exits_zero() {
   git -C "$repo" add -A && git -C "$repo" commit -qm many
   got="$(cd "$repo" && bash "$DIR/../ci/changed-areas.sh" pull_request "$base" trunk trunk)" || code=$?
   rm -rf "$repo"
-  [ "$code" = 0 ] && [ "$got" = "$(printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true')" ] \
+  [ "$code" = 0 ] && [ "$got" = "$EVERYTHING" ] \
     || { echo "FAIL: a large diff touching .github/ must exit 0 and run everything, got exit $code: $got"; exit 1; }
   echo "PASS: test_a_large_diff_that_runs_everything_exits_zero"
 }
@@ -311,6 +316,64 @@ echo "PASS: every project a generated one references runs the scaffold job"
 [ "$(main push "" | grep scaffold)" = scaffold=true ] || { echo "FAIL: a push must run the scaffold job"; exit 1; }
 echo "PASS: a push runs the scaffold job"
 
+# The parts of the .NET job that a narrowed run leaves out.
+part() { local key="$1"; shift; printf '%s\n' "$@" | tr '\n' '\0' | classify_changes | grep "^$key=" || true; }
+parts() { # <files> <wanted aot, judge_hooks, tool_suites>
+  local got="" key
+  # shellcheck disable=SC2086  # a list of paths
+  for key in aot judge_hooks tool_suites; do got="$got$(part "$key" $1 | cut -d= -f2) "; done
+  [ "$got" = "$2 " ] || { echo "FAIL: $1 gives aot, judge_hooks, tool_suites = $got, want $2"; exit 1; }
+}
+parts config/hooks/send-gate.sh "false true false"
+parts config/statusline.sh "false true false"
+parts config/lib/failopen.sh "false true false"
+parts config/lib/tests/sindri-cs-hook-surface.test.sh "false true false"
+parts config/lib/merge-hook.sh "false false false"
+parts src/Judge/Aw.Judge.Host/Program.cs "true true false"
+parts src/Judge/AGENTS.md "false true false"
+parts src/Meta/Aw.Meta.Core/Gate/CiStanding.cs "true false false"
+parts src/Aw.Kernel.AotSmoke/run.sh "true false false"
+parts src/Sindri/Aw.Sindri.Ui.AotSmoke/run.sh "true false false"
+parts src/Sindri/Aw.Sindri.Ui/Shell/Main.cs "false false false"
+parts src/Forge/Aw.Forge.Core/Pull.cs "false false true"
+parts scripts/cutover-clean-ts.sh "false false true"
+parts docs/a.md "false false false"
+# A package that gets a smoke must be in the list, or a change to its source runs none. Sindri's run with the sandbox or at night.
+for smoke in "$DIR"/../../src/*.AotSmoke/run.sh "$DIR"/../../src/*/*.AotSmoke/run.sh "$DIR"/../../src/*/aot-smoke/run.sh; do
+  package="$(cut -d/ -f1 <<<"${smoke#"$DIR/../../src/"}")"
+  [ "$package" = Sindri ] || [ "$(part aot "src/${package%.AotSmoke}/a.cs")" = aot=true ] || { echo "FAIL: src/$package has a smoke, and a change there does not run it"; exit 1; }
+done
+echo "PASS: hooks, judge, smokes and the suites that build a .NET tool are named"
+
+test_a_csharp_change_names_its_projects() {
+  local repo base got
+  repo="$(scratch_repo)"
+  mkdir -p "$repo/src/Core" "$repo/src/Aw.Kernel" "$repo/tests/Aw.Sindri.Tests" "$repo/tests/B.Tests"
+  echo '<Project/>' | tee "$repo/src/Core/Core.csproj" "$repo/src/Aw.Kernel/Aw.Kernel.csproj" > "$repo/tests/B.Tests/B.Tests.csproj"
+  echo '<Project><ProjectReference Include="..\..\src\Core\Core.csproj" /></Project>' > "$repo/tests/Aw.Sindri.Tests/Aw.Sindri.Tests.csproj"
+  git -C "$repo" add -A && git -C "$repo" commit -qm projects; base="$(git -C "$repo" rev-parse HEAD)"
+  echo x > "$repo/src/Core/a.cs"; git -C "$repo" add -A && git -C "$repo" commit -qm core
+  got="$(cd "$repo" && main pull_request "$base" trunk trunk | tail -4 | tr '\n' ' ')"
+  [ "$got" = "dotnet_full=false sandbox=true projects=tests/Aw.Sindri.Tests sandbox_projects=tests/Aw.Sindri.Tests " ] || { echo "FAIL: a leaf C# change: $got"; exit 1; }
+  got="$(cd "$repo" && AW_CI_FULL_SOLUTION=1 main pull_request "$base" trunk trunk)"
+  [ "$got" = "$EVERYTHING" ] || { echo "FAIL: AW_CI_FULL_SOLUTION=1 must run everything: $got"; exit 1; }
+  base="$(git -C "$repo" rev-parse HEAD)"
+  echo x > "$repo/src/Aw.Kernel/a.cs"; git -C "$repo" add -A && git -C "$repo" commit -qm kernel
+  got="$(cd "$repo" && main pull_request "$base" trunk trunk | tail -4 | tr '\n' ' ')"
+  [ "$got" = "dotnet_full=true sandbox=true projects= sandbox_projects= " ] || { echo "FAIL: a kernel change: $got"; exit 1; }
+  base="$(git -C "$repo" rev-parse HEAD)"
+  echo '<Project/>' > "$repo/Directory.Packages.props"; git -C "$repo" add -A && git -C "$repo" commit -qm versions
+  got="$(cd "$repo" && main pull_request "$base" trunk trunk | tr '\n' ' ')"
+  case "$got" in
+    *"aot=true judge_hooks=true tool_suites=true dotnet_full=true sandbox=true"*) ;;
+    *) echo "FAIL: a whole-solution run must be the whole .NET job: $got"; exit 1 ;;
+  esac
+  if (cd "$repo" && PATH=/usr/bin:/bin CHANGED_AREAS_DIR=/nowhere main pull_request "$base" trunk trunk) > /dev/null 2>&1; then echo "FAIL: no answer about the projects must fail the step"; exit 1; fi
+  rm -rf "$repo"
+  echo "PASS: test_a_csharp_change_names_its_projects"
+}
+
+test_a_csharp_change_names_its_projects
 test_non_pr_event_runs_everything
 test_pr_without_base_fails_closed
 test_a_large_diff_that_runs_everything_exits_zero

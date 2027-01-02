@@ -1,4 +1,8 @@
-# CI — the AGENTS.md merge gate, run on every PR, every push to main and every merge-queue group.
+# CI — the AGENTS.md merge gate, run on every PR and every merge-queue group. Main itself: main-build.yml builds every push,
+# main-watch.yml runs every test but Lane=heavy every 6 hours and nightly-heavy.yml the slow proofs once a night.
+#
+# A pull request builds, tests and formats what it can reach (scripts/ci/changed-areas.sh). A change that can reach everything, a merge
+# group and the repository variable AW_CI_FULL_SOLUTION=1 run the whole solution.
 #
 # Rules (docs/superpowers/specs/2026-10-09-agent-readiness-design.md §4d):
 # - workflow-level `permissions: contents: read`; no job asks for more
@@ -17,8 +21,6 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
   merge_group:
   workflow_dispatch:
 
@@ -27,9 +29,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # A superseded PR run is cancelled. On main the running run finishes and only the newest waiting one is kept, so a
-  # replaced commit shows "cancelled" and gets no verdict of its own. One run per commit held every runner for hours
-  # and hid a main that didn't build (#5561). main-build.yml reports a broken build sooner.
+  # A superseded PR run is cancelled.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -45,6 +45,13 @@ jobs:
       dotnet: ${{ steps.detect.outputs.dotnet }}
       tla: ${{ steps.detect.outputs.tla }}
       scaffold: ${{ steps.detect.outputs.scaffold }}
+      aot: ${{ steps.detect.outputs.aot }}
+      judge_hooks: ${{ steps.detect.outputs.judge_hooks }}
+      tool_suites: ${{ steps.detect.outputs.tool_suites }}
+      sandbox: ${{ steps.detect.outputs.sandbox }}
+      dotnet_full: ${{ steps.detect.outputs.dotnet_full }}
+      projects: ${{ steps.detect.outputs.projects }}
+      sandbox_projects: ${{ steps.detect.outputs.sandbox_projects }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +65,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          AW_CI_FULL_SOLUTION: ${{ vars.AW_CI_FULL_SOLUTION }}
         run: >-
           bash scripts/ci/changed-areas.sh "$EVENT_NAME" "${BASE_SHA:-}" "${BASE_REF:-}" "${DEFAULT_BRANCH:-}"
           >> "$GITHUB_OUTPUT"
@@ -228,6 +236,14 @@ jobs:
     timeout-minutes: 75
     env:
       CHANGED: ${{ needs.changes.outputs.dotnet }}
+      # FULL: the whole solution. Else PROJECTS, the test projects the change can reach; it can be empty, as for a hook change.
+      FULL: ${{ needs.changes.outputs.dotnet_full }}
+      PROJECTS: ${{ needs.changes.outputs.projects }}
+      AOT: ${{ needs.changes.outputs.aot }}
+      JUDGE_HOOKS: ${{ needs.changes.outputs.judge_hooks }}
+      SANDBOX: ${{ needs.changes.outputs.sandbox }}
+      SANDBOX_PROJECTS: ${{ needs.changes.outputs.sandbox_projects }}
+      TOOL_SUITES: ${{ needs.changes.outputs.tool_suites }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       AVALONIA_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
@@ -289,21 +305,36 @@ jobs:
         # included: they run in every build). The build and test steps below use this restore.
         run: bash scripts/dotnet-verify-packages.sh
       - name: dotnet build
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && env.FULL == 'true'
         env:
           SLN: ${{ steps.sln.outputs.sln }}
         run: dotnet build "$SLN" --no-restore --configuration Release -warnaserror
+      - name: dotnet build (the projects the change can reach)
+        if: steps.sln.outputs.run == 'true' && env.FULL != 'true' && (env.PROJECTS != '' || env.JUDGE_HOOKS == 'true')
+        # Aw.LaneCap.Testing reads the reports below. The hook canary in a real sandbox is a class of Aw.Sindri.Tests, and no project file
+        # says that it reads the hooks and runs the judge.
+        run: |
+          mkdir -p artifacts
+          read -r -a tests <<< "$PROJECTS"
+          build=("${tests[@]}")
+          [ "$JUDGE_HOOKS" != true ] || build+=(tests/Aw.Sindri.Tests)
+          if [ "${#tests[@]}" -gt 0 ]; then
+            build+=(tests/Aw.LaneCap.Testing)
+            bash scripts/ci/solution-filter.sh artifacts/affected-tests.slnf "${tests[@]}"
+          fi
+          bash scripts/ci/solution-filter.sh artifacts/affected-build.slnf "${build[@]}"
+          dotnet build artifacts/affected-build.slnf --no-restore --configuration Release -warnaserror
       - name: Every test has a lane (LANE-TEST-002)
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.FULL == 'true' || env.PROJECTS != '')
         # Asks each built test program for the tests that no lane selects, and runs none. A test without a lane fails here,
         # in under a minute, and not in the lane cap after the whole test run, where it skipped every step after it.
         run: bash scripts/ci/check-test-lanes.sh
       - name: The quarantine's filter leaves out the named test and nothing else
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && env.FULL == 'true'
         # The real runner on one small built project: a wrong option name would either run the flaky test again or skip more than it says.
         run: bash scripts/tests/ci-quarantine.test.sh --real-filter Release
       - name: An empty commit compiles nothing again
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && env.FULL == 'true'
         # The commit id in every assembly made each commit and merge recompile the whole solution (#6399). Three small projects, in a clone.
         run: scripts/check-commit-recompile.sh
       - name: Fetch the pinned Temporal binaries
@@ -345,7 +376,7 @@ jobs:
           node scripts/ci/quarantine.mjs filter-args --manifest "$list" > "$RUNNER_TEMP/quarantine-args"
       - name: dotnet test
         id: test
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.FULL == 'true' || env.PROJECTS != '')
         env:
           SLN: ${{ steps.sln.outputs.sln }}
         # Microsoft.Testing.Platform (global.json test.runner): --solution, and MTP options
@@ -361,17 +392,20 @@ jobs:
         run: |
           leave_out=()
           [ ! -s "$RUNNER_TEMP/quarantine-args" ] || mapfile -t leave_out < "$RUNNER_TEMP/quarantine-args"
+          [ "$FULL" = true ] || SLN=artifacts/affected-tests.slnf
           bash scripts/ci/shm-tmp.sh -- bash scripts/ci/tmp-leak-check.sh -- dotnet test --solution "$SLN" --no-build --configuration Release --results-directory TestResults --report-xunit-ctrf --filter-not-trait "Lane=heavy" --ignore-exit-code 8 "${leave_out[@]}"
       - name: Test reports lost to a name clash
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.FULL == 'true' || env.PROJECTS != '')
         # xUnit names a report after the microsecond its test program started. Two programs that start together write one file, and the
         # first report is gone (run 53157554106). This runs only such a project again. It comes after a green run only, so it hides no crash.
         run: |
           leave_out=()
           [ ! -s "$RUNNER_TEMP/quarantine-args" ] || mapfile -t leave_out < "$RUNNER_TEMP/quarantine-args"
-          bash scripts/ci/lost-reports.sh TestResults Release "${leave_out[@]}"
+          only=()
+          [ "$FULL" = true ] || only=(--projects "${PROJECTS// /,}")
+          bash scripts/ci/lost-reports.sh "${only[@]}" TestResults Release "${leave_out[@]}"
       - name: Per-test lane cap (LANE-TEST-001/002)
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.FULL == 'true' || env.PROJECTS != '')
         # Each test's own time against its lane's budget (unit 10 s, integration 60 s), and exactly one
         # known Lane trait per test: the run above leaves out only Lane=heavy, so a test with none shows up (spec §4b.5).
         run: dotnet run --project tests/Aw.LaneCap.Testing --configuration Release --no-build -- TestResults
@@ -379,23 +413,28 @@ jobs:
         # Also after a red test run, so a crashed test host is named. Reads the reports of the step above and runs no test.
         # A package at or over its budget is a warning (LANE-PKG-001); a failed test or a project without a report fails (LANE-PKG-002).
         if: always() && (steps.test.outcome == 'success' || steps.test.outcome == 'failure')
-        run: node scripts/ci/lane-budgets.mjs --from-results TestResults
+        run: |
+          only=()
+          [ "$FULL" = true ] || only=(--projects "${PROJECTS// /,}")
+          node scripts/ci/lane-budgets.mjs --from-results TestResults "${only[@]}"
       - name: NativeAOT smoke tests
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.AOT == 'true' || env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Each publishes for the runner's own RID (linux-x64), runs the native binary and
         # compares its output; clang and zlib1g-dev are on ubuntu runners. The Sindri host's smoke
         # needs bubblewrap, so it runs after the hook contracts below. The smokes are found by
         # location (src/<Project>.AotSmoke/, src/<Pkg>/<Project>.AotSmoke/ or src/<Pkg>/aot-smoke/), so
-        # a new package's smoke needs no edit here.
+        # a new package's smoke needs no edit here. A change of hooks or of what runs in the sandbox needs only the native judge.
         run: |
           shopt -s nullglob
-          for smoke in src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh; do
+          smokes=(src/*.AotSmoke/run.sh src/*/*.AotSmoke/run.sh src/*/aot-smoke/run.sh)
+          [ "$AOT" = true ] || smokes=(src/Judge/aot-smoke/run.sh)
+          for smoke in "${smokes[@]}"; do
             [ "$smoke" != src/Sindri/aot-smoke/run.sh ] || continue
             echo "== $smoke"
             bash "$smoke"
           done
       - name: Hook contract (real hooks against the C# judge)
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.AOT == 'true' || env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Spec §4c: the bash hooks keep running through the switch, so what they read from judge is frozen.
         # Runs config/hooks/* with the C# judge first on PATH, offline, and checks only the hook-read points.
         # Spec §4a step 3 and §4b.5: the real hooks run against the NativeAOT binary, the one the NativeAOT smoke step
@@ -403,18 +442,18 @@ jobs:
         # trimmed member or a missing source-generated type on a hook path fails here.
         run: AW_JUDGE_CS_BIN=artifacts/aot-judge-smoke/bin/judge bash config/lib/tests/judge-cs-hook-surface.test.sh
       - name: Hook contract, sindri
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # The SessionStart nudge (config/hooks/sindri-nudge.sh) against the C# sindri: one line, silence, exit 0, read-only, bounded.
         # Sindri is framework-dependent (no NativeAOT), so the test builds it itself.
         run: bash config/lib/tests/sindri-cs-hook-surface.test.sh
       - name: Bash suites that build a .NET tool
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && env.TOOL_SUITES == 'true'
         # forge-fixture builds src/Forge and cutover-clean-ts builds src/BugFix. The bash jobs have no SDK and leave them out.
         run: |
           bash scripts/tests/forge-fixture.test.sh
           bash scripts/tests/cutover-clean-ts.test.sh
       - name: Install bubblewrap and socat
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Once, and only here: the steps above run on the runner as it ships. With bwrap present and the hooks missing, the
         # BubblewrapSandbox* contract tests in "dotnet test" stop skipping and fail (run 42977822531). Ubuntu runners block
         # unprivileged user namespaces through AppArmor, so this loads the same unconfined bwrap profile that the sandbox doctor's
@@ -426,12 +465,12 @@ jobs:
           sudo apparmor_parser -r /etc/apparmor.d/bwrap
           bwrap --ro-bind / / --unshare-user --unshare-net true && echo "bwrap: user namespace ok"
       - name: Sindri host smoke
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # Publishes the host framework-dependent, since the Temporal SDK has no trimming support (engine spec rev 8 §11), and runs the
         # published apphost. Its code-node line runs a Code workflow node in the bubblewrap sandbox (#2725).
         run: bash src/Sindri/aot-smoke/run.sh
       - name: Tests that need a real sandbox
-        if: steps.sln.outputs.run == 'true'
+        if: steps.sln.outputs.run == 'true' && (env.JUDGE_HOOKS == 'true' || env.SANDBOX == 'true')
         # #5640: "dotnet test" runs without bwrap and socat, so it skips these in a green run. They run here, last, because
         # they need the hooks and a C# build installed in the runner's home, which the steps above must not see.
         run: |
@@ -440,16 +479,11 @@ jobs:
           mkdir -p "$stamp"
           cp -r artifacts/aot-judge-smoke/bin/. artifacts/aot-sindri-smoke/bin/. "$stamp/"
           ln -s "$stamp" "$HOME/.agentic-workflow/bin/cs/current"
-          bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox
-      - name: Keep main's test reports
-        # Two weeks of main's reports, so a test that fails now and then can be found. The names in them are the runner's.
-        if: always() && github.ref == 'refs/heads/main' && steps.sln.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: main-ctrf
-          path: TestResults/*.ctrf
-          if-no-files-found: ignore
-          retention-days: 14
+          if [ "$FULL" = true ]; then bash scripts/ci/sandbox-tests.sh TestResults TestResults-sandbox; exit; fi
+          [ "$SANDBOX" != true ] || bash scripts/ci/sandbox-tests.sh --projects "${SANDBOX_PROJECTS// /,}" TestResults TestResults-sandbox
+          # Aw.Sindri.Tests holds the hook canary: when it isn't among them, a change of hooks or judge runs that one class.
+          case " $SANDBOX_PROJECTS " in *" tests/Aw.Sindri.Tests "*) exit ;; esac
+          [ "$JUDGE_HOOKS" != true ] || bash scripts/ci/sandbox-tests.sh --canary-only TestResults TestResults-sandbox/canary
       - name: Upload test and AOT smoke output on failure
         if: failure() && steps.sln.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -476,6 +510,7 @@ jobs:
     timeout-minutes: 20
     env:
       CHANGED: ${{ needs.changes.outputs.dotnet }}
+      FULL: ${{ needs.changes.outputs.dotnet_full }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       AVALONIA_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
@@ -487,6 +522,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.CHANGED == 'true'
         with:
+          fetch-depth: 0 # the diff against the base; git fetches the few old file versions it reads
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: env.CHANGED == 'true'
@@ -507,9 +544,14 @@ jobs:
         # On a clean checkout the formatter needs the analyzer DLL to see generated references to board handlers (MA0182).
         run: bash scripts/heavy.sh --light dotnet build src/Aw.Generators/Aw.Generators.csproj --no-restore -warnaserror
       - name: dotnet format
-        if: env.CHANGED == 'true'
+        if: env.CHANGED == 'true' && env.FULL == 'true'
         # The same check as the meta gate's format step (~3 GB solution-wide, so one step and not parallel).
         run: dotnet format AgenticWorkflow.slnx --verify-no-changes -v q
+      - name: dotnet format (the files the pull request changes)
+        if: env.CHANGED == 'true' && env.FULL != 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci/format-pr.sh "$BASE"
 
   scaffold:
     name: C# scaffold generators

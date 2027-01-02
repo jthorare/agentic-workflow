@@ -9,20 +9,32 @@
 #   dotnet=true|false    the .NET solution needs to build (spikes/ never counts)
 #   tla=true|false       the TLA+ specs need a TLC run (specs/tla/, scripts/tlc-check.sh, skills/formal-verify/)
 #   scaffold=true|false  the scaffold generators need their end-to-end run (what scripts/scaffold/e2e.sh reads)
+#   aot=true|false          the NativeAOT smokes need to run: a package that has one changed
+#   judge_hooks=true|false  the hook contracts need the NativeAOT judge: judge, a hook or a library that hooks source changed
+#   tool_suites=true|false  the bash suites that build a .NET tool need to run (src/Forge, src/BugFix and their scripts)
+# and, from scripts/ci/affected-projects.mjs:
+#   dotnet_full=true|false  the whole solution is built and tested. false: only the projects below
+#   projects=<tests/A ...>  the test projects the change can reach, space separated; empty with dotnet_full=true
+#   sandbox_projects=<...>  those of them with a class that needs a real sandbox
+#   sandbox=true|false      there is one
 #
 # Anything other than a pull_request into the default branch with a known base
 # runs everything: a filter that can't tell must not skip a check. A stacked PR
 # (based on another branch) runs everything too, because when its parent merges
 # GitHub retargets it without a new run, and a narrowed result would carry over.
+# AW_CI_FULL_SOLUTION=1 (a repository variable) runs everything on every pull request: the way back from the narrowed runs.
+
+CHANGED_AREAS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 print_all() {
-  printf 'bash=true\ndotnet=true\ntla=true\nscaffold=true'
+  printf '%s=true\n' bash dotnet tla scaffold aot judge_hooks tool_suites dotnet_full sandbox
+  printf 'projects=\nsandbox_projects='
 }
 
 # Reads changed paths, NUL-separated (git diff -z), on stdin and prints the outputs.
 # NUL separation means no quoting: a non-ASCII or oddly named path arrives verbatim.
 classify_changes() {
-  local bash=false dotnet=false tla=false scaffold=false file
+  local bash=false dotnet=false tla=false scaffold=false aot=false judge_hooks=false tool_suites=false file
   while IFS= read -r -d '' file || [ -n "$file" ]; do
     [ -n "$file" ] || continue
     case "$file" in
@@ -66,7 +78,16 @@ classify_changes() {
       # The dotnet job's hook-contract step runs these hooks against the C# judge
       # (config/lib/tests/judge-cs-hook-surface.test.sh|config/lib/tests/sindri-cs-hook-surface.test.sh); bash-tests.sh leaves that test to it.
       config/hooks/*|config/statusline.sh|config/lib/failopen.sh|config/lib/locks.sh|config/lib/heavy-config.sh|config/lib/tests/judge-cs-hook-surface.test.sh)
-        dotnet=true ;;
+        dotnet=true; judge_hooks=true ;;
+      config/lib/tests/sindri-cs-hook-surface.test.sh|src/Judge/*) judge_hooks=true ;;
+    esac
+    case "$file" in
+      src/*/AGENTS.md|src/*/CLAUDE.md) ;;
+      # The packages with a smoke. The UI package's own smoke also runs at night (nightly-heavy.yml), not for each view change.
+      src/Aw.Kernel*|src/Redaction/*|src/BugFix/*|src/Hooks/*|src/Judge/*|src/Meta/*|src/Packets/*|src/Readiness/*|src/*AotSmoke/*|src/*/aot-smoke/*) aot=true ;;
+    esac
+    case "$file" in
+      src/Forge/*|src/BugFix/*|scripts/forge-fixture.sh|scripts/tests/forge-fixture.test.sh|scripts/cutover-clean-ts.sh|scripts/tests/cutover-clean-ts.test.sh) tool_suites=true ;;
     esac
     case "$file" in
       # scripts/ci/lane-budgets.mjs groups test projects by deps.yaml package; check-deps and check-rules read it too
@@ -94,19 +115,40 @@ classify_changes() {
       tests/fixtures/fleet/*|tests/fixtures/fleet-input/*|tests/fixtures/sessions/*) bash=true ;;
     esac
   done
-  printf 'bash=%s\ndotnet=%s\ntla=%s\nscaffold=%s' "$bash" "$dotnet" "$tla" "$scaffold"
+  printf 'bash=%s\ndotnet=%s\ntla=%s\nscaffold=%s\naot=%s\njudge_hooks=%s\ntool_suites=%s' \
+    "$bash" "$dotnet" "$tla" "$scaffold" "$aot" "$judge_hooks" "$tool_suites"
+}
+
+# The test projects of a change, as outputs. Runs in the checkout at the newer commit.
+affected_outputs() { # base
+  local json
+  json="$(node "$CHANGED_AREAS_DIR/affected-projects.mjs" --base "$1" --json)" || return 1
+  jq -r '(.mode == "full") as $full | "dotnet_full=\($full)", "sandbox=\(.sandboxProjects != [])",
+    "projects=\(if $full then "" else .projects | join(" ") end)",
+    "sandbox_projects=\(if $full then "" else .sandboxProjects | join(" ") end)"' <<<"$json"
 }
 
 main() {
   local event="$1" base="$2" base_ref="${3:-}" default_branch="${4:-}"
   if [ "$event" != "pull_request" ] || [ -z "$base" ] || [ -z "$default_branch" ] \
-     || [ "$base_ref" != "$default_branch" ]; then
+     || [ "$base_ref" != "$default_branch" ] || [ "${AW_CI_FULL_SOLUTION:-}" = 1 ]; then
     print_all
     return 0
   fi
   # --no-renames lists both sides of a move, so a file moved out of a package still
   # selects it; -z turns off path quoting (core.quotePath) for non-ASCII names.
-  git diff --no-renames --name-only -z "$base" HEAD | classify_changes
+  local areas projects
+  areas="$(set -o pipefail; git diff --no-renames --name-only -z "$base" HEAD | classify_changes)" || return 1
+  case "$areas" in
+    *dotnet_full=*) printf '%s\n' "$areas"; return 0 ;;  # everything runs
+    *dotnet=true*) projects="$(affected_outputs "$base")" || return 1 ;;
+    *) projects=$'dotnet_full=false\nsandbox=false\nprojects=\nsandbox_projects=' ;;
+  esac
+  # A whole-solution run is the whole .NET job: a package version can break a smoke or a hook that no changed path names.
+  case "$projects" in
+    dotnet_full=true*) areas="$(sed -E 's/^(aot|judge_hooks|tool_suites)=false$/\1=true/' <<<"$areas")" ;;
+  esac
+  printf '%s\n' "$areas" "$projects"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
