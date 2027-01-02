@@ -29,6 +29,9 @@
   <x:Double x:Key="Phone.Form.Gap">8</x:Double>
   <Thickness x:Key="Phone.Form.Notice">0,8</Thickness>
   <Thickness x:Key="Phone.Form.Inset">16,8</Thickness>
+  <!-- Over and under a switch: the theme keeps 6 and draws it at the top of what is left, 6 too high for a 44 point row. -->
+  <GridLength x:Key="ToggleSwitchPreContentMargin">12</GridLength>
+  <GridLength x:Key="ToggleSwitchPostContentMargin">12</GridLength>
   <!-- A switch with no words still keeps their gap at its end; this takes it back, so that it ends where a row's arrow ends. -->
   <Thickness x:Key="Phone.Switch.End">0,0,-12,0</Thickness>
   <!-- Where a page's "Back" or cross starts: where the cards under it start. -->

@@ -58,8 +58,11 @@ internal sealed record CardLook
     /// <summary>Gets a value indicating whether the page has a part about its family.</summary>
     public bool HasFamily => Family is not null || Subtasks.Count > 0;
 
+    /// <summary>The mark of a running step in a row of a list: at that size the font's dotted ring is a hairline nobody sees.</summary>
+    internal const string Running = "◐";
+
     /// <summary>Gets the rail as one line, for a row of a list.</summary>
-    public string RailText => string.Join("  ", Rail.Select(static s => $"{s.Glyph}\u00A0{s.Label}"));   // why: a line never ends between a mark and its word
+    public string RailText => string.Join("  ", Rail.Select(static s => $"{(s.IsActive ? Running : s.Glyph)}\u00A0{s.Label}"));   // why: a line never ends between a mark and its word
 
     /// <summary>Gets what VoiceOver reads for the rail.</summary>
     public string RailSpoken => string.Join(", ", Rail.Select(static s => s.Name));
