@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>The warnings that the presses of a switch got (issue 5696). In memory only: after a restart the warning is shown again.</summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class CardSwitchWarnings
 {
     private readonly ConcurrentDictionary<BoardCardId, (CardSwitchWarning Shown, string Request)> _shown = new();

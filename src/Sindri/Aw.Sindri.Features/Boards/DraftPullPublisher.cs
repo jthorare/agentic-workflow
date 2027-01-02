@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Checks;
 using Aw.Sindri.Core.Forge;
@@ -22,6 +23,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="scan">The secret scan of the outgoing commits.</param>
 /// <param name="scrubber">Redacts the title and the body before they leave.</param>
 /// <param name="runs">Reads which run a run was started again from.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class DraftPullPublisher(IApprovedProfile approved, IBranchTips tips, IForgeRepos forgeRepos, IPullRequests pulls, IPushScan scan, ITextScrubber scrubber, IWorkflowRunStore runs) : IDraftPullPort
 {
     private sealed record Outgoing(string Checkout, PullRepo Repo, string Remote, string Sha);
