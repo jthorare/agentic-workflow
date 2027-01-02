@@ -1,0 +1,1 @@
+# The ports that had no contract class when ARCH-PORT-003 came. Never add a line; remove one when its port gets a contract class.
