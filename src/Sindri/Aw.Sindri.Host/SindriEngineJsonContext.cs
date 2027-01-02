@@ -89,7 +89,7 @@ namespace Aw.Sindri.Host;
 [JsonSerializable(typeof(Features.WakeCardAgent.WakeCardAgentResponse))]
 [JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeRequest))]
 [JsonSerializable(typeof(Features.WakeCardAgent.CancelCardWakeResponse))]
-[JsonSerializable(typeof(Core.Boards.CardAgentSeat))]
+[JsonSerializable(typeof(Core.CardContracts.CardAgentSeat))]
 // give an agent a file (issue 6083)
 [JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentRequest)), JsonSerializable(typeof(Features.KeepAttachment.KeepAttachmentResponse))]
 [JsonSerializable(typeof(WaitForWorkflowRunRequest)), JsonSerializable(typeof(WaitForWorkflowRunResponse))]   // issue 6379: workflow_wait
@@ -102,6 +102,10 @@ namespace Aw.Sindri.Host;
 // issue 5696: the agent and model of a step's next turn
 [JsonSerializable(typeof(Core.ModelPicks.SessionModelPick))]
 [JsonSerializable(typeof(ModelPickEndpoints.ModelPickBody))]
+// issue 5696: the agents at the daily cap
+[JsonSerializable(typeof(Features.ExtraUsage.ExtraUsageList)), JsonSerializable(typeof(Features.ExtraUsage.ExtraUsageRow))]
+[JsonSerializable(typeof(Features.ExtraUsage.DecideExtraUsageRequest))]
+[JsonSerializable(typeof(QuotaAlerted)), JsonSerializable(typeof(QuotaDecided))]
 // issue 7039: the rows of the last-start answer
 [JsonSerializable(typeof(Features.GetLastStart.LastStartRepo)), JsonSerializable(typeof(Features.GetLastStart.LastStartAgent))]
 [JsonSerializable(typeof(Aw.Workshop.Core.Learn.LearnedRouteFact[]))]

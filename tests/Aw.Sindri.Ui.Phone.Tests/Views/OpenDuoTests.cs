@@ -184,7 +184,7 @@ public sealed class OpenDuoTests : IDisposable
         await tab.Load();
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Empty(Shown<Expander>(window));
+        Assert.Empty(Shown<CardView>(window));
         Assert.Contains("This card left the column. Pick another from the list.", Texts(window), StringComparer.Ordinal);
 
         Resize(window, Closed);
@@ -201,7 +201,7 @@ public sealed class OpenDuoTests : IDisposable
         Assert.Equal(7, pills.Count);
         _ = Assert.Single(pills.Select(b => b.TranslatePoint(default, window)!.Value.Y).Distinct());
         var foot = pills[0].TranslatePoint(new Point(0, pills[0].Bounds.Height), window)!.Value.Y;
-        Assert.True(Shown<Expander>(window)[0].TranslatePoint(default, window)!.Value.Y > foot);
+        Assert.True(Shown<CardView>(window)[0].TranslatePoint(default, window)!.Value.Y > foot);
         window.Close();
     });
 
@@ -360,7 +360,7 @@ public sealed class OpenDuoTests : IDisposable
         var (window, _) = await Boards(width, Card("card_1", "First"), Card("card_2", "Second"));
 
         Assert.Equal(rows, RowButtons(window).Count);
-        Assert.Equal(cards, Shown<Expander>(window).Count);
+        Assert.Equal(cards, Shown<CardView>(window).Count);
         window.Close();
     });
 

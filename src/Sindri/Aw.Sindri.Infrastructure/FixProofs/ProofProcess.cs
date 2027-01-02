@@ -1,7 +1,7 @@
 using System.Globalization;
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Infrastructure.Processes;

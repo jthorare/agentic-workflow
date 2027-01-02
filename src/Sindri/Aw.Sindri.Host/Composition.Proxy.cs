@@ -1,13 +1,14 @@
 using System.Globalization;
+using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Secrets;
 using Aw.Sindri.Host.Listeners;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
 using Aw.Sindri.Infrastructure.Launch.Usage;
-using Aw.Sindri.Infrastructure.Sandbox;
 using Aw.Sindri.Infrastructure.Secrets;
 using Aw.Sindri.Infrastructure.Telemetry;
 
@@ -38,6 +39,9 @@ internal static partial class Composition
         }
 
         _ = services.AddSingleton(sp => new TelemetryDatabase(Path.Combine(sp.GetRequiredService<LauncherOptions>().Home, TelemetryDatabase.FileName), cap))
+            .AddSingleton<IExtraUsageStore>(static sp => sp.GetRequiredService<TelemetryDatabase>())
+            .AddSingleton(static sp => new AlertingQuotaStore(sp.GetRequiredService<TelemetryDatabase>(), sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<ILogger<AlertingQuotaStore>>()))
             .AddSingleton(static sp => new HttpMessageInvoker(new TokenRefusalHandler(sp.GetRequiredService<ISecretPointers>(), new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
@@ -45,7 +49,7 @@ internal static partial class Composition
                 UseCookies = false,
                 ConnectTimeout = TimeSpan.FromSeconds(5),
             })))
-            .AddSingleton(sp => new LlmProxyService(sp.GetRequiredService<ILaunchFiles>(), sp.GetRequiredService<TelemetryDatabase>(),
+            .AddSingleton(sp => new LlmProxyService(sp.GetRequiredService<ILaunchFiles>(), sp.GetRequiredService<AlertingQuotaStore>(),
                 sp.GetRequiredService<HttpMessageInvoker>(), Reader(pointers, sp.GetRequiredService<ILaunchSecrets>(), sp.GetRequiredService<IConnectionSecrets>()),
                 sp.GetRequiredService<ILogger<LlmProxyService>>(), static events => new ProxyUsage(events), sp.GetRequiredService<TimeProvider>()))
             .AddSingleton(sp => new ProxyListener(sp.GetRequiredService<LlmProxyService>(),

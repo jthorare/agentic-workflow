@@ -1,6 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -264,7 +265,7 @@ public sealed partial class LauncherServiceTests
     {
         await Boot();
         using var caller = _rig.Caller();
-        _rig.Launcher.PreChosenSession = Core.Ids.SessionId.From("0198f2a1-0000-7000-8000-000000000001");
+        _rig.Launcher.PreChosenSession = SessionId.From("0198f2a1-0000-7000-8000-000000000001");
         Assert.True(await _rig.Launch(await Filed(_a)));   // live, with a session id
         Assert.True(await _rig.Launch(await Filed(_b, LaunchMode.Attach)));   // the attach row carries the same id
 
@@ -492,7 +493,7 @@ public sealed partial class LauncherServiceTests
     {
         await Boot();
         using var caller = _rig.Caller();
-        var chosen = Core.Ids.SessionId.From("0198f2a1-0000-7000-8000-000000000001");
+        var chosen = SessionId.From("0198f2a1-0000-7000-8000-000000000001");
         _rig.Launcher.PreChosenSession = chosen;
 
         Assert.True(await _rig.Launch(await Filed(_a)));

@@ -142,8 +142,10 @@ internal sealed record CardLook
         var name = open?.Pr ?? reference ?? string.Empty;
         return open is null
             ? new CardPull(name, Title: null, merged ? "Merged" : state.Length > 0 ? state : "Not open", at.Repo, at.Number)
-            : new CardPull(name, Said(open.Title), OpenLine(open), at.Repo, at.Number) { IsOpen = true };
+            : new CardPull(name, Said(open.Title), OpenLine(open), at.Repo, at.Number) { IsOpen = true, IsReady = IsReady(open) };
     }
+
+    private static bool IsReady(BoardPrStatusView open) => !open.Draft && string.Equals(open.Radar, "ready_merge", StringComparison.Ordinal);
 
     private static string OpenLine(BoardPrStatusView open) => string.Join(" · ", new[]
     {

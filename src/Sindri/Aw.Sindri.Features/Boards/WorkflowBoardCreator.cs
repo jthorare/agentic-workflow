@@ -15,7 +15,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="ledger">Reads ledger head for view catch-up.</param>
 /// <param name="progress">Waits for views to reach ledger head.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class WorkflowBoardCreator(CreateBoardService createBoard, ICallerContextAccessor callers, ICommandGate commandGate, ILedgerStore ledger, IProjectorStatus progress)
+internal sealed class WorkflowBoardCreator(CreateBoardService createBoard, ICallerContextAccessor callers,
+    ICommandGate commandGate, IBoardLedger ledger, IProjectorStatus progress)
 {
     public async ValueTask<Result<BoardMade>> Create(BoardToCreate board, CancellationToken cancellationToken)
     {

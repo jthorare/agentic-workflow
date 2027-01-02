@@ -1,5 +1,5 @@
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
 

@@ -69,7 +69,7 @@ internal static class PhoneTabs
     }
 
     private static PhoneWallViewModel Wall(PhoneTabContext context) => PhoneWallViewModel.For(context, (title, target) =>
-        context.Show(new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())));
+        context.Show(SessionPageView.Page(title, SessionTab.For(context, target))));
 
     private static BoardsViewModel Boards(PhoneTabContext context)
     {
@@ -92,7 +92,7 @@ internal static class PhoneTabs
         Func<WallTarget, IWallTerminal>? open = null;
         // why: the session's page holds its terminal too, so only a session without a chat opens the terminal alone
         return (title, target) => context.Show(target.HasChat
-            ? new PhonePage(title, SessionTab.For(context, target), static () => new SessionPageView())
+            ? SessionPageView.Page(title, SessionTab.For(context, target))
             : new PhonePage(title, new TerminalSheet(() => (open ??= PhoneTerminal.For(context))(target)), static () => new TerminalSheetView()));
     }
 }

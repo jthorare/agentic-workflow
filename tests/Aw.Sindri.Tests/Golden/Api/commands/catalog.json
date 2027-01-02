@@ -992,6 +992,23 @@
       "confirm": null
     },
     {
+      "action": "DecideExtraUsage",
+      "class": "desk",
+      "allowedCallers": [
+        "human+terminal",
+        "human"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/quota/extra-usage-decision",
+      "cli": "sindri agents show <provider>/<id>",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": true,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
       "action": "DeleteWorkflow",
       "class": "desk",
       "allowedCallers": [
@@ -3019,6 +3036,22 @@
       "method": "POST",
       "route": "/sindri/workflows/{slug}/runs",
       "cli": "sindri wf run <slug> [--revision <n>] [--payload <json>]",
+      "ui": "ready",
+      "destructive": false,
+      "readsViews": false,
+      "shortcut": null,
+      "confirm": null
+    },
+    {
+      "action": "SandboxGhRead",
+      "class": "step-report",
+      "allowedCallers": [
+        "session"
+      ],
+      "terminal": false,
+      "method": "POST",
+      "route": "/sindri/sandbox/gh-read",
+      "cli": "sindri sandbox gh-read <args>",
       "ui": "ready",
       "destructive": false,
       "readsViews": false,

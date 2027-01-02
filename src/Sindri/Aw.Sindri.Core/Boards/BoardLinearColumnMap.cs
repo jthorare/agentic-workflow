@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.CardContracts;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>
@@ -47,7 +48,7 @@ public static class BoardLinearColumnMap
         var review = stateName?.Contains("review", StringComparison.OrdinalIgnoreCase) == true;
         return stateType?.Trim().ToLowerInvariant() switch
         {
-            "started" when review && Find(columns, BoardPrOnlyCard.InReview) is { } inReview => inReview,
+            "started" when review && Find(columns, DefaultBoard.InReview) is { } inReview => inReview,
             "unstarted" when Find(columns, ToDo) is { } toDo => toDo,
             _ => Map(stateType, columns, alreadyOnBoard: true),
         };

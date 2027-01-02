@@ -11,9 +11,9 @@ The app is light or dark, as the iPhone is. It follows the iPhone's text size. V
 1. Tap **Needs You**. The number on the tab counts what waits.
 2. Read the card.
 3. Tap an answer button. Its words come from the question.
-4. To answer in your own words, type in **Your answer** and tap **Send answer**.
+4. To answer in your own words, tap **Write an answer**. Type in **Your answer** and tap **Send answer**.
 
-A yes to a risky item asks for Face ID or your passcode first. So does every answer to a workflow's question.
+A yes to a risky item asks for Touch ID or your passcode first. So does every answer to a workflow's question.
 
 When nothing waits, the page says **Nothing needs you**. While the link is down and no card shows, the page says **Last read** and the time.
 
@@ -25,11 +25,15 @@ Some cards have no answer button. Such a card says why, and where to go: the age
 2. Tap a board, then tap a column.
 3. Tap a card.
 
-A card can show what the agent asks, what the agent said (**Show all** opens the rest) and earlier replies. It can show its priority, due date, labels and subtask count, and **Hands-off**. You can't change these on the phone. Tap **Answer in Needs You** when the card has that button.
+A card can show what the agent asks, what the agent said (**Show all** opens the rest) and earlier replies. It can show its priority, due date, labels and subtask count, and **Hands-off**. You can't change these on the phone.
+
+When something waits for your answer, the question and its answer buttons stand at the top of the card. Tap an answer there. The card shows **Answer in Needs You** instead when the phone can't show the answers yet.
+
+A pull request that is ready has **Merge…** at the top of its card. Tap it, read what goes in, then tap the merge button and confirm with Touch ID.
 
 **Open chat** opens the chat of the card's Claude or Codex agent. For another agent, the button says **Open terminal**. **Open issue** and **Open pull request** open the web page.
 
-To move a card, open **Move to** and tap a column.
+To move a card, tap **Move to…** and tap a column.
 
 **PRs left behind** appears beside the columns when there are such pull requests.
 

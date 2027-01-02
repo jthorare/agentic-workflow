@@ -4,7 +4,6 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -101,7 +100,7 @@ public sealed class ScreenTests
     [Theory]
     [InlineData(1)]
     [InlineData(1.5)]
-    public Task Move_to_needs_no_scrolling_on_the_closed_phone_under_the_longest_title(double text) => OnUi(() =>
+    public Task What_the_agent_said_comes_before_Move_to_and_shows_under_the_longest_title(double text) => OnUi(() =>
     {
         // why: the session's app is PhoneApp, set by TestAppBuilder
         var resources = Application.Current!.Resources;
@@ -109,27 +108,18 @@ public sealed class ScreenTests
         try
         {
             var window = Open("6j-card-longest-title");
-            var move = Assert.Single(window.GetVisualDescendants().OfType<Expander>(), static e => e.IsEffectivelyVisible);
-            var side = move.FindAncestorOfType<ScrollViewer>()!;
-            Assert.InRange(move.TranslatePoint(default, side)!.Value.Y + move.Bounds.Height, 44, side.Bounds.Height);
+            var said = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), static t => t.IsEffectivelyVisible && string.Equals(t.Text, "The agent said", StringComparison.Ordinal));
+            var move = Assert.Single(window.GetVisualDescendants().OfType<Button>(), static b => b.IsEffectivelyVisible && string.Equals(b.Content as string, "Move to…", StringComparison.Ordinal));
+            var side = said.FindAncestorOfType<ScrollViewer>()!;
+            var top = said.TranslatePoint(default, side)!.Value.Y;
+            Assert.InRange(top + said.Bounds.Height, 0, side.Bounds.Height);
+            Assert.True(move.TranslatePoint(default, side)!.Value.Y > top, "Move to comes first");
             window.Close();
         }
         finally
         {
             PhoneTextScale.Apply(resources, 1);
         }
-    });
-
-    [Fact]
-    public Task Move_to_looks_like_a_button() => OnUi(() =>
-    {
-        var window = Open("6c-card");
-        var buttons = window.GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible).ToList();
-        var move = Assert.Single(buttons.OfType<ToggleButton>());
-        var other = Assert.Single(buttons, static b => string.Equals(b.Content as string, "Open terminal", StringComparison.Ordinal));
-
-        Assert.Equal((Colour(other.Background), Colour(other.BorderBrush)), (Colour(move.Background), Colour(move.BorderBrush)));
-        window.Close();
     });
 
     [Theory]
@@ -224,8 +214,6 @@ public sealed class ScreenTests
         window.Close();
     });
 
-    private static Color? Colour(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
-
     private static (Window Window, PhoneView View) OpenForm(double width, double height)
     {
         var view = new PhoneView();
@@ -245,7 +233,7 @@ public sealed class ScreenTests
         Assert.True(top >= 0 && top + box.Bounds.Height <= edge, string.Create(CultureInfo.InvariantCulture, $"the box is at {top} to {top + box.Bounds.Height}, and the keyboard starts at {edge}"));
     }
 
-    // why: the chevron of a closed Expander turns as the screen loads, and a picture taken at once has it mid-turn
+    // why: what moves as the screen loads would be mid-way in a picture taken at once
     private static void Settle()
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("AW_UI_FRAMES"), "1", StringComparison.Ordinal))

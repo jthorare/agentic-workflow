@@ -1,7 +1,7 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing.Sandbox;
 using Aw.Sindri.Tests.Launch;
 

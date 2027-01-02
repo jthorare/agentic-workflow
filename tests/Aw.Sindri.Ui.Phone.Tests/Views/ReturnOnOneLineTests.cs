@@ -69,7 +69,7 @@ public sealed class ReturnOnOneLineTests
     [InlineData("2-add-computer", "Port", 866, 669)]
     [InlineData("2-add-computer", "The computer's password", 866, 669)]
     [InlineData("6c-card", "Reply to the agent", 866, 669)]
-    [InlineData("7b-needs-you-choices", "Your answer", 381, 678)]
+    [InlineData("7f-needs-you-writing", "Your answer", 381, 678)]
     public Task The_sample_screens_still_show_the_box(string fixture, string name, int width, int height) => OnUi(() =>
     {
         var (window, boxes) = Open(fixture, width, height);

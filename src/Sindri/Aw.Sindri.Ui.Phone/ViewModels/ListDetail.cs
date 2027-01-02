@@ -79,6 +79,11 @@ internal sealed class ListDetail : ObservableObject
 
     internal IListed? Picked => !IsGone && _at >= 0 && _at < _items.Count ? _items[_at] : null;
 
+    /// <summary>Whether an item is in this list now.</summary>
+    /// <param name="id">The item.</param>
+    /// <returns>True when it is.</returns>
+    internal bool Holds(string id) => IndexOf(id) >= 0;
+
     /// <summary>A person chose an item. On a narrow phone it opens as a page, when this tab has pages.</summary>
     /// <param name="id">The item.</param>
     internal void Pick(string id)

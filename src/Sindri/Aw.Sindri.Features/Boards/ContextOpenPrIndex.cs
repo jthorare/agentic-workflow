@@ -8,6 +8,7 @@ using Aw.Context.Core.Sync;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Profile;
 
 namespace Aw.Sindri.Features.Boards;

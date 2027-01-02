@@ -1,5 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 
 namespace Aw.Sindri.Features.Boards;
@@ -18,7 +19,8 @@ internal sealed partial class CardBranchPulls
         }
 
         var column = now.Value.Column;
-        if (string.Equals(column, before, StringComparison.OrdinalIgnoreCase) || !string.Equals(column, BoardPrOnlyCard.InReview, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(column, before, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(column, DefaultBoard.InReview, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }

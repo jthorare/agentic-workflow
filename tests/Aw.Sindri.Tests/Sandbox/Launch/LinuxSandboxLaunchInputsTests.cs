@@ -1,8 +1,9 @@
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Control;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Launch;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Launch;
 using Aw.Sindri.Testing.Sandbox;

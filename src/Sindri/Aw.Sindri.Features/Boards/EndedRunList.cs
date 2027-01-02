@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Setup;
 using Aw.Sindri.Core.Views;
@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">The trees git lists.</param>
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class EndedRunList(
-    IViewReader views, BoardRepos repos, CardRunWorktrees runTrees, IWorktreeRegistry registry, IRepoScanTree folders, IWorktreeInspector inspector)
+    IBoardViewReader views, BoardRepos repos, CardRunWorktrees runTrees, IWorktreeRegistry registry, IRepoScanTree folders, IWorktreeInspector inspector)
 {
     /// <summary>The trees of the profile's checkouts.</summary>
     /// <param name="only">One repo's name, or null for every checkout.</param>

@@ -126,7 +126,7 @@ public sealed class NeedsYouFoldTests
     private static (Window Window, TextBox Box) Shown(double width)
     {
         var view = new PhoneView();
-        view.Slot.Content = PhoneFixtures.Make("7b-needs-you-choices");
+        view.Slot.Content = PhoneFixtures.Make("7f-needs-you-writing");
         var window = new Window { Width = Closed, Height = 678, Content = view };
         window.Show();
         Dispatcher.UIThread.RunJobs();

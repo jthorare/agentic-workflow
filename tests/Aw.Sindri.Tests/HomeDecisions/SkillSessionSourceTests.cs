@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Features.HomeDecisions;
 using Aw.Sindri.Testing;
@@ -249,6 +248,8 @@ public sealed class SkillSessionSourceTests
 
     private sealed class ThrowingLaunchFiles(Exception exception) : ILaunchFiles
     {
+        public void MarkQuotaRefused(LaunchId launch) => throw exception;
+
         public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) => throw exception;
 
         public DateTimeOffset? TurnEndedAt(LaunchId launch) => null;

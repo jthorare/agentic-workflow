@@ -1,5 +1,5 @@
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.FixProofs;
 
 namespace Aw.Sindri.Tests.FixProofs;

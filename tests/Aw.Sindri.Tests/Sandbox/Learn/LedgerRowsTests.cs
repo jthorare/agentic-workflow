@@ -3,7 +3,7 @@ using Aw.Kernel.Events;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ledger;
-using Aw.Sindri.Infrastructure.Sandbox;
+using Aw.Sindri.Host.Sandbox;
 using Aw.Sindri.Tests.ContextCalls;
 
 namespace Aw.Sindri.Tests.Sandbox.Learn;

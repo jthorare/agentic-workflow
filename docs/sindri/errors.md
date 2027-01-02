@@ -204,7 +204,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-BOARD-013` | The earlier reply with this id was refused or released. | If it was released, check the card or the agent's terminal first. Then send the text as a new reply. With the CLI, leave `--reply-id` out or give a new one. |
 | `SND-BOARD-404` | No board has that id. | Run `sindri board list` to list the boards. |
 | `SND-BOARD-409` | A board with that name already reads that repo. | Pick another name, or run `sindri board list` to find the board that has it. |
-| `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. |
+| `SND-CARD-001` | The PR, run, session, branch or evidence is linked to another card that is other work. Nothing was merged: the conflict shows on the card that asked. | Run `sindri board card show <card>` on both cards, then link it to the right one. In a workflow, set `evidence` on the `board_card_upsert` step to use the card that holds it. |
 | `SND-PROOF-001` | The check changed during a proof, its SHA-256 digest no longer matches, or the script is invalid. An invalid script is not a JSON object, is over 64 KB, names a key twice, signs in, or has no step after its `goto`. | Correct the script and hand it in again. |
 | `SND-PROOF-002` | There are no two commits to compare. | Commit the repair, run `git fetch` in the card's worktree, or name the old commit with `--old`. |
 | `SND-PROOF-003` | Git could not check out a commit for the proof. | Check the repo has both commits and enough disk space for the checkout. |
@@ -370,6 +370,7 @@ Nothing generates this page. `scripts/check-error-codes.sh` compares it with `sr
 | `SND-PROP-001` | No such proposal. | `sindri proposals` |
 | `SND-QUOTA-001` | The daily cap leaves no room for this stream. | Wait for a running stream to settle, or raise `AW_SINDRI_PROXY_DAILY_USD` and restart Sindri. |
 | `SND-QUOTA-002` | The model proxy has a bad budget or connection setting, no provider credential, or can't use `telemetry.db`. | Check `AW_SINDRI_PROXY_DAILY_USD` and the `AW_SINDRI_PROXY_ANTHROPIC` / `_OPENAI` pointers, then restart Sindri. |
+| `SND-QUOTA-004` | This agent isn't waiting at the daily cap: it ended, its requests fit again, or the UTC day changed. | Nothing to do. The sheet and the chip go away with the next read. |
 | `SND-READY-001` | The review readiness policy, `$AW_SINDRI_HOME/reviews/readiness-policy.json`, is empty, invalid or can't be read. The pull request is held. | Fix what the message names in that file. |
 | `SND-READY-002` | This build can't read the project's proof yet, so the pull request is held. | Nothing to run: no build has a reader yet. |
 | `SND-READY-003` | The review receipts of the pull request can't be read or written. | Read the message, and check the files under `$AW_SINDRI_HOME/reviews/receipts`. |

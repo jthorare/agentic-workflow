@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Runs;
 using Aw.Sindri.Core.Views;
 
@@ -11,7 +11,7 @@ namespace Aw.Sindri.Features.Boards;
 /// started before the card entered Done counts: a workflow that Done itself started and that failed is news. The run itself and its log stay as they are.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardDoneRunsSweep(IViewReader views, IWorkflowRunStore runs, TimeProvider clock)
+internal sealed class BoardDoneRunsSweep(IBoardViewReader views, IWorkflowRunStore runs, TimeProvider clock)
 {
     // why: Home and Needs you show the newest 200 failed runs, so an older one asks nobody anything
     private const int Limit = 200;

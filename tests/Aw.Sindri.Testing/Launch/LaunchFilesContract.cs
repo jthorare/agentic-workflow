@@ -1,11 +1,14 @@
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
 using Xunit;
 
 namespace Aw.Sindri.Testing.Launch;
 
-/// <summary>The contract every <see cref="ILaunchFiles"/> honours, run against the fake and the disk adapter: what Verify accepts and what Forget ends.</summary>
+/// <summary>
+/// The contract every <see cref="ILaunchFiles"/> honours, run against the fake and the disk adapter: what Verify accepts and what Forget ends. It covers the narrow ports that are
+/// views of those files too: <see cref="ILaunchSecretVerifier"/>, <see cref="ILaunchProxyFiles"/> and <see cref="ILaunchSignals"/>.
+/// </summary>
 public abstract class LaunchFilesContract
 {
     /// <summary>The files under test.</summary>
@@ -100,5 +103,32 @@ public abstract class LaunchFilesContract
 
         Expect.Equal((true, true, false), retired);
         Expect.Equal((true, true, false), (restored, files.Verify(A.FirstLaunchId, new LaunchSecret("p-1")).IsSuccess, files.Restore(A.FirstLaunchId)));
+    }
+
+    /// <summary>What the proxy marks as refused for quota is read back for that launch only.</summary>
+    [Fact]
+    public void MarkQuotaRefused_is_read_back_for_its_own_launch()
+    {
+        var files = Create();
+        Open(files, A.FirstLaunchId, "p-1");
+        var before = files.QuotaRefused(A.FirstLaunchId);
+        files.MarkQuotaRefused(A.FirstLaunchId);
+
+        Expect.Equal((false, true, false), (before, files.QuotaRefused(A.FirstLaunchId), files.QuotaRefused(LaunchId.From("LCH-" + new string('0', 32)))));
+    }
+
+    /// <summary>The signals show a takeover until it is handed back, and no turn end or failure before the session reports one.</summary>
+    [Fact]
+    public void The_signals_show_a_takeover_until_it_is_handed_back()
+    {
+        var files = Create();
+        ILaunchSignals signals = files;
+        Open(files, A.FirstLaunchId, "p-1");
+        files.MarkTakenOver(A.FirstLaunchId, taken: true);
+        var taken = signals.TakenOver(A.FirstLaunchId);
+        files.MarkTakenOver(A.FirstLaunchId, taken: false);
+
+        Expect.Equal((true, false), (taken, signals.TakenOver(A.FirstLaunchId)));
+        Expect.Equal((true, true), (signals.TurnEndedAt(A.FirstLaunchId) is null, signals.TurnFailedAt(A.FirstLaunchId) is null));
     }
 }

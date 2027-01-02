@@ -124,6 +124,7 @@ Part of the [Sindri C# contract](../sindri.md).
 | `SND-QUOTA-001` | A stream's worst-case cost plus what is spent and held would pass the daily cap, so it does not start (`QuotaLedger.Reserve`). A held reservation is released only by a settle, or by an abort after its lease ran out |
 | `SND-QUOTA-002` | A usage reader could not say how much of an allotment is used. The billing governor fails closed: it never moves to extra usage on a read it could not make |
 | `SND-QUOTA-003` | A quota reservation was asked for an amount that is not above zero |
+| `SND-QUOTA-004` | The owner answered for a launch that has no ask today, or that ended |
 | `SND-LAUNCH-011` | `launcher.json` (or an agent entry in it) isn't valid: an unknown key in a section, a bad kind, a placeholder outside the closed set, an entry that lacks `label`, `bin`, `open` or `sessionId`, a `sessions.pollSeconds` outside 1 to 30. The collector reads the built-in agents and the default settings instead and shows one problem row (collector CO-2a). Each error names the section and key at fault (`sessions.pollSeconds is 1 to 30`), so a fix is per section even though the fallback is the whole file |
 | `SND-LAUNCH-012` | The agent entry isn't approved for unattended Steps: `detail.reason` is `not-approved` or `hash-changed`, with the `current` and `approved` hashes (403; launcher SL8; API P10a) |
 | `SND-LAUNCH-013` | A Step asked for a model or a policy and the entry's matching form is `none`; nothing launches (400; launcher L-17; API P10a) |

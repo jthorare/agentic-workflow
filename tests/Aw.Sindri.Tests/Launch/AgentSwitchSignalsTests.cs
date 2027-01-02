@@ -1,6 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Events;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
@@ -53,6 +54,24 @@ public sealed class AgentSwitchSignalsTests
         var signals = new AgentSwitchSignals(files, new Approved(profile));
         files.HitLimit(_launch);
         Assert.Null(await signals.Check(_launch, Token));
+        _ = files.RequestSwitch(_launch);
+        Assert.Equal(AgentSessionEnd.SwitchRequested, await signals.Check(_launch, Token));
+    }
+
+    [Fact]
+    public async Task A_pause_at_the_daily_cap_keeps_the_work_with_its_agent_for_the_day_but_not_from_a_manual_switch()
+    {
+        var files = new FakeLaunchFiles();
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero));
+        var quota = new Testing.Billing.FakeExtraUsageStore();
+        var signals = new AgentSwitchSignals(files, new Approved(new SindriProfile(1, "thor")), quota: quota, clock: clock);
+        files.HitLimit(_launch);
+        _ = await quota.RefusedAsync(_launch, 1, clock.GetUtcNow(), Token);
+        Assert.Equal(AgentSessionEnd.UsageLimit, await signals.Check(_launch, Token));
+        _ = await quota.DecideAsync(new(_launch, Core.Billing.ExtraUsageAction.Pause), clock.GetUtcNow(), Token);
+        Assert.Null(await signals.Check(_launch, Token));
+        clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(AgentSessionEnd.UsageLimit, await signals.Check(_launch, Token));
         _ = files.RequestSwitch(_launch);
         Assert.Equal(AgentSessionEnd.SwitchRequested, await signals.Check(_launch, Token));
     }

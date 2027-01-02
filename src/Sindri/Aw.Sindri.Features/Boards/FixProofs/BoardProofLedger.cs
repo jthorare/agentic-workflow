@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="ledger">The ledger.</param>
 /// <param name="held">This process's lease.</param>
 /// <param name="events">Makes the entries.</param>
-internal sealed class BoardProofLedger(ILedgerStore ledger, HeldLease held, EventFactory events)
+internal sealed class BoardProofLedger(IBoardLedger ledger, HeldLease held, EventFactory events)
 {
     /// <summary>Whether this process may write at all.</summary>
     /// <returns>The refusal, or null.</returns>

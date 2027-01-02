@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 
 /// <summary>Serializes the file and the ledger event with moves, hands-off and other proofs on the same card.</summary>
 internal sealed partial class ProofRecorder(IProofStore store, ICallerContextAccessor callers, ICardAutomationGate gate,
-    ILedgerStore ledger, HeldLease held, EventFactory events, ILogger<ProofRecorder> logger)
+    IBoardLedger ledger, HeldLease held, EventFactory events, ILogger<ProofRecorder> logger)
 {
     internal IProofStore Store { get; } = store;
 

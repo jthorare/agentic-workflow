@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -20,7 +20,7 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="progress">How far the views are.</param>
 internal sealed class CardProofGate(
     DeterministicProofRunner runner, ProofTargets targets, ICallerContextAccessor callers,
-    IViewReader views, ILedgerStore ledger, IProjectorStatus progress)
+    IBoardViewReader views, IBoardLedger ledger, IProjectorStatus progress)
 {
     private const string ProofCodes = "SND-PROOF-";
 

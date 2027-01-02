@@ -1,3 +1,5 @@
+using Aw.Sindri.Core.Billing;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sessions;
@@ -12,7 +14,9 @@ namespace Aw.Sindri.Core.Launches;
 /// <param name="views">The views with the runs and the cards.</param>
 /// <param name="scrubber">Cleans a name before it is shown.</param>
 /// <param name="files">The launch marker files, which say that a session left work running.</param>
-public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandboxes, IViewReader views, ITextScrubber scrubber, ILaunchFiles files)
+/// <param name="quota">The launches at the daily cap; null shows none.</param>
+public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandboxes, IViewReader views, ITextScrubber scrubber, ILaunchFiles files,
+    IExtraUsageStore? quota = null)
 {
     /// <summary>The row of a live session, with <see cref="SessionRow.BackgroundSince"/> when it is idle and work of its own still runs.</summary>
     /// <param name="row">The row.</param>
@@ -21,6 +25,29 @@ public sealed class LaunchFacts(ILaunchViews launches, ISessionSandboxes sandbox
     {
         ArgumentNullException.ThrowIfNull(row);
         return row is { State: SessionState.Idle, LaunchId: { } launch } ? row with { BackgroundSince = files.OwnWorkSince(launch) } : row;
+    }
+
+    /// <summary>The rows with <see cref="SessionRow.Quota"/> on the sessions at the daily cap. Asks that can't be read leave the rows as they are.</summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="now">The time.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The rows, in the same order.</returns>
+    public async ValueTask<IReadOnlyList<SessionRow>> WithQuota(IReadOnlyList<SessionRow> rows, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (quota is null)
+        {
+            return rows;
+        }
+
+        var asks = await quota.ListAsync(now, cancellationToken).ConfigureAwait(false);
+        if (asks.IsError || asks.Value.Count == 0)
+        {
+            return rows;
+        }
+
+        var byLaunch = asks.Value.ToDictionary(static a => a.Launch, static a => new SessionQuota(a.State, a.NeededMicroUsd));
+        return [.. rows.Select(r => r.LaunchId is { } launch && byLaunch.TryGetValue(launch, out var ask) ? r with { Quota = ask } : r)];
     }
 
     /// <summary><see cref="LaunchSteps.Of"/>.</summary>

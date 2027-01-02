@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -22,7 +22,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="clock">When it was allowed.</param>
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed class WorkflowBoardCardMerger(
-    OwnerWorkflowAuthority authority, WorkflowMergeApproval approval, IViewReader views,
+    OwnerWorkflowAuthority authority, WorkflowMergeApproval approval, IBoardViewReader views,
     ICallerContextAccessor callers, MergeCardService merges, TimeProvider clock)
 {
     // the checks that say no; every other error means Sindri could not look or doesn't know what became of the merge

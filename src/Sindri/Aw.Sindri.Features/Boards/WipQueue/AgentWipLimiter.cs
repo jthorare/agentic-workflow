@@ -1,8 +1,9 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Views;
 
@@ -13,7 +14,7 @@ namespace Aw.Sindri.Features.Boards.WipQueue;
 /// the computer itself, which must have memory, CPU and build slots to spare. Without a limit it reads no agents.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IViewReader views, IHostLoad load)
+internal sealed class AgentWipLimiter(AgentWipQueue queue, IRunningCardAgents running, IApprovedProfile profiles, IBoardViewReader views, IHostLoad load)
 {
     /// <summary>Whether the card's agent may start now. When not, the card is in the queue and asks again.</summary>
     /// <param name="card">The card.</param>

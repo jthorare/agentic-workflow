@@ -4,10 +4,14 @@ using System.Text;
 using Aw.Kernel;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
+using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Connections;
-using Aw.Sindri.Core.Launch;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launches;
+using Aw.Sindri.Core.Lease;
+using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Secrets;
+using Aw.Sindri.Features.ExtraUsage;
 using Aw.Sindri.Host;
 using Aw.Sindri.Host.Proxy;
 using Aw.Sindri.Infrastructure.Launch;
@@ -205,6 +209,7 @@ public sealed class LlmProxyServiceTests
         ctx.Response.Body = new MemoryStream();
         await ProxyListener.Dispatch(ctx, host.GetRequiredService<LlmProxyService>(), ready: true);
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, ctx.Response.StatusCode);
+        Assert.True(host.GetRequiredService<ILaunchFiles>().QuotaRefused(LaunchId.From(ValidLaunchId)));
     }
 
     [Theory, Trait("Lane", "integration")]
@@ -256,6 +261,32 @@ public sealed class LlmProxyServiceTests
         Assert.Equal(("Bearer", "sk-ant-oat01-fixture"), (captured.Headers.Authorization?.Scheme, captured.Headers.Authorization?.Parameter));
         Assert.False(captured.Headers.Contains("x-api-key"));
         Assert.Equal(expected, string.Join(',', captured.Headers.GetValues("anthropic-beta")));
+    }
+
+    [Fact, Trait("Lane", "integration")]
+    public async Task A_request_past_the_daily_cap_asks_the_owner_and_an_approval_lets_the_retry_through()
+    {
+        using var temp = new TempDirectory();
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = new TelemetryDatabase(Path.Combine(temp.Path, "telemetry.db"), 0.000001m);
+        Assert.True((await db.InitializeAsync(DateTimeOffset.UnixEpoch, ct)).IsSuccess);
+        var time = new FakeTimeProvider(new DateTimeOffset(2027, 1, 2, 12, 0, 0, TimeSpan.Zero));
+        var launches = new StubLaunchFiles(valid: true);
+        await using var services = new ServiceCollection().AddScoped<Kernel.Services.IService<RecordCapRefusalRequest, ExtraUsageAsk>>(_ =>
+            new RecordCapRefusalService(db, new ExtraUsageLog(new HeldLease(), ledger: null!, events: null!), time)).BuildServiceProvider();   // why: without a lease the log writes nothing
+        var alerting = new AlertingQuotaStore(db, services.GetRequiredService<IServiceScopeFactory>(), NullLogger<AlertingQuotaStore>.Instance);
+        var service = CreateService(alerting, launches, new StubHandler(static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") }), time: time);
+        var refused = Request();
+        await service.HandleAsync(refused, ValidLaunchId, "tok", "anthropic", "v1/messages");
+        Assert.Equal(StatusCodes.Status429TooManyRequests, refused.Response.StatusCode);
+        var ask = Assert.Single((await db.ListAsync(time.GetUtcNow(), ct)).Value);
+        Assert.Equal((ValidLaunchId, ExtraUsageState.Asking), (ask.Launch.Value, ask.State));
+
+        Assert.True((await db.DecideAsync(new(ask.Launch, ExtraUsageAction.Approve), time.GetUtcNow(), ct)).IsSuccess);
+        var retried = Request();
+        await service.HandleAsync(retried, ValidLaunchId, "tok", "anthropic", "v1/messages");
+
+        Assert.Equal(StatusCodes.Status200OK, retried.Response.StatusCode);
     }
 
     /// <summary>The final count comes after the text, when the provider has already billed it: cutting there would only lose the ending.</summary>
@@ -335,7 +366,7 @@ public sealed class LlmProxyServiceTests
         return (row.GetInt64(0), row.GetInt64(1), await row.IsDBNullAsync(2, ct) ? null : row.GetString(2));
     }
 
-    private static LlmProxyService CreateService(TelemetryDatabase db, ILaunchFiles launchFiles, HttpMessageHandler handler, string secret = "real-secret", TimeProvider? time = null) =>
+    private static LlmProxyService CreateService(IQuotaLedgerStore db, ILaunchFiles launchFiles, HttpMessageHandler handler, string secret = "real-secret", TimeProvider? time = null) =>
         new(
             launchFiles,
             db,
@@ -347,6 +378,12 @@ public sealed class LlmProxyServiceTests
 
     private sealed class StubLaunchFiles(bool valid) : ILaunchFiles
     {
+        private LaunchId? _refused;
+
+        public void MarkQuotaRefused(LaunchId launch) => _refused = launch;
+
+        public bool QuotaRefused(LaunchId launch) => _refused is { } refused && launch.Equals(refused);
+
         public Result<Unit> Verify(LaunchId launch, LaunchSecret secret) =>
             valid ? Unit.Value : SindriErrors.AuthLaunchSecret.With("invalid");
 

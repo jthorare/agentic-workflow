@@ -3,7 +3,6 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Features.ActivateWorkflow;
 using Aw.Sindri.Features.PauseWorkflow;
 using Aw.Sindri.Tests.WorkflowWrites;

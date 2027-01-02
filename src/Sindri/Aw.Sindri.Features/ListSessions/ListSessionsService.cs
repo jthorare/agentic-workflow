@@ -1,8 +1,9 @@
 using Aw.Kernel;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Sandbox;
@@ -54,7 +55,8 @@ internal sealed class ListSessionsService(ISessionSnapshot snapshot, IAgentCatal
         await NameCardAgents(shown, cancellationToken).ConfigureAwait(false);
         var ended = endedVisible.Select(e => Ended(e, paths, steps, sandboxed)).Select(e => e with { Session = LaunchNames.Named(e.Session, names) }).ToList();
         var counts = new SessionCounts(visible.Count, visible.Count(static s => s.State == SessionState.Asking), visible.Count(static s => s.LaunchId is null));
-        return new SessionList(shown, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt);
+        var rows = await launchFacts.WithQuota(shown, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return new SessionList(rows, ended, current.Problems, counts, shown.Count == 0 ? EmptyText : null, current.ObservedAt);
     }
 
     private async ValueTask NameCardAgents(List<SessionRow> shown, CancellationToken cancellationToken)

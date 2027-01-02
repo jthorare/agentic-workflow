@@ -11,6 +11,9 @@ internal sealed record CardPull(string Reference, string? Title, string Line, st
     /// <summary>Gets a value indicating whether it is open, so that a merge can be asked for.</summary>
     public bool IsOpen { get; init; }
 
+    /// <summary>Gets a value indicating whether Sindri counts it as ready to merge.</summary>
+    public bool IsReady { get; init; }
+
     /// <summary>Gets what it is called by: its title, else its reference.</summary>
     public string Heading => Title ?? Reference;
 

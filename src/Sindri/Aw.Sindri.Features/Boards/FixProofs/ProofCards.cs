@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 
 namespace Aw.Sindri.Features.Boards.FixProofs;
 

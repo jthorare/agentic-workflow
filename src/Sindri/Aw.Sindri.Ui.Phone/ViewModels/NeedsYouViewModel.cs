@@ -107,6 +107,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
     {
         _list.Hold(on);
         Panes.Update();
+        TellCards();
         OnChanged(nameof(IsEmpty));
     }
 
@@ -141,6 +142,7 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
         _list.Follow([.. rows.Value.Rows.Select(row => Question(row, previous) ?? Card(row, Joined(row, listed.Value)))]);
         Unseat(rows.Value.Rows);
         Panes.Update();
+        TellCards();
         OnChanged(nameof(IsEmpty));
         if (!string.Equals(Badge, badge, StringComparison.Ordinal))
         {
@@ -207,6 +209,8 @@ internal sealed partial class NeedsYouViewModel : ObservableObject, IPhoneTab
             Id = row.Id,
             Key = key,
             Why = Why(row.Id),
+            Context = Context(row),
+            IsHighRisk = row.HighRisk == true,
         };
     }
 

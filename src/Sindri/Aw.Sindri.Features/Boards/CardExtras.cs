@@ -1,5 +1,5 @@
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Microsoft.Extensions.Logging;
 
 namespace Aw.Sindri.Features.Boards;

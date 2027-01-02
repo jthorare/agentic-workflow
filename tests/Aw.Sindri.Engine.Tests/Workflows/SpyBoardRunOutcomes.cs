@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Aw.Kernel;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Ids;
 
 namespace Aw.Sindri.Tests.Workflows;

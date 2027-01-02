@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -12,7 +12,7 @@ namespace Aw.Sindri.Features.Boards.FixProofs;
 /// <param name="cards">The cards.</param>
 /// <param name="views">The boards.</param>
 /// <param name="pulls">The forge.</param>
-internal sealed class ProofTargets(IBoardCards cards, IViewReader views, IPullRequests pulls)
+internal sealed class ProofTargets(IBoardCards cards, IBoardViewReader views, IPullRequests pulls)
 {
     /// <summary>The card's pull request.</summary>
     /// <param name="typed">The card's id as it was given.</param>

@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Aw.Kernel.Testing;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Blocks;
@@ -113,6 +113,39 @@ public sealed class BoardWriteBlocksTests
         Assert.Equal("In Progress", ok.Value.Outputs["column"]!.GetValue<string>());
         Assert.Equal(1L, ok.Value.Outputs["version"]!.GetValue<long>());
         Assert.True(ok.Value.Outputs["changed"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task Board_card_upsert_links_its_evidence_once_and_answers_with_the_card_that_holds_it()
+    {
+        var port = new FakeBoardWritePort();
+        var board = (await port.CreateBoard(new BoardToCreate("Work"), Token)).Value.BoardId;
+        var block = new BoardCardUpsertBlock(port);
+        JsonObject Config(string key) => new() { ["board"] = board.Value, ["title"] = "Idea", ["localKey"] = key, ["evidence"] = " /research/a.md " };
+
+        var first = await block.Execute(BlockFakes.Context(Config("a")), Token);
+        var repeat = await block.Execute(BlockFakes.Context(Config("b")), Token);
+
+        Assert.True(first.IsSuccess, first.IsError ? first.Error.ToString() : null);
+        Assert.True(repeat.IsSuccess, repeat.IsError ? repeat.Error.ToString() : null);
+        Assert.Equal("/research/a.md", Assert.Single(port.Links).Reference);
+        Assert.Equal(first.Value.Outputs["cardId"]!.GetValue<string>(), repeat.Value.Outputs["cardId"]!.GetValue<string>());
+        Assert.False(repeat.Value.Outputs["changed"]!.GetValue<bool>());
+        _ = Assert.Single(port.Cards);
+    }
+
+    [Fact]
+    public void Board_card_upsert_evidence_needs_a_key_and_evidence_that_vouches_for_a_commit_is_the_owners()
+    {
+        var block = new BoardCardUpsertBlock(new FakeBoardWritePort());
+        var config = new JsonObject { ["board"] = "brd_0000000000000001", ["title"] = "Idea", ["evidence"] = "/research/a.md" };
+
+        Assert.Equal("evidence", Assert.Single(block.CheckConfig(config)).Field);
+        config["localKey"] = "a";
+        Assert.Empty(block.CheckConfig(config));
+
+        const string Spec = """{"version":1,"name":"Mark","nodes":[{"id":"start","type":"manual","config":{}},{"id":"mark","type":"board_card_upsert","config":{"board":"brd_0000000000000001","title":"x","localKey":"a","evidence":"proof-passed:abc"}}],"edges":[{"from":"start","to":"mark"}]}""";
+        Assert.Equal("mark", OwnerOnlySteps.Find(GraphJson.Parse(Spec).Value));
     }
 
     [Fact]

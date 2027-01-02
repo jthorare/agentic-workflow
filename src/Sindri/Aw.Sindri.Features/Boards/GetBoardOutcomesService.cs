@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews;
@@ -15,7 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="facts">The heads of the open pull requests, as they were last synced.</param>
 /// <param name="status">How new the views are.</param>
 [AwQuery]
-internal sealed class GetBoardOutcomesService(IViewReader views, IReviewFacts facts, IProjectorStatus status)
+internal sealed class GetBoardOutcomesService(IBoardViewReader views, IReviewFacts facts, IProjectorStatus status)
     : IService<GetBoardOutcomesRequest, GetBoardOutcomesResponse>
 {
     public async ValueTask<Result<GetBoardOutcomesResponse>> Handle(GetBoardOutcomesRequest request, CancellationToken cancellationToken)

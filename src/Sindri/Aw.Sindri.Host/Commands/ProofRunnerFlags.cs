@@ -1,5 +1,5 @@
 using System.Globalization;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 
 namespace Aw.Sindri.Host.Commands;
 

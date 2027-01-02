@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Host.Endpoints;
 

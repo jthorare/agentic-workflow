@@ -4,8 +4,8 @@ using Aw.Kernel.Testing;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Sandbox;
 using Aw.Sindri.Core.Sandbox.Plan;
+using Aw.Sindri.Infrastructure.Confinement;
 using Aw.Sindri.Infrastructure.Sandbox;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
 using Aw.Sindri.Testing.Sandbox;
 using Aw.Sindri.Tests.Launch;
 using Aw.Sindri.Tests.Sandbox.Launch;
@@ -181,7 +181,7 @@ public sealed class SandboxAgentAppInsideTests
             var env = new Dictionary<string, string?>(StringComparer.Ordinal) { ["AGENT_APP_KEY_FILE"] = keyFile, ["AGENT_APP_API_URL"] = f.Api.Url };
             f._source = new GitHubAppTokenSource(name => env.GetValueOrDefault(name), GitHubAppTokenSource.CreateClient(), RealTime.Clock);
             f.First = await f.Mint("ghs_proof_first");
-            _ = Infrastructure.Sandbox.Launch.TokenFile.Replace(f.SessionHome, f.First);
+            _ = Infrastructure.Confinement.TokenFile.Replace(f.SessionHome, f.First);
 
             Assert.Equal(0, SandboxBox.Run("git", ["clone", "-q", "--bare", box.Repo, f.Remote]).Exit);
             f.DefaultBranch = Git("--git-dir", f.Remote, "symbolic-ref", "HEAD");

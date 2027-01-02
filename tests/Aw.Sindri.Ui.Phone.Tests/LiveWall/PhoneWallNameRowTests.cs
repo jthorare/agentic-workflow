@@ -53,6 +53,20 @@ public sealed class PhoneWallNameRowTests
                 && (t.FindAncestorOfType<Button>() is { } pill ? !two && pill.Classes.Contains("primary") : two)),
     ];
 
+    // why: the Mate's name row holds the computer and the way back on the closed phone, so these two stand right under it there
+    private static void AssertTools(Window window, Rect row, double width, bool isMate)
+    {
+        var isUnder = isMate && width < 700;
+        foreach (var called in (string[])["Type", "Fit to phone"])
+        {
+            var button = Area(Assert.Single(Shown(window, called)), window);
+            var middle = button.Center.Y - (isUnder ? button.Height : 0);
+            Assert.InRange(middle, row.Center.Y - 6, row.Center.Y + 6);
+            Assert.True(button is { Width: >= 44, Height: >= 44 } && button.Right <= width, $"{called} is {button}, the name {row}");
+            Assert.True(isUnder || button.Left >= row.Right - 0.5, $"{called} is {button}, the name {row}");
+        }
+    }
+
     // why: a fixture's title and the buttons must be one row, under or beside nothing else, and the way back stays
     [Theory]
     [InlineData("8d-card-terminal", "Retry the order export when the bucket is slow", 381, 1)]
@@ -77,12 +91,7 @@ public sealed class PhoneWallNameRowTests
         FrameFile.Save(window, string.Create(CultureInfo.InvariantCulture, $"phone-name-row-{fixture}-{width}-{text * 10}"));
         var name = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Classes.Contains("phone-title") && string.Equals(t.Text, title, StringComparison.Ordinal));
         var row = Area(name, window);
-        foreach (var called in (string[])["Type", "Fit to phone"])
-        {
-            var button = Area(Assert.Single(Shown(window, called)), window);
-            Assert.InRange(button.Center.Y, row.Center.Y - 6, row.Center.Y + 6);
-            Assert.True(button is { Width: >= 44, Height: >= 44 } && button.Right <= width && button.Left >= row.Right - 0.5, $"{called} is {button}, the name {row}");
-        }
+        AssertTools(window, row, width, isMate: fixture.StartsWith('9'));
 
         if (fixture.StartsWith('8'))
         {

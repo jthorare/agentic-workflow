@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.CardContracts;
 namespace Aw.Sindri.Core.Boards;
 
 /// <summary>

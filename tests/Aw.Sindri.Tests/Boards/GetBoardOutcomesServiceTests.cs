@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Aw.Kernel.Testing;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;

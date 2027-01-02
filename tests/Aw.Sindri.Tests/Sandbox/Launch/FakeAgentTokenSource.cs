@@ -1,7 +1,6 @@
 using Aw.Kernel;
 using Aw.Sindri.Core.Ids;
-using Aw.Sindri.Core.Launch;
-using Aw.Sindri.Infrastructure.Sandbox.Launch;
+using Aw.Sindri.Infrastructure.Confinement;
 
 namespace Aw.Sindri.Tests.Sandbox.Launch;
 

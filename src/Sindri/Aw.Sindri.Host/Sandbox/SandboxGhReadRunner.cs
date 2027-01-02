@@ -17,7 +17,7 @@ namespace Aw.Sindri.Host.Sandbox;
 /// Resolves the host's GitHub token in-process (never writing it into the sandbox) and scrubs stdout/stderr before returning.
 /// </summary>
 internal sealed class SandboxGhReadRunner(
-    ILaunchFiles launches,
+    ILaunchSecretVerifier launches,
     IApprovedProfile approved,
     ISecretPointers secrets,
     IConnectionStore connections,

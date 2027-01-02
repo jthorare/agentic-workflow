@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Home;
 using Aw.Sindri.Core.Jobs;
 using Aw.Sindri.Core.Launches;
@@ -22,7 +22,8 @@ namespace Aw.Sindri.Tests.Views;
 public sealed class ViewRowShapeTests
 {
     private const int PinnedVersion = 75;
-    private const string PinnedShape = "870f08a26d9ed6b74a9723b498ef254ef6a0941b7f269872cad9cd592321c7fd";
+    // Walk includes CLR namespaces. Moving the board and launch types changed this hash without changing any stored JSON.
+    private const string PinnedShape = "4672cee782046869763e03b1abf63cf7bbcf7ab8520097a7efcd222e80df1a1f";
 
     private static readonly Type[] _rows =
     [

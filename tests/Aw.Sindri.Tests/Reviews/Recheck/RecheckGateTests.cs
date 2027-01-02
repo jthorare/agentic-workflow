@@ -1,5 +1,5 @@
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Reviews.Readiness;
 using Aw.Sindri.Core.Reviews.Recheck;

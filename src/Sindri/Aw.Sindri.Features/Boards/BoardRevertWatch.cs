@@ -2,6 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -19,7 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="cards">The card writer.</param>
 /// <param name="views">The card history.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardRevertWatch(IOpenPrHeads heads, IOpenPrIndex index, IBoardCards cards, IViewReader views)
+internal sealed class BoardRevertWatch(IOpenPrHeads heads, IOpenPrIndex index, IBoardCards cards, IBoardViewReader views)
 {
     internal const string FromPrefix = "revert of ";
     private const string PrPrefix = "pr:";

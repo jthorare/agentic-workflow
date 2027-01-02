@@ -1,5 +1,6 @@
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;
 using Aw.Sindri.Core.Ledger;
@@ -12,8 +13,8 @@ namespace Aw.Sindri.Features.Boards;
 /// <summary>What automatic limit handover and failed-switch fallback read and write (issue 5696).</summary>
 [AwService(AwServiceLifetime.Scoped)]
 internal sealed record CardSwitchAuto(
-    IViewReader Views,
-    ILedgerStore Ledger,
+    IBoardViewReader Views,
+    IBoardLedger Ledger,
     EventFactory Events,
     IBoardCards Cards,
     ICardAutomationGate Gate,
@@ -23,7 +24,7 @@ internal sealed record CardSwitchAuto(
     CardOwnAgents Own,
     CardAgentProof Proof,
     CardFirstReadiness Readiness,
-    ILaunchFiles Files,
+    ILaunchSignals Files,
     IApprovedProfile Profile,
     ITextScrubber Scrubber,
     ICodexLimits? Codex = null,

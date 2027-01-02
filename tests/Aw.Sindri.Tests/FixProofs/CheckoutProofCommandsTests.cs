@@ -1,6 +1,6 @@
 using Aw.Kernel.Testing;
 using Aw.Redaction;
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.FixProofs;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Infrastructure.FixProofs;

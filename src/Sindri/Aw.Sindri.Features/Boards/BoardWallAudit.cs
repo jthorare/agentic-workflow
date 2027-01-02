@@ -10,7 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 
 /// <summary>Appends <see cref="EventTypes.RexWallSynced"/> audit events with `(actor, target, code)` (boards spec PR 12).</summary>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class BoardWallAudit(ICallerContextAccessor callers, HeldLease held, ILedgerStore ledger, EventFactory events)
+internal sealed class BoardWallAudit(ICallerContextAccessor callers, HeldLease held, IBoardLedger ledger, EventFactory events)
 {
     internal async ValueTask<Result<Unit>> Record(WallAuditEntry audited, CancellationToken cancellationToken)
     {

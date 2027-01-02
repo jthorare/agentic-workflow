@@ -3,6 +3,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph;
 using Aw.Sindri.Core.Graph.Ids;
@@ -20,8 +21,8 @@ namespace Aw.Sindri.Features.Boards;
 [AwService(AwServiceLifetime.Scoped)]
 [AwService(AwServiceLifetime.Scoped, typeof(IBoardBindingSync))]
 internal sealed partial class BoardBindings(
-    IViewReader views,
-    ILedgerStore ledger,
+    IBoardViewReader views,
+    IBoardLedger ledger,
     HeldLease held,
     EventFactory events,
     IProjectorStatus progress,
@@ -30,9 +31,9 @@ internal sealed partial class BoardBindings(
 {
     private const int MaxSkills = 20;
 
-    internal IViewReader Views { get; } = views;
+    internal IBoardViewReader Views { get; } = views;
 
-    internal ILedgerStore Ledger { get; } = ledger;
+    internal IBoardLedger Ledger { get; } = ledger;
 
     internal HeldLease Held { get; } = held;
 

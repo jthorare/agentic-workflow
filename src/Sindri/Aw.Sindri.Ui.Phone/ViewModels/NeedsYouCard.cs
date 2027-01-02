@@ -10,9 +10,24 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
     /// <summary>Gets which row of Sindri's it is. It stays the same when the card's words change.</summary>
     public required string Id { get; init; }
 
-    string IListed.Summary => Line;
+    string IListed.Summary => IsPlain && Context is { } context ? context : Line;
 
     bool IListed.IsAnswerOld => Draft.Changed;
+
+    /// <summary>Gets who asks, for which repo and since when, or null for words that this phone kept.</summary>
+    public string? Context { get; init; }
+
+    /// <summary>Gets a value indicating whether <see cref="Line"/> only says which workflow asks, as <see cref="Context"/> does.</summary>
+    internal bool IsPlain { get; init; }
+
+    /// <summary>Gets a value indicating whether <see cref="Line"/> shows.</summary>
+    public bool ShowsLine => !IsPlain && Line.Length > 0;
+
+    /// <summary>Gets a value indicating whether Sindri says that a yes has a high risk.</summary>
+    public bool IsHighRisk { get; init; }
+
+    /// <summary>Gets a value indicating whether an answer can be given from this phone.</summary>
+    internal bool TakesAnswer => !IsKept && !OnComputerOnly;
 
     /// <summary>Gets everything it shows and does, as one text: a read that gives the same leaves the card on the screen alone.</summary>
     internal required string Key { get; init; }
@@ -37,6 +52,9 @@ internal sealed record NeedsYouCard(string Title, string Line, string? Question,
 
     /// <summary>Gets what is typed for it.</summary>
     public Draft Draft { get; } = new();
+
+    /// <summary>Gets what opens the box under the choices.</summary>
+    public PhoneCommand Write => field ??= new PhoneCommand(() => Draft.IsOpen = true);
 
     /// <summary>Gets what VoiceOver calls the box, so that two open questions are told apart.</summary>
     public string BoxName => $"Your answer to {Title}";

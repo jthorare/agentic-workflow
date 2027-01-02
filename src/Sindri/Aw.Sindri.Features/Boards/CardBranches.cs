@@ -1,6 +1,6 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Launches;
@@ -17,7 +17,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="repos">The 'owner/name' of each profile repo.</param>
 /// <param name="tips">The branch a worktree is on.</param>
 [AwService(AwServiceLifetime.Scoped)]
-internal sealed class CardBranches(IViewReader views, ILaunchViews launches, BoardRepos repos, IBranchTips tips)
+internal sealed class CardBranches(IBoardViewReader views, ILaunchViews launches, BoardRepos repos, IBranchTips tips)
 {
     /// <summary>The start of the folder name of every worktree made for an open.</summary>
     internal const string Opened = "sindri-open-";

@@ -4,6 +4,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Lease;
@@ -31,7 +32,8 @@ namespace Aw.Sindri.Features.Boards;
 [AwService(AwServiceLifetime.Scoped, typeof(IBoardCards))]
 [AwService(AwServiceLifetime.Scoped, typeof(ICardMergeCards))]
 [AwService(AwServiceLifetime.Scoped, typeof(IBoardCardDetails))]
-internal sealed partial class BoardCards(IViewReader views, ILedgerStore ledger, HeldLease held, EventFactory events, IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
+internal sealed partial class BoardCards(IBoardViewReader views, IBoardLedger ledger, HeldLease held, EventFactory events,
+    IProjectorStatus progress, ITextScrubber scrubber, ICardAutomationGate gate) : IBoardCards
 {
     /// <summary>How many times a write that lost a race reads the card again.</summary>
     internal const int Tries = 3;

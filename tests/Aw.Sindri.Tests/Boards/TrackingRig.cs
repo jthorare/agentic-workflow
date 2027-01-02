@@ -5,7 +5,7 @@ using Aw.Context.Core.Sources;
 using Aw.Context.Testing.Records;
 using Aw.Kernel;
 using Aw.Kernel.Json;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Lease;
 using Aw.Sindri.Core.Profile;
 using Aw.Sindri.Core.Scheduling;

@@ -1,7 +1,7 @@
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Launches;
@@ -18,7 +18,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="logger">Notes a refused proof or review mark.</param>
 [AwUngatedCommand]
 internal sealed class LinkBoardCardService(
-    IBoardCards cards, ICardAutomationGate gate, IViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger)
+    IBoardCards cards, ICardAutomationGate gate, IBoardViewReader views, ICallerContextAccessor callers, ILogger<LinkBoardCardService> logger)
     : IService<LinkBoardCardRequest, BoardCardResponse>
 {
     public async ValueTask<Result<BoardCardResponse>> Handle(LinkBoardCardRequest request, CancellationToken cancellationToken)

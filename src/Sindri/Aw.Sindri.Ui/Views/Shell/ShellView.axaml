@@ -407,6 +407,12 @@
           <agv:NewAgentFormView DataContext="{Binding NewAgent}" />
         </Border>
 
+        <!-- An agent at the daily budget (issue 5696): in the form's place, and only while neither the form nor the detail sheet is there. -->
+        <Border x:Name="ExtraUsageSheet" Classes="sheet" IsVisible="{Binding ExtraUsage.IsShown}" HorizontalAlignment="Right" Width="440"
+                AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageTitle}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">
+          <ny:ExtraUsageDecisionSheet x:Name="ExtraUsageSheetView" DataContext="{Binding ExtraUsage}" />
+        </Border>
+
         <!-- The detail sheet (§3.2): over the page at the right, 420–760 px wide; below 1100 px it covers the page. -->
         <Border x:Name="Sheet" Classes="sheet focus-region" IsVisible="{Binding IsSheetShown}" Focusable="True"
                 AutomationProperties.Name="{Binding SheetName}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Group">

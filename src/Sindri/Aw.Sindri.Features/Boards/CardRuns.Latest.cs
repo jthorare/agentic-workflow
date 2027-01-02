@@ -11,7 +11,7 @@ internal static partial class CardRuns
     private static async ValueTask<Result<(CardRunLookup Runs, Dictionary<string, WorkflowRunRow> ByCard)>> Latest(
         IReadOnlyList<BoardCardView> cards,
         CardRunProgressReader? progress,
-        IViewReader views,
+        IBoardViewReader views,
         CancellationToken cancellationToken)
     {
         var runs = await ReadRuns(progress, views, cancellationToken).ConfigureAwait(false);

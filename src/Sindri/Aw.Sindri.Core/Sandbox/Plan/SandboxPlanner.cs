@@ -33,8 +33,7 @@ public static class SandboxPlanner
 
         var hooks = HookPermissionPolicy.ForSession(request.Host.InstalledHooks);
         var linux = new SandboxPlan(
-            PlanVersion,
-            mechanism,
+            PlanVersion, mechanism,
             string.Empty,
             request.Attended,
             request.Launch,
@@ -52,7 +51,8 @@ public static class SandboxPlanner
             PlanPolicy.Build(c, hooks),
             hooks)
         {
-            AllowedPushBranch = c.Github.EnablesPush() && Launch.PrReference.IsAllowedPushTarget(request.AllowedPushBranch) ? request.AllowedPushBranch : null,
+            AllowedPushBranch = c.Github.EnablesPush() && Execution.PushBranch.IsAllowedPushTarget(request.AllowedPushBranch)
+                ? request.AllowedPushBranch : null,
         };
         return ForMechanism(linux, c);
     }

@@ -5,8 +5,9 @@ using Aw.Context.Core.Linear;
 using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
+using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Runs;
@@ -14,7 +15,6 @@ using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Linear;
 using Aw.Sindri.Core.Text;
 using Aw.Sindri.Core.Views;
-using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.LinearIssues;
 
 namespace Aw.Sindri.Features;

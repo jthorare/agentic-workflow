@@ -2,7 +2,7 @@ using Aw.Kernel;
 using Aw.Kernel.Registration;
 using Aw.Kernel.Services;
 using Aw.Sindri.Core;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Views;
@@ -14,7 +14,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Both the owner and authenticated agent sessions may run it; every card write carries the caller's attribution.
 /// </summary>
 [AwUngatedCommand]
-internal sealed class SyncBoardLinearService(IViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers)
+internal sealed class SyncBoardLinearService(IBoardViewReader views, BoardLinearProjectSync sync, ICallerContextAccessor callers)
     : IService<SyncBoardLinearRequest, SyncBoardLinearResponse>
 {
     public async ValueTask<Result<SyncBoardLinearResponse>> Handle(SyncBoardLinearRequest request, CancellationToken cancellationToken)

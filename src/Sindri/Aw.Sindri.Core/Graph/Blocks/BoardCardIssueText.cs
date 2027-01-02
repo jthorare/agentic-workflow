@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
-using Aw.Sindri.Core.Boards;
+using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Runs;
 
 namespace Aw.Sindri.Core.Graph.Blocks;

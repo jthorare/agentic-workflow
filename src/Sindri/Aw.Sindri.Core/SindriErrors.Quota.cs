@@ -12,4 +12,7 @@ public static partial class SindriErrors
 
     /// <summary>SND-QUOTA-003: a reservation was asked for an amount that is not above zero.</summary>
     public static readonly ErrorDefinition QuotaReservationInvalid = new("SND-QUOTA-003", ErrorKind.Invalid, "A quota reservation holds an amount above zero");
+
+    /// <summary>SND-QUOTA-004: an extra-usage answer names a launch that did not reach the cap today, or that ended.</summary>
+    public static readonly ErrorDefinition ExtraUsageUnknown = new("SND-QUOTA-004", ErrorKind.NotFound, "This agent isn't waiting at the daily cap");
 }

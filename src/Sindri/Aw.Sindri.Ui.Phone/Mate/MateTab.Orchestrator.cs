@@ -35,6 +35,9 @@ internal sealed partial class MateTab
     /// <summary>Gets a value indicating whether the button of the sheet shows. It makes way for a question, a start, and a terminal that covers the chat.</summary>
     public bool OffersSheet => !Mate.IsAsking && Mate.CanChange && ShowsChat && (HasRoom || IsEmpty || !OffersAction);
 
+    /// <summary>Gets a value indicating whether that button says the model's name. On the closed phone it has an icon, so that one row holds the computer and the buttons.</summary>
+    public bool NamesModel => IsWide || IsEmpty;
+
     /// <summary>Gets a value indicating whether the chips show: over a chat that can be written to, with nothing typed and no question up.</summary>
     public bool ShowsChips => HasRoom && Mate.IsRunning && ShowsChat && ShowsBox
         && !Chat.IsAsking && !Mate.IsStarting && !IsTyping && Chat.Lines.Count > 0 && Chat.Draft.Length == 0;
@@ -78,7 +81,7 @@ internal sealed partial class MateTab
             nameof(ShowsTerminal), nameof(Tools), nameof(ShowsChat), nameof(BackLabel), nameof(BackName), nameof(ShowsBox),
             nameof(IChatHost.ShowsFoot), nameof(OffersTerminal), nameof(IsEmpty), nameof(Title), nameof(Line), nameof(TerminalIsMain),
             nameof(ActionIsMain), nameof(ChatMayScroll), nameof(ChatLeads), nameof(AskingIsMain), nameof(OffersAction),
-            nameof(OffersSheet), nameof(ShowsChips), nameof(ShowsAsks), nameof(AsksLabel), nameof(ShowsNote),
+            nameof(OffersSheet), nameof(NamesModel), nameof(ShowsChips), nameof(ShowsAsks), nameof(AsksLabel), nameof(ShowsNote),
         ])
         {
             OnChanged(name);

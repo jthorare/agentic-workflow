@@ -32,7 +32,7 @@ internal sealed partial class ShellView
     }
 
     private bool EscapeAnyLayer(ShellViewModel shell) =>
-        EscapeOverlay(shell) || EscapeNewAgent(shell) || EscapeItemLayer(shell)
+        EscapeOverlay(shell) || EscapeNewAgent(shell) || EscapeExtraUsage(shell) || EscapeItemLayer(shell)
         || EscapeReviewPage(shell) || EscapeTodoPanel(shell) || EscapeSheetOrInbox(shell)
         || EscapeWorkshop(shell);
 

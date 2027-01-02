@@ -6,6 +6,13 @@ The Boards tab of `src/Sindri/Aw.Sindri.Ui.Phone`. [sindri-ui.md](sindri-ui.md) 
 
 `CardLook` makes the desktop's `BoardCardViewModel` from each served card. So both apps show the same step rail, status and run steps.
 
+## Answering and merging on a card
+
+- **The question leads.** `NeedsYouDoor` finds the card's row in Needs You, and `PhoneBoardCard.Waiting` is that same `NeedsYouCard`. So an answer on the card passes the owner check and the check that the question still waits. Why an answer didn't count shows under the board.
+- **The choices come first.** `NeedsYouCardView` draws the card in both places. Under choices, "Write an answer" opens the text box.
+- **Merge.** When Sindri counts the pull request as ready, "Merge…" stands right under the question. Else it stands with the pull request.
+- **"Move to…"** opens a sheet with the columns, below what the agent said.
+
 ## Picking a board
 
 One row holds the board's name and its columns, however many boards there are. On the closed phone "More" has the search and "Add card". A tap on the name opens `BoardPickerSheet`: the favorites, the boards opened last, then the rest, with a search box.

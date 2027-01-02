@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Execution;
 namespace Aw.Sindri.Core.Launch.Argv;
 
 /// <summary>The switch that starts an agent without permission prompts (#5555; owner, 2026-12-22). A Step whose workflow asked for Plan or ReadOnly keeps that mode.</summary>

@@ -1,4 +1,4 @@
-using Aw.Sindri.Core.Boards.Settings;
+using Aw.Sindri.Core.CardContracts.Settings;
 using Aw.Sindri.Core.Text;
 
 namespace Aw.Sindri.Core.FixProofs;
