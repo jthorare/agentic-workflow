@@ -27,7 +27,9 @@ namespace Aw.Sindri.Features.Boards;
 internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardPrSweepWatches watches) : IScheduledService
 {
     /// <summary>What the service does, as GET /sindri/services says it.</summary>
-    public const string Description = "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them, and removes the worktrees of ended workflow runs that hold no work. Pause it to stop those removals.";
+    public const string Description =
+        "Marks the tracked worktrees of a closed PR reclaimable, so the clean worktree sweep can remove them, "
+        + "and removes the worktrees of ended workflow runs and agents that hold no work. Pause it to stop those removals.";
 
     internal BoardPrSweepService(IViewReader views, IOpenPrIndex index, ILedgerStore ledger, EventFactory events, BoardRevertWatch reverts, BoardWorktreeWatch worktrees, BoardHandsOffSweep handsOff)
         : this(views, index, ledger, events, new BoardPrSweepWatches(reverts, worktrees, handsOff))
@@ -71,7 +73,7 @@ internal sealed class BoardPrSweepService(IViewReader views, IOpenPrIndex index,
         var left = stopped.Left == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{stopped.Left} run(s) of hands-off cards not cancelled yet");
         var finished = cleaned.Cards == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Cards} finished card(s) moved to Done or archived");
         var seen = cleaned.Runs == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Runs} failed run(s) of Done cards marked seen");
-        var trees = cleaned.Trees == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Trees} worktree(s) of ended runs removed");
+        var trees = cleaned.Trees == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Trees} worktree(s) of ended runs and agents removed");
         var pulled = cleaned.Pulls == 0 ? null : string.Create(CultureInfo.InvariantCulture, $"{cleaned.Pulls} card(s) got their pull request");
         string[] more = [.. new[] { worktrees, cards, cancelled, left, finished, seen, trees, pulled }.OfType<string>()];
         return more.Length == 0 ? released : new ScheduledResult(Idle: false, (released.Idle ? "ok: " : released.Summary + ", ") + string.Join(", ", more));

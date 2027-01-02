@@ -18,6 +18,7 @@ using Aw.Sindri.Features.Boards;
 using Aw.Sindri.Features.Sessions;
 using Aw.Sindri.Features.SweepWorktrees;
 using Aw.Sindri.Infrastructure.Setup;
+using Aw.Sindri.Infrastructure.Worktrees;
 using Aw.Sindri.Testing;
 using Aw.Sindri.Testing.Boards;
 using Aw.Sindri.Testing.Forge;
@@ -96,12 +97,17 @@ internal sealed class BoardSettleRig : IDisposable
         var repos = new BoardRepos(slice.Profiles, folders, slice.Clock, new DefaultBoardsSeen());
         var inspector = inspect(Trees.Inspector);
         var runTrees = new CardRunWorktrees(views, repos, inspector, Trees.Launch, folders);
-        var checks = new EndedRunChecks(views, inspector, new WorktreeAgents(Sessions, folders, slice.Clock), slice.Clock);
-        return new EndedRunTrees(new EndedRunList(views, repos, runTrees, Trees.Registry, folders), checks, Trees.Removal, Trees.Launch, kept);
+        var checks = new EndedRunChecks(views, inspector, new WorktreeAgents(Sessions, folders, slice.Clock), new OpenedTreeChecks(Launches, slice.Clock), slice.Clock);
+        var reads = new LocalTreeReads(views, Pulls, new BranchPulls(repos, new FakeForgeRepos().Put(Trees.Repo.Path, Api), Forge, slice.Clock), Trees.Launch);
+        return new EndedRunTrees(new EndedRunList(views, repos, runTrees, Trees.Registry, folders, inspector), reads, checks, Trees.Removal, new SdkBuildOutput(), kept);
     }
 
     /// <summary>'sindri worktree sweep' of a person.</summary>
-    internal async Task<SweepWorktreesResponse> SweepCommand(bool apply) => (await Trees.Sweep(WorktreeRig.Human(), apply)).Value;
+    internal async Task<SweepWorktreesResponse> SweepCommand(bool apply)
+    {
+        Trees.Local = EndedRunTrees(static inner => inner, new EndedRunKept());
+        return (await Trees.Sweep(WorktreeRig.Human(), apply)).Value;
+    }
 
     /// <summary>The settler of one process.</summary>
     internal BoardSettler Settler()
