@@ -39,7 +39,8 @@ internal sealed class TemporalFrontend(IEndpointFile endpoints, TemporalSettings
             if (read.Value?.Temporal is not { } temporal)
             {
                 return SindriErrors.NotRunning.With(
-                    "control.json records no Temporal dev server (fix: start sindri serve)");
+                    "the Temporal server isn't running now (control.json records none); sindri serve starts it again by itself when it stopped "
+                    + "(fix: try again, or start sindri serve)");
             }
 
             target = $"127.0.0.1:{temporal.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
