@@ -7,4 +7,5 @@ namespace Aw.Sindri.Infrastructure.Processes;
 /// <param name="WorkingDirectory">The directory the tool runs in; null: this process's own.</param>
 /// <param name="StandardOutputTail">Keeps only the last this many characters of standard output while it is read (a cut one starts with "(cut) "); null keeps it whole.</param>
 /// <param name="StandardErrorTail">Keeps the last this many characters of standard error, from the start of a line where there is one; null keeps the first 16 Ki characters.</param>
-internal sealed record ToolRunOptions(Action<string>? StandardErrorLine = null, IReadOnlyDictionary<string, string?>? Environment = null, string? StandardInput = null, string? WorkingDirectory = null, int? StandardOutputTail = null, int? StandardErrorTail = null);
+internal sealed record ToolRunOptions(Action<string>? StandardErrorLine = null, IReadOnlyDictionary<string, string?>? Environment = null,
+    string? StandardInput = null, string? WorkingDirectory = null, int? StandardOutputTail = null, int? StandardErrorTail = null);

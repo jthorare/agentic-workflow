@@ -87,7 +87,8 @@ internal sealed class CardProofRunVerbs(
     {
         var code = job.State == JobState.Succeeded ? 0 : IsRefusal(job.Code) ? Refused : Failed;
         return body is { } json ? await output.Raw(json, code).ConfigureAwait(false)
-            : await output.Text($"{(code == 0 ? "proven" : IsBroken(job.Code) ? "tool error" : "not proven")}: {job.Summary ?? job.Code}\n", code).ConfigureAwait(false);
+            : await output.Text($"{(code == 0 ? "proven" : IsBroken(job.Code) ? "tool error" : "not proven")}: {job.Summary ?? job.Code}\n",
+                code).ConfigureAwait(false);
     }
 
     private async Task<int> Ingest(BoardCardArgs parsed, CancellationToken ct)
