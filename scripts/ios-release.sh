@@ -13,7 +13,8 @@
 #   4. the build number: App Store Connect's highest plus 1, and always above the last one used here
 #   5. build unsigned from a fresh copy of the commit, with an environment that holds no id and no key; then run the phone tests
 #      of that copy the same way. A failed build, a failed test, no test at all or a full disk: nothing is uploaded.
-#   6. put the app in an .xcarchive; xcodebuild signs and uploads it. This is the only command that gets the key
+#   6. put the app in an .xcarchive; xcodebuild signs and uploads it. Only xcodebuild gets the key. An app with rights
+#      (entitlements, only those in RIGHTS) is signed with them here first, and a local export of it is read before the upload
 #   7. write down the commit. The build number was written down before the upload, so a number is never used twice
 # Reads $AW_IOS_RELEASE_HOME (default ~/.aw-ios-release, mode 700): release.conf and AuthKey.p8, mode 600 each. Setup:
 # docs/ios/testflight.md. Exit: 0 published or nothing to do (it says which), 1 failed, 2 usage, 3 not a Mac. bash 3.2.
@@ -24,6 +25,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # no git call here reads your git config: a job of the Mac box can write it, and it can send a fetch somewhere else
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
 HOME_DIR=${AW_IOS_RELEASE_HOME:-$HOME/.aw-ios-release}
+# every right (entitlement) a released app and its widget may hold; @BUNDLE_ID@ is release.conf's. The project's templates must name
+# exactly these, or nothing
+RIGHTS='{"aps-environment": "production", "com.apple.security.application-groups": ["group.@BUNDLE_ID@"]}'
+WIDGET_RIGHTS='{"com.apple.security.application-groups": ["group.@BUNDLE_ID@"]}'
+WIDGET=PlugIns/SindriWidget.appex WIDGET_TEMPLATE=../Aw.Sindri.Ui.iOS.Widget/SindriWidget.entitlements.template   # from the project's folder
 CONF=$HOME_DIR/release.conf KEY=$HOME_DIR/AuthKey.p8 CLONE=$HOME_DIR/repo.git SRC=$HOME_DIR/src STATE=$HOME_DIR/state LOCK=$HOME_DIR/lock
 dry="" force="" build=""
 usage() { sed -n '4,7p' "$0" | sed 's/^# *//' >&2; echo "usage: scripts/ios-release.sh [--dry-run | [--force] [--build N]]" >&2; exit 2; }
@@ -63,6 +69,30 @@ failed() {
 }
 # quiet: a real run that found nothing to do ends a row of failures
 quiet() { [ -n "$dry" ] || rm -f "$STATE/failed-runs"; }
+
+# rights_check RIGHTS PLIST [APP_ID TEAM_ID]: fails and says what differs from RIGHTS. With the ids it reads an exported app: Apple
+# puts them in every store build, so they must be there and be this app's
+rights_check() {
+  python3 -I - "$@" <<'PY'
+import json, plistlib, re, sys
+want = json.loads(sys.argv[1])
+try:
+    with open(sys.argv[2], "rb") as f:
+        got = dict(plistlib.load(f))
+except Exception:
+    sys.exit("could not be read")
+if len(sys.argv) > 3:
+    want.update({"application-identifier": sys.argv[3], "com.apple.developer.team-identifier": sys.argv[4]})
+    got.pop("beta-reports-active", None)
+    if got.get("get-task-allow") is False:
+        del got["get-task-allow"]
+names = lambda keys: ", ".join(sorted(re.sub(r"[^A-Za-z0-9_.-]", "?", str(k))[:80] for k in keys))
+missing = [k for k in want if k not in got]
+other = [k for k in got if got[k] != want.get(k)]
+if missing or other:
+    sys.exit("; ".join(t % names(k) for t, k in (("missing: %s", missing), ("not on the list: %s", other)) if k))
+PY
+}
 
 # ---- settings ----
 umask 077; mkdir -p "$HOME_DIR"; [ -n "$dry" ] || mkdir -p "$STATE"
@@ -223,9 +253,24 @@ for p in "$PROFILE" "$RESTORE_PROFILE" "$TEST_PROFILE"; do
 done
 missing=$(aw_ios_missing "$SRC" "$project") || failed "this Mac lacks something the build needs: $(echo "$missing" | sed 's/^- //' | tr '\n' ' ')"
 cd "$SRC" || failed "no $SRC"
-# an unsigned archive has no entitlements, so the signing at the upload would drop them without a word
-if [ -n "$(aw_dotnet msbuild "$project" -getProperty:CodesignEntitlements 2>/dev/null | tr -d '[:space:]')" ] || [ -f "$(dirname "$project")/Entitlements.plist" ]; then
-  failed "the phone app now has entitlements, and this release signs at the upload, which would drop them: scripts/ios-release.sh needs a change first"
+# An unsigned build has no entitlements. The ones the project names for a phone build are compared with RIGHTS, and step 6
+# signs with that list, never with the project's file. A file every build would sign with is refused.
+[ ! -f "$(dirname "$project")/Entitlements.plist" ] || failed "the phone app has an Entitlements.plist, which every build would sign with: name a file for the phone build instead"
+# no answer is not "no rights": a call that failed would ship the app without them
+rights=$(aw_dotnet msbuild "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -getProperty:CodesignEntitlements 2>"$logs/entitlements.log") \
+  || { printf '%s\n' "$rights" >>"$logs/entitlements.log"; failed "could not read the app's entitlements ($logs/entitlements.log)"; }   # msbuild prints its errors to stdout
+rights=$(printf %s "$rights" | tr -d '\r\n')
+if [ -n "$rights" ]; then
+  file=${rights//\\//}; case "$file" in /*) ;; *) file=$(dirname "$project")/$file ;; esac
+  m=$(rights_check "$RIGHTS" "$file" 2>&1) || failed "the phone app's entitlements ($rights) are not the ones this release signs, $m. The list is RIGHTS in scripts/ios-release.sh"
+fi
+# the widget has a template of its own, and an app without the app's rights can't share a folder with it
+widget=""
+if [ -e "$(dirname "$project")/$WIDGET_TEMPLATE" ]; then
+  widget=1
+  [ -n "$rights" ] || failed "the phone app has a widget but names no entitlements, so the two would share nothing"
+  m=$(rights_check "$WIDGET_RIGHTS" "$(dirname "$project")/$WIDGET_TEMPLATE" 2>&1) \
+    || failed "the widget's entitlements are not the ones this release signs, $m. The list is WIDGET_RIGHTS in scripts/ios-release.sh"
 fi
 aw_swift_probe under "$PROFILE" || failed "Seatbelt cannot compile Swift App Intents"
 echo "building (unsigned)"
@@ -238,7 +283,8 @@ masked() {
 }
 masked "$logs/restore.log" under "$RESTORE_PROFILE" dotnet restore "$project" -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false \
   || failed "the packages did not restore: $(aw_build_errors "$logs/restore.log" 3 | tr '\n' ' ')($logs/restore.log)"
-masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" \
+# The entitlements stay out of this build: with them it asks for a provisioning profile (MT7139). Step 6 signs with RIGHTS
+masked "$logs/build.log" clean dotnet build "$project" --no-restore -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false "-p:ApplicationId=$bundle" "-p:ApplicationVersion=$build" -p:CodesignEntitlements= \
   || failed "the build failed: $(aw_build_errors "$logs/build.log" 3 | tr '\n' ' ')($logs/build.log)"
 # The phone tests, from the same copy of the commit: restored under the restore's profile and run under one that is the build's
 # and more, so they get no key either. They run before the checks of the app, because they are the commit's code too.
@@ -265,6 +311,21 @@ app=$(aw_built_app "$SRC" "$project" Release ios-arm64)
 [ "$(aw_plist_value "$app/Info.plist" CFBundleVersion)" = "$build" ] || failed "the built app is not build $build: is CFBundleVersion fixed in its Info.plist?"
 # a link could point at a file of this Mac, and the upload would carry it to Apple. An iOS app has none.
 [ -z "$(find "$app" "$(dirname "$app")"/*.dSYM -type l -print 2>/dev/null | head -n 1)" ] || failed "the built app or its symbols hold a link: not uploaded"
+# only the app's and the widget's rights are signed and read, so any other bundle inside would go up unchecked. Frameworks may only
+# be in the app itself
+extra=$(find "$app" -mindepth 1 \( -name PlugIns -o -name Extensions -o -name '*.appex' -o -name '*.app' -o -name '*.xpc' -o -name Watch -o -name AppClips -o -path "$app/PlugIns/*" -type d -name Frameworks \) -print 2>/dev/null \
+  | sed "s#^$app/##" | if [ -n "$widget" ]; then grep -vx -e PlugIns -e "$WIDGET"; else cat; fi | head -n 1)
+[ -z "$extra" ] || failed "the built app has an extension, a watch app or an app clip that this release doesn't know ($extra): not uploaded"
+if [ -n "$widget" ]; then
+  other=$(find "$app/PlugIns" -mindepth 1 -maxdepth 1 ! -name "$(basename "$WIDGET")" -print 2>/dev/null | head -n 1)
+  [ -z "$other" ] || failed "the built app has something beside its widget in PlugIns ($(basename "$other")): not uploaded"
+  [ -d "$app/$WIDGET" ] || failed "the built app has no $WIDGET, and the project has a widget: not uploaded"
+  for pair in "NSExtension.NSExtensionPointIdentifier=com.apple.widgetkit-extension" "CFBundleIdentifier=$bundle.widget" "CFBundleVersion=$build" \
+    "CFBundleShortVersionString=$(aw_plist_value "$app/Info.plist" CFBundleShortVersionString)"; do
+    got=$(aw_plist_value "$app/$WIDGET/Info.plist" "${pair%%=*}")
+    [ "$got" = "${pair#*=}" ] || failed "the widget's ${pair%%=*} is \"$got\" and not \"${pair#*=}\": not uploaded"
+  done
+fi
 # the UI driver lets another program press buttons in the app: a debug tool that no released app may hold
 [ -z "$(find "$app" -iname '*UiDriver*' -print 2>/dev/null | head -n 1)" ] || failed "the built app has the UI driver in it, a debug tool: the project must refer to Aw.UiDriver in Debug only"
 answer=$(aw_plist_value "$app/Info.plist" ITSAppUsesNonExemptEncryption) || answer=""
@@ -303,13 +364,32 @@ props.update(ApplicationPath="Applications/" + app, Architectures=["arm64"], Sig
 with open(archive + "/Info.plist", "wb") as f:
     plistlib.dump({"ApplicationProperties": props, "ArchiveVersion": 2, "CreationDate": datetime.datetime.now(), "Name": "Phone", "SchemeName": "Phone"}, f)
 PY
+if [ -n "$rights" ]; then
+  # write_rights RIGHTS FILE: the list with the real bundle id
+  write_rights() { python3 -I -c 'import json,plistlib,sys; plistlib.dump(json.loads(sys.argv[1]), open(sys.argv[2], "wb"))' "${1//@BUNDLE_ID@/$bundle}" "$2"; }
+  write_rights "$RIGHTS" "$logs/app-rights.plist" && write_rights "$WIDGET_RIGHTS" "$logs/widget-rights.plist" || failed "could not write the list of rights"
+  # a local signature, no certificate: the export signs again and takes the rights from it. Nested code goes first
+  signed=$archive/Products/Applications/$(basename "$app")
+  for d in "$signed"/Frameworks/*; do
+    [ ! -e "$d" ] || codesign --force --sign - "$d" >>"$logs/sign.log" 2>&1 || failed "could not sign $(basename "$d") ($logs/sign.log)"
+  done
+  if [ -n "$widget" ]; then
+    codesign --force --sign - --entitlements "$logs/widget-rights.plist" --generate-entitlement-der "$signed/$WIDGET" >>"$logs/sign.log" 2>&1 \
+      || failed "could not sign the widget with its rights ($logs/sign.log)"
+  fi
+  codesign --force --sign - --entitlements "$logs/app-rights.plist" --generate-entitlement-der "$signed" >>"$logs/sign.log" 2>&1 \
+    || failed "could not sign the app with its rights ($logs/sign.log)"
+  codesign --verify --deep --strict "$signed" >>"$logs/sign.log" 2>&1 || failed "the signed app does not verify ($logs/sign.log)"
+fi
 options=$logs/ExportOptions.plist
-cat >"$options" <<XML
+# write_options DESTINATION: "upload" sends the app to Apple, "export" leaves an .ipa here
+write_options() {
+  cat >"$options" <<XML
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
+  <key>destination</key><string>$1</string>
   <key>signingStyle</key><string>automatic</string>
   <key>teamID</key><string>$team</string>
   <key>uploadSymbols</key><true/>
@@ -317,11 +397,34 @@ cat >"$options" <<XML
   <key>testFlightInternalTestingOnly</key><$([ "$internal" = 1 ] && echo true || echo false)/>
 </dict></plist>
 XML
+}
+# export_archive DIR LOG
+export_archive() {
+  masked "$2" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$1" -exportOptionsPlist "$options" \
+    -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
+}
+if [ -n "$rights" ]; then
+  echo "checking the rights of a local export (nothing is uploaded)"
+  check=$SRC/export-check; rm -rf "$check"
+  write_options export
+  export_archive "$check" "$logs/export-check.log" \
+    || failed "the local export failed, nothing is uploaded ($logs/export-check.log): $(grep -m 1 -i 'error' "$logs/export-check.log")"
+  unzip -q "$check"/*.ipa -d "$check/app" 2>/dev/null || failed "the local export left no .ipa to read: nothing is uploaded"
+  exported=$(echo "$check"/app/Payload/*.app)
+  codesign --verify --deep --strict "$exported" >>"$logs/sign.log" 2>&1 || failed "the exported app does not verify ($logs/sign.log): nothing is uploaded"
+  # exported_rights NAME BUNDLE RIGHTS ID
+  exported_rights() {
+    codesign -d --entitlements - --xml "$2" >"$check/rights.plist" 2>/dev/null || failed "could not read the rights of the exported $1: nothing is uploaded"
+    m=$(rights_check "${3//@BUNDLE_ID@/$bundle}" "$check/rights.plist" "$team.$4" "$team" 2>&1) || failed "the exported $1 does not have the listed rights, $m. Nothing is uploaded"
+  }
+  exported_rights app "$exported" "$RIGHTS" "$bundle"
+  [ -z "$widget" ] || exported_rights widget "$exported/$WIDGET" "$WIDGET_RIGHTS" "$bundle.widget"
+fi
+write_options upload
 echo "signing and uploading"
 # both must be on disk before anything leaves: the number is then never used twice, and the commit never goes up twice unasked
 { put last-build-number "$build" && put uploading-sha "$sha"; } || failed "could not write the state: nothing is uploaded"
-masked "$logs/upload.log" xcodebuild -exportArchive -archivePath "$archive" -exportPath "$SRC/export" -exportOptionsPlist "$options" \
-  -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$key_id" -authenticationKeyIssuerID "$issuer"
+export_archive "$SRC/export" "$logs/upload.log"
 rc=$?
 if [ "$rc" != 0 ]; then
   # A log that says "Upload succeeded" is up, whatever failed after it.

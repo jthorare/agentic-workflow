@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
@@ -11,6 +12,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Whether a card's agent is at rest, so that a waiting step may end it: never in a turn, never while it asks or is asked something, never while a
 /// person is at its terminal. Whatever can't be told counts as not at rest.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardAgentRest(CardAgentProof proof, ICardWakes wakes, ILaunchSignals files,
     ISessionSnapshot snapshot, ISessionMessages messages, TerminalInputTimes input)
 {

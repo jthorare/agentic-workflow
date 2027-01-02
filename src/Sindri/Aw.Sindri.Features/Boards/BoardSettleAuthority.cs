@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Connections.Polling;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="workflows">The workflows and their active revision.</param>
 /// <param name="ledger">The recorded activations.</param>
 /// <param name="events">Reads their payloads.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardSettleAuthority(IWorkflowRunStore runs, IWorkflowStore workflows, ILedgerReader ledger, EventFactory events)
 {
     /// <summary>Checks a run against a card.</summary>

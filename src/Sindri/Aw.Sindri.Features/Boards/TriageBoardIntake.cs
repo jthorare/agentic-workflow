@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
@@ -15,6 +16,7 @@ namespace Aw.Sindri.Features.Boards;
 /// or creates one with the standard columns and Auto-move enabled, upserts the Linear card into 'To Do' (falling back to 'Backlog'),
 /// attaches the Linear URL as an evidence link, and dispatches any column-bound 'enter' workflows for newly added cards.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped, typeof(ITriageBoardIntake))]
 internal sealed class TriageBoardIntake(
     CreateBoardService createBoard,
     BoardBindings bindings,

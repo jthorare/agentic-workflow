@@ -10,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// between it is uncertain, and <see cref="CardWakeArrival"/> says what became of it. A card with no agent, or whose run asks a question, keeps its messages waiting.
 /// </summary>
 [AwService(AwServiceLifetime.Scoped)]
+[AwService(AwServiceLifetime.Scoped, typeof(ICardWakeDelivery))]
 internal sealed partial class CardWakeDelivery(CardWakePorts ports, CardReplyTargets targets, CardWakeTurns turns, TimeProvider clock, CardOpenedMessages? openings = null, CardColumnLines? columns = null, CardWakeArrival? arrival = null) : ICardWakeDelivery
 {
     public async ValueTask<Result<Unit>> Start(CancellationToken cancellationToken)

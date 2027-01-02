@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Aw.Context.Core.Linear;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Commands;
@@ -30,6 +31,7 @@ namespace Aw.Sindri.Features;
 /// <param name="change">The edit handler: the write grant, the conflict check against Linear's live issue, the write and its ledger record.</param>
 /// <param name="callers">Enters 'service:workflow' for the handler.</param>
 /// <param name="views">Optional view reader to resolve PR-triggered runs (e.g. github.pr.merged) to their uniquely bound board card.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class LinearStateMover(
     IWorkflowRunStore runs, ICardAutomationGate gate, ILinearIssueFacts issues, ILinearSideFacts lookups, ChangeLinearIssueService change, ICallerContextAccessor callers, IViewReader? views = null) : ILinearStatePort
 {

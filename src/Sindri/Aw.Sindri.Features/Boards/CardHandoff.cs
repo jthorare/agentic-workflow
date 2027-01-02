@@ -1,4 +1,5 @@
 using Aw.Context.Core.Trust;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Forge;
 using Aw.Sindri.Core.Handoff;
@@ -7,6 +8,7 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>What the new agent of a switched card is told about the work (issue 5696): the five lines of a handoff, where the work is, and the old agent's last message. All of it is data.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardHandoff(IAgentConversations conversations, IBranchTips tips)
 {
     private const int MostSaid = 6000;

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Ids;
@@ -9,6 +10,7 @@ namespace Aw.Sindri.Features.Boards;
 /// The launch that has, or is waited for in, each card's seat since a step asked for it. It covers the time in which that launch is in no view yet. One per
 /// process: after a restart the step asks again.
 /// </summary>
+[AwService(AwServiceLifetime.Singleton)]
 internal sealed class CardStepSeats(TimeProvider? clock = null)
 {
     internal TimeProvider Clock { get; } = clock ?? TimeProvider.System;

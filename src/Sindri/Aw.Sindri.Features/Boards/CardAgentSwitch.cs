@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
@@ -12,6 +13,7 @@ namespace Aw.Sindri.Features.Boards;
 /// Puts the agent a person chose in the place of the card's own one, in the same worktree (issue 5696), under the card's lock. What can refuse is asked
 /// first, then the old agent is stopped, then the new one is asked for: one worktree never has two agents.
 /// </summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardAgentSwitch(CardSwitchSeat seat, CardSwitchStop stop, ILaunchTakeovers takeovers, CardFirstAgent first, CardHandoff handoff, CardSwitchAuto? auto = null)
 {
     /// <summary>Recovers failed switches and hands over card agents that hit a usage limit (issue 5696).</summary>

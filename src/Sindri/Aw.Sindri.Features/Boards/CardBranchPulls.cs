@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Runs;
@@ -19,6 +20,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="shown">Puts it on the card.</param>
 /// <param name="columns">Sends the column's skill when a pull request moves the card.</param>
 /// <param name="log">Says which card refused one.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed partial class CardBranchPulls(IBoardViewReader views, CardBranches branches, BranchPulls finder,
     ICardAutomationGate gate, CardPullShown shown, IBoardBindingDispatcher columns, ILogger<CardBranchPulls> log)
 {

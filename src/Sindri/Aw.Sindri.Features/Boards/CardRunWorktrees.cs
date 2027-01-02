@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Connections.Polling;
 using Aw.Sindri.Core.Graph.Ids;
@@ -20,6 +21,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">The trees git lists that nobody tracks.</param>
 /// <param name="worktrees">The profile's worktree strategy.</param>
 /// <param name="folders">Resolves a tracked tree's real path: git lists real paths.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardRunWorktrees(IBoardViewReader views, BoardRepos repos,
     IWorktreeInspector inspector, ILaunchWorktrees worktrees, IRepoScanTree folders)
 {

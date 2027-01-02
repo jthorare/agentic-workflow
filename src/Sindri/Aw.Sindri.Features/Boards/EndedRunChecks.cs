@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Graph.Ids;
 using Aw.Sindri.Core.Json;
 using Aw.Sindri.Core.Views;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="inspector">Reads a tree's branch and ignored files.</param>
 /// <param name="agents">Whether an agent works in a tree.</param>
 /// <param name="clock">The time.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class EndedRunChecks(IBoardViewReader views, IWorktreeInspector inspector, WorktreeAgents agents, TimeProvider clock)
 {
     private const string Succeeded = "succeeded";

@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.Boards;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
@@ -14,6 +15,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="store">The board views and the ledger.</param>
 /// <param name="cards">The card writer, which refuses a pull request that another card holds.</param>
 /// <param name="time">Paces the retry of a write the views were not ready for.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardPullShown(BoardBindings store, IBoardCards cards, TimeProvider time)
 {
     /// <summary>Shows the pull request on the card.</summary>

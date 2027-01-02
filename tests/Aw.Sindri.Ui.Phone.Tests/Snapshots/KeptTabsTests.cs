@@ -38,7 +38,12 @@ public sealed class KeptTabsTests : IDisposable
             """);
     }
 
-    public void Dispose() => _temp.Dispose();
+    public void Dispose()
+    {
+        // why: the app writes off this thread, and a write that is still to come would make the folder again. A wipe waits for one and drops the rest
+        _rig.Book.Snapshots.WipeAll();
+        _temp.Dispose();
+    }
 
     // The clock stands still and no call is made, so what shows came from the phone alone.
     [Fact]

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Events;
 using Aw.Sindri.Core.Forge;
@@ -18,6 +19,7 @@ namespace Aw.Sindri.Features.Boards;
 /// <param name="store">The ledger, for the card's line.</param>
 /// <param name="runs">When the asking run started.</param>
 /// <param name="clock">Says how long it has asked.</param>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class BoardMainRed(BoardBaseChecks bases, BoardBindings store, IWorkflowRunStore runs, TimeProvider clock)
 {
     /// <summary>

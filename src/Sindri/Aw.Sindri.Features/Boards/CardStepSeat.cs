@@ -1,4 +1,5 @@
 using Aw.Kernel;
+using Aw.Kernel.Registration;
 using Aw.Sindri.Core.CardContracts;
 using Aw.Sindri.Core.Graph.Blocks;
 using Aw.Sindri.Core.Graph.Ids;
@@ -10,6 +11,7 @@ using Aw.Sindri.Core.Launches;
 namespace Aw.Sindri.Features.Boards;
 
 /// <summary>A workflow step on a card waits for the agent that has the card and then takes its place (docs/teams/linux/seams.md section 3), under the card's lock.</summary>
+[AwService(AwServiceLifetime.Scoped)]
 internal sealed class CardStepSeat(IWorkflowRunStore runs, ICardAutomationGate gate, IBoardCards cards, CardOwnAgents agents, CardOwnAgentStop stop, CardSeatHolder holder)
     : ICardStepSeat
 {
