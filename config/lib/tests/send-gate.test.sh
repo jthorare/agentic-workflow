@@ -106,7 +106,7 @@ test_a_queued_item_for_another_recipient_is_not_merged_and_is_kept() {
   local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
   jq -nc --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{ts:$ts, agentType:"builder-a", to:"alice", text:"for alice"}' > "$outbox/s1.jsonl"
   out="$(run_hook '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"bob","message":"hello bob"}}' "$bin_dir" "$outbox")"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput == null)' > /dev/null \
+  allowed "$out" && printf '%s' "${out:-null}" | jq -e '.hookSpecificOutput.updatedInput == null' > /dev/null \
     || { echo "FAIL: different recipient: expected a plain allow with no rewrite, got $out"; exit 1; }
   jq -e 'select(.to == "alice" and .text == "for alice")' "$outbox/s1.jsonl" > /dev/null \
     || { echo "FAIL: the alice item must stay queued for alice"; exit 1; }
@@ -128,7 +128,7 @@ test_a_malformed_queue_fails_open_and_the_broken_line_is_set_aside() {
   local bin_dir out outbox; bin_dir="$(setup_fake_judge send)"; outbox="$(mktemp -d)"
   printf 'not json\n' > "$outbox/s1.jsonl"
   out="$(run_hook '{"session_id":"s1","agent_type":"builder-a","tool_name":"SendMessage","tool_input":{"to":"main","message":"done"}}' "$bin_dir" "$outbox")"
-  echo "$out" | jq -e '.hookSpecificOutput.permissionDecision == "allow" and (.hookSpecificOutput.updatedInput == null)' > /dev/null \
+  allowed "$out" && printf '%s' "${out:-null}" | jq -e '.hookSpecificOutput.updatedInput == null' > /dev/null \
     || { echo "FAIL: malformed queue: expected the original send allowed unchanged, got $out"; exit 1; }
   [ "$(cat "$outbox/s1.jsonl.bad")" = "not json" ] || { echo "FAIL: the broken line must be set aside, not lost"; exit 1; }
   echo "PASS: test_a_malformed_queue_fails_open_and_the_broken_line_is_set_aside"
@@ -178,7 +178,7 @@ test_an_old_queued_item_is_never_expired() {
 test_a_lane_message_to_meta_or_the_lead_skips_wake_gating() {
   local bin_dir out outbox to; bin_dir="$(setup_fake_judge drop)"; outbox="$(mktemp -d)"
   for to in main team-lead meta; do
-    out="$(AW_META_LANE=lane-a run_hook "{\"session_id\":\"s1\",\"agent_type\":\"builder-a\",\"tool_input\":{\"to\":\"$to\",\"message\":\"ok\"}}" "$bin_dir" "$outbox")"
+    out="$(AW_META_LANE=lane-a run_hook "{\"session_id\":\"s1\",\"agent_type\":\"builder-a\",\"tool_name\":\"SendMessage\",\"tool_input\":{\"to\":\"$to\",\"message\":\"ok\"}}" "$bin_dir" "$outbox")"
     allowed "$out" \
       || { echo "FAIL: a lane's message to $to must skip the wake gate (judge says drop), got $out"; exit 1; }
   done
@@ -226,7 +226,7 @@ EOF
 test_a_screenshot_named_in_the_message_is_sent_to_wake_gate_as_an_image() {
   local bin_dir repo outbox input
   bin_dir="$(setup_recording_wake_judge)"; repo="$(make_checkout_with_png)"; outbox="$(mktemp -d)"
-  input="$(jq -nc --arg m "see $repo/shot.png" '{session_id:"s1",agent_type:"builder-a",tool_input:{to:"main",message:$m}}')"
+  input="$(jq -nc --arg m "see $repo/shot.png" '{session_id:"s1",agent_type:"builder-a",tool_name:"SendMessage",tool_input:{to:"main",message:$m}}')"
   ( cd "$repo" && PATH="$bin_dir:$PATH" AW_OUTBOX_DIR="$outbox" bash "$HOOK" <<< "$input" > /dev/null )
   jq -e --arg p "$repo/shot.png" '.images == [$p] and .imagesBestEffort == true' "$bin_dir/wake-input.json" > /dev/null \
     || { echo "FAIL: expected wake-gate to be sent images [$repo/shot.png] with imagesBestEffort, got $(cat "$bin_dir/wake-input.json")"; exit 1; }
@@ -248,7 +248,7 @@ test_a_screenshot_named_in_the_message_is_sent_to_wake_gate_as_an_image
 # #4308: a message over 128 KiB must still be judged, queued and merged. As one jq argv string it failed exec (Linux caps
 # one argument at 128 KiB): the wake-gate input was empty and the send went through unjudged.
 big_message_input() { # <file>: a SendMessage payload whose message is 200 KB, built without putting it on argv
-  jq -nc --rawfile m <(head -c 204800 /dev/zero | tr '\0' x) '{session_id:"s1",agent_type:"builder-a",tool_input:{to:"main",message:$m}}' > "$1"
+  jq -nc --rawfile m <(head -c 204800 /dev/zero | tr '\0' x) '{session_id:"s1",agent_type:"builder-a",tool_name:"SendMessage",tool_input:{to:"main",message:$m}}' > "$1"
 }
 
 test_a_200kb_message_still_reaches_wake_gate() {
@@ -368,7 +368,7 @@ EOF
   echo "$bin_dir"
 }
 calls() { wc -l < "$1/calls" | tr -d ' '; }
-decision() { jq -r '.hookSpecificOutput.permissionDecision' <<< "$1"; }
+decision() { jq -r '.hookSpecificOutput.permissionDecision // "allow"' <<< "${1:-null}"; }
 sent_text() { jq -r '.hookSpecificOutput.updatedInput.message // empty' <<< "$1"; }
 
 test_one_helpers_text_never_travels_under_another_name() {

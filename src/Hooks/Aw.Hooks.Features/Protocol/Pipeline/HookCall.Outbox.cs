@@ -150,9 +150,9 @@ internal sealed partial class HookCall
     {
         var (type, kind, id) = sender;
         var mine = rows.Where(r => Field(r, "agentType") == type && IsOrUnset(r, "to", to) && SameAgent(r, id)).ToList();
-        var urgent = Matches(message, @"(?im)\b(ACTION|BLOCKING|BLOCKER|VERDICT|changes requested|review: OK at|blocked at)\b|\?|^\s*(stop|do not|don't)\b")
+        var urgent = AsksForSomething(message)
             || mine.Exists(r => Field(r, "held") == "true" || Field(r, "text") == message);
-        var decision = urgent ? "send" : await Wake(message, kind).ConfigureAwait(false);
+        var (decision, preRule) = urgent ? ("send", true) : await Wake(message, kind).ConfigureAwait(false);
         if (decision.Length == 0)
         {
             return Allow;
@@ -163,13 +163,19 @@ internal sealed partial class HookCall
             return Block("This was a pure ack with nothing to act on — don't send it.");
         }
 
-        if (decision == "send" && !Debounce($"{type}/{id}>{to}", urgent))
+        if (decision == "send" && !Debounce($"{type}/{id}>{to}", preRule))
         {
             return AttachQueue(message, type, rows, mine);
         }
 
         return Enqueue(type, kind, id, to, message);
     }
+
+    // ACTION, a verdict, a blocking finding, a question, or "stop", "do not" or "don't" at the start of a sentence.
+    private static bool AsksForSomething(string message) =>
+        Matches(message, @"(?m)(^|[^A-Za-z])(ACTION|BLOCKING|BLOCKER|VERDICT)([^A-Za-z]|$)|\?[""')]?(\s|$)")
+        || Matches(message, @"(?im)(^|[^a-z])(verdict|blocking|changes requested|request changes)([^a-z]|$)")
+        || Matches(message, @"(?im)(^|[^a-z])review:?\s+(OK|blocked) at [0-9a-f]{7}|(^\s*|[.!:]\s+)(stop|do not|don't)\s");
 
     // An item an older version queued has no recipient or no agent id, and belongs to any.
     private static bool IsOrUnset(JsonObject row, string name, string value) => Field(row, name) is "" || Field(row, name) == value;
@@ -216,12 +222,13 @@ internal sealed partial class HookCall
         return false;
     }
 
-    private async Task<string> Wake(string message, string kind)
+    // PreRule: the judge settled it by a rule (an explicit blocker or a decision request), so it never waits.
+    private async Task<(string Decision, bool PreRule)> Wake(string message, string kind)
     {
         var data = new JsonObject { ["text"] = message, ["senderKind"] = kind };
         Attach(data, message);
         var r = await Judge(["wake-gate"], data).ConfigureAwait(false);
-        if (r.ExitCode != 0) { _ = Fail(string.Create(CultureInfo.InvariantCulture, $"judge-exit-{r.ExitCode}")); return ""; }
+        if (r.ExitCode != 0) { _ = Fail(string.Create(CultureInfo.InvariantCulture, $"judge-exit-{r.ExitCode}")); return ("", false); }
         var row = Parse(r.Stdout);
         var decision = Field(row, "decision");
         if (decision.Length == 0)
@@ -229,7 +236,7 @@ internal sealed partial class HookCall
             _ = Fail(row == null ? "judge-output-unparsable" : "judge-decision-missing");
         }
 
-        return decision;
+        return (decision, Field(row, "reason_code") == "pre-rule" || Field(row, "reasonCode") == "pre-rule");
     }
 
     private HookDecision AttachQueue(string message, string type, List<JsonObject> rows, List<JsonObject> mine)
