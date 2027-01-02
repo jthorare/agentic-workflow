@@ -71,10 +71,5 @@ public sealed class BoardCloseCheckTests : IDisposable
             new ToolRunOptions(Environment: new Dictionary<string, string?>(StringComparer.Ordinal) { ["PATH"] = path }), TestContext.Current.CancellationToken);
     }
 
-    private void Program(string name, string body)
-    {
-        var file = Path.Combine(_home.Path, name);
-        File.WriteAllText(file, "#!/bin/bash\n" + body + "\n");
-        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-    }
+    private void Program(string name, string body) => _ = ExecutableScript.Write(Path.Combine(_home.Path, name), body, "/bin/bash");
 }

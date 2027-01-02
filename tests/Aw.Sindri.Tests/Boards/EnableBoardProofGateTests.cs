@@ -141,7 +141,8 @@ public sealed class EnableBoardProofGateTests
     private static async Task<GoldenHost> Start(IReadOnlyList<string> columns, string repo = Repo, bool skills = true)
     {
         var host = await GoldenHost.Start(temporary: true, Token, ItemScenarios.ProfileYaml, skills ? _skills : null, extra: static services =>
-            _ = services.Replace(ServiceDescriptor.Singleton<IRepoScanTree>(new FakeRepoScanTree("/work").Checkout("/work/demo", $"https://github.com/{Repo}.git"))));
+            _ = services.Replace(ServiceDescriptor.Singleton<IRepoScanTree>(new FakeRepoScanTree("/work").Checkout("/work/demo", $"https://github.com/{Repo}.git")))
+                .Replace(ServiceDescriptor.Singleton<IAgentSkills>(new ReviewSkill())));   // why: the real one reads the skills of the computer that runs the test
         await ViewScenarios.Append(host, EventTypes.BoardCreated, new BoardCreated(_board, "Shop", columns, repo), "board.created:" + _board.Value, Token);
         await ViewScenarios.CatchUp(host, Token);
         return host;
@@ -169,4 +170,11 @@ public sealed class EnableBoardProofGateTests
 
     private static async Task<IReadOnlyList<BoardBindingRow>> Rules(GoldenHost host) =>
         (await host.App.Services.GetRequiredService<IViewReader>().Where<BoardBindingRow>(ViewNames.BoardBindings, ViewColumn.Board, _board.Value, Token)).Value;
+
+    private sealed class ReviewSkill : IAgentSkills
+    {
+        public bool Installed(string agent, string skill, IReadOnlyList<string> projects, bool sandboxed) => string.Equals(skill, "review", StringComparison.Ordinal);
+
+        public IReadOnlyList<InstalledSkill> List(IReadOnlyList<string> projects) => [new("review", "Reviews a pull request", [])];
+    }
 }
