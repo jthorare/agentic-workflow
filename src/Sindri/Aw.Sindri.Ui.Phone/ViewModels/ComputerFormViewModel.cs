@@ -24,7 +24,9 @@ internal sealed class ComputerFormViewModel : ObservableObject
         (Mode, _id, _password) = (mode, start.Id, password);
         (_name, _host, _user, _port) = (start.Name, start.Host, start.User, start.Port.ToString(CultureInfo.InvariantCulture));
         password.Listener = () => OnChanged(nameof(Password));
-        Submit = new PhoneCommand(() => Check(needsPassword: AsksPassword) is { } computer ? (UsesKey ? actions.UseKey(computer) : actions.Submit(computer)) : Task.CompletedTask);
+        Submit = new PhoneCommand(() => Check(needsPassword: AsksPassword) is { } computer
+            ? (UsesKey ? actions.UseKey(computer) : actions.Submit(computer))
+            : Task.CompletedTask);
         PickPassword = new PhoneCommand(() => UsesKey = false);
         PickKey = new PhoneCommand(() =>
         {

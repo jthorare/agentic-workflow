@@ -132,7 +132,8 @@ internal static partial class PhoneFixtures
     }
 
     // What the made-up computer answers.
-    private sealed partial record Sample(bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool High = false);
+    private sealed partial record Sample(
+        bool Empty = false, bool Offers = false, string Replies = "{}", bool Older = false, string Mate = "talk", string Lanes = "not-set-up", bool High = false);
 
     // A page over the Wall.
     private static HomeViewModel Over(PhonePage page)

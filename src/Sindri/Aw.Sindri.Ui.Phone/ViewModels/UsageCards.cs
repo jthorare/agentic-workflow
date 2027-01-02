@@ -17,7 +17,8 @@ internal static class UsageCards
         var found = limits.Providers.FirstOrDefault(p => string.Equals(p.Provider, provider, StringComparison.Ordinal));
         if (found is null || !string.Equals(found.State, "ok", StringComparison.Ordinal))
         {
-            return new(name, $"No limit figure for {name} yet.", AsOf: null, IsOld: false, [], sessions is null ? null : Live(name, [.. sessions.Sessions.Where(s => string.Equals(s.Provider, provider, StringComparison.Ordinal))]));
+            var live = sessions?.Sessions.Where(s => string.Equals(s.Provider, provider, StringComparison.Ordinal)).ToList();
+            return new(name, $"No limit figure for {name} yet.", AsOf: null, IsOld: false, [], live is null ? null : Live(name, live));
         }
 
         var time = PhoneTime.Of(clock);

@@ -219,4 +219,18 @@ run "$R" N/P/Z.cs
 run "$R" O/P/Z.cs
 [ "$rc" = 0 ] && ok "#3711 control: csproj sets EnableDefaultCompileItems back to true: checked" || bad "#3711 props true control rc=$rc out=$out"
 
+# --- a file that its own project removes and another project links ---
+mkdir -p "$R/Q/Host/Samples" "$R/Q/Tests"
+printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup><Compile Remove="Samples/**" /></ItemGroup>\n</Project>\n' > "$R/Q/Host/Host.csproj"
+printf '<Project Sdk="Microsoft.NET.Sdk">\n  <ItemGroup>\n    <Compile Include="../Host/Samples/*.cs"\n             Exclude="../Host/Samples/Start.cs" LinkBase="S" />\n  </ItemGroup>\n</Project>\n' > "$R/Q/Tests/Tests.csproj"
+echo 'class One { }' > "$R/Q/Host/Samples/One.cs"; printf 'class Two { }\n// BROKEN\n' > "$R/Q/Host/Samples/Two.cs"; echo 'class Start { }' > "$R/Q/Host/Samples/Start.cs"
+run "$R" Q/Host/Samples/One.cs
+{ [ "$rc" = 0 ] && grep -q 'argv=format Q/Tests/Tests.csproj .*--include Q/Host/Samples/One.cs' "$LOG"; } \
+  && ok "a removed file that another project links: checked there" || bad "linked rc=$rc out=$out log=$(cat "$LOG")"
+run "$R" Q/Host/Samples/Two.cs
+{ [ "$rc" = 1 ] && grep -q 'Two.cs(1,1): error' <<< "$out"; } && ok "a broken linked file: exit 1 with the error line" || bad "linked broken rc=$rc out=$out"
+run "$R" Q/Host/Samples/Start.cs
+{ [ "$rc" = 1 ] && grep -q 'not checked: Q/Host/Samples/Start.cs (matches <Compile Remove' <<< "$out"; } \
+  && ok "a file that the link excludes: not checked" || bad "linked exclude rc=$rc out=$out"
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

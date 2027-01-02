@@ -156,7 +156,10 @@ internal sealed partial class PhoneScreens
     private ComputerRow Row(SavedComputer saved)
     {
         var (address, status, tone) = ComputerLine.For(saved, _session.StateOf(saved.Computer.Id), _ports.Clock.GetLocalNow(), _ports.System.DayBeforeMonth);
-        return new ComputerRow(saved.Computer.Name, address, status, tone, new PhoneCommand(() => Tap(saved))) { Waiting = tone == PhoneTone.Ok ? _link.Waiting(saved.Computer.Id) : null };
+        return new ComputerRow(saved.Computer.Name, address, status, tone, new PhoneCommand(() => Tap(saved)))
+        {
+            Waiting = tone == PhoneTone.Ok ? _link.Waiting(saved.Computer.Id) : null,
+        };
     }
 
     private Task Tap(SavedComputer saved)

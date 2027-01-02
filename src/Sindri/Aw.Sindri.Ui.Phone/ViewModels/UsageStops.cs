@@ -46,7 +46,9 @@ internal static partial class UsageStops
 
     // why: two teams can each have a lane of that name, and a tap must never open another team's agent
     private static WallTarget? SessionOf(string agent, SessionList? sessions) =>
-        sessions?.Sessions.Where(s => string.Equals(s.Lane?.Lane, agent, StringComparison.Ordinal)).Take(2).ToList() is [var only] ? new(only.Provider, only.Id) : null;
+        sessions?.Sessions.Where(s => string.Equals(s.Lane?.Lane, agent, StringComparison.Ordinal)).Take(2).ToList() is [var only]
+            ? new(only.Provider, only.Id)
+            : null;
 
     // why: Sindri leaves the year out, and a limit resets within days, so the year that brings the time nearest to now is the right one
     private static DateTimeOffset? Nearest(string at, DateTimeOffset now)
@@ -65,6 +67,7 @@ internal static partial class UsageStops
         return nearest;
     }
 
-    [GeneratedRegex(@"(?<resets>resets )?(?<at>[A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}) UTC", RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<resets>resets )?(?<at>[A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}) UTC",
+        RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Utc { get; }
 }

@@ -107,7 +107,9 @@ internal sealed class LinkScreens
     /// <summary>How many questions wait on a computer, as its Needs You tab last read it.</summary>
     /// <param name="id">The computer.</param>
     /// <returns>The count, or null when none wait or its tabs aren't here.</returns>
-    internal string? Waiting(ComputerId id) => _home?.Computer.Id == id ? _home.Pages.FirstOrDefault(static p => p.Id == PhoneTabId.NeedsYou)?.Model.Badge : null;
+    internal string? Waiting(ComputerId id) => _home?.Computer.Id == id
+        ? _home.Pages.FirstOrDefault(static p => p.Id == PhoneTabId.NeedsYou)?.Model.Badge
+        : null;
 
     /// <summary>Says the words of the tabs' banner again.</summary>
     internal void NetworkChanged() => _home?.Redraw();

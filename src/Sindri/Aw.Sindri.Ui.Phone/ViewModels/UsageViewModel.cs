@@ -34,7 +34,8 @@ internal sealed class UsageViewModel : ObservableObject, IPhoneTab
     /// <param name="open">Opens an agent's session, under a title.</param>
     /// <param name="wall">Opens the Wall, for a stopped agent with no session to open.</param>
     /// <param name="snapshots">What this phone kept of the computer. Null: nothing.</param>
-    internal UsageViewModel(ISindriApi api, Func<Uri> address, TimeProvider clock, Action<string, WallTarget> open, Action wall, ComputerSnapshots? snapshots = null)
+    internal UsageViewModel(
+        ISindriApi api, Func<Uri> address, TimeProvider clock, Action<string, WallTarget> open, Action wall, ComputerSnapshots? snapshots = null)
     {
         (_api, _address, Clock, _open, _wall, _snapshots) = (api, address, clock, open, wall, snapshots ?? ComputerSnapshots.None);
         Reload = new PhoneCommand(Load);

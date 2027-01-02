@@ -30,7 +30,9 @@
 #   - `$(MSBuildProjectDirectory)` and `$(MSBuildThisFileDirectory)` at the start of a pattern are resolved. Any other `$(Var)`
 #     can't be read: the file is reported "not checked" rather than guessed.
 #   - A Compile item written over several lines is read. Single or double quotes both work.
-#   - Not read: `Exclude=` on a Compile Include, `Update=`, items from imports other than the Directory.Build.* files above,
+#   - A file that its own project removes is checked in the first other project that links it with a literal
+#     <Compile Include="..."> and doesn't name it in an `Exclude=` (the phone's sample screens, which only the tests compile).
+#   - Not read: `Update=`, items from imports other than the Directory.Build.* files above,
 #     conditions on items, and lists built from properties. Not read from MSBuild itself: `dotnet msbuild -getItem:Compile`
 #     needs a restore.
 #
@@ -107,6 +109,41 @@ item_patterns() {
     | grep -oE "Compile[[:space:]]+$2[[:space:]]*=[[:space:]]*(\"[^\"]*\"|'[^']*')" \
     | sed -E -e "s/^Compile[[:space:]]+$2[[:space:]]*=[[:space:]]*//" -e "s/^[\"']//" -e "s/[\"']\$//" \
     | tr ';' '\n' | tr '\\' '/'
+}
+
+# excludes <file>: every value of an Exclude="..." in the file, one per line, as item_patterns gives them.
+excludes() {
+  tr '\n\r\t' '   ' < "$1" 2>/dev/null \
+    | grep -oE "[[:space:]]Exclude[[:space:]]*=[[:space:]]*(\"[^\"]*\"|'[^']*')" \
+    | sed -E -e "s/^[[:space:]]Exclude[[:space:]]*=[[:space:]]*//" -e "s/^[\"']//" -e "s/[\"']\$//" \
+    | tr ';' '\n' | tr '\\' '/'
+}
+
+# any_matches <patterns> <project dir> <file>: one of the patterns, relative to the project, names the file.
+any_matches() {
+  local pat
+  while IFS= read -r pat; do
+    [ -n "$pat" ] && pattern_matches "$pat" "$2" "$2" "$3" && return 0
+  done <<EOF
+$1
+EOF
+  return 1
+}
+
+# linked_in <file> <its own csproj>: prints the first other csproj that compiles the file through a link; 1 when none does.
+linked_in() {
+  local other dir
+  while IFS= read -r other; do
+    [ -n "$other" ] && [ "$other" != "$2" ] && [ -f "$repo_root/$other" ] || continue
+    dir="$(dirname "$other")"
+    any_matches "$(item_patterns "$repo_root/$other" Include)" "$dir" "$1" || continue
+    any_matches "$(excludes "$repo_root/$other")" "$dir" "$1" && continue
+    printf '%s' "$other"
+    return 0
+  done <<EOF
+$(git -C "$repo_root" -c core.quotePath=false ls-files -co --exclude-standard -- '*.csproj' | sort -u)
+EOF
+  return 1
 }
 
 # pattern_matches <pattern> <defining dir> <project dir> <file>: all repo-root-relative ("." is the root).
@@ -218,6 +255,9 @@ EOF
 $incs
 EOF
   fi
+  case "$reason" in
+    "matches <Compile Remove="*) if link="$(linked_in "$rel" "$csproj")"; then csproj="$link"; reason=""; fi ;;
+  esac
   if [ -n "$reason" ]; then
     echo "not checked: $rel ($reason)"
     not_checked=$((not_checked + 1))
