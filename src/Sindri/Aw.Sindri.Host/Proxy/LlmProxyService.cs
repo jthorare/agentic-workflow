@@ -132,7 +132,7 @@ internal sealed partial class LlmProxyService(
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(upstreamBase, normalizedPath));
         CopySafeHeaders(context.Request, request, provider, credential);
-        using var body = new MemoryStream();
+        using var body = new MemoryStream((int)(context.Request.ContentLength ?? 0));   // ValidateRequestAsync refused a length above the cap
         var worst = await PrepareRequestAsync(context, request, provider, body).ConfigureAwait(false);
         if (worst is null)
         {
