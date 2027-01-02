@@ -14,7 +14,7 @@ internal sealed class PhoneTriageViewModel : ObservableObject
     private readonly PhoneTabContext _context;
     private readonly Action _changed;
     private readonly List<PhoneTriageRow> _all = [];
-    private LinearTriageQueue? _queue;
+    private LinearTriagePage? _queue;
     private string _search = string.Empty;
     private int _generation;
 
@@ -114,7 +114,7 @@ internal sealed class PhoneTriageViewModel : ObservableObject
         ShowRows();
     }
 
-    private void ShowQueue(LinearTriageQueue queue)
+    private void ShowQueue(LinearTriagePage queue)
     {
         var now = _context.Clock.GetUtcNow();
         var known = _all.ToDictionary(static r => r.Key, StringComparer.Ordinal);

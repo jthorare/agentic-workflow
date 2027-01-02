@@ -176,7 +176,7 @@ internal sealed partial class SindriApiClient
             Volatile.Write(ref _after, 0);
             if (TakesViewsBehind)
             {
-                answer = await Send(method, url, after: 0, options, cancellationToken).ConfigureAwait(false);
+                answer = await Send<T>(method, url, after: 0, options, cancellationToken).ConfigureAwait(false);
             }
         }
         else if (after > 0)

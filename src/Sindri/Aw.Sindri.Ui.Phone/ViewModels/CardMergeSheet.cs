@@ -1,5 +1,5 @@
-using Aw.Sindri.Ui.Api.Boards;
 using Aw.Sindri.Ui.ViewModels;
+using Aw.Sindri.Contracts.Boards;
 
 namespace Aw.Sindri.Ui.Phone.ViewModels;
 
