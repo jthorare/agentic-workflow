@@ -10,7 +10,8 @@ internal sealed partial record FencePlan
 
     internal static FencePlan FixProof { get; } = new("sindri:board",
         [new("check[]"), new("proof.steps[]"), new("proof.reason"), new("proof.oldNamedBy"), new("proof.runs[].reason"),
-            new("proof.provenance"), new("proof.subjectiveApprovedBy"), .. OutcomeTexts("proof.outcomes[].")]);
+            new("proof.provenance"), new("proof.subjectiveApprovedBy"),
+            new("evidence[].ref"), new("evidence[].path"), .. OutcomeTexts("proof.outcomes[].")]);
 
     /// <summary>A board's outcomes: the card titles and every comparison text come from people and programs.</summary>
     internal static FencePlan BoardOutcomes { get; } = new("sindri:board",

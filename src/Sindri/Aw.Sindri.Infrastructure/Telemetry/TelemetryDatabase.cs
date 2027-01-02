@@ -9,7 +9,7 @@ using Microsoft.Data.Sqlite;
 namespace Aw.Sindri.Infrastructure.Telemetry;
 
 /// <summary>
-/// Manages telemetry.db (proxy_calls, quota_reservations, quota_grants)
+/// Manages telemetry.db (proxy_calls, quota_reservations, quota_grants, quota_asks)
 /// and implements <see cref="IQuotaLedgerStore"/> with <see cref="SemaphoreSlim"/> async gating,
 /// BEGIN IMMEDIATE settlement, UTC day-boundary reset, and single-writer <see cref="Channel{T}"/> batching.
 /// </summary>
@@ -20,7 +20,7 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
     public const string FileName = "telemetry.db";
 
     /// <summary>Current schema version for telemetry.db.</summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>Default reservation lease duration in seconds.</summary>
     public const int DefaultLeaseTtlSeconds = 90;
@@ -69,7 +69,15 @@ internal sealed partial class TelemetryDatabase : IQuotaLedgerStore, IProxyCallW
         "    consumed_at INTEGER," +
         "    created_at INTEGER NOT NULL" +
         ");" +
-        "PRAGMA user_version = 1;";
+        "CREATE TABLE IF NOT EXISTS quota_asks (" +
+        "    launch_id TEXT NOT NULL PRIMARY KEY," +
+        "    needed_micro_usd INTEGER NOT NULL," +
+        "    asked_at INTEGER NOT NULL," +
+        "    expires_at INTEGER NOT NULL," +
+        "    state INTEGER NOT NULL," +
+        "    max_micro_usd INTEGER" +
+        ");" +
+        "PRAGMA user_version = 2;";
 
     private readonly string _dbPath;
     private readonly long _dailyCapMicroUsd;

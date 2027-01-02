@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ny="using:Aw.Sindri.Ui.ViewModels.NeedsYou"
+             xmlns:vm="using:Aw.Sindri.Ui.ViewModels"
+             x:Class="Aw.Sindri.Ui.Views.NeedsYou.ExtraUsageDecisionSheet"
+             x:DataType="ny:ExtraUsageSheetViewModel">
+  <!-- An agent at the daily budget (issue 5696). It takes no focus when it appears by itself; the answers stand safest first, so Tab and the default focus reach Pause before the one that spends. -->
+  <StackPanel x:Name="ExtraUsageSheetBody" Spacing="{StaticResource Space.MD}" Margin="16,14">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="ExtraUsageTitle" Classes="body-strong" Text="{x:Static vm:Labels.ExtraUsageTitle}" TextWrapping="Wrap"
+                 AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageTitle}" AutomationProperties.LiveSetting="Polite" />
+      <Border Grid.Column="1" Classes="kbd" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw">
+        <TextBlock Classes="kbd" Text="Esc" AutomationProperties.AccessibilityView="Raw" />
+      </Border>
+    </Grid>
+    <TextBlock x:Name="ExtraUsageNeeds" Classes="body" Text="{Binding NeedsText}" TextWrapping="Wrap"
+               AutomationProperties.Name="{Binding NeedsText}" AutomationProperties.LiveSetting="Polite" />
+    <!-- not a live region: a screen reader would read the countdown every second -->
+    <TextBlock x:Name="ExtraUsageState" Classes="body-strong" Text="{Binding StateText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StateText}" />
+    <TextBlock Classes="caption muted" Text="{x:Static vm:Labels.ExtraUsageEffects}" TextWrapping="Wrap" AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageEffects}" />
+    <!-- never disabled while an answer is on its way: that would drop the keyboard focus, and the view model takes one answer at a time -->
+    <WrapPanel ItemSpacing="8" LineSpacing="8">
+      <Button x:Name="ExtraUsagePause" Classes="accent" Content="{x:Static vm:Labels.ExtraUsagePause}" Click="OnPause"
+              AutomationProperties.Name="{x:Static vm:Labels.ExtraUsagePause}" />
+      <Button x:Name="ExtraUsageFallback" Content="{x:Static vm:Labels.ExtraUsageFallback}" Click="OnFallback" IsEnabled="{Binding CanFallback}"
+              AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageFallback}" />
+    </WrapPanel>
+    <TextBlock x:Name="ExtraUsageFallbackNote" Classes="caption subtle" Text="{Binding FallbackNote}" TextWrapping="Wrap"
+               IsVisible="{Binding FallbackNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding FallbackNote}" />
+    <StackPanel Spacing="4">
+      <TextBlock Classes="caption muted" Text="{x:Static vm:Labels.ExtraUsageMax}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+      <TextBox x:Name="ExtraUsageMax" Text="{Binding MaxText, Mode=TwoWay}" AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageMax}" />
+      <Button x:Name="ExtraUsageApprove" Content="{x:Static vm:Labels.ExtraUsageApprove}" Click="OnApprove" HorizontalAlignment="Left"
+              AutomationProperties.Name="{x:Static vm:Labels.ExtraUsageApprove}" />
+    </StackPanel>
+    <Border x:Name="ExtraUsageError" Classes="error-panel" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            AutomationProperties.Name="{Binding Error}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text"
+            AutomationProperties.LiveSetting="Polite">
+      <TextBlock Classes="caption" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+    </Border>
+    <TextBlock x:Name="ExtraUsageMore" Classes="caption subtle" Text="{Binding MoreText}"
+               IsVisible="{Binding MoreText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" AutomationProperties.Name="{Binding MoreText}" />
+  </StackPanel>
+</UserControl>

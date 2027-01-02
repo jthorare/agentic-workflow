@@ -80,6 +80,7 @@ internal sealed class GetBoardOutcomesService(IBoardViewReader views, IReviewFac
                 HasPictures = proof.HasPictures,
                 Provenance = proof.Provenance,
                 RecordedAt = proof.RecordedAt,
+                Verdict = proof.Verdict,
             };
     }
 

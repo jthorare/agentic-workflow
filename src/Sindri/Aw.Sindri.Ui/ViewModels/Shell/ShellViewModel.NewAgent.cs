@@ -17,6 +17,7 @@ internal sealed partial class ShellViewModel
     {
         Agents.NewAgentRequested += (_, _) => _ = OpenNewAgent(CancellationToken.None);
         _ = NewAgent;
+        WireExtraUsage();
     }
 
     private NewAgentFormViewModel Wired(NewAgentFormViewModel form)

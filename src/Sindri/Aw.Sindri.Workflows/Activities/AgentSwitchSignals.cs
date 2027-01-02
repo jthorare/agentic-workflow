@@ -1,3 +1,4 @@
+using Aw.Sindri.Core.Billing;
 using Aw.Sindri.Core.Ids;
 using Aw.Sindri.Core.Launch;
 using Aw.Sindri.Core.Launches;
@@ -11,7 +12,10 @@ namespace Aw.Sindri.Infrastructure.Workflows.Activities;
 /// <param name="approved">The live profile: 'workflow.agent.switchOnLimit'.</param>
 /// <param name="codex">Reads Codex's records; null never finds a Codex limit.</param>
 /// <param name="terminal">Reads the launch's live pane for proxy-level 400 outages; null skips the pane check.</param>
-internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null, ILaunchTerminal? terminal = null)
+/// <param name="quota">The launches at the daily cap; null finds no pause.</param>
+/// <param name="clock">The time.</param>
+internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile approved, ICodexLimits? codex = null, ILaunchTerminal? terminal = null,
+    IExtraUsageStore? quota = null, TimeProvider? clock = null)
 {
     internal bool QuotaRefused(LaunchId launch) => files.QuotaRefused(launch);
 
@@ -46,13 +50,19 @@ internal sealed class AgentSwitchSignals(ILaunchFiles files, IApprovedProfile ap
             return AgentSessionEnd.SwitchRequested;
         }
 
-        if (!await Limited(launch, cancellationToken).ConfigureAwait(false))
+        // why: the owner paused this agent at the daily cap, so a limit must not hand its work to another one
+        if (!await Limited(launch, cancellationToken).ConfigureAwait(false) || await QuotaPaused(launch, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
 
         return await MaySwitch(cancellationToken).ConfigureAwait(false) ? AgentSessionEnd.UsageLimit : null;
     }
+
+    private async ValueTask<bool> QuotaPaused(LaunchId launch, CancellationToken cancellationToken) =>
+        quota is not null && await quota.ListAsync((clock ?? TimeProvider.System).GetUtcNow(),
+            cancellationToken).ConfigureAwait(false) is { IsSuccess: true } asks
+        && asks.Value.Any(a => a.Launch == launch && a.State == ExtraUsageState.Paused);
 
     private bool SwitchDue(LaunchId launch) =>
         files.SwitchRequested(launch) && !files.ToolRunning(launch) && !files.BackgroundRunning(launch)

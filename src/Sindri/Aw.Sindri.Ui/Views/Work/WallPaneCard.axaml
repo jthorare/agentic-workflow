@@ -38,11 +38,12 @@
                   AutomationProperties.Name="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
             <TextBlock Classes="caption subtle" Text="{Binding ProviderBadge}" AutomationProperties.AccessibilityView="Raw" />
           </Border>
-          <Border x:Name="QuotaAlertChip" Grid.Column="5" Classes="wall-alert" Classes.error="{Binding IsQuotaError}"
-                  IsVisible="{Binding HasQuotaAlert}"
-                  AutomationProperties.Name="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Control" AutomationProperties.ControlTypeOverride="Text">
-            <TextBlock x:Name="QuotaAlertText" Classes="caption" Text="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Raw" />
-          </Border>
+          <Button x:Name="QuotaAlertButton" Grid.Column="5" Classes="row-title" Click="OnQuotaAlert" IsVisible="{Binding HasQuotaAlert}"
+                  ToolTip.Tip="{Binding QuotaAlertTip}" AutomationProperties.Name="{Binding QuotaAlertTip}">
+            <Border x:Name="QuotaAlertChip" Classes="wall-alert" Classes.error="{Binding IsQuotaError}" AutomationProperties.AccessibilityView="Raw">
+              <TextBlock x:Name="QuotaAlertText" Classes="caption" Text="{Binding QuotaAlertText}" AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+          </Button>
           <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
             <Button x:Name="PaneOpenInRex" Content="Rex" Click="OnOpenInRex" IsVisible="{Binding CanOpenInRex}"
                     ToolTip.Tip="Open in Rex" AutomationProperties.Name="Open in Rex" />
