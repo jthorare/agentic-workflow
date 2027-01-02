@@ -88,4 +88,7 @@ internal sealed record PhoneTabContext(
 
     /// <summary>Gets where the start form's prompt is kept.</summary>
     public KeptPrompt Prompt { get; init; } = KeptPrompt.InMemory();
+
+    /// <summary>Gets the boards that the person opens and stars on this computer.</summary>
+    public KeptPicks Boards { get; init; } = KeptPicks.InMemory();
 }

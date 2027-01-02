@@ -62,6 +62,8 @@ internal sealed partial class BoardsViewModel
         {
             OnChanged(name);
         }
+
+        TellUnderName();
     }
 
     private void ShowKanban()

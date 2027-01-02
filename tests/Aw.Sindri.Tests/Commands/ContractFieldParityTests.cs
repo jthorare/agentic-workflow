@@ -20,6 +20,8 @@ public sealed class ContractFieldParityTests
     private static readonly string[] _serverOnly =
     [
         "ArchiveBoardCardRequest.variant", "ArchiveBoardCardRequest.carriesProtectedFields",   // why: the server works them out to classify the command
+        "RepoStatus.name", "RepoStatus.path",   // why: the profile's record of this name is another type; the contract mirrors the code index's
+        "SandboxBlockerLine.quiet",   // why: the contract works it out from the state
     ];
 
     [Fact]
@@ -37,10 +39,11 @@ public sealed class ContractFieldParityTests
         var missing = pairs
             .SelectMany(static p => Fields(p.Server).Except(Fields(p.Contract), StringComparer.Ordinal).Select(f => p.Contract.Name + "." + f))
             .Except(_serverOnly, StringComparer.Ordinal)
-            .Order(StringComparer.Ordinal);
+            .Order(StringComparer.Ordinal)
+            .ToList();
 
         Assert.Contains(pairs, static p => p.Contract == typeof(SetBoardSettingsBody));
-        Assert.Equal(string.Empty, string.Join(", ", missing));
+        Assert.True(missing.Count == 0, "add to the contract: " + string.Join(", ", missing));
     }
 
     // the names the host's JSON contexts write or read; empty for a type that never goes over HTTP

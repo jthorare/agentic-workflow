@@ -23,6 +23,9 @@ internal sealed partial class BoardsView : UserControl
     /// <summary>Gets how high the board's buttons over both sides may be, from the height of all of it: never more than half.</summary>
     public static IValueConverter SplitRoom { get; } = new FuncValueConverter<double, double>(static height => Math.Max(44, height / 2));
 
+    /// <summary>Gets how wide the board's name may be: the closed phone keeps the rest of the row for the columns.</summary>
+    public static IValueConverter NameRoom { get; } = new FuncValueConverter<bool, double>(static wide => wide ? 220 : 132);
+
     private ModalSheetHost? _over;
     private BoardsViewModel? _boards;
     private BoardSheet? _shown;
@@ -38,6 +41,7 @@ internal sealed partial class BoardsView : UserControl
         PickList.Follow(this, new PickListParts(Rows.RowList, Rows.RowList, Side, Beside), () => (DataContext as BoardsViewModel)?.Panes);
         DataContextChanged += (_, _) => Watch(DataContext as BoardsViewModel);
         AttachedToVisualTree += (_, _) => ShowSheet();
+        SizeChanged += (_, _) => Dispatcher.UIThread.Post(ShowPicked, DispatcherPriority.Loaded);   // the first layout too, and a fold
     }
 
     private void Watch(BoardsViewModel? boards)
@@ -58,6 +62,26 @@ internal sealed partial class BoardsView : UserControl
         {
             // why: the box shows only once its binding has run, and a hidden one takes no focus
             Dispatcher.UIThread.Post(() => _ = Find.Focus(), DispatcherPriority.Loaded);
+        }
+        else if (string.Equals(e.PropertyName, nameof(BoardsViewModel.Pills), StringComparison.Ordinal))
+        {
+            Dispatcher.UIThread.Post(ShowPicked, DispatcherPriority.Loaded);
+        }
+    }
+
+    // Rolls a row of pills when its picked one is cut. Not BringIntoView: that would scroll the cards under it too.
+    private void ShowPicked()
+    {
+        foreach (var strip in this.GetVisualDescendants().OfType<ScrollViewer>().Where(static s => s.IsEffectivelyVisible && s.Classes.Contains("strip")))
+        {
+            if (strip.GetVisualDescendants().OfType<Button>().FirstOrDefault(static b => b.Classes.Contains("on")) is { } pill
+                && pill.TranslatePoint(default, strip) is { X: var left })
+            {
+                // to the start of the row, so that no half word stands before it; the row stops at its own end
+                var isWhole = left >= 0 && left + pill.Bounds.Width <= strip.Viewport.Width;
+                var end = Math.Max(0, strip.Extent.Width - strip.Viewport.Width);
+                strip.Offset = isWhole ? strip.Offset : strip.Offset.WithX(Math.Clamp(strip.Offset.X + left, 0, end));
+            }
         }
     }
 

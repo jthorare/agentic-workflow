@@ -75,6 +75,24 @@ internal sealed partial class BoardsViewModel
         }
     }
 
+    // From a row, whose card wasn't read yet: its session is looked up first.
+    private async Task OpenAgent(PhoneBoardCard card)
+    {
+        if (Kept is not null)
+        {
+            return;
+        }
+
+        Refused.Text = null;
+        if (card.Session is null)
+        {
+            await FindSession(card).ConfigureAwait(true);
+        }
+
+        Refused.Text = card.Session is null ? CardLabels.NoAgent : null;
+        OpenTerminal(card);
+    }
+
     // why: what an agent says writes no ledger event, so the shown card is read on a clock until the tab leaves the screen
     private async Task Watch(int watch)
     {

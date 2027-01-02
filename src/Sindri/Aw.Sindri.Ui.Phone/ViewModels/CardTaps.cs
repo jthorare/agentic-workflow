@@ -6,6 +6,9 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <param name="NeedsYou">Shows Needs You, at one row when it is known.</param>
 internal sealed record CardTaps(Func<PhoneBoardCard, string, Task> Move, Action<PhoneBoardCard> Terminal, Action<string?> NeedsYou)
 {
+    /// <summary>Gets what finds a card's agent and shows its session.</summary>
+    internal Func<PhoneBoardCard, Task> Agent { get; init; } = static _ => Task.CompletedTask;
+
     /// <summary>Gets what opens a sheet about a card.</summary>
     internal Action<PhoneBoardCard, CardSheetKind> Sheet { get; init; } = static (_, _) => { };
 

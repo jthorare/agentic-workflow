@@ -8,15 +8,19 @@ namespace Aw.Sindri.Ui.Phone.ViewModels;
 /// <content>What the board says about each card.</content>
 internal sealed partial class BoardsViewModel
 {
-    // why: the counts, the list, the strip and the columns view all ask for the same card, and one look takes the desktop's whole card to work out
-    private readonly Dictionary<object, CardLook> _looks = new(ReferenceEqualityComparer.Instance);
-
+    // why: the list, the strip and the columns view all ask for the same card, and one look takes the desktop's whole card to work out. A board drawn again
+    // from memory still has them
     private CardLook LookOf<T>(T card, Func<T, TimeProvider, CardLook> make)
         where T : class
     {
-        if (!_looks.TryGetValue(card, out var look))
+        if (_read?.Looks is not { } looks)
         {
-            _looks[card] = look = make(card, _clock);
+            return make(card, _clock);
+        }
+
+        if (!looks.TryGetValue(card, out var look))
+        {
+            looks[card] = look = make(card, _clock);
         }
 
         return look;
