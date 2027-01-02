@@ -190,6 +190,8 @@ internal static partial class PhoneFixtures
     {
         "Wall" => PhoneTabs.Offer(WallFixtures.Tab(context, sample.Older, sample.Empty), context),
         "Mate" => MateFixtures.Tab(sample.Mate),
+        // why: it says when it was read, and its picture is compared with an approved one
+        "Usage" => new UsageViewModel(context.Api, context.Address, new StillClock(), static (_, _) => { }, Skip),
         _ => null,
     };
 #pragma warning restore CA2000
@@ -224,7 +226,7 @@ internal static partial class PhoneFixtures
         private const string AsOf = """{"cursor":1,"ledgerHead":1,"projectedAt":null,"rebuilding":false,"stalled":false}""";
         private const string Row = """{"id":"brd_1","name":"Sprint","columns":["To Do","In Progress","In Review"],"autoMove":false}""";
 
-        private static string LimitedRow => $$$"""{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets {{{TimeProvider.System.GetUtcNow().AddDays(2).ToString("MMM d HH:mm", System.Globalization.CultureInfo.InvariantCulture)}}} UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
+        private const string LimitedRow = """{"id":"lane:limited:api","version":1,"kind":"agent-limited","group":"needs-you","title":"api: stopped at its weekly limit, resets Jan 3 17:00 UTC","facts":[],"waitsOn":"you","since":"2026-01-01T00:00:00Z","rank":{"blocks":0,"weight":1,"sinceRank":1,"position":1},"blocksList":[],"links":[],"state":"open","snoozeUntil":null,"doneAt":null,"actions":["open-session"],"source":{"name":"lanes","readAt":"2026-01-01T00:00:00Z","connection":null}}""";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(request.RequestUri?.AbsolutePath.EndsWith("/reply", StringComparison.Ordinal) == true ? HttpStatusCode.BadRequest : HttpStatusCode.OK) { Content = new StringContent(Now(request.RequestUri?.AbsolutePath ?? string.Empty), Encoding.UTF8, "application/json") });
@@ -236,7 +238,7 @@ internal static partial class PhoneFixtures
             (true, "/sindri/decisions") => $$$"""{"decisions":[],"empty":null,"asOf":{{{AsOf}}}}""",
             (true, "/sindri/usage-limits") => """{"providers":[{"provider":"codex","state":"missing","observedAt":null,"windows":[]}]}""",
             (true, "/sindri/home") => $$$"""{"asOf":{{{AsOf}}},"counts":{"needsYou":0,"moving":0,"snoozed":0,"done":0},"needsYou":[],"moving":[],"cursor":null,"degraded":[],"sources":[{"name":"home-lanes","state":"{{{sample.Lanes}}}","lastGoodRead":null,"reason":"{{{(string.Equals(sample.Lanes, "not-set-up", StringComparison.Ordinal) ? "aw-meta has no team on this box" : "not read yet since Sindri started")}}}"}]}""",
-            (_, "/sindri/usage-limits") when sample.High => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow(), hours: "78", week: "93"),
+            (_, "/sindri/usage-limits") when sample.High => PhoneCardFixtures.Limits(new StillClock().GetUtcNow(), hours: "78", week: "93"),
             (true, "/sindri/sessions") => PhoneCardFixtures.NoSessions,
             (_, "/sindri/boards/cards/card_1/reply") => PhoneCardFixtures.Refusal,
             (_, "/sindri/agents/wake/cancel") => PhoneCardFixtures.Cancelled,
@@ -252,7 +254,7 @@ internal static partial class PhoneFixtures
 
         private static string Body(string path) => path switch
         {
-            "/sindri/usage-limits" => PhoneCardFixtures.Limits(TimeProvider.System.GetUtcNow()),
+            "/sindri/usage-limits" => PhoneCardFixtures.Limits(new StillClock().GetUtcNow()),
             "/sindri/sessions" => PhoneCardFixtures.Sessions,
             "/sindri/boards" => $$$"""{"boards":[{{{Row}}}]}""",
             "/sindri/boards/brd_1" => $$$"""{"boards":null,"board":{"board":{{{Row}}},"cards":[{{{Card("card_1", "Retry the order export when the bucket is slow", "AW-412", "acme/shop#88", "pass")}}},{{{Card("card_2", "Dark mode for the settings page", "AW-398", "acme/shop#85", "fail")}}},{{{PhoneCardFixtures.LongCard}}},{{{PhoneCardFixtures.LongestTitle}}}],"prOnly":[],"leftBehind":1}}""",
